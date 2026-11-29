@@ -30,7 +30,7 @@ import { addDays, bs, callSd, dropLine, isWeekday, ivFrom, putSd, room, RULES, s
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-11-29.2';
+const BUILD = '2026-11-29.3';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -77,6 +77,11 @@ async function caller(req: Request): Promise<{ cron: boolean; books: string[] } 
   if (cron && (req.headers.get('x-cron-key') === cron || req.headers.get('x-admin-key') === cron)) return { cron: true, books: [...new Set(NAMES.map((n) => n.book))] };
   const auth = req.headers.get('authorization') ?? '';
   if (!auth.startsWith('Bearer ')) return null;
+  // ⚠ NIK'S LOGIN ONLY (Nik, 29 Nov 2026: "hide Sundial from Nicolays view only I shuold be able to see it"): the other
+  // owners of book N get a 401, whatever books they own. The check is the database's sundial_allowed().
+  const ok = await fetch(`${URL_}/rest/v1/rpc/sundial_allowed`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
+  if (!ok.ok) { await ok.body?.cancel(); return null; }
+  if ((await ok.json()) !== true) return null;
   const r = await fetch(`${URL_}/rest/v1/rpc/my_owned_books`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
   if (!r.ok) { await r.body?.cancel(); return null; }
   const books = (await r.json()) as unknown[];

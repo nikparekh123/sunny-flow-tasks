@@ -3,13 +3,22 @@
 // calendar left the tab (README §5). The board follows the account menu: Nicolay = Sundial's book (NVDA, SpaceX),
 // Together = both books, Sunny = his names once Sundial covers them (empty until then; Nik 27 Nov: NVDA and SpaceX only).
 import { useEffect, useRef, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { useSundialAllowed } from '../lib/sundialGate';
 import { useBoard } from '../lib/data';
 import { useWeb } from '../lib/state';
 import { Board } from '../sundial/Board';
 
 const NARROW_UNDER = 960;
 
+/** Nik's login only (29 Nov 2026): any other login goes to Home and never loads the board. */
 export default function Sundial() {
+  const ok = useSundialAllowed();
+  if (ok === null) return null;
+  return ok ? <SundialBoard /> : <Navigate to="/home" replace />;
+}
+
+function SundialBoard() {
   const { book, mask } = useWeb();
   const [tk, setTk] = useState('all');
   useEffect(() => setTk('all'), [book]);

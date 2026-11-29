@@ -32,11 +32,14 @@ struct SunnyTabBar: View {
     /// Unpicked icons: grey #8C8C8C (light #6E6E6E); the picked one #F2F2F2 (light #212121). One colour, no glow.
     static let off = S.dyn(0x6E6E6E, 0x8C8C8C)
 
-    private var index: Int { HomeRouter.Tab.bar.firstIndex(of: tab) ?? 0 }
+    /// Sundial's slot only for Nik's login (SundialGate, 29 Nov 2026); the bar is as wide as its slots.
+    private var tabs: [HomeRouter.Tab] { HomeRouter.Tab.bar.filter { $0 != .income || SundialGate.shared.visible } }
+
+    private var index: Int { tabs.firstIndex(of: tab) ?? 0 }
 
     private var bar: some View {
         HStack(spacing: 0) {
-            ForEach(HomeRouter.Tab.bar, id: \.self) { t in
+            ForEach(tabs, id: \.self) { t in
                 Button { pick(t) } label: {
                     Group {
                         if t == .income {
@@ -51,7 +54,7 @@ struct SunnyTabBar: View {
                 }
                 .buttonStyle(SunnyTabPress())
                 .accessibilityLabel(t.title)
-                .accessibilityValue("tab \(HomeRouter.Tab.bar.firstIndex(of: t).map { $0 + 1 } ?? 1) of \(HomeRouter.Tab.bar.count + 1)")
+                .accessibilityValue("tab \(tabs.firstIndex(of: t).map { $0 + 1 } ?? 1) of \(tabs.count + 1)")
                 .accessibilityAddTraits(t == tab ? [.isSelected] : [])
             }
             searchSlot
@@ -90,7 +93,7 @@ struct SunnyTabBar: View {
             search(true)
         })
         .accessibilityLabel("Search. Press and hold to ask by voice")
-        .accessibilityValue("tab \(HomeRouter.Tab.bar.count + 1) of \(HomeRouter.Tab.bar.count + 1)")
+        .accessibilityValue("tab \(tabs.count + 1) of \(tabs.count + 1)")
         .accessibilityAction(named: "Ask by voice") { search(true) }
     }
 

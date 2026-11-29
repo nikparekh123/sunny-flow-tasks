@@ -278,7 +278,8 @@ struct BriefSectionView: View {
             .accessibilityAddTraits(.isHeader)
             VStack(spacing: 20) {
                 // Income today (handoff 2026-11-24 §1.3): the first card in Your book, on every moment.
-                if section.kicker.caseInsensitiveCompare("Your book") == .orderedSame {
+                // the Sundial card: Nik's login only (SundialGate, 29 Nov 2026)
+                if section.kicker.caseInsensitiveCompare("Your book") == .orderedSame && SundialGate.shared.visible {
                     IncTodayCard()
                 }
                 ForEach(Array(section.cards.enumerated()), id: \.offset) { _, card in

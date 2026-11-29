@@ -96,11 +96,15 @@ struct HomeView: View {
         // A tapped push: Aftershock opens its page once Home has its data.
         .onChange(of: PushInbox.shared.link, initial: true) { _, _ in openPushed() }
         .onChange(of: store.home == nil) { _, _ in openPushed() }
+        // a login without Sundial never stays on its tab
+        .onChange(of: SundialGate.shared.visible) { _, v in if !v && router.tab == .income { router.tab = .home } }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             async let todos: Void = TodoStore.shared.refresh()
+            async let gate: Void = SundialGate.shared.refresh()
             await store.live()
             await todos
+            await gate
         }
         // The opening bell at 9:30:00 New York on a trading day, while the app is open (block 29, Pass 5).
         .openingBell(calendar: store.home?.calendar ?? [])
@@ -130,7 +134,9 @@ struct HomeView: View {
                 // Sundial (handoff 2026-11-27 §2): the board, its own scroll; Equatable (always equal) as Positions.
                 Tab("Sundial", systemImage: "circle.circle", value: HomeRouter.Tab.income) {
                     NavigationStack {
-                        SundialTab().equatable().toolbar(.hidden, for: .navigationBar)
+                        // Nik's login only (SundialGate): any other login never draws or loads the board
+                        Group { if SundialGate.shared.visible { SundialTab().equatable() } else { Color.clear } }
+                            .toolbar(.hidden, for: .navigationBar)
                     }
                     .modifier(OwnTabBar())
                 }
@@ -252,6 +258,7 @@ struct HomeView: View {
 
     /// A tap on the open tab scrolls it to the top.
     private func pickTab(_ t: HomeRouter.Tab) {
+        if t == .income && !SundialGate.shared.visible { return }
         if t == router.tab { router.topTick[t, default: 0] += 1; return }
         router.tab = t
     }
@@ -403,7 +410,7 @@ struct HomeView: View {
             else if v.hasPrefix("at:") { router.scrollID = String(v.dropFirst(3)) }
             else if v.hasPrefix("tab:") {
                 let x = v.dropFirst(4)
-                router.tab = x == "positions" ? .positions : x == "income" ? .income : x == "gamma" ? .gamma : x == "insights" ? .insights : .home
+                router.tab = x == "positions" ? .positions : x == "income" && SundialGate.shared.visible ? .income : x == "gamma" ? .gamma : x == "insights" ? .insights : .home
             }
             else if v.hasPrefix("gamma:") { let p = v.dropFirst(6).split(separator: ":").map(String.init); router.openGamma(p[0], view: p.count > 1 ? p[1] : nil, wall: nil) }
             else if v.hasPrefix("itab:") { let t = String(v.dropFirst(5)); router.tab = .insights; if t != "All" { router.insightsAll = false; router.focus = t } }

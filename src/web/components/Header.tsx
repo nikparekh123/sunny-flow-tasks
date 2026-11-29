@@ -10,6 +10,7 @@ import { ActivityBell } from '../activity/Activity';
 import { clock12, headerTime, useNY } from '../lib/clock';
 import { useWeb } from '../lib/state';
 import { TodoButton } from '../todo/TodoPopover';
+import { useSundialAllowed } from '../lib/sundialGate';
 
 const EASE = 'cubic-bezier(.22,1,.36,1)';
 // The app icon's five rays, inner end to outer end, so each draws outward. o: 0 to 4 left to right; the middle (2) first.
@@ -56,6 +57,7 @@ export function Header() {
   const loc = useLocation();
   const n = useNY(15_000);
   const { privacy, setPrivacy } = useWeb();
+  const sundial = useSundialAllowed() === true;   // Nik's login only (29 Nov 2026)
   // Home · Sundial · Positions (handoff 2026-11-27 §1: Income is called Sundial). The ticker page keeps the tab it came
   // from selected (state.from: 'home' | 'sundial' | 'positions').
   const from = (loc.state as { from?: string } | null)?.from;
@@ -64,7 +66,7 @@ export function Header() {
   const onIncome = loc.pathname.startsWith('/sundial') || (tk && (from === 'sundial' || from === 'income'));
   const tabs = [
     { k: 'home', l: 'Home', on: !onPositions && !onIncome, go: () => nav('/home') },
-    { k: 'sundial', l: 'Sundial', on: onIncome, go: () => nav('/sundial') },
+    ...(sundial ? [{ k: 'sundial', l: 'Sundial', on: onIncome, go: () => nav('/sundial') }] : []),
     { k: 'positions', l: 'Positions', on: onPositions, go: () => nav('/positions') },
   ];
   const pvL = privacy ? 'Show amounts' : 'Hide amounts';
