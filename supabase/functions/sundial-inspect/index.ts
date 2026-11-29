@@ -26,13 +26,13 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-11-27.5';
+const BUILD = '2026-11-29.1';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 
 // ── What Nik agreed, written out again from docs/SUNDIAL.md (not read from the engine) ──
-type Agreed = { book: string; cad: 'mwf' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number] };
+type Agreed = { book: string; cad: 'mwf' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean };
 const SIX = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false } as const;
 const AGREED: Record<string, Agreed> = {
   NFLX: { ...SIX, up: 0.15, puts: 10, putCap: 1000 },
@@ -40,11 +40,14 @@ const AGREED: Record<string, Agreed> = {
   BABA: { ...SIX, up: 0.20, puts: 4, putCap: 1000 },
   LULU: { ...SIX, up: 0.17, puts: 6, putCap: 1000 },
   NKE: { ...SIX, up: 0.11, puts: 5, putCap: 1000 },
-  NVDA: { book: 'N', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
+  NVDA: { book: 'N', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true },
   SPCX: { book: 'N', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
   TLT: { book: 'N', cad: 'weekly', up: 0.065, puts: 10, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 };
 const OFF = ['FIS'];
+// The stay-long buys (Nik, 28-29 Nov 2026), written out again from the agreement, not read from _shared/staylong.ts
+const STAY_AGREED = { from: '2026-11-30', total: 15000, months: 30, pace: 1000, paceDays: 30, gapDays: 14, brake: 0.3, dipOff: 0.1, dipLook: 63, minShare: 0.35,
+  callCap: 3000, oiMin: 100, oiMax: 0.1, outDays: 45, putsPer: 100, putSd: 1.25, tagDays: 150, tagOtm: 0.1, addDays: 182, addOtm: 0.1, e6: 182, e12: 365 };
 
 // ── Data ──
 const db = async (path: string): Promise<Row[]> => {
@@ -303,7 +306,7 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   // its own test: no loss vs now at any rise up to the size, at any close of the next 5 sessions (sold legs in full,
   // bought legs only what the move does)
   const horizons: string[] = []; for (let d = plusDays(day, 1); horizons.length < 5; d = plusDays(d, 1)) if (dow(d) % 6 !== 0 && !closed.has(d)) horizons.push(d);
-  const worst = (book: Leg[]) => {
+  const worst = (book: Leg[], sh = shares) => {
     let w = Infinity;
     const now = book.map((l) => (l.side < 0 ? price(S, l.K, years(l.ex), l.iv, l.put) : 0));
     for (const h of horizons) {
@@ -311,7 +314,7 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
       const base = book.map((l, i) => (l.side > 0 ? price(S, l.K, Th[i], l.iv, l.put) : 0));
       for (let i = 0; i <= 20; i++) {
         const P = S * (1 + a.up * i / 20);
-        let v = shares * (P - S);
+        let v = sh * (P - S);
         book.forEach((l, j) => { const x = price(P, l.K, Th[j], l.iv, l.put); v += l.side < 0 ? l.n * 100 * (now[j] - x) : l.n * 100 * (x - base[j]); });
         w = Math.min(w, v);
       }
@@ -321,15 +324,86 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   const capPuts = a.putCap === 'target' ? Math.max(0, Math.floor(((a.target ?? 0) - shares) / 100)) : a.putCap;
   const openPuts = all.filter((l) => l.side < 0 && l.put).reduce((s, l) => s + l.n, 0);
   const onTarget = legs.filter((l) => l.side < 0 && l.put && l.ex === target).reduce((s, l) => s + l.n, 0);
-  const nP = saleDay && !quiet ? Math.max(0, Math.min(a.puts - onTarget, capPuts - openPuts)) : 0;
-  const withPuts = nP ? [...legs, { put: true, K: Kp, ex: target, n: nP, side: -1 as const, iv: ivEx }] : legs;
-  const fits = (n: number) => worst([...withPuts, { put: false, K: Kc!, ex: target, n, side: -1, iv: ivEx }]) >= 0;
+
+  // ── Stay long (NVDA), worked out again here: which legs, the lines, the fence, the puts against the buys, the card ──
+  let fenceSh = 0, stayWant = 0;
+  const fenceC = new Map<string, number>();
+  if (a.stay) {
+    const ST = STAY_AGREED, cs = eng.cfg?.stay ?? null;
+    const sdiff = !cs ? ['off'] : Object.entries(ST).filter(([k, v]) => String(cs[k]) !== String(v)).map(([k, v]) => `${k} ${cs[k]} (agreed ${v})`);
+    if (sdiff.length) problems.push(`settings: stay long ${sdiff.join(', ')}`);
+    const [sl, so, sp, br] = await Promise.all([
+      db(`share_lots?book_id=eq.${a.book}&ticker=eq.${t}&voided_at=is.null&acquired_date=gte.${ST.from}&select=acquired_date,qty_original,qty_remaining,cost_per_share`),
+      db(`option_trades?book_id=eq.${a.book}&ticker=eq.${t}&voided_at=is.null&action=eq.open&direction=eq.long&option_type=eq.call&trade_date=gte.${ST.from}&select=trade_date,strike,expiry,contracts`),
+      db(`option_trades?book_id=eq.${a.book}&ticker=eq.${t}&voided_at=is.null&action=eq.open&direction=eq.short&option_type=eq.put&expiry=gte.${plusDays(ST.from, -7)}&select=strike,expiry`),
+      db(`sundial_runs?book_id=eq.${a.book}&ticker=eq.${t}&kind=eq.buy&day=eq.${day}&select=run_at,stay:payload->stay`),
+    ]);
+    const span = (x: string, y: string) => Math.round((Date.parse(y + 'T12:00:00Z') - Date.parse(x + 'T12:00:00Z')) / 864e5);
+    const closeOn = new Map(closeDays.map((d, i) => [d, closes[i]])), pxOn = (d: string) => (d === day ? S : closeOn.get(d) ?? 0);
+    // a lot at a sold put's strike within 3 days of its expiry came from an assignment, not a buy
+    const buys = sl.filter((l) => !sp.some((p) => { const g = span(String(p.expiry), String(l.acquired_date)); return g >= 0 && g <= 3 && Math.abs(Number(p.strike) - Number(l.cost_per_share)) < 0.01; }));
+    const opens = so.filter((r) => span(String(r.trade_date), String(r.expiry)) >= ST.tagDays && pxOn(String(r.trade_date)) > 0 && Math.abs(Number(r.strike) / pxOn(String(r.trade_date)) - 1) <= ST.tagOtm);
+    const monday = plusDays(day, -((dow(day) + 6) % 7));
+    fenceSh = buys.filter((l) => String(l.acquired_date) >= monday).reduce((s, l) => s + Number(l.qty_remaining), 0);
+    const opened = new Map<string, { n: number; before: number }>();
+    for (const r of opens) {
+      const k = `${Number(r.strike)}|${r.expiry}`, o = opened.get(k) ?? { n: 0, before: 0 }, n = Number(r.contracts);
+      o.n += n; if (String(r.trade_date) < day) o.before += n; opened.set(k, o);
+      if (String(r.trade_date) >= monday) fenceC.set(k, (fenceC.get(k) ?? 0) + n);
+    }
+    const held = legs.filter((l) => l.side > 0 && !l.put && opened.has(`${l.K}|${l.ex}`)).map((l) => {
+      const o = opened.get(`${l.K}|${l.ex}`)!, n = Math.min(l.n, o.n), before = Math.min(n, o.before);
+      return { ...l, n, before, today: n - before };
+    });
+    const cd = (P: number, pick: (l: { n: number; before: number; today: number }) => number) => held.reduce((s, l) => s + pick(l) * 100 * delta(P, l.K, years(l.ex), l.iv, false), 0);
+    let first = true; for (let d = monday; d < day; d = plusDays(d, 1)) if (dow(d) % 6 !== 0 && !closed.has(d)) first = false;
+    const run = br[0]?.stay ?? null, card = run?.buy ?? null;
+    const sharesToday = buys.filter((l) => String(l.acquired_date) === day).reduce((s, l) => s + Number(l.qty_original), 0);
+    stayWant = earnings ? 0 : (first && open ? Math.floor(cd(S, (l) => l.before) / ST.putsPer) : 0) + Math.floor(((card?.kind === 'rally' ? sharesToday : 0) + cd(S, (l) => l.today)) / ST.putsPer);
+    // the lines
+    const up = prevClose * (1 + ivYday / Math.sqrt(252)), down = prevClose * (1 - ivYday / Math.sqrt(252)), hi63 = Math.max(...closes.slice(-ST.dipLook));
+    const es = eng.stay ?? null;
+    if (!es) problems.push('stay: the engine has no stay-long block');
+    else if (Math.abs(Number(es.lines?.up) / up - 1) > 0.005 || Math.abs(Number(es.lines?.down) / down - 1) > 0.005) problems.push(`stay: engine's lines $${es.lines?.up} / $${es.lines?.down}, inspector's $${up.toFixed(2)} / $${down.toFixed(2)}`);
+    const live = open && mins >= 9 * 60 + 30 && mins < closeMins, cross = !live ? null : S >= up ? 'rally' : S <= down && S <= (1 - ST.dipOff) * hi63 ? 'dip' : null;
+    if (es && cross && (es.kind ?? null) !== cross && !run) problems.push(`stay: ${t} is past its ${cross} line and the engine has no buy`);
+    // the day's card against the limits (from the raw lots and trades, not the engine's tally)
+    const dates = [...buys.map((l) => String(l.acquired_date)), ...opens.map((r) => String(r.trade_date))].filter((d) => d < day).sort();
+    const last = dates.at(-1) ?? null, total = buys.filter((l) => String(l.acquired_date) < day).reduce((s, l) => s + Number(l.qty_original), 0);
+    const last30 = buys.filter((l) => String(l.acquired_date) < day && span(String(l.acquired_date), day) < ST.paceDays).reduce((s, l) => s + Number(l.qty_original), 0);
+    if (card) {
+      if (last && span(last, day) < ST.gapDays) problems.push(`stay: a buy card ${span(last, day)} days after the last buy (the gap is ${ST.gapDays})`);
+      if (last30 + Number(card.shares) > ST.pace + 10) problems.push(`stay: the card's ${card.shares} shares take the last 30 days to ${last30 + Number(card.shares)} (at most ${ST.pace})`);
+      if (total + Number(card.shares) > ST.total + 10) problems.push(`stay: the card takes the extra shares past ${ST.total}`);
+      const cardD = (card.calls ?? []).reduce((s: number, x: Row) => s + Number(x.delta), 0);
+      if (cd(S, (l) => l.before) + cardD > ST.callCap + 100) problems.push(`stay: the card's calls take the stay-long calls past ${ST.callCap} delta`);
+      for (const x of card.calls ?? []) if (Number(x.oi) < ST.oiMin || Number(x.n) > Math.floor(Number(x.oi) * ST.oiMax)) problems.push(`stay: ${x.n} $${x.K} calls on ${md(String(x.ex))} against open interest of ${x.oi}`);
+      if (card.kind === 'rally' && !(Number(card.need) > 0)) problems.push('stay: a rally card while the book was not short at +1 weekly SD');
+    }
+    if (total > ST.total + 10) notes.push(`stay: ${total} extra shares bought, past ${ST.total}`);
+    if (last30 > ST.pace + 10) notes.push(`stay: ${last30} shares bought in the last 30 days, past ${ST.pace}`);
+    checks.stay = { up: Math.round(up * 100) / 100, down: Math.round(down * 100) / 100, dipUnder: Math.round((1 - ST.dipOff) * hi63 * 100) / 100, cross, run: !!run, card: !!card,
+      bought: total, last30, fence: { shares: fenceSh, calls: [...fenceC.entries()] }, putsWanted: stayWant };
+  }
+  // this week's stay-long buys stay out of the call count (the fence); their puts go first, inside the cap
+  const shC = shares - fenceSh;
+  const legsC = legs.map((l) => (l.side > 0 && !l.put && fenceC.has(`${l.K}|${l.ex}`) ? { ...l, n: l.n - fenceC.get(`${l.K}|${l.ex}`)! } : l)).filter((l) => l.n > 0);
+  const nS = Math.min(Math.max(0, stayWant - onTarget), Math.max(0, capPuts - openPuts));
+  const Ks = snap(S * Math.exp(-STAY_AGREED.putSd * ivEx * Math.sqrt(5 / 252)), true);
+  const nP = saleDay && !quiet ? Math.max(0, Math.min(a.puts - Math.max(0, onTarget - stayWant), capPuts - openPuts - nS)) : 0;
+  const withPuts: Leg[] = [...legsC, ...(nP ? [{ put: true, K: Kp, ex: target, n: nP, side: -1 as const, iv: ivEx }] : []), ...(nS ? [{ put: true, K: Ks, ex: target, n: nS, side: -1 as const, iv: ivEx }] : [])];
+  if (a.stay && open) {
+    const engS = Number(eng.stay?.puts?.n ?? 0);
+    if (engS !== nS) problems.push(`count: engine's ${engS} stay-long puts, inspector's ${nS}`);
+    if (nS && eng.stay?.puts?.K != null && Math.abs(Number(eng.stay.puts.K) - Ks) > step(true) + 1e-9) problems.push(`strike: engine's stay-long put $${eng.stay.puts.K}, inspector $${Ks}`);
+  }
+  const fits = (n: number) => worst([...withPuts, { put: false, K: Kc!, ex: target, n, side: -1, iv: ivEx }], shC) >= 0;
   let roomN = 0;
-  if (Kc != null && worst(withPuts) >= 0) { while (roomN < 200 && fits(roomN + 1)) roomN++; }
+  if (Kc != null && worst(withPuts, shC) >= 0) { while (roomN < 200 && fits(roomN + 1)) roomN++; }
   let nC = roomN;
   if (a.cad === 'mwf' && Kc != null) {
     const bare = withPuts.filter((l) => !(l.side < 0 && !l.put));
-    let empty = 0; while (empty < 200 && worst([...bare, { put: false, K: Kc, ex: target, n: empty + 1, side: -1, iv: ivEx }]) >= 0) empty++;
+    let empty = 0; while (empty < 200 && worst([...bare, { put: false, K: Kc, ex: target, n: empty + 1, side: -1, iv: ivEx }], shC) >= 0) empty++;
     const onEx = legs.filter((l) => l.side < 0 && !l.put && l.ex === target).reduce((s, l) => s + l.n, 0);
     nC = Math.min(roomN, Math.max(0, Math.floor(empty * 0.5) - onEx));
   }
