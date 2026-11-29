@@ -275,7 +275,7 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
                         <span data-ib-bar="1" style={{ width: `${Math.max(0, Math.min(100, r.keptPct))}%`, background: FILLC, transformOrigin: '0 50%' }} />
                       </span>
                       {/* the third line (Nik 29 Nov): how far the strike is, in SD and in %; in the money: the red dot */}
-                      <span style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, ...T13 }}>
+                      <span style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, ...T13, ...(!r.itm && r.sd != null && +r.sd < 0.5 ? { color: RED } : {}) }}>
                         {r.itm ? <><RDot c={RED} />In the money{r.pct != null ? ` · ${(+r.pct).toFixed(1)}%` : ''}</>
                           : <>{r.sd != null ? sdW(r.sd) : ''}{r.sd != null && r.pct != null ? ' · ' : ''}{r.pct != null ? `${(+r.pct).toFixed(1)}% away` : ''}</>}
                       </span>

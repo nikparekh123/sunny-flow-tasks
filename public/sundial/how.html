@@ -89,15 +89,15 @@
 <main>
 
 <h1>How Sundial works</h1>
-<p class="lede">Sundial decides what to sell: which calls and puts, how many, on which expiry and at which strike. You decide what to buy. Sundial never places an order; it shows the plan and you trade it.</p>
-<p class="sub">Rules agreed with Nik on 25 to 27 Nov 2026. Every rule here was tested on real or model prices first.</p>
+<p class="lede">Sundial decides what to sell: which calls and puts, how many, on which expiry and at which strike. You decide what to buy, with one exception: on NVDA it suggests <b>stay-long buys</b>. Sundial never places an order; it shows the plan and you trade it.</p>
+<p class="sub">Rules agreed with Nik on 25 to 29 Nov 2026. Every rule here was tested on real or model prices first.</p>
 
 <h2>A day with Sundial</h2>
 <div class="box time">
   <div class="when">All day</div>
   <div>The <b>To sell</b> column is the plan, worked out again every minute from the live price. The line under it says when: “Updated 2:14 PM ($150.37)”.</div>
   <div class="when">Every minute</div>
-  <div>Watches every name for a <b>big drop</b> (see Puts). If one comes, you get a push straight away.</div>
+  <div>Watches every name for a <b>big drop</b> (see Puts), and NVDA for a <b>rally or dip buy</b> (see Stay-long buys). If one comes, you get a push straight away.</div>
   <div class="when">3:45 PM</div>
   <div>The plan <b>locks</b>, 15 minutes before the close (12:45 PM on a half day). You get one push for each name with something to sell. After that the card shows the locked plan, less what you have already sold.</div>
   <div class="when">As you sell</div>
@@ -109,7 +109,7 @@
 <table class="names">
   <thead><tr><th>Name</th><th>Sells</th><th class="n">Test</th><th>Puts</th></tr></thead>
   <tbody>
-    <tr><td>NVDA</td><td>Mon, Wed and Fri, a week out</td><td class="n">+20%</td><td>2 an expiry, at most 30 open</td></tr>
+    <tr><td>NVDA</td><td>Mon, Wed and Fri, a week out</td><td class="n">+20%</td><td>2 an expiry, at most 30 open (stay-long puts count inside)</td></tr>
     <tr><td>SPCX</td><td>Mon, Wed and Fri, a week out</td><td class="n">+20%</td><td>2 an expiry, at most 30 open</td></tr>
     <tr><td>NFLX</td><td>Fridays, for next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
     <tr><td>UBER</td><td>Fridays, for next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
@@ -200,11 +200,58 @@
 <h3>At expiry</h3>
 <p>In the money: take the shares if the strike is under your average cost, otherwise buy back and sell again.</p>
 
+<h2>Stay-long buys (NVDA)</h2>
+<p>The one buy Sundial suggests. When NVDA runs, the sold calls can leave the book short of the rise. Sundial then suggests adding shares and calls so the book stays long, a little at a time: up to <b>15,000 extra shares over about 2.5 years</b>.</p>
+
+<h3>When</h3>
+<div class="box time">
+  <div class="when">Rally</div>
+  <div>NVDA rises <b>1 daily SD</b> above yesterday’s close, and the whole book’s delta would be below zero at +1 weekly SD. Never after a month up 30% or more.</div>
+  <div class="when">Dip</div>
+  <div>NVDA falls <b>1 daily SD</b> below yesterday’s close while it is 10% or more under its highest close of the last 3 months.</div>
+  <div class="when">Every minute</div>
+  <div>The first crossing of the day decides, and you get one push. A day blocked by a limit says why on the card.</div>
+</div>
+
+<h3>How much</h3>
+<ul>
+  <li>A plan of <b>500 shares a month</b>: each buy catches up to it. A rally buys at least 35% of the delta it needs in shares.</li>
+  <li>At most <b>1,000 shares in any 30 days</b>, at least <b>2 weeks</b> between buys, and a stop at <b>15,000</b> extra shares.</li>
+  <li>Any buy you make counts. The card shows only what is left.</li>
+</ul>
+
+<h3>What</h3>
+<div class="pair">
+  <div class="box">
+    <p class="kicker">Rally</p>
+    <p class="big">Shares, then calls</p>
+    <p>The shares, then at-the-money calls for the rest of the delta: half on the monthly about 6 months out, half about 12 months out. A stay-long call already held on that monthly is added to instead. Open interest at least 100, an order at most 10% of it. The stay-long calls never pass 3,000 delta.</p>
+  </div>
+  <div class="box">
+    <p class="kicker">Dip</p>
+    <p class="big">Shares only</p>
+    <p>No calls and no puts against them.</p>
+  </div>
+</div>
+
+<h3>After the buy</h3>
+<ul>
+  <li><b>Shares stay.</b> They join Sundial’s call selling from the next week: no calls against a buy in its own week.</li>
+  <li><b>Calls go out</b> with 45 days left.</li>
+  <li><b>Puts against the buys:</b> 1 per 100 delta (the stay-long calls, and a rally’s shares on its day), 1.25 weekly SD below, on the expiry a week out, on the buy day and the first session of each week. They count inside NVDA’s cap of 30 and go first. None on an expiry that spans earnings.</li>
+</ul>
+
+<h3>Which legs count</h3>
+<p>From 30 Nov 2026, by shape: NVDA shares bought (not put assignments), and calls bought 5 months or more out within 10% of the price that day. Older legs and deep in-the-money LEAPs stay out.</p>
+<p class="note">Each buy card shows a <b>score</b> of 8 reads as context: trend, RSI, the 52-week range, SPY, QQQ and SMH, VIX, sales growth, price to sales, and analysts. It never changes the size: in the 29 Nov test, a high score came before weaker returns in 7 of 8 names.</p>
+<p class="sub">Tested on NVDA from 2010, 2016 and 2021: 15,000 reached in 2.5 to 2.6 years, and no rally week lost money.</p>
+
 <h2>The words on the board</h2>
 <div class="box cols">
+  <div><span class="t">To buy</span><br><span class="grey">NVDA’s stay-long buy on a rally or dip day. Other days, one line: how far along the 15,000 is and when the next buy can come.</span></div>
   <div><span class="t">To sell</span><br><span class="grey">The plan. New until you sell it, then Done.</span></div>
   <div><span class="t"><span class="dot r"></span>Close</span><br><span class="grey">NVDA and SPCX calls worth half or less of their price on day 1 or 2: buy back at 3:45 PM.</span></div>
-  <div><span class="t">Working</span><br><span class="grey">Everything sold and still open, with what is left to earn.</span></div>
+  <div><span class="t">Working</span><br><span class="grey">Everything sold and still open, with what is left to earn, and how far each strike is from the price in SD and in %, in red when it is under 0.5 SD away.</span></div>
   <div><span class="t">Expiring today</span><br><span class="grey">How far each is from its strike, and what a buy-back would cost.</span></div>
   <div><span class="t">Banked this week</span><br><span class="grey">What expired or was bought back this week, and what it kept.</span></div>
 </div>
@@ -222,12 +269,12 @@
   <div class="box">
     <p class="kicker">10 AM, 12 PM, 2 PM, 4 PM</p>
     <p class="big">The check</p>
-    <p>Rebuilds every book from IBKR’s trades a second way, and checks the board is not suggesting too many or too few calls and puts.</p>
+    <p>Rebuilds every book from IBKR’s trades a second way, and checks the board is not suggesting too many or too few calls and puts, and that a buy card keeps to the stay-long limits.</p>
   </div>
   <div class="box">
     <p class="kicker">Once a day, at a random time</p>
     <p class="big">The inspection</p>
-    <p>Works every name out again with its own code: settings, reads, strikes, counts, credit, delta, and every stored close against the exchange’s official closes.</p>
+    <p>Works every name out again with its own code: settings, reads, strikes, counts, credit, delta, the stay-long lines, limits and puts, and every stored close against the exchange’s official closes.</p>
   </div>
   <div class="box">
     <p class="kicker">Right after the inspection</p>
@@ -236,7 +283,7 @@
   </div>
 </div>
 
-<footer class="sub">Sundial 1.0 · rules in docs/SUNDIAL.md · updated 27 Nov 2026</footer>
+<footer class="sub">Sundial 1.0 · rules in docs/SUNDIAL.md · updated 29 Nov 2026</footer>
 </main>
 </body>
 </html>

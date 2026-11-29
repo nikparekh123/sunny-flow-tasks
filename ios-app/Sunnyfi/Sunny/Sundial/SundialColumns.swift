@@ -412,7 +412,8 @@ struct SDWorkBox: View {
                     Circle().fill(SDC.red).frame(width: 8, height: 8).accessibilityHidden(true)
                     Text("In the money" + (l.pct.map { " · \(SDF.pct1($0))" } ?? "")).sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu)
                 } else {
-                    Text(distance(l)).sType(IncT.t(13, 17)).foregroundStyle(SDC.mu).lineLimit(1)
+                    // red when the strike is under 0.5 SD away (Nik 29 Nov, option B); otherwise plain grey
+                    Text(distance(l)).sType(IncT.t(13, 17)).foregroundStyle((l.sd ?? 9) < 0.5 ? SDC.red : SDC.mu).lineLimit(1)
                 }
             }
         }
