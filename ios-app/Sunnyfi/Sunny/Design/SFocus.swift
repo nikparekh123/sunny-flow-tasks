@@ -39,6 +39,8 @@ enum SF {
     /// A chip that is on (dark #424242 with ink words; light keeps the ink chip).
     static let chipOn = S.dyn(0x212121, 0x424242)
     static let chipOnInk = S.dyn(0xFAFAFA, 0xF2F2F2)
+    /// A chip that is off: no fill, a 1 pt ring at 20% ink (as the Sundial chips), so on and off never look alike.
+    static let chipOffRing = S.dynA(0x212121, 0.20, 0xFAFAFA, 0.20)
     /// Calls blue and puts brown, on fills only; on words and thin lines they go grey.
     static let calls = S.dyn(0x3E6AE1, 0x3E6AE1)
     static let puts = S.dyn(0xB5794A, 0xC8946A)

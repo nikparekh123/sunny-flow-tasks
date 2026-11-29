@@ -142,7 +142,7 @@ nonisolated struct TKCalc: Sendable {
     init(_ c: [Double]) {
         let n = c.count
         var m: [Int: [Double?]] = [:]
-        for L in [20, 50, 200] {
+        for L in [20, 50, 100, 200] {   // the 100-day only for the line under the price (not drawn)
             var a = [Double?](repeating: nil, count: n), s = 0.0
             for i in 0..<n { s += c[i]; if i >= L { s -= c[i - L] }; if i >= L - 1 { a[i] = s / Double(L) } }
             m[L] = a
@@ -226,7 +226,8 @@ struct TickerChartPage: View {
     /// The chips: Positions only for a name held (the design filters it out otherwise).
     /// A world market has no walls or legs: Technicals only.
     private var chips: [Layer] { Layer.allCases.filter { ($0 != .pos || held) && ($0 != .walls || TK.markets[t] == nil) } }
-    private var on: Set<Layer> { (lay ?? (held ? [.pos] : [])).filter { chips.contains($0) } }
+    /// Every layer starts off, Positions too (Nik, 29 Nov 2026: "By default keep positions off").
+    private var on: Set<Layer> { (lay ?? []).filter { chips.contains($0) } }
 
     /// The range chips in words, and the phrase under the price.
     private static let rangeWords = ["1W": "1 week", "1M": "1 month", "3M": "3 months", "YTD": "year to date", "1Y": "1 year", "All": "all"]
@@ -329,6 +330,10 @@ struct TickerChartPage: View {
                     Text(sub).sType(SType(size: 13, weight: 600, line: 16, tracking: 0), tabular: false).foregroundStyle(TK.mu)
                         .lineLimit(1)
                     readout(pts: pts, dates: dates, at: at, ch: ch, chp: chp, phrase: phrase, d0: d0, width: g.size.width - 40)
+                    // How far from the 20, 50, 100 and 200-day: the closest two (Nik, 29 Nov 2026)
+                    if let s = maLine(q.0) {
+                        Text(s).sType(SType(size: 13, weight: 500, line: 16, tracking: 0)).foregroundStyle(TK.mu).lineLimit(2).padding(.top, 2)
+                    }
                 }
                 .padding(.horizontal, 20).padding(.top, 14)
                 if live && wire == nil {
@@ -373,6 +378,16 @@ struct TickerChartPage: View {
                 wire = w
             } catch { failed = true }
         }
+    }
+
+    /// How far the price is from its 20, 50, 100 and 200-day averages, the closest two first: "2.1% under the 20-day ·
+    /// 4.3% over the 50-day" (Nik, 29 Nov 2026). Averages of the stored closes; none for a yield.
+    private func maLine(_ px: Double) -> String? {
+        guard let c = calc, px > 0, TK.unit(t) != .yield else { return nil }
+        let xs: [(Int, Double)] = [20, 50, 100, 200].compactMap { L in (c.ma[L]?.last ?? nil).map { (L, (px / $0 - 1) * 100) } }
+        let two = xs.sorted { abs($0.1) < abs($1.1) }.prefix(2)
+        guard !two.isEmpty else { return nil }
+        return two.map { String(format: "%.1f%% ", abs($0.1)) + ($0.1 < 0 ? "under" : "over") + " the \($0.0)-day" }.joined(separator: " · ")
     }
 
     /// The readout, 17/22 with its pieces 6 apart. At rest: the move over the range in dollars and percent (700, the
@@ -512,7 +527,8 @@ struct TickerChartPage: View {
             }
             .frame(width: width, height: 48)
             .background { if isOn { Capsule().fill(SF.chipOn) } }   // a chip that is on: chip-on grey (focus §2.6)
-            .glassEffect(isOn ? .identity : .regular, in: .capsule)
+            // Off: clear with a thin ring, so the filled chip is plainly the one on (Nik, 29 Nov 2026: glass off chips read as on)
+            .overlay { if !isOn { Capsule().strokeBorder(SF.chipOffRing, lineWidth: 1) } }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

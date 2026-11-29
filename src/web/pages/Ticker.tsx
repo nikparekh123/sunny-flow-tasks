@@ -52,10 +52,18 @@ function TickerPage({ t }: { t: string }) {
   const tg = d?.targets && [d.targets.low, d.targets.avg, d.targets.high].every((v: unknown) => Number(v) > 0)
     ? { low: Number(d.targets.low), avg: Number(d.targets.avg), high: Number(d.targets.high) } : null;
   const ok: Record<Layer, boolean> = { pos: pos.length > 0, tech: closes.length >= 20, walls: walls.length > 0, tgt: !!tg };
-  const on: Record<Layer, boolean> = pick ?? { pos: ok.pos, tech: false, walls: false, tgt: false };
+  // every layer starts off, Positions too (Nik, 29 Nov 2026: "By default keep positions off")
+  const on: Record<Layer, boolean> = pick ?? { pos: false, tech: false, walls: false, tgt: false };
   const s = useMemo(() => series(closes, dates, rg, ma), [closes, dates, rg, ma]);
 
   const px = Number(d?.price ?? 0), prev = Number(d?.prev ?? 0);
+  // How far from the 20, 50, 100 and 200-day averages, the closest two (Nik, 29 Nov 2026)
+  const maLine = useMemo(() => {
+    if (!(px > 0)) return '';
+    const xs = [20, 50, 100, 200].map((L) => [L, sma(closes, L).at(-1)] as const).filter((x): x is readonly [number, number] => x[1] != null && x[1] > 0)
+      .map(([L, m]) => [L, (px / m - 1) * 100] as const).sort((a, b) => Math.abs(a[1]) - Math.abs(b[1])).slice(0, 2);
+    return xs.map(([L, dd]) => `${Math.abs(dd).toFixed(1)}% ${dd < 0 ? 'under' : 'over'} the ${L}-day`).join(' · ');
+  }, [closes, px]);
   const mv = prev > 0 ? ((px - prev) / prev) * 100 : 0;
   const first = s.pts[0] ?? 0, last = s.pts.at(-1) ?? 0, dff = last - first, dffP = first > 0 ? (dff / first) * 100 : 0;
   const lc = dff >= 0 ? C.green : C.red;
@@ -153,6 +161,7 @@ function TickerPage({ t }: { t: string }) {
         </span>
         <span ref={hlEl} style={{ display: 'none' }}><span style={{ fontWeight: 500 }} /> <span style={{ color: C.ink2 }} /></span>
       </span>
+      {d && maLine && <span className="tnum" style={{ fontSize: 13, lineHeight: '16px', color: C.ink2 }}>{maLine}</span>}
 
       <div ref={box} onPointerMove={scrub} onPointerDown={scrub} onPointerLeave={unscrub} onPointerCancel={unscrub}
         style={{ position: 'relative', height: H, marginTop: 6, cursor: d ? 'crosshair' : 'default', touchAction: 'pan-y', userSelect: 'none', WebkitUserSelect: 'none' }}>

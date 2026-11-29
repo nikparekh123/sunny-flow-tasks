@@ -231,7 +231,8 @@ struct SFilterPill: View {
                 .padding(.horizontal, 14)
                 .frame(height: 40)
                 .background { if selected { Capsule().fill(SF.chipOn) } }
-                .glassEffect(selected ? .identity : .regular.interactive(), in: .capsule)
+                // Off: clear with a thin ring, so the filled chip is plainly the one on (Nik, 29 Nov 2026: glass off chips read as on)
+                .overlay { if !selected { Capsule().strokeBorder(SF.chipOffRing, lineWidth: 1) } }
                 .contentShape(Capsule())
         }
         .buttonStyle(SPressStyle())

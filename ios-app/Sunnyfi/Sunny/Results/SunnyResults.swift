@@ -436,7 +436,8 @@ struct SunnyPerformance: View {
             .foregroundStyle(on ? SF.chipOnInk : S.ink)
             .padding(.horizontal, 12).frame(height: 32)
             .background { if on { Capsule().fill(SF.chipOn) } }
-            .glassEffect(on ? .identity : .regular.interactive(), in: .capsule)
+            // Off: clear with a thin ring, so the filled chip is plainly the one on (Nik, 29 Nov 2026: glass off chips read as on)
+            .overlay { if !on { Capsule().strokeBorder(SF.chipOffRing, lineWidth: 1) } }
             .contentShape(Capsule().inset(by: -6))
         }
         .buttonStyle(SPressStyle())

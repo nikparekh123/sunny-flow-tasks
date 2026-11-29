@@ -22,6 +22,12 @@ enum BMk {
     /// Content heights inside the 20 shell, plus the 2 the design's 18 top padding gives back.
     static let econH: CGFloat = 392 - 40 + 2
     static let mapH: CGFloat = 268 - 40 + 2
+    /// A card's inside at full width (the screen less the 20 margins and the 20 padding a side): a map alone in its row
+    /// takes it, so it lines up with the cards above and below (Nik, 29 Nov 2026: "why is it smaller in width").
+    static let fullW: CGFloat = MainActor.assumeIsolated {
+        let w = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.width ?? 402
+        return max(240, w - 2 * S.margin - 40)
+    }
     static let label = SType(size: 15, weight: 500, line: 20, tracking: 0)
     static let big = SType(size: 34, weight: 700, line: 38, tracking: -0.02)
     static let mapTitle = SType(size: 17, weight: 600, line: 22, tracking: 0)
@@ -402,6 +408,7 @@ private struct BMapCard: View {
     var weight: String? = nil
     /// A sector map rings the names the book holds; Your names and the watchlist do not.
     var ring = false
+    var width: CGFloat = BMk.shelfW
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             BMapHead(page: page)
@@ -417,7 +424,7 @@ private struct BMapCard: View {
                 .padding(.top, 12)
             Spacer(minLength: 0)
         }
-        .frame(width: BMk.shelfW, alignment: .leading)
+        .frame(width: width, alignment: .leading)
         .frame(minHeight: BMk.mapH, alignment: .top)
         .padding(.top, -2)
         .briefCard()
@@ -493,7 +500,9 @@ struct BNamesRow: View {
     let card: JSONValue
     var body: some View {
         BRow {
-            ForEach(Array(card["pages"].array.enumerated()), id: \.offset) { _, p in BMapCard(page: p) }
+            // Two maps scroll sideways (the first leaves room for the next to peek); one map alone is full width.
+            let pages = card["pages"].array
+            ForEach(Array(pages.enumerated()), id: \.offset) { _, p in BMapCard(page: p, width: pages.count == 1 ? BMk.fullW : BMk.shelfW) }
         }
     }
 }

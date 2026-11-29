@@ -51,7 +51,11 @@ export function activityEvents(x: ActIn): ActEvent[] {
   // ── IBKR: each sync that picked up trades ──
   for (const r of x.runs.filter((r) => r.inserted > 0)) {
     const a = Date.parse(r.started) - 2000, b = Date.parse(r.finished) + 2000;
+    // ⚠ NOT EXPIRIES (Nik, 29 Nov 2026: "How can you pick up trades on Saturday it's wrong"): IBKR's overnight report
+    // books Friday's expirations and assignments as closes at $0, written at 4 AM Saturday. They are not trades: they
+    // have their own line ("N sales expired") on the day they ended, so they never count here.
     const tr = x.trades.filter((t) => { const c = Date.parse(String(t.created_at)); return c >= a && c <= b; })
+      .filter((t) => !(t.action === 'close' && Number(t.premium) === 0))
       .sort((a, b) => String(a.executed_at ?? '').localeCompare(String(b.executed_at ?? '')));
     if (!tr.length) continue;
     const trades = tr.map((t) => {
