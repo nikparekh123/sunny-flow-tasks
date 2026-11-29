@@ -35,9 +35,13 @@ export function SundialInfo({ size = 24 }: { size?: number }) {
           <div style={{ position: 'relative', width: narrow ? '100%' : 640, height: '100%', background: '#171717',
             boxShadow: narrow ? 'none' : '-1px 0 0 rgba(250,250,250,.08)', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 12px 0' }}>
+              {/* A drawn cross, centred (Nik 29 Nov: "Close button is off"; the ✕ character sat low in its circle) */}
               <button type="button" className="bare" aria-label="Close" onClick={() => setOpen(false)}
-                style={{ width: 36, height: 36, borderRadius: 18, background: '#2A2A2A', color: INK, fontSize: 18, lineHeight: '36px', cursor: 'pointer', padding: 0 }}>
-                ✕
+                style={{ width: 36, height: 36, borderRadius: 18, background: '#2A2A2A', border: 0, boxShadow: 'none', cursor: 'pointer', padding: 0,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <path d="M2 2 L12 12 M12 2 L2 12" stroke={INK} strokeWidth="2" strokeLinecap="round" fill="none" />
+                </svg>
               </button>
             </div>
             <iframe title="How Sundial works" src={`${HOW_URL}?theme=dark`} style={{ flex: 1, width: '100%', border: 0, background: '#171717' }} />
