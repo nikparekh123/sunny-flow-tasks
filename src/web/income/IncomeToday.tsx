@@ -13,11 +13,13 @@ import { wordOf } from '../lib/format';
 import { flipOf, ln, MU, readIncome, todayGroups, lineOf, type IncName } from './model';
 import { FlipBody, RungRow } from './ui';
 import { SundialInfo } from '../sundial/HowItWorks';
+import { useSundialAllowed } from '../lib/sundialGate';
 
 const CARD: CSSProperties = { boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: 'rgba(255,255,255,.04)', boxShadow: `inset 0 0 0 1px ${ln(0.08)}`, minWidth: 0 };
 
 export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }) {
   const nav = useNavigate();
+  const sundial = useSundialAllowed() === true;
   const inc = useMemo(() => readIncome(payload), [payload]);
   const g = useMemo(() => (inc ? todayGroups(inc) : null), [inc]);
   const flips = useMemo(() => (inc ? inc.names.map((n: IncName) => ({ t: n.t, f: flipOf(n) })).filter((x) => x.f) : []), [inc]);
@@ -42,10 +44,11 @@ export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }
           </span>
           {sub && <span style={{ fontSize: 13, lineHeight: '18px', color: MU, textWrap: 'pretty' } as CSSProperties}>{sub}</span>}
         </div>
-        <button type="button" className="bare sw-inc-open" onClick={() => { nav('/sundial'); }}
+        {/* the link into the Sundial tab: not for Nicolay's login (29 Nov 2026) */}
+        {sundial && <button type="button" className="bare sw-inc-open" onClick={() => { nav('/sundial'); }}
           style={{ flex: 'none', height: 34, padding: '0 14px', borderRadius: 999, boxShadow: `inset 0 0 0 1px ${ln(0.16)}`, fontSize: 13, lineHeight: '34px', fontWeight: 400, whiteSpace: 'nowrap' }}>
           Every rung ›
-        </button>
+        </button>}
       </div>
       {flips.length > 0 && (
         <div role="list" aria-label="Where the delta turns short"

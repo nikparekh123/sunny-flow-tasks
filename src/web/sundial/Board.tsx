@@ -116,7 +116,7 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
   const root = useRef<HTMLDivElement>(null);
   const n = useNY(1000);
   const [fan, setFan] = useState<Record<string, boolean>>({});
-  const names: { t: string; name: string }[] = useMemo(() => data?.names ?? [], [data]);
+  const names: { t: string; name: string; price?: number }[] = useMemo(() => data?.names ?? [], [data]);
   const nm = useMemo(() => Object.fromEntries(names.map((x) => [x.t, x.name])), [names]);
   const nameOf = (t: string) => nm[t] ?? t;
   useEntrance(root, data);
@@ -142,7 +142,8 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
   const sellN = toSell.cards.length + drops.length;
   // What is still to sell (New), apart from what was already sold today (Done)
   const newN = toSell.cards.reduce((a: number, c: J) => a + c.legs.length, 0) + drops.length;
-  const chips = [{ t: 'all', l: 'All' }, ...names.map((x) => ({ t: x.t, l: x.name }))];
+  // each name's latest price beside it (Nik 29 Nov), in grey
+  const chips: { t: string; l: string; p?: number }[] = [{ t: 'all', l: 'All' }, ...names.map((x) => ({ t: x.t, l: x.name, p: x.price }))];
   return (
     <div ref={root} className="tnum" style={{ display: 'flex', flexDirection: 'column', gap: S.gap, color: INK }}>
       {/* Header: the title and whose book, the name chips, one hero (README §2.1: nothing else) */}
@@ -161,7 +162,7 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
             return (
               <button key={c.t} type="button" aria-pressed={on} onClick={() => setTk(c.t)} className="bare"
                 style={{ flex: 'none', height: 36, padding: '0 16px', borderRadius: 18, background: on ? CHIP_ON : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.2)', color: INK, fontSize: 15, lineHeight: '20px', fontWeight: 500, cursor: 'pointer' }}>
-                {c.l}
+                {c.l}{c.p != null && <span style={{ marginLeft: 6, fontWeight: 400, color: on ? INK : GREY, opacity: on ? 0.7 : 1 }}>${c.p.toFixed(2)}</span>}
               </button>
             );
           })}
@@ -268,11 +269,15 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
                       <span style={{ minWidth: 0, fontSize: 14, lineHeight: '19px', fontWeight: 500, color: INK2 }}>{contract(r.qty, r.strike, r.type)}</span>
                       <span style={{ fontSize: 14, lineHeight: '19px', fontWeight: 500, color: INK2, textAlign: 'right' }}>{r.keptPct < 0 ? '−' : ''}{A(r.keptPct)}%</span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, ...T13 }}>
-                        <span>{md(r.expiry)} · {r.daysLeft} {r.daysLeft === 1 ? 'day' : 'days'}{r.itm ? ' ·' : r.sd != null ? ` · ${sdW(r.sd)}` : ''}</span>
-                        {r.itm && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><RDot c={RED} />In the money</span>}
+                        <span>{md(r.expiry)} · {r.daysLeft} {r.daysLeft === 1 ? 'day' : 'days'}</span>
                       </span>
                       <span style={{ height: 3, borderRadius: 2, background: TRK, overflow: 'hidden', display: 'flex' }}>
                         <span data-ib-bar="1" style={{ width: `${Math.max(0, Math.min(100, r.keptPct))}%`, background: FILLC, transformOrigin: '0 50%' }} />
+                      </span>
+                      {/* the third line (Nik 29 Nov): how far the strike is, in SD and in %; in the money: the red dot */}
+                      <span style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, ...T13 }}>
+                        {r.itm ? <><RDot c={RED} />In the money{r.pct != null ? ` · ${(+r.pct).toFixed(1)}%` : ''}</>
+                          : <>{r.sd != null ? sdW(r.sd) : ''}{r.sd != null && r.pct != null ? ' · ' : ''}{r.pct != null ? `${(+r.pct).toFixed(1)}% away` : ''}</>}
                       </span>
                     </div>
                   ))}

@@ -12,7 +12,6 @@ import { tabStates } from '../home/top/tabs';
 import { IncomeToday } from '../income/IncomeToday';
 import { TAB_OF, useBriefLog, useHome, usePrefetchFromHome, type J, type Tab } from '../lib/data';
 import { useWeb } from '../lib/state';
-import { useSundialAllowed } from '../lib/sundialGate';
 
 /** The rail takes the side from this much content width (Current Web `nar2`). */
 const RAIL_FROM = 960;
@@ -25,7 +24,6 @@ export default function Home() {
   // Before the page frame is measured: the window less the frame's 48 px sides.
   const width = cw || (typeof window !== 'undefined' ? Math.min(1344, window.innerWidth - 96) : 1344);
   const side = width >= RAIL_FROM;
-  const sundial = useSundialAllowed() === true;   // the Sundial card: Nik's login only (29 Nov 2026)
   const secRef = useRef<HTMLDivElement>(null);
 
   const payload = home.data?.payload;
@@ -53,7 +51,7 @@ export default function Home() {
   const current = tab === cur;
   const doc = current ? curDoc : log.data?.[tab]?.doc ?? curDoc;
 
-  const inMain = side || !sundial ? null : (
+  const inMain = side ? null : (
     <div style={{ display: 'flex', flexDirection: 'column', paddingTop: 40 }}>
       <IncomeToday payload={payload} narrow={false} />
     </div>
@@ -68,7 +66,7 @@ export default function Home() {
           <Sections doc={doc} payload={payload} book={book} />
         </div>
       </main>
-      {side && sundial && (
+      {side && (
         <aside aria-label="Sundial" className="noscroll"
           style={{ flex: '0 0 340px', position: 'sticky', top: 92, maxHeight: 'calc(100vh - 112px)', overflowY: 'auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 28 }}>
           <IncomeToday payload={payload} narrow />

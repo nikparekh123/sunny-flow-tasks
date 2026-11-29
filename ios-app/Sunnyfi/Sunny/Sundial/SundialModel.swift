@@ -38,7 +38,8 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
     let views: [String: SDBoard]?
 
     struct Month: Decodable, Equatable, Sendable { let label: String?; let amount: Double? }
-    struct Name: Decodable, Equatable, Sendable { let t: String; let name: String? }
+    /// price: the name's latest price, shown in its chip (server 2026-11-29.5, Nik 29 Nov)
+    struct Name: Decodable, Equatable, Sendable { let t: String; let name: String?; let price: Double? }
     struct Keep: Decodable, Equatable, Sendable { let qty: Int; let total: Int }
     struct Leg: Decodable, Equatable, Sendable {
         let qty: Int; let expiry: String; let strike: Double; let type: String
@@ -61,6 +62,8 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
     struct WorkLeg: Decodable, Equatable, Sendable {
         let qty: Int; let strike: Double; let type: String; let expiry: String
         let daysLeft: Int?; let keptPct: Int; let sd: Double?; let itm: Bool?; let toGo: Double?
+        /// How far the strike is from the price, in % (server 2026-11-29.5)
+        let pct: Double?
     }
     struct WorkGroup: Decodable, Equatable, Sendable { let t: String; let total: Double; let legs: [WorkLeg] }
     struct Working: Decodable, Equatable, Sendable { let total: Double; let groups: [WorkGroup] }
@@ -162,6 +165,8 @@ enum SDF {
     /// A strike: "140", "162.50".
     static func strike(_ k: Double) -> String { k.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(k)) : String(format: "%.2f", k) }
     static func money2(_ x: Double) -> String { "$" + String(format: "%.2f", x) }
+    /// A distance in %, one decimal: "7.1%"
+    static func pct1(_ x: Double) -> String { String(format: "%.1f%%", x) }
     /// SD with no trailing zeros: "0.75", "1", "1.3".
     static func sd(_ x: Double) -> String {
         var s = String(format: "%.2f", x)

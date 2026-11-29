@@ -38,7 +38,8 @@ struct IncTodayCard: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
+                // the link into the Sundial tab: not for Nicolay's login (SundialGate, 29 Nov 2026)
+                if SundialGate.shared.visible { Button {
                     router.tab = .income
                     router.incomeTop += 1
                 } label: {
@@ -49,7 +50,7 @@ struct IncTodayCard: View {
                 }
                 .buttonStyle(SunnyTabPress())
                 .accessibilityLabel("Every rung")
-                .accessibilityHint("Opens the Income tab")
+                .accessibilityHint("Opens the Income tab") }
             }
             if !m.flips.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {

@@ -198,13 +198,17 @@ struct SundialHead: View {
     }
 
     private var chips: some View {
-        let list = [("all", "All")] + (board.names ?? []).map { ($0.t, $0.name ?? $0.t) }
+        // each name's latest price beside it, in grey (Nik 29 Nov: "show the latest stock prices in the chips")
+        let list: [(String, String, Double?)] = [("all", "All", nil)] + (board.names ?? []).map { ($0.t, $0.name ?? $0.t, $0.price) }
         return ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(list, id: \.0) { k, t in
+                ForEach(list, id: \.0) { k, t, px in
                     let on = name == k
                     Button { name = k } label: {
-                        Text(t).sType(IncT.t(15, 20, 500), tabular: false)
+                        HStack(spacing: 6) {
+                            Text(t).sType(IncT.t(15, 20, 500), tabular: false)
+                            if let px { Text(SDF.money2(px)).sType(IncT.t(15, 20)).opacity(on ? 0.7 : 1).foregroundStyle(on ? SF.chipOnInk : SDC.mu) }
+                        }
                             .foregroundStyle(on ? SF.chipOnInk : SDC.ink)
                             .padding(.horizontal, 16).frame(height: 36)
                             .background(Capsule().fill(on ? SF.chipOn : Color.clear))

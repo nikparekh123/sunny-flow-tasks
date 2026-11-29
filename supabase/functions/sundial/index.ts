@@ -30,7 +30,7 @@ import { addDays, bs, callSd, dropLine, isWeekday, ivFrom, putSd, room, RULES, s
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-11-29.3';
+const BUILD = '2026-11-29.5';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -77,8 +77,8 @@ async function caller(req: Request): Promise<{ cron: boolean; books: string[] } 
   if (cron && (req.headers.get('x-cron-key') === cron || req.headers.get('x-admin-key') === cron)) return { cron: true, books: [...new Set(NAMES.map((n) => n.book))] };
   const auth = req.headers.get('authorization') ?? '';
   if (!auth.startsWith('Bearer ')) return null;
-  // ⚠ NIK'S LOGIN ONLY (Nik, 29 Nov 2026: "hide Sundial from Nicolays view only I shuold be able to see it"): the other
-  // owners of book N get a 401, whatever books they own. The check is the database's sundial_allowed().
+  // ⚠ NOT NICOLAY'S LOGIN (Nik, 29 Nov 2026: "Hide the Sundial link only for Nicolay"): his login gets a 401 though he
+  // owns book N. The check is the database's sundial_allowed().
   const ok = await fetch(`${URL_}/rest/v1/rpc/sundial_allowed`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
   if (!ok.ok) { await ok.body?.cancel(); return null; }
   if ((await ok.json()) !== true) return null;
@@ -369,7 +369,9 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     const T = yrs(day, g.ex, c.closed, minsLeft), v = ivLeg({ type: g.type, side: -1, K: g.K, ex: g.ex });
     const sd = T > 0 && v > 0 ? Math.abs(Math.log(g.K / S)) / (v * Math.sqrt(T)) : null;
     return { type: g.type, K: g.K, ex: g.ex, n: g.n, sold: g.sold, at: r2(at), now: r2(g.now), kept: at > 0 ? Math.round((1 - g.now / at) * 100) / 100 : 0, itm,
-      sd: sd == null ? null : Math.round(sd * 10) / 10, days: tdays(day, g.ex, c.closed), age: tdays(g.sold, day, c.closed), toGo: Math.round(g.now * g.n * 100) };
+      sd: sd == null ? null : Math.round(sd * 10) / 10, days: tdays(day, g.ex, c.closed), age: tdays(g.sold, day, c.closed), toGo: Math.round(g.now * g.n * 100),
+      // how far the strike is from the price, in % (Nik 29 Nov: a third line on Working, SD and % together)
+      pct: Math.round(Math.abs(g.K / S - 1) * 1000) / 10 };
   };
   const sold = live.filter((x) => x.side < 0);
   const isEarly = (l: Lot) => nm.early && l.type === 'call' && l.ex > day && (() => { const age = tdays(l.day, day, c.closed); return age >= 1 && age <= RULES.earlyDays; })() && l.px > 0 && 1 - valueNow(l) / l.px >= RULES.earlyKept;
@@ -574,7 +576,7 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
         if (n > 0) { const l = legOf(d.puts, n); drops.push({ t: w.t, at: new Date(dAt).toISOString(), price: r2(Number(dr?.payload?.S ?? w.S)), line: `Under $${kfmt(d.line)}`, credit: l.credit, legs: [l] }); }
       }
       for (const x of w.close as Row[]) closeCards.push({ t: w.t, qty: x.n, expiry: x.ex, strike: x.K, type: 'call', soldAt: x.at, now: x.now, keptPct: Math.round(x.kept * 100), buyBack: Math.round(x.n * x.now * 100), deadline: hm(finalAt), due: final, day: Math.max(1, Math.min(RULES.earlyDays, x.age ?? RULES.earlyDays)), of: RULES.earlyDays });
-      const wl = (w.working as Row[]).map((x) => ({ qty: x.n, strike: x.K, type: x.type, expiry: x.ex, daysLeft: x.days, keptPct: Math.round(x.kept * 100), sd: x.sd, itm: x.itm, toGo: x.toGo }));
+      const wl = (w.working as Row[]).map((x) => ({ qty: x.n, strike: x.K, type: x.type, expiry: x.ex, daysLeft: x.days, keptPct: Math.round(x.kept * 100), sd: x.sd, pct: x.pct, itm: x.itm, toGo: x.toGo }));
       if (wl.length) workGroups.push({ t: w.t, total: wl.reduce((a, x) => a + x.toGo, 0), legs: wl });
       for (const x of w.expiring as Row[]) expCards.push({ t: w.t, qty: x.n, strike: x.K, type: x.type, expiry: x.ex, price: x.S, distance: x.distance, sd: x.sd, itm: x.itm, outcome: x.outcome, buyBack: x.buyBack, line: x.line });
       const bl = w.banked.legs;
@@ -586,7 +588,8 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
       build: BUILD, asOf: new Date().toISOString(), account: acct, book: who, name, day: c.day, open: c.open, final,
       closeAt: hm(c.closeMins), finalAt: hm(finalAt),
       month: { label: `${mon} so far`, amount: sum(pick, (w) => w.monthKept) },
-      names: ws.map((w) => ({ t: w.t, name: w.label })),
+      // each chip carries the name's latest price (Nik 29 Nov: "show the latest stock prices in the chips")
+      names: ws.map((w) => ({ t: w.t, name: w.label, price: w.S })),
       toBuy: { total: sum(buyCards.filter((x) => !x.done), (x) => x.cost), cards: buyCards, progress: stayRows, out: outCards },
       toSell: { total: sum(sellCards, (x) => x.credit) + sum(drops, (x) => x.credit), done: sum(sellCards, (x) => x.doneCredit), cards: sellCards },
       drop: drops[0] ?? null, drops,

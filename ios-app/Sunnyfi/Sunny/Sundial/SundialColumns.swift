@@ -401,16 +401,19 @@ struct SDWorkBox: View {
                 Text(l.keptPct < 0 ? "\u{2212}\(abs(l.keptPct))%" : "\(l.keptPct)%").sType(IncT.t(14, 19, 500)).foregroundStyle(SDC.ink2)
             }
             HStack(alignment: .center, spacing: 12) {
-                HStack(spacing: 6) {
-                    Text(meta(l)).sType(IncT.t(13, 17)).foregroundStyle(SDC.mu).lineLimit(1)
-                    if l.itm == true {
-                        // In the money: an 8 pt red dot and the words, in place of the SD. No action: Sundial holds.
-                        Circle().fill(SDC.red).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text("In the money").sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu)
-                    }
-                }
+                Text(meta(l)).sType(IncT.t(13, 17)).foregroundStyle(SDC.mu).lineLimit(1)
                 Spacer(minLength: 0)
                 SDKeptBar(pct: max(0, l.keptPct), height: 3).frame(width: 56)
+            }
+            // The third line (Nik 29 Nov): how far the strike is, in SD and in %. In the money: an 8 pt red dot and the
+            // words, in place of the SD. No action: Sundial holds.
+            HStack(spacing: 6) {
+                if l.itm == true {
+                    Circle().fill(SDC.red).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text("In the money" + (l.pct.map { " · \(SDF.pct1($0))" } ?? "")).sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu)
+                } else {
+                    Text(distance(l)).sType(IncT.t(13, 17)).foregroundStyle(SDC.mu).lineLimit(1)
+                }
             }
         }
         .padding(.top, 9).padding(.bottom, 10)
@@ -421,8 +424,13 @@ struct SDWorkBox: View {
     private func meta(_ l: SDBoard.WorkLeg) -> String {
         var p = [SDF.md(l.expiry)]
         if let d = l.daysLeft { p.append(SDF.days(d)) }
-        if l.itm == true { return p.joined(separator: " · ") + " ·" }
+        return p.joined(separator: " · ")
+    }
+
+    private func distance(_ l: SDBoard.WorkLeg) -> String {
+        var p: [String] = []
         if let s = l.sd { p.append("\(SDF.sd(s)) SD") }
+        if let x = l.pct { p.append("\(SDF.pct1(x)) away") }
         return p.joined(separator: " · ")
     }
 }
