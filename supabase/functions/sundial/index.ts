@@ -8,7 +8,8 @@
  *   working  every other open sold leg, with the share of its premium kept so far (in the money ones flagged; hold)
  *   expiring legs that expire today and what happens to each at the close
  *   banked   sold legs closed or expired since Monday, with what each kept
- * Nik decides what to buy; nothing here suggests a purchase.
+ * Nik decides what to buy; the one purchase suggested here is the stay-long buy (NVDA, _shared/staylong.ts, Nik 29 Nov
+ * 2026): toBuy on the board, a 'buy' run and one push the first time a day NVDA crosses the rally or dip line.
  *
  * POST { mode, account?, name? }:
  *   'audit' (the scheduler) the check at 10 AM, 12 PM, 2 PM and 4 PM New York: is anything over or under suggested?
@@ -26,8 +27,10 @@
  * No em dashes in any words written here (Nik).
  */
 import { addDays, bs, callSd, dropLine, isWeekday, ivFrom, putSd, room, RULES, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
+import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
+import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-11-27.12';
+const BUILD = '2026-11-29.1';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -38,7 +41,8 @@ const BUILD = '2026-11-27.12';
 //   drop     extra puts on a big down day (2 daily SD), up to the put cap
 // FIS is off (Nik 27 Nov: hold the shares, sell nothing), so it is not listed. Sunny's names first (Together's order).
 //   dropPuts  [at 2 daily SD, at 3 daily SD]: the extra puts a big drop sells in all that day (none: up to the put cap)
-interface Name { book: string; t: string; label: string; cad: 'mwf' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number] }
+//   stay      the stay-long buys (NVDA only, Nik 29 Nov 2026; _shared/staylong.ts)
+interface Name { book: string; t: string; label: string; cad: 'mwf' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean }
 const W6 = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false, putCap: 1000 } as const;
 const NAMES: Name[] = [
   { ...W6, t: 'NFLX', label: 'NFLX', up: 0.15, puts: 10 },
@@ -46,7 +50,7 @@ const NAMES: Name[] = [
   { ...W6, t: 'BABA', label: 'BABA', up: 0.20, puts: 4 },
   { ...W6, t: 'LULU', label: 'LULU', up: 0.17, puts: 6 },
   { ...W6, t: 'NKE', label: 'NKE', up: 0.11, puts: 5 },
-  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
+  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true },
   { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
   { book: 'N', t: 'TLT', label: 'TLT', cad: 'weekly', up: 0.065, puts: 10, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 ];
@@ -135,6 +139,102 @@ async function quotes(t: string, ex: string): Promise<Q[]> {
   });
 }
 
+/** One expiry's call open interest by strike (Theta's overnight count). */
+async function callOI(t: string, ex: string): Promise<Map<number, number>> {
+  const rows = await theta(`/v3/option/snapshot/open_interest?symbol=${t}&expiration=${ex.replaceAll('-', '')}`);
+  const m = new Map<number, number>();
+  for (const r of rows) if (String(r.contract?.right).toLowerCase() === 'call') m.set(Number(r.contract.strike), Number(r.data?.[0]?.open_interest) || 0);
+  return m;
+}
+
+// ── Stay long (NVDA): which legs are stay-long buys, today's lines, the limits, and the buy when a line is crossed ──
+interface StayIn {
+  nm: Name; c: Ctx; day: string; S: number; prevClose: number; ivPrev: number; iv30: number; closes: number[]; closeOn: Map<string, number>;
+  trades: Row[]; live: Lot[]; legs: Leg[]; shares: number; stayLots: Row[]; exps: string[]; monday: string; minsLeft: number;
+  ivLeg: (l: { type: string; side: number; K: number; ex: string }) => number; buyRun: Row | null;
+}
+async function stayOf(x: StayIn) {
+  const { day, S, c } = x, t = x.nm.t;
+  const pxOn = (d: string) => (d === day ? S : x.closeOn.get(d) ?? 0);
+  // Shares bought from the start; a lot at a sold put's strike within 3 days of its expiry is an assignment, not a buy
+  const sold = x.trades.filter((r) => r.option_type === 'put' && r.direction !== 'long' && r.action === 'open');
+  const assigned = (l: Row) => sold.some((p) => { const g = daysBetween(String(p.expiry), String(l.acquired_date)); return g >= 0 && g <= 3 && Math.abs(Number(p.strike) - Number(l.cost_per_share)) < 0.01; });
+  const shareBuys = x.stayLots.filter((l) => !assigned(l)).map((l) => ({ day: String(l.acquired_date), shares: Number(l.qty_original), held: Number(l.qty_remaining) }));
+  const callBuys = x.trades.filter((r) => r.action === 'open' && r.direction === 'long' && r.option_type === 'call' && isStayCall(Number(r.strike), String(r.expiry), String(r.trade_date), pxOn(String(r.trade_date))))
+    .map((r) => ({ day: String(r.trade_date), K: Number(r.strike), ex: String(r.expiry), n: Number(r.contracts) }));
+  const held = x.live.filter((l) => l.side > 0 && l.type === 'call' && isStayCall(l.K, l.ex, l.day, pxOn(l.day)));
+  const S1 = S * (1 + x.iv30 * Math.sqrt(5 / 252));
+  const callDelta = (P: number, ls: Lot[]) => ls.reduce((a, l) => a + l.n * 100 * dlt(P, l.K, yrs(day, l.ex, c.closed, x.minsLeft), x.ivLeg(l), false), 0);
+  const total = shareBuys.reduce((a, b) => a + b.shares, 0);
+  const lastBuy = [...shareBuys.map((b) => b.day), ...callBuys.map((b) => b.day)].sort().at(-1) ?? null;
+  const g = gate(day, shareBuys, lastBuy);
+  const ln = stayLines(x.prevClose, x.ivPrev), hi63 = Math.max(...x.closes.slice(-STAY.dipLook)), m21 = x.closes.at(-21) ?? x.closes[0];
+  // only in the session: after the close the day's buy is the saved run, never worked out again
+  const inSession = c.open && c.mins >= 9 * 60 + 30 && c.mins < c.closeMins;
+  const kind: 'rally' | 'dip' | null = !inSession ? null : S >= ln.up ? 'rally' : S <= ln.down && S <= (1 - STAY.dipOff) * hi63 ? 'dip' : null;
+  // The whole book's delta at +1 weekly SD; a rally buys back to zero there
+  const bookD = (P: number) => x.shares + x.legs.reduce((a, l) => a + l.side * l.n * 100 * dlt(P, l.K, yrs(day, l.ex, c.closed, x.minsLeft), l.iv, l.type === 'put'), 0);
+  const need = Math.max(0, -bookD(S1));
+  let why: string | null = null;
+  if (kind === 'rally' && S / m21 - 1 >= STAY.brake) why = 'brake';
+  else if (kind === 'rally' && need <= 0) why = 'not short';
+  else if (kind && !g.ok) why = g.why;
+  let buy: Row | null = x.buyRun?.payload?.stay?.buy ?? null;
+  if (x.buyRun) why = x.buyRun.payload?.stay?.why ?? why;
+  else if (kind && !why) {
+    const sh = sharesFor(kind, need, g);
+    let rest = kind === 'rally' ? Math.max(0, Math.min(need - sh, STAY.callCap - callDelta(S1, held))) : 0;
+    const calls: Row[] = [];
+    for (const [i, days] of [[0, STAY.e6], [1, STAY.e12]] as const) {
+      if (rest < 50) break;
+      const ex = monthlyAfter(x.exps, day, days);
+      if (!ex) continue;
+      // a held stay-long call on this monthly (6+ months left, at most 10% out of the money) is added to
+      const own = held.find((l) => l.ex === ex && daysBetween(day, l.ex) >= STAY.addDays && l.K <= S * (1 + STAY.addOtm));
+      const [q, oi] = await Promise.all([quotes(t, ex), callOI(t, ex)]);
+      const T = yrs(day, ex, c.closed, x.minsLeft);
+      const ks = [...new Set(q.filter((z) => !z.put).map((z) => z.K))].sort((a, b) => Math.abs(a - S) - Math.abs(b - S));
+      const K = own?.K ?? ks.find((k) => (oi.get(k) ?? 0) >= STAY.oiMin) ?? null;
+      if (K == null) continue;
+      const mid = q.find((z) => !z.put && z.K === K)?.mid ?? null;
+      const v = (mid != null ? ivFrom(mid, S, K, T, false) : null) ?? x.iv30, d1 = dlt(S1, K, T, v, false);
+      if (!(d1 > 0.05)) continue;
+      const n = Math.min(Math.ceil((i === 0 ? rest / 2 : rest) / (100 * d1)), Math.floor((oi.get(K) ?? 0) * STAY.oiMax));
+      if (n <= 0) continue;
+      calls.push({ n, K, ex, mid: mid != null ? r2(mid) : null, iv: r2(v), delta: Math.round(n * 100 * d1), add: !!own, oi: oi.get(K) ?? 0 });
+      rest -= n * 100 * d1;
+    }
+    const covered = (kind === 'rally' ? sh : 0) + calls.reduce((a, z) => a + z.delta, 0);
+    if (sh > 0 || calls.length) buy = {
+      kind, at: new Date().toISOString(), price: r2(S), line: r2(kind === 'rally' ? ln.up : ln.down), need: Math.round(need), shares: sh, calls,
+      putsWanted: Math.floor(covered / STAY.putsPer), cost: Math.round(sh * S + calls.reduce((a, z) => a + z.n * 100 * (z.mid ?? 0), 0)),
+    };
+    else why = 'nothing to buy';
+  }
+  // The weekly puts: on the first session of the week, 1 per 100 delta of the stay-long calls held before today
+  const first = c.open && tdays(addDays(x.monday, -1), addDays(day, -1), c.closed) === 0;
+  const weeklyWanted = first ? Math.floor(callDelta(S, held.filter((l) => l.day < day)) / STAY.putsPer) : 0;
+  // Calls out with 45 days left
+  const outMap = new Map<string, Row>();
+  for (const l of held.filter((l) => daysBetween(day, l.ex) <= STAY.outDays)) {
+    const k = `${l.K}|${l.ex}`, e = outMap.get(k), v = bs(S, l.K, yrs(day, l.ex, c.closed, x.minsLeft), x.ivLeg(l), false);
+    if (e) e.n += l.n; else outMap.set(k, { n: l.n, K: l.K, ex: l.ex, days: daysBetween(day, l.ex), value: r2(v) });
+  }
+  // The fence: this week's stay-long buys stay out of Sundial's call sizing until next week
+  const fence = { shares: shareBuys.filter((b) => b.day >= x.monday).reduce((a, b) => a + b.held, 0), calls: held.filter((l) => l.day >= x.monday).map((l) => ({ K: l.K, ex: l.ex, n: l.n })) };
+  const today = { shares: shareBuys.filter((b) => b.day === day).reduce((a, b) => a + b.shares, 0) };
+  // Today's puts follow what was really bought today (any buy counts): a rally's shares and the stay-long calls; a dip's
+  // shares get none
+  const todayPuts = Math.floor(((buy?.kind === 'rally' ? today.shares : 0) + callDelta(S, held.filter((l) => l.day === day))) / STAY.putsPer);
+  const next = g.next && g.next > day ? g.next : null;
+  const progress = {
+    bought: total, held: shareBuys.reduce((a, b) => a + b.held, 0), plan: planNow(day), of: STAY.total, from: STAY.from, next, lastBuy,
+    roomShares: g.roomShares, callDelta: Math.round(callDelta(S, held)), callCap: STAY.callCap,
+    line: `${total.toLocaleString('en-US')} of ${STAY.total.toLocaleString('en-US')}${total >= STAY.total - 10 ? ' · done' : next ? ` · next buy from ${md(next)}` : g.roomShares < 10 ? ' · 1,000 bought in the last 30 days' : ' · ready for a rally or dip'}`,
+  };
+  return { lines: { up: r2(ln.up), down: r2(ln.down), hi63: r2(hi63), dipUnder: r2((1 - STAY.dipOff) * hi63) }, kind, why, buy, weeklyWanted, todayPuts, out: [...outMap.values()], fence, today, progress, puts: null as Row | null, score: (x.buyRun?.payload?.stay?.score ?? null) as Row | null };
+}
+
 // ── The book: every open lot of every leg (first in, first out), shares, and what closed since Monday ──
 interface Lot { type: 'call' | 'put'; side: 1 | -1; K: number; ex: string; n: number; px: number; day: string }
 interface Bank { type: 'call' | 'put'; K: number; ex: string; n: number; kept: number; day: string; at: number; est?: boolean }
@@ -157,10 +257,10 @@ function lotsOf(trades: Row[], since: string) {
 
 // ── One name, worked out ──
 interface Ctx { day: string; mins: number; closed: Set<string>; closeMins: number; open: boolean }
-async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: string | null = null) {
+async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: string | null = null, buyRun: Row | null = null) {
   const { t, book } = nm, day = c.day, minsLeft = c.open ? Math.max(0, c.closeMins - c.mins) : 0;
   const monday = addDays(day, -((wd(day) + 6) % 7)), monthStart = day.slice(0, 8) + '01';
-  const [quote, closesR, ivR, earnR, trades, marks, sharesR, exps] = await Promise.all([
+  const [quote, closesR, ivR, earnR, trades, marks, sharesR, exps, stayLots] = await Promise.all([
     db(`ticker_quotes_live?ticker=eq.${t}&select=spot,captured_at`),
     db(`daily_closes?ticker=eq.${t}&date=lt.${day}&order=date.desc&limit=260&select=date,close_price`),
     db(`ticker_iv_daily?ticker=eq.${t}&atm_iv=gt.0&snapshot_date=gte.${addDays(day, -365)}&order=snapshot_date.asc&select=snapshot_date,atm_iv`),
@@ -169,6 +269,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     dbPage(`option_greeks_live?select=option_trade_id,iv,last_mark,captured_at&order=captured_at.desc`),
     db(`share_lots?book_id=eq.${book}&ticker=eq.${t}&voided_at=is.null&qty_remaining=gt.0&select=qty_remaining,cost_per_share,acquired_date`),
     expiries(t),
+    nm.stay ? db(`share_lots?book_id=eq.${book}&ticker=eq.${t}&voided_at=is.null&acquired_date=gte.${STAY.from}&select=acquired_date,qty_original,qty_remaining,cost_per_share`) : Promise.resolve([] as Row[]),
   ]);
   // sessions only: a close stored on a holiday (Thanksgiving 2026 and others) would make a week four sessions long
   const closesD = closesR.slice().reverse().filter((r) => !c.closed.has(String(r.date))), closes = closesD.map((r) => Number(r.close_price));
@@ -239,6 +340,12 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const listed = (put: boolean) => [...new Set(chain.filter((q) => q.put === put).map((q) => q.K))].sort((a, b) => a - b);
   const priceAt = (K: number, put: boolean, T: number) => { const q = chain.find((x) => x.put === put && x.K === K && x.mid); return q ? q.mid! : bs(S, K, T, ivEx, put); };
 
+  // ── Stay long (NVDA; _shared/staylong.ts): the one buy Sundial suggests ──
+  const stay = nm.stay ? await stayOf({ nm, c, day, S, prevClose, ivPrev, iv30, closes, closeOn, trades, live, legs, shares, stayLots, exps, monday, minsLeft, ivLeg, buyRun }) : null;
+  // The fence: Sundial's calls are sized without this week's stay-long buys (they join the book next week)
+  const sharesC = shares - (stay?.fence.shares ?? 0);
+  const fenced = (ls: Leg[]): Leg[] => !stay ? ls : ls.map((l) => ({ ...l, n: l.n - (l.side > 0 && l.type === 'call' ? stay.fence.calls.filter((f) => f.K === l.K && f.ex === l.ex).reduce((a, f) => a + f.n, 0) : 0) })).filter((l) => l.n > 0);
+
   // ── Close, Working, Expiring today (lots of one contract grouped; Close only takes the lots in their first 2 days) ──
   type G = { type: 'call' | 'put'; K: number; ex: string; n: number; cash: number; sold: string; now: number };
   const group = (xs: Lot[]): G[] => {
@@ -291,19 +398,31 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     // ⚠ 2 puts an EXPIRY (Nik 27 Nov: he sold the 2 Dec 4 SPCX puts in the morning and the board asked for 2 more): puts
     // already sold on the target expiry count toward the 2.
     const putsOnTarget = live.filter((l) => l.side < 0 && l.type === 'put' && l.ex === target).reduce((a, l) => a + l.n, 0);
-    const nP = quiet ? 0 : Math.min(Math.max(0, nm.puts - putsOnTarget), Math.max(0, capPuts - soldPutsOpen));
+    // ⚠ STAY-LONG PUTS FIRST, INSIDE THE CAP (Nik 29 Nov 2026: "A"): 1 per 100 delta of the stay-long buys, 1.25 weekly SD
+    // below, none on an expiry spanning earnings. Puts already sold on the target count toward them first; Sundial's own
+    // 2 fill what is left.
+    const stayWant = stay && !earn ? stay.weeklyWanted + stay.todayPuts : 0;
+    const room0 = Math.max(0, capPuts - soldPutsOpen);
+    const nS = Math.min(Math.max(0, stayWant - putsOnTarget), room0);
+    const nP = quiet ? 0 : Math.min(Math.max(0, nm.puts - Math.max(0, putsOnTarget - stayWant)), room0 - nS);
     const Kp = strikeAt(S, kp, ivEx, T, true, listed(true));
     puts = { kind: 'put', n: nP, K: Kp, ex: target, sd: kp, mid: r2(priceAt(Kp, true, T)), earnings: earn };
-    const legsP: Leg[] = saleDay && nP > 0 ? [...legsAfter, { type: 'put', K: Kp, ex: target, n: nP, side: -1, iv: ivEx }] : legsAfter;
+    const Ks = strikeAt(S, STAY.putSd, ivEx, 5 / 252, true, listed(true));
+    const stayPut: Row | null = stay ? { kind: 'put', stay: true, n: nS, K: Ks, ex: target, sd: STAY.putSd, mid: r2(priceAt(Ks, true, T)), want: stayWant } : null;
+    if (stay) stay.puts = stayPut;
+    const legsP: Leg[] = [...legsAfter, ...(saleDay && nP > 0 ? [{ type: 'put' as const, K: Kp, ex: target, n: nP, side: -1 as const, iv: ivEx }] : []),
+      ...(nS > 0 ? [{ type: 'put' as const, K: Ks, ex: target, n: nS, side: -1 as const, iv: ivEx }] : [])];
     if (kc != null) {
       const Kc = strikeAt(S, kc, ivEx, T, false, listed(false));
-      const r = room(S, shares, legsP, Kc, target, ivEx, day, c.closed, minsLeft, 150, nm.up);
+      // sized without this week's stay-long buys (the fence)
+      const legsPC = fenced(legsP);
+      const r = room(S, sharesC, legsPC, Kc, target, ivEx, day, c.closed, minsLeft, 150, nm.up);
       // ⚠ THE EXPIRY CAP (data, 25 Nov 2026): at most half of what the test allows a book with no calls sold.
-      const empty = room(S, shares, legsP.filter((l) => !(l.side < 0 && l.type === 'call')), Kc, target, ivEx, day, c.closed, minsLeft, 150, nm.up);
+      const empty = room(S, sharesC, legsPC.filter((l) => !(l.side < 0 && l.type === 'call')), Kc, target, ivEx, day, c.closed, minsLeft, 150, nm.up);
       // The cap is for the whole expiry: calls already sold on it (and staying on) count toward it.
       const onEx = legsAfter.filter((l) => l.side < 0 && l.type === 'call' && l.ex === target).reduce((a, l) => a + l.n, 0);
       const cap = nm.cad === 'mwf' ? Math.floor(empty.n * RULES.expiryCap) : Infinity, n = Math.min(r.n, Math.max(0, cap - onEx));
-      const tst = n === r.n ? r.test : test20(S, shares, [...legsP, { type: 'call', K: Kc, ex: target, n, side: -1, iv: ivEx }], day, c.closed, minsLeft, nm.up);
+      const tst = n === r.n ? r.test : test20(S, sharesC, [...legsPC, { type: 'call', K: Kc, ex: target, n, side: -1, iv: ivEx }], day, c.closed, minsLeft, nm.up);
       calls = { kind: 'call', n, room: r.n, cap, onEx, K: Kc, ex: target, sd: kc, mid: r2(priceAt(Kc, false, T)), test: { worst: Math.round(tst.worst), at: tst.at, day: tst.day } };
     } else calls = { kind: 'call', n: 0, ex: target, earnings: true, why: `No calls${quiet ? ' or puts' : ''}: ${er ? md(er.d) : ''} earnings before ${md(target)}` };
     if (saleDay) {
@@ -318,6 +437,8 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       if (nC > 0) toSell.push({ ...calls, n: nC, credit: Math.round(nC * calls.mid * 100), ...(nC !== calls.n ? { of: calls.n } : {}) });
       if (nP > 0) toSell.push({ ...puts, credit: Math.round(nP * puts.mid * 100) });
     }
+    // the stay-long puts are due on the first session of the week and on a buy day, sale day or not
+    if (stayPut && nS > 0 && c.open) toSell.push({ ...stayPut, credit: Math.round(nS * stayPut.mid * 100) });
     // The big drop: live price at or under yesterday's close less 2 daily SD
     // Two lines: 2 daily SD (the big drop) and 3 daily SD (a bigger one, where TLT sells 20 in all, Nik 27 Nov). The count is
     // for the day: puts sold since the first drop today (dropAt) come off it.
@@ -349,6 +470,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     monthKept, reason, todays, closeMins: c.closeMins,
     holds: { shares, avg: avg && r2(avg), callsBought: live.filter((l) => l.side > 0 && l.type === 'call').reduce((a, l) => a + l.n, 0), putsBought: live.filter((l) => l.side > 0 && l.type === 'put').reduce((a, l) => a + l.n, 0), soldPutsOpen, putCap: RULES.putCap },
     test: { ok: bookTest.ok, worst: Math.round(bookTest.worst), at: bookTest.at, day: bookTest.day },
+    stay,
   };
 }
 
@@ -368,11 +490,12 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
   const who = acct === 'a' ? 'Sunny' : acct === 'ab' ? 'Sunny and Nicolay' : 'Nicolay';
   const scope = NAMES.filter((n) => books.includes(n.book) && (acct === 'ab' || n.book === (acct === 'a' ? 'S' : 'N')));
   const finalAt = c.closeMins - 15, final = !c.open || c.mins >= finalAt;
-  const runs = c.open && scope.length ? await db(`sundial_runs?day=eq.${c.day}&book_id=in.(S,N)&select=book_id,ticker,kind,run_at,payload`) : [];
-  const run = (t: string, k: string) => runs.find((r) => r.ticker === t && r.kind === k) ?? null;
+  // today's runs, after the close too (the day's stay-long buy card stays up to the evening)
+  const runs = scope.length && isWeekday(c.day) ? await db(`sundial_runs?day=eq.${c.day}&book_id=in.(S,N)&select=book_id,ticker,kind,run_at,payload`) : [];
+  const run = (t: string, k: string) => (c.open || k === 'buy' ? runs.find((r) => r.ticker === t && r.kind === k) ?? null : null);
   // Every name at once (Nik 27 Nov: the page was slow), and every chip's view in the same reply, so a chip switches
   // without asking again.
-  const ws: W[] = await Promise.all(scope.map((n) => { const plan = final ? run(n.t, 'plan') : null; return work(n, c, plan ? (plan.payload?.close ?? []) : null, run(n.t, 'drop')?.run_at ?? null); }));
+  const ws: W[] = await Promise.all(scope.map((n) => { const plan = final ? run(n.t, 'plan') : null; return work(n, c, plan ? (plan.payload?.close ?? []) : null, run(n.t, 'drop')?.run_at ?? null, run(n.t, 'buy')); }));
   const view = (name: string) => {
     const pick = ws.filter((w) => name === 'all' || w.t === name);
     // sales of one contract the saved run did not see (a sale clears a To sell or drop leg). Counted against the run's
@@ -383,10 +506,37 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
     const since = (w: W, saved: Row, at: number, type: string, K: number, ex: string) => Array.isArray(saved?.todays)
       ? Math.max(0, soldOf(w.todays, type, K, ex) - soldOf(saved.todays, type, K, ex))
       : soldOf(w.todays.filter((x) => Date.parse(x.at) >= at), type, K, ex);
-    const legOf = (x: Row, n: number) => ({ qty: n, expiry: x.ex, strike: x.K, type: x.kind, sd: x.sd, price: x.mid, credit: Math.round(n * x.mid * 100) });
+    const legOf = (x: Row, n: number) => ({ qty: n, expiry: x.ex, strike: x.K, type: x.kind, sd: x.sd, price: x.mid, credit: Math.round(n * x.mid * 100), ...(x.stay ? { stay: true } : {}) });
 
     const sellCards: Row[] = [], drops: Row[] = [], closeCards: Row[] = [], expCards: Row[] = [], workGroups: Row[] = [], bankGroups: Row[] = [];
+    const buyCards: Row[] = [], stayRows: Row[] = [], outCards: Row[] = [];
     for (const w of pick) {
+      // To buy (the stay-long buys): the day's card from the saved run (or live in the minute before it is saved), less
+      // what has arrived from IBKR today; a progress line every day; calls due out with 45 days left
+      if (w.stay) {
+        const st = w.stay, br = run(w.t, 'buy'), b = st.buy as Row | null;
+        const first = br ? { kind: br.payload?.stay?.kind ?? null, why: br.payload?.stay?.why ?? null } : st.kind ? { kind: st.kind, why: st.why } : null;
+        const whyWord: Record<string, string> = {
+          gap: st.progress.next ? `the 2-week gap runs to ${md(st.progress.next)}` : 'the 2-week gap', pace: '1,000 shares bought in the last 30 days', total: '15,000 reached',
+          brake: 'up 30% in a month', 'not short': 'the book is not short at +1 weekly SD', 'nothing to buy': 'nothing left to buy',
+        };
+        const todayLine = first?.kind ? `${first.kind === 'rally' ? 'Rally' : 'Dip'} today${first.why ? `, no buy: ${whyWord[first.why] ?? first.why}` : ''}` : null;
+        stayRows.push({ t: w.t, line: st.progress.line, today: todayLine, bought: st.progress.bought, of: st.progress.of, plan: st.progress.plan, next: st.progress.next,
+          callDelta: st.progress.callDelta, callCap: st.progress.callCap, lines: st.lines });
+        if (b) {
+          const callsLeft: Row[] = (b.calls as Row[]).map((x): Row => ({ ...x, left: Math.max(0, x.n - w.todays.filter((y) => y.action === 'open' && y.side > 0 && y.type === 'call' && y.K === x.K && y.ex === x.ex).reduce((a, y) => a + y.n, 0)) }));
+          const sharesLeft = Math.max(0, Number(b.shares) - st.today.shares);
+          buyCards.push({
+            t: w.t, kind: b.kind, at: br?.run_at ?? b.at, price: b.price, line: b.line,
+            reason: `${b.kind === 'rally' ? 'Up 1 daily SD, over' : 'Down 1 daily SD, under'} $${kfmt(b.line)}${b.kind === 'rally' ? ` · short ${Math.round(b.need).toLocaleString('en-US')} delta at +1 weekly SD` : ' · 10%+ under the 3-month high'}`,
+            shares: { qty: sharesLeft, of: b.shares, price: b.price },
+            calls: callsLeft.map((x) => ({ qty: x.left, of: x.n, strike: x.K, expiry: x.ex, price: x.mid, delta: x.delta, add: x.add })),
+            puts: st.puts && st.puts.n > 0 ? { qty: st.puts.n, strike: st.puts.K, expiry: st.puts.ex, price: st.puts.mid } : null, putsPlanned: b.putsWanted,
+            cost: b.cost, score: st.score ?? null, done: sharesLeft === 0 && callsLeft.every((x) => x.left === 0),
+          });
+        }
+        for (const o of st.out as Row[]) outCards.push({ t: w.t, qty: o.n, strike: o.K, expiry: o.ex, daysLeft: o.days, price: o.value, value: Math.round(o.n * o.value * 100) });
+      }
       // To sell: before 3:45 PM the live plan, after it the saved plan less what has arrived from IBKR
       const pr = final ? run(w.t, 'plan') : null, src: Row = pr?.payload ?? w, at = pr ? Date.parse(pr.run_at) : 0;
       const legs = ((src.toSell ?? []) as Row[]).filter((x) => !x.drop).map((x) => {
@@ -430,6 +580,7 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
       closeAt: hm(c.closeMins), finalAt: hm(finalAt),
       month: { label: `${mon} so far`, amount: sum(pick, (w) => w.monthKept) },
       names: ws.map((w) => ({ t: w.t, name: w.label })),
+      toBuy: { total: sum(buyCards.filter((x) => !x.done), (x) => x.cost), cards: buyCards, progress: stayRows, out: outCards },
       toSell: { total: sum(sellCards, (x) => x.credit) + sum(drops, (x) => x.credit), done: sum(sellCards, (x) => x.doneCredit), cards: sellCards },
       drop: drops[0] ?? null, drops,
       close: { total: sum(closeCards, (x) => x.buyBack), cards: closeCards },
@@ -577,16 +728,33 @@ Deno.serve(async (req) => {
     for (const n of NAMES) {
       const dr0 = dropRun(n.t), lvl0 = Number(dr0?.level ?? 0);
       const needPlan = planDue && !has(n.t, 'plan'), needDrop = n.drop && (!dr0 || (!!n.dropPuts && lvl0 < 3));
-      if (!needPlan && !needDrop) continue;
+      const needBuy = !!n.stay && !has(n.t, 'buy');
+      if (!needPlan && !needDrop && !needBuy) continue;
       if (!needPlan) {
-        // The cheap watch first: only work the name out when the live price is at or under the line
-        const [q, cl, iv] = await Promise.all([db(`ticker_quotes_live?ticker=eq.${n.t}&select=spot`), db(`daily_closes?ticker=eq.${n.t}&date=lt.${day}&order=date.desc&limit=1&select=close_price`),
+        // The cheap watch first: only work the name out when the live price is past a line
+        const [q, cl, iv] = await Promise.all([db(`ticker_quotes_live?ticker=eq.${n.t}&select=spot`), db(`daily_closes?ticker=eq.${n.t}&date=lt.${day}&order=date.desc&limit=70&select=date,close_price`),
           db(`ticker_iv_daily?ticker=eq.${n.t}&atm_iv=gt.0&snapshot_date=lt.${day}&order=snapshot_date.desc&limit=1&select=atm_iv`)]);
-        const S = Number(q[0]?.spot), pc = Number(cl[0]?.close_price), v = Number(iv[0]?.atm_iv);
+        const cs = cl.filter((r) => !cal.closed.has(String(r.date))).map((r) => Number(r.close_price));
+        const S = Number(q[0]?.spot), pc = cs[0], v = Number(iv[0]?.atm_iv);
+        if (!(S > 0 && pc > 0 && v > 0)) continue;
         const at = dr0 ? pc * (1 - 3 * v / Math.sqrt(252)) : dropLine(pc, v);   // after a 2 SD run, only 3 SD is news
-        if (!(S > 0 && pc > 0 && v > 0) || S > at) continue;
+        const ln = stayLines(pc, v), hi = Math.max(...cs.slice(0, STAY.dipLook));
+        const buyHit = needBuy && (S >= ln.up || (S <= ln.down && S <= (1 - STAY.dipOff) * hi));
+        if (!(needDrop && S <= at) && !buyHit) continue;
       }
       const w = await work(n, ctx, null, dr0?.run_at ?? null);
+      if (needBuy && w.stay?.kind) {
+        // ⚠ THE FIRST CROSSING OF THE DAY DECIDES (as the test bought at the line). It is saved even when a limit blocks
+        // it, so the day is worked out once; a real buy pushes Nik once.
+        const b = w.stay.buy;
+        const sc = b ? await scoreNow(n.t, day).catch(() => null) : null;
+        await send('POST', 'sundial_runs?on_conflict=book_id,ticker,kind,day', [{ book_id: n.book, ticker: n.t, kind: 'buy', day, build: BUILD, payload: { ...w, stay: { ...w.stay, score: sc } } }], 'resolution=merge-duplicates,return=minimal');
+        if (b) {
+          const what = [b.shares ? `${b.shares.toLocaleString('en-US')} shares` : null, ...(b.calls as Row[]).map((x) => `${x.n} $${kfmt(x.K)} ${md(x.ex)} ${kind(x.n, 'call')}`)].filter(Boolean).join(', ');
+          await push(`sundial:${n.t}:buy:${day}`, `${n.label} ${b.kind === 'rally' ? 'over' : 'under'} $${kfmt(b.line)}: buy`, `Buy ${what}.${b.putsWanted ? ` Then sell about ${b.putsWanted} puts.` : ''}`, n.t);
+        }
+        out.push({ t: n.t, buy: !!b, why: w.stay.why });
+      }
       if (needDrop && w.drop.fired && w.drop.puts && w.drop.level > lvl0) {
         // the first drop of the day keeps its time (sales since it count off the day's total); a 3 SD follow-up updates it
         await send('POST', 'sundial_runs?on_conflict=book_id,ticker,kind,day', [{ book_id: n.book, ticker: n.t, kind: 'drop', day, build: BUILD, payload: w }], 'resolution=merge-duplicates,return=minimal');
@@ -596,7 +764,7 @@ Deno.serve(async (req) => {
       }
       if (needPlan) {
         await send('POST', 'sundial_runs?on_conflict=book_id,ticker,kind,day', [{ book_id: n.book, ticker: n.t, kind: 'plan', day, build: BUILD, payload: w }], 'resolution=merge-duplicates,return=minimal');
-        const lines = [...w.toSell.filter((x) => !x.drop).map((x) => lineOf(x, 'Sell')), ...w.close.map((x: Row) => `Buy back ${x.n} $${kfmt(x.K)} ${kind(x.n, 'call')} · ${md(x.ex)}`)];
+        const lines = [...w.toSell.filter((x) => !x.drop).map((x) => lineOf(x, 'Sell') + (x.stay ? ' for the stay-long buys' : '')), ...w.close.map((x: Row) => `Buy back ${x.n} $${kfmt(x.K)} ${kind(x.n, 'call')} · ${md(x.ex)}`)];
         if (lines.length) await push(`sundial:${n.t}:plan:${day}`, `${n.label} to sell`, lines.join('. ') + '.', n.t);
         out.push({ t: n.t, plan: true, lines: lines.length });
       }
