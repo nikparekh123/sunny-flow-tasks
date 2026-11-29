@@ -4,6 +4,9 @@ Give this whole file to Claude Design. It is the 8 Nov brief (docs/RESEARCH_TAB_
 SpaceX alone (Nik, 29 Nov 2026: "I want to build only spcx for now"). Tesla, and the merger watch that needs both
 names, come later as their own idea; leave room for them, but do not design them now.
 
+The numbers in this brief are SpaceX's own Q3 2026 figures (the results release and webcast of 20 Oct 2026 and the
+10-Q of 22 Oct 2026), read on 29 Nov 2026, unless marked as a placeholder.
+
 Reuse Sunny's existing parts wherever they fit: the card glass, the economy cards (value, last four points, trend,
 read), the To do rows, the Search answer cards. If nothing fits, say so and propose a new part. This brief says what
 to build, what data each part gets and how often it changes. It says nothing about look; that stays with the UI Kit.
@@ -41,13 +44,24 @@ opens its own page.
 **Top half**
 
 1. **Header.**
-   - SpaceX, SPCX: price, day move and company value.
+   - SpaceX, SPCX: price, day move and company value (13.58B shares × price: about $1.81T at $133.59).
    - The book's holding in one line (for example "2,100 shares · 10 Jan 2028 calls").
    - When it was last updated.
 2. **Alerts.** Thesis-breakers.
    - When none has tripped, it is one line: "All clear · 9 checked". Tapping it opens the list.
    - A tripped breaker goes to the top of the page with what tripped it, when, and the source.
    - A "watching" breaker (getting close) shows its check line.
+   - The first breakers, from the Q3 documents (the lines are suggestions until Nik sets them):
+     - **Customer B:** one AI compute customer was 34.5% of Q3 revenue (about two thirds of SI), renting at spot
+       rates on short contracts. Breaks above 40%, or on any cut or loss of the contract. Watching now.
+     - **$100B run-rate:** December revenue under about $8.3B. Known in the late-January report.
+     - **Q1 2027 revenue:** under the $33B low end of guidance.
+     - **Compute:** under 2.5 GW at year end, or a 2027 pace too slow for 13 GW.
+     - **Funding:** the investment-grade rating lost, or net cash (about $52B) turning negative.
+     - **Colossus II:** an injunction in the Clean Air Act suit (the court refused to dismiss it on 19 Oct).
+     - **Starship:** no catch of both stages by Q1 2027, or an FAA grounding.
+     - **Starlink revenue per user:** under $65 (Q2 was $66, Q3 $69).
+     - **Launch cadence:** falling for a fourth quarter (44, 40, 38, 35).
 3. **This week.** The change feed, newest first and grouped by day. Each item shows:
    - one plain line
    - helps, hurts or neutral
@@ -56,35 +70,72 @@ opens its own page.
 
    Big items are marked. A quiet week says so.
 4. **Valuation.**
-   - its value against its sales
-   - **what the price assumes:** today's businesses (Starlink, launch) valued at normal peer multiples, and the
-     rest, which is the bet (the SI build-out, space data centres, Starship)
+   - its value against its sales, both on the latest quarter run at a year (Q3: $14.6B, about $58B a year) and on
+     guidance (the $100B run-rate target for December; Q1 2027 guided at $33B to $37B)
+   - **what the price assumes:** today's businesses at normal peer multiples (SI on its current earnings: half of Q3
+     revenue and of Adj EBITDA; Connectivity; launch), and the rest, which is the bet (compute growing to 13 GW in
+     2027, Starship, Starlink Mobile as a carrier)
    - the weekly move the options market expects, and whether real moves have run bigger or smaller lately
 
 **The shelf (each row opens a page)**
 
 5. **Scorecard.**
    - The numbers are grouped by segment: SI, Connectivity, Space and Money.
-   - **Core** numbers come first, **context** numbers after.
+   - **Core** numbers come first, **context** numbers after. From the Q3 documents (Q3 2025 · Q2 2026 · Q3 2026):
+     - **SI, core:** revenue $813M · $2,561M · $7,560M; Adj EBITDA −$428M · $1,146M · $4,953M; compute 0.6 · 1.4 ·
+       1.7 GW; capex $4.8B · $15.8B · $16.4B; Customer B's share of all revenue under 10% · · 34.5%.
+     - **SI, context:** advertising $454M · $367M · $538M.
+     - **Connectivity, core:** consumer subscribers 7.2M · 12.0M · 13.6M; revenue per user $83 · $66 · $69; revenue
+       $3,097M · $4,291M · $5,248M; Adj EBITDA $1,923M · $2,597M · $3,499M.
+     - **Connectivity, context:** enterprise and government revenue $1,111M · $1,806M · $2,127M; aircraft fitted
+       3,800+ (about 12,000 contracted); Starlink Mobile 22M monthly users; 174 countries; 11.1K satellites.
+     - **Space, core:** launches 44 · 38 · 35; mass to orbit 525 · 485 · 476 tonnes.
+     - **Space, context:** Starship launches (2 in Q3); operating income $259M · −$542M · −$7M.
+     - **Money, core:** revenue $5,576M · $7,814M · $14,575M; Adj EBITDA $2,169M · $3,538M · $8,809M; capex $6.9B ·
+       $18.4B · $19.6B.
+     - **Money, context:** backlog $63.0B (67% within a year); cash $51.3B plus $38.6B securities against $38.0B
+       debt; nine months' cash from operations $13.1B against $48.1B of capex.
+     - Q1 2026 is not reported on its own (only the nine months), so "last four points" may show three plus the
+       nine-month figure; design for a missing point.
    - Each number is built like an economy card: the value, its last four points, the trend ("Down 3 quarters in a
      row"), Nik's line (the level that breaks the story) and a good-or-bad read.
    - Some items are a status, not a number: Customer B, the Starship milestones. These show stages with dates.
 6. **Rules and regulators.**
-   - Only the rules that can move the thesis: spectrum (FCC), launch licences (FAA), and any country decisions on
-     Starlink. Each shows who decides, where, its stage (proposed, applied, passed, in force, struck down, denied),
-     helps or hurts, and the next date.
+   - Only the rules that can move the thesis. Each shows who decides, where, its stage (proposed, applied, passed, in
+     force, struck down, denied), helps or hurts, and the next date. The first ones:
+     - FCC: 15,000 Starlink Mobile V2 satellites approved; the EchoStar spectrum deal approved on 12 May 2026
+       (closing expected 30 Nov 2027); the 800 MHz deal pending (closing expected in the first half of 2027).
+     - FAA: the Flight 15 licence, expected to cover returning to the launch site and catching both stages.
+     - Courts: the Colossus II Clean Air Act suit (not dismissed, 19 Oct); the Grok image suits and a Virginia
+       Attorney General notice; the EU's €120M fine on X, under appeal.
 7. **Rivals and partners.**
    - Head-to-head pairs, each with one number on both sides and one read:
      - Kuiper against Starlink
      - AST SpaceMobile against Starlink Mobile
-     - Rocket Lab, Blue Origin, ULA and China against Falcon
-   - Carriers are shown as partners: T-Mobile with Starlink; Verizon and AT&T with AST.
+     - Rocket Lab, Blue Origin, ULA and China against Falcon (SpaceX says it carries about 90% of all mass to orbit,
+       China about 6%)
+   - Carriers: Verizon and AT&T with AST. T-Mobile is not mentioned in the Q3 documents, and Starlink Mobile aims to
+     become a US carrier itself, so show T-Mobile as a partner that may turn rival.
+   - SpaceX's own documents name no rival but China, so this section's numbers come from the rivals' filings and
+     the FCC.
 8. **Musk promise ledger (SpaceX).**
    - **The score:** how many SpaceX promises were kept on time, and how late the rest typically run.
    - **Open promises:** soonest due first.
    - **Past promises:** kept, late or dropped, with days late.
    - Each promise shows the date said, where it was said, what was promised, the due date and the source.
    - Second-hand promises (someone quoting Musk) are marked.
+   - The first entries, all from the Q3 webcast of 20 Oct 2026, in management's own words (who said it in brackets):
+     - **Due by end of 2026:** Flight 15 in November, catching booster and ship (Musk); both stages back to the tower
+       this year (Shotwell); about 2 GW of compute by end of October and 2.5 to 3 GW by year end (Johnsen, Musk); a
+       $100B run-rate on December revenue and Q4 capex of $35B to $40B (Johnsen); aviation production doubled
+       (Shotwell).
+     - **2027:** Q1 revenue of $33B to $37B (Johnsen); reflying the ship and refuelling in orbit early in the year
+       (Shotwell); Starship weekly in the first half, twice weekly in the second (Musk); a few hundred V3 satellites by
+       mid-year (Shotwell); 13 GW of compute by year end, "highly confident", 20 GW a stretch (Musk); run-rate revenue
+       of $500B to $1T by year end (Musk); Terafab test chip in May or June (Musk).
+     - **2028 and later:** Starlink Mobile service on the new spectrum in early 2028 (Shotwell); the first Louisiana
+       launch, 2028 the aim and 2029 "highly likely" (Musk); Terafab volume production around Q3 2028 (Musk); about
+       100x Starlink bandwidth and about 100,000 satellites within about 3 years (Musk).
 9. **Owners and insiders.**
    - Insider sales and buys, with a one-line summary ("3 insiders sold $41M in 30 days, none bought").
    - Top-holder changes each quarter.
@@ -98,11 +149,17 @@ opens its own page.
     - **Notes:** dated notes from Nik or Claude, for the items no feed covers (Customer B, Cursor, Grok, lawsuits).
     - Design where **Add a link** and **Add a note** live. That could be on this page, the iOS share sheet into
       Sunny, or both.
-11. **Size of the prize.** Once a year, one row per market (satellite broadband, direct-to-phone, launch, space data
-    centres):
+11. **Size of the prize.** Once a year, one row per market (AI compute, satellite broadband, direct-to-phone, launch,
+    space data centres):
     - the size
     - whose estimate it is (Musk's own, or an independent one)
     - what today's price assumes ("SpaceX needs about 9% of it")
+    - The Q3 documents give only management's own figures (connectivity "several hundred billion dollars" a year;
+      bandwidth demand up 1,000 times in 3 to 5 years; about 90% of mass to orbit today) and no independent estimate,
+      so design the "no independent estimate yet" state.
+12. **What shareholders are asking.** SpaceX runs an investor question portal before each call (Q3: 102 questions,
+    1,707 people, closed 19 Oct). Show the top questions by votes, tagged as questions, never as facts. It has no
+    answers; the webcast took two of them. Its text must be shown as plain text.
 
 ## The data
 
@@ -116,8 +173,8 @@ Shared shapes:
 - `tag`: `fact` | `claim` | `forecast` | `opinion` | `promise`
 - `source`: `{ "kind": "filing|launch|regulator|company|news|video|post|note|data", "name": "SEC 8-K", "url": "...", "at": "2026-11-06T08:41:00-05:00" }`
 
-The values below show the shape. Most are placeholders. The real ones are the Baron video, Starlink ARPU falling
-from $83 to $69 and the carrier partners.
+The values below show the shape. The Q3 numbers (Customer B, revenue per user, segment figures, the value, the
+promise) are real; the rest are placeholders.
 
 ```json
 {
@@ -126,32 +183,34 @@ from $83 to $69 and the carrier partners.
   "asOf": "2026-11-09T16:05:00-05:00",
   "names": [
     { "ticker": "SPCX", "name": "SpaceX", "price": 133.59, "priceDisplay": "$133.59",
-      "move": 0.048, "moveDisplay": "4.8%", "valueDisplay": "$1.9T",
+      "move": 0.048, "moveDisplay": "4.8%", "valueDisplay": "$1.81T", "sharesOut": 13580000000,
       "holding": { "book": "N", "line": "2,100 shares · 10 Jan 2028 calls" } }
   ],
 
   "breakers": [
-    { "id": "arpu_floor", "company": "SPCX",
-      "text": "Starlink revenue per user falls below $65",
+    { "id": "customer_b", "company": "SPCX",
+      "text": "Customer B passes 40% of revenue, or its contract is cut",
       "status": "watching",
-      "check": "Q3 was $69, down 3 quarters in a row",
-      "how": "auto", "checked": "2026-11-09", "trippedAt": null, "source": {} }
+      "check": "34.5% of Q3 revenue, on short contracts at spot rates (24.2% over nine months)",
+      "how": "auto", "checked": "2026-10-22", "trippedAt": null,
+      "source": { "kind": "filing", "name": "10-Q Q3 2026", "url": "...", "at": "2026-10-22T16:05:00-04:00" } }
   ],
 
   "changes": [
-    { "id": "c_1029", "date": "2026-11-06", "company": "SPCX", "section": "scorecard",
-      "line": "Musk says space data centres launch from 2027 to 2028",
-      "tone": "helps", "tag": "promise", "big": true,
-      "source": { "kind": "video", "name": "Ron Baron on CNBC",
-                  "url": "https://www.youtube.com/watch?v=kvlEa0RpSmA&t=200" } }
+    { "id": "c_1020", "date": "2026-10-20", "company": "SPCX", "section": "scorecard",
+      "line": "Q3 revenue $14.6B, SI now half of it; Customer B 34.5% of the total",
+      "tone": "watch", "tag": "fact", "big": true,
+      "source": { "kind": "filing", "name": "Q3 2026 results", "url": "...", "at": "2026-10-20T16:05:00-04:00" } }
   ],
 
   "valuation": [
-    { "ticker": "SPCX", "valueDisplay": "$1.9T", "salesDisplay": "$24B a year", "multiple": "79x sales",
+    { "ticker": "SPCX", "valueDisplay": "$1.81T",
+      "salesDisplay": "$58B a year on Q3 · $100B run-rate target for December", "multiple": "31x Q3 sales",
       "pieces": [
-        { "label": "Starlink at telecom multiples", "display": "$250B" },
-        { "label": "Launch at peer multiples", "display": "$60B" },
-        { "label": "The bet: SI build-out, data centres, Starship", "display": "$1.59T", "share": 0.84 } ],
+        { "label": "SI on its current earnings", "display": "placeholder" },
+        { "label": "Connectivity at telecom multiples", "display": "placeholder" },
+        { "label": "Launch at peer multiples", "display": "placeholder" },
+        { "label": "The bet: compute to 13 GW, Starship, Mobile as a carrier", "display": "placeholder", "share": null } ],
       "implied": { "week": "7.2%", "read": "Real moves ran bigger than this 5 of the last 8 weeks" } }
   ],
 
@@ -160,33 +219,34 @@ from $83 to $69 and the carrier partners.
       "title": "Starlink revenue per user", "plain": "Average monthly revenue per home subscriber",
       "kind": "number", "freq": "quarterly",
       "value": 69, "display": "$69", "period": "Q3 2026",
-      "points": [ { "p": "Q4 2025", "d": "$83" }, { "p": "Q1 2026", "d": "$77" },
-                  { "p": "Q2 2026", "d": "$72" }, { "p": "Q3 2026", "d": "$69" } ],
-      "trend": "Down 3 quarters in a row",
+      "points": [ { "p": "Q3 2025", "d": "$83" }, { "p": "Q1 2026", "d": null, "note": "not reported alone" },
+                  { "p": "Q2 2026", "d": "$66" }, { "p": "Q3 2026", "d": "$69" } ],
+      "trend": "Up from $66 last quarter; down from $83 a year ago",
       "line": { "value": 65, "display": "$65", "bad": "below", "setBy": "Nik" },
-      "read": "Falling as cheaper plans and new countries grow; still above the line",
-      "tone": "watch", "updated": "2026-10-29", "next": "2027-01-28", "source": {} },
+      "read": "Cheaper plans and new countries pulled it down over the year; Q3 was helped by customer mix",
+      "tone": "watch", "updated": "2026-10-20", "next": "2027-01-28", "source": {} },
     { "id": "starship", "company": "SPCX", "group": "Space", "tier": "core",
       "title": "Starship", "kind": "status",
-      "stages": [ { "label": "V3 first flight", "status": "done", "date": "2026-09-14" },
-                  { "label": "Ship caught", "status": "next", "due": "2026-12" } ] }
+      "stages": [ { "label": "Flight 14", "status": "done", "date": "2026-09" },
+                  { "label": "Flight 15: catch booster and ship", "status": "next", "due": "2026-11" },
+                  { "label": "Ship reflown, refuelled in orbit", "status": "planned", "due": "2027 early" } ] }
   ],
 
   "rules": [
-    { "id": "fcc_spectrum", "company": "SPCX", "where": "United States", "who": "FCC",
-      "title": "More spectrum for direct-to-phone", "stage": "applied", "tone": "helps",
-      "read": "Would raise phone speeds and capacity",
-      "next": { "date": "2026-12-15", "what": "FCC open meeting" }, "updated": "2026-11-04", "source": {} }
+    { "id": "fcc_800mhz", "company": "SPCX", "where": "United States", "who": "FCC",
+      "title": "800 MHz spectrum deal", "stage": "applied", "tone": "helps",
+      "read": "More spectrum for Starlink Mobile",
+      "next": { "date": "2027-06-30", "what": "expected closing, first half of 2027" }, "updated": "2026-10-20", "source": {} }
   ],
 
   "rivals": [
     { "id": "broadband", "title": "Satellite broadband", "metric": "Satellites in orbit",
-      "ours": { "name": "Starlink", "display": "9,000" },
+      "ours": { "name": "Starlink", "display": "11,100" },
       "theirs": [ { "name": "Kuiper", "display": "300" } ],
       "read": "Kuiper is years behind but has Amazon's money", "updated": "2026-11-02" }
   ],
   "partners": [
-    { "carrier": "T-Mobile", "with": "Starlink", "what": "Phone service from satellites" },
+    { "carrier": "T-Mobile", "with": "Starlink", "what": "Phone service from satellites; may turn rival as Starlink Mobile becomes a carrier" },
     { "carrier": "Verizon", "with": "AST SpaceMobile", "what": "Investor and partner" },
     { "carrier": "AT&T", "with": "AST SpaceMobile", "what": "Investor and partner" }
   ],
@@ -194,6 +254,9 @@ from $83 to $69 and the carrier partners.
   "promises": {
     "score": { "SPCX": { "display": "4 of 15 on time", "late": "the rest run about 3 years late" } },
     "items": [
+      { "id": "p_runrate_100b", "company": "SPCX", "said": "2026-10-20", "where": "Q3 2026 webcast (Johnsen)",
+        "what": "$100B annual run-rate on December revenue", "due": "2026-12-31",
+        "status": "open", "secondHand": false, "source": {} },
       { "id": "p_space_dc", "company": "SPCX", "said": "2026-11-06", "where": "Ron Baron on CNBC",
         "what": "Space data centres begin launching", "due": "2028-12-31",
         "status": "open", "secondHand": true, "source": {} }
@@ -247,6 +310,8 @@ whenever a feed brings something new.
 |---|---|---|
 | Price, day move, company value | the app's quote feed | every 15 s, 9:30 to 4:00 ET |
 | Filings: 8-K, 10-Q, Form 4, 13D/G, S-3 | SEC EDGAR (free) | checked every 15 min |
+| Quarterly results, webcast transcript, guidance | SpaceX investor relations (release, transcript PDF) | quarterly, on report day |
+| What shareholders are asking | SpaceX's investor question portal (public JSON of questions and votes, no answers) | before each call |
 | Launches, Starship tests, anomalies | public launch data (free) | hourly, every 15 min on launch days |
 | FCC and FAA decisions | FCC and FAA sites (free) | daily |
 | Implied weekly move | option chains Sunny already pulls | daily after the close |
