@@ -34,6 +34,8 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
     let working: Working?
     let expiring: Expiring?
     let banked: Banked?
+    /// The stay-long buys (NVDA, server 2026-11-29): the day's buy card, a progress line, calls due out at 45 days.
+    let toBuy: Buy?
     /// Every chip's view in the same reply (server 2026-11-27.4), so a chip switches without asking again.
     let views: [String: SDBoard]?
 
@@ -77,6 +79,20 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
     struct BankLeg: Decodable, Equatable, Sendable { let qty: Int; let strike: Double; let type: String; let expiry: String; let how: String; let kept: Double }
     struct BankGroup: Decodable, Equatable, Sendable { let t: String; let total: Double; let legs: [BankLeg] }
     struct Banked: Decodable, Equatable, Sendable { let total: Double; let groups: [BankGroup] }
+
+    struct BuyShares: Decodable, Equatable, Sendable { let qty: Int; let of: Int; let price: Double? }
+    struct BuyCall: Decodable, Equatable, Sendable { let qty: Int; let of: Int; let strike: Double; let expiry: String; let price: Double?; let delta: Double?; let add: Bool? }
+    struct BuyPut: Decodable, Equatable, Sendable { let qty: Int; let strike: Double; let expiry: String?; let price: Double? }
+    struct ScorePiece: Decodable, Equatable, Sendable { let key: String; let label: String; let v: Int; let read: String }
+    struct Score: Decodable, Equatable, Sendable { let total: Int; let pieces: [ScorePiece] }
+    struct BuyCard: Decodable, Equatable, Sendable {
+        let t: String; let kind: String; let at: String?; let price: Double?; let line: Double?; let reason: String?
+        let shares: BuyShares?; let calls: [BuyCall]; let puts: BuyPut?; let putsPlanned: Int?; let cost: Double?
+        let score: Score?; let done: Bool?
+    }
+    struct BuyProgress: Decodable, Equatable, Sendable { let t: String; let line: String; let today: String?; let bought: Int?; let of: Int?; let next: String? }
+    struct BuyOut: Decodable, Equatable, Sendable { let t: String; let qty: Int; let strike: Double; let expiry: String; let daysLeft: Int?; let price: Double?; let value: Double? }
+    struct Buy: Decodable, Equatable, Sendable { let total: Double; let cards: [BuyCard]; let progress: [BuyProgress]; let out: [BuyOut] }
 
     /// A ticker's name as the server writes it (names[].name; the ticker itself since 27 Nov, Nik).
     func label(_ t: String) -> String { names?.first { $0.t == t }?.name ?? t }

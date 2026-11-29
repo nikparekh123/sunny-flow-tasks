@@ -30,7 +30,7 @@ import { addDays, bs, callSd, dropLine, isWeekday, ivFrom, putSd, room, RULES, s
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-11-29.5';
+const BUILD = '2026-11-29.6';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -485,7 +485,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
 
 // ── Pushes (Nik's phones only) ──
 async function push(key: string, title: string, body: string, t: string) {
-  return send('POST', 'alert_dispatch?on_conflict=dedup_key', [{ category: 'sundial', dedup_key: key, ticker: t, title, body, deep_link: null, book_id: 'N', meta: { user_id: NIK, src: 'sundial' } }], 'resolution=ignore-duplicates,return=minimal');
+  return send('POST', 'alert_dispatch?on_conflict=dedup_key', [{ category: 'sundial', dedup_key: key, ticker: t, title, body, deep_link: 'sunny://sundial', book_id: 'N', meta: { user_id: NIK, src: 'sundial' } }], 'resolution=ignore-duplicates,return=minimal');
 }
 const kind = (n: number, type: string) => (type === 'call' ? (n === 1 ? 'call' : 'calls') : (n === 1 ? 'put' : 'puts'));
 const lineOf = (x: Row, label: string) => `${label} ${x.n} $${kfmt(x.K)} ${kind(x.n, x.kind)} · ${md(x.ex)}`;

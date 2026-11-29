@@ -175,6 +175,10 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
         )}
       </div>
 
+      {/* To buy (Nik 29 Nov, option A): above the five columns, the stay-long buy card or its one quiet line */}
+      {data?.toBuy && (data.toBuy.cards?.length || data.toBuy.progress?.length || data.toBuy.out?.length)
+        ? <BuyBlock tb={data.toBuy} nameOf={nameOf} mask={mask} ct={S.ct} narrow={narrow} /> : null}
+
       {data && (
         <div className="noscroll" style={{ overflowX: S.ox, margin: narrow ? 0 : '0 -4px', padding: narrow ? 0 : '0 4px 4px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: S.cols, gap: S.cg, alignItems: 'start', minWidth: S.minW }}>
@@ -376,6 +380,100 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ── To buy (the stay-long buys on NVDA, Nik 29 Nov 2026): the card in the To sell card's format, the score as context
+   (tap to see the 8 reads; it never changes a size), a quiet progress line on other days, calls out at 45 days. ── */
+function BuyBlock({ tb, nameOf, mask, ct, narrow }: { tb: J; nameOf: (t: string) => string; mask: (s: string) => string; ct: number; narrow: boolean }) {
+  const cards: J[] = tb.cards ?? [], prog: J[] = tb.progress ?? [], out: J[] = tb.out ?? [];
+  const live = cards.filter((c) => !c.done), p = prog[0], today = prog.map((x) => x.today).find(Boolean);
+  const line = p ? `${p.t} · ${p.line}` : 'None';
+  return (
+    <section aria-label="To buy" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Head title="To buy" ct={ct} sum={live.length ? mask(kC(tb.total ?? 0)) : line} sub={live.length ? line : today ?? undefined} />
+      {(cards.length > 0 || out.length > 0) && (
+        <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0,1fr)' : 'repeat(auto-fill,minmax(320px,400px))', gap: 16, alignItems: 'start' }}>
+          {cards.map((c) => <BuyCard key={c.t} c={c} nm={nameOf(c.t)} mask={mask} />)}
+          {out.length > 0 && (
+            <div style={{ padding: '0 14px 3px', borderRadius: 16, background: BOX, boxShadow: RING }}>
+              <div style={{ ...T13, fontWeight: 500, padding: '10px 0' }}>Calls out with 45 days left</div>
+              {out.map((r, i) => (
+                <div key={i} style={{ padding: '9px 0', borderTop: `1px solid ${L8}`, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 14, lineHeight: '19px', fontWeight: 500, color: INK2 }}>Sell {contract(r.qty, r.strike, 'call')}</span>
+                  <span style={T13}>{[nameOf(r.t), md(r.expiry), r.daysLeft != null ? `${r.daysLeft} ${r.daysLeft === 1 ? 'day' : 'days'} left` : '', r.value != null ? `about ${mask(kC(r.value))}` : ''].filter(Boolean).join(' · ')}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+function BuyCard({ c, nm, mask }: { c: J; nm: string; mask: (s: string) => string }) {
+  const [open, setOpen] = useState(false);
+  const done = !!c.done, sh = c.shares, calls: J[] = c.calls ?? [];
+  const anyDone = (sh && sh.qty < sh.of) || calls.some((x) => x.qty < x.of);
+  const kicker = [c.kind === 'dip' ? 'Dip' : 'Rally', c.at ? clock12(ny(new Date(c.at))) : '', c.price != null ? `$${(+c.price).toFixed(2)}` : ''].filter(Boolean).join(' · ');
+  const parts = String(c.reason ?? '').split(' · '), why0 = parts.length > 1 ? parts.slice(1).join(' · ') : String(c.reason ?? '');
+  const why = why0 ? why0[0].toUpperCase() + why0.slice(1) : '';
+  const sc = c.score as { total: number; pieces: { key: string; label: string; v: number; read: string }[] } | null;
+  const leg = (title: string, meta: string, tag?: 'Done' | 'New', dim?: boolean) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <span style={{ fontSize: 16, lineHeight: '21px', fontWeight: 500, color: dim ? INK2 : INK }}>{title}</span>
+      <span style={T13}>{tag && <Tag k={tag} />}{meta}</span>
+    </div>
+  );
+  return (
+    <div data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: SELL, boxShadow: SRING, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <span style={{ fontSize: 13, lineHeight: '16px', fontWeight: 500, color: GREY }}>{kicker}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Logo t={c.t} size={32} />
+        <span style={{ flex: 1, minWidth: 0, fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>{nm}</span>
+        <span style={{ flex: 'none', fontSize: 32, lineHeight: '36px', fontWeight: 700, letterSpacing: '-.02em', color: done ? INK2 : INK }}>{mask(kC(c.cost ?? 0))}</span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {!done && (
+          <span style={{ position: 'relative', flex: 'none', width: 8, height: 8 }}>
+            <span data-ib-pulse="1" style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: GREEN }} />
+            <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: GREEN }} />
+          </span>
+        )}
+        <span style={{ fontSize: 20, lineHeight: '24px', fontWeight: 700 }}>{c.line != null ? `${c.kind === 'dip' ? 'Under' : 'Over'} $${(+c.line).toFixed(2)}` : ''}</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {sh && sh.of > 0 && leg(`${(sh.qty > 0 ? sh.qty : sh.of).toLocaleString('en-US')} shares`,
+          sh.qty === 0 ? 'Bought' : sh.qty < sh.of ? `${sh.qty.toLocaleString('en-US')} of ${sh.of.toLocaleString('en-US')} left` : `At about $${(+(sh.price ?? c.price ?? 0)).toFixed(2)}`,
+          anyDone ? (sh.qty === 0 ? 'Done' : 'New') : undefined, sh.qty === 0)}
+        {calls.map((x, i) => <div key={i}>{leg(contract(x.qty > 0 ? x.qty : x.of, x.strike, 'call'),
+          x.qty === 0 ? `${md(x.expiry)} · Bought` : [md(x.expiry), x.qty < x.of ? `${x.qty} of ${x.of} left` : '', x.price != null ? `$${(+x.price).toFixed(2)} each` : '', x.delta != null ? `${Math.round(x.delta).toLocaleString('en-US')} delta` : '', x.add ? 'adds to the one held' : ''].filter(Boolean).join(' · '),
+          anyDone ? (x.qty === 0 ? 'Done' : 'New') : undefined, x.qty === 0)}</div>)}
+        {c.puts && c.puts.qty > 0
+          ? leg(`Then sell ${contract(c.puts.qty, c.puts.strike, 'put')}`, [c.puts.expiry ? md(c.puts.expiry) : '', c.puts.price != null ? `$${(+c.puts.price).toFixed(2)} each` : '', 'in To sell'].filter(Boolean).join(' · '))
+          : c.putsPlanned > 0 ? leg(`Then sell about ${c.putsPlanned} ${c.putsPlanned === 1 ? 'put' : 'puts'}`, 'They show in To sell once the buy fills') : null}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 12, borderTop: `1px solid ${L8}` }}>
+        {why && <span style={T13}>{why}</span>}
+        {sc && (
+          <button type="button" className="bare" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+            style={{ ...T13, textAlign: 'left', cursor: 'pointer', padding: 0, background: 'none', border: 0 }}>
+            Score {sc.total > 0 ? '+' : sc.total < 0 ? '−' : ''}{Math.abs(sc.total)} of 8 · context only, never the size {open ? '▴' : '▾'}
+          </button>
+        )}
+        {sc && open && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
+            {sc.pieces.map((x) => (
+              <div key={x.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '1px 10px' }}>
+                <span style={{ fontSize: 13, lineHeight: '17px', fontWeight: 500 }}>{x.label}</span>
+                <span style={{ fontSize: 13, lineHeight: '17px', fontWeight: 500, textAlign: 'right' }}>{x.v > 0 ? '+1' : x.v < 0 ? '−1' : '0'}</span>
+                <span style={{ gridColumn: '1 / -1', ...T13 }}>{x.read}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

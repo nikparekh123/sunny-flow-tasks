@@ -13,13 +13,14 @@ import { wordOf } from '../lib/format';
 import { flipOf, ln, MU, readIncome, todayGroups, lineOf, type IncName } from './model';
 import { FlipBody, RungRow } from './ui';
 import { SundialInfo } from '../sundial/HowItWorks';
-import { useSundialAllowed } from '../lib/sundialGate';
+import { useBuyToday, useSundialAllowed } from '../lib/sundialGate';
 
 const CARD: CSSProperties = { boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: 'rgba(255,255,255,.04)', boxShadow: `inset 0 0 0 1px ${ln(0.08)}`, minWidth: 0 };
 
 export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }) {
   const nav = useNavigate();
   const sundial = useSundialAllowed() === true;
+  const buyLine = useBuyToday(sundial);
   const inc = useMemo(() => readIncome(payload), [payload]);
   const g = useMemo(() => (inc ? todayGroups(inc) : null), [inc]);
   const flips = useMemo(() => (inc ? inc.names.map((n: IncName) => ({ t: n.t, f: flipOf(n) })).filter((x) => x.f) : []), [inc]);
@@ -50,6 +51,14 @@ export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }
           Every rung ›
         </button>}
       </div>
+      {/* A stay-long buy today (Nik 29 Nov, option A): one line, which opens Sundial */}
+      {sundial && buyLine && (
+        <button type="button" className="bare sw-inc-open" onClick={() => { nav('/sundial'); }}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 0, textAlign: 'left', cursor: 'pointer', fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>
+          <span aria-hidden="true" style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: '#4CBB6C' }} />
+          {buyLine} ›
+        </button>
+      )}
       {flips.length > 0 && (
         <div role="list" aria-label="Where the delta turns short"
           style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: '8px 24px', padding: '12px 0 14px', borderTop: `1px solid ${ln(0.08)}` }}>

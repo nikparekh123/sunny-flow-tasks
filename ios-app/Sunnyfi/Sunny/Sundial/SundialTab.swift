@@ -148,6 +148,8 @@ struct SundialBoardView: View {
         VStack(alignment: .leading, spacing: 28) {
             SundialHead(board: board, account: account, name: $name)
             VStack(alignment: .leading, spacing: 32) {
+                // To buy first (Nik 29 Nov, option A): the stay-long buy card, or its one quiet line
+                SDToBuy(board: board)
                 SDToSell(board: board)
                 SDCloseColumn(board: board)
                 SDWorkingColumn(board: board)

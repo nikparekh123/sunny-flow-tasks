@@ -52,6 +52,18 @@ struct IncTodayCard: View {
                 .accessibilityLabel("Every rung")
                 .accessibilityHint("Opens the Income tab") }
             }
+            // A stay-long buy today (Nik 29 Nov, option A): one line, which opens the Sundial tab
+            if SundialGate.shared.visible, let l = SundialBuyToday.shared.line {
+                Button { router.tab = .income; router.incomeTop += 1 } label: {
+                    HStack(spacing: 8) {
+                        SDPulseDot()
+                        Text(l + " \u{203A}").sType(IncT.t(15, 20, 500), tabular: false).foregroundStyle(IncC.ink).lineLimit(2)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Sundial")
+            }
             if !m.flips.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(m.flips.enumerated()), id: \.offset) { _, f in IncFlipView(flip: f, bigSize: 17) }

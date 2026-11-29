@@ -105,6 +105,7 @@ struct HomeView: View {
             await store.live()
             await todos
             await gate
+            await SundialBuyToday.shared.refresh()   // after the gate: only a login with Sundial reads it
         }
         // The opening bell at 9:30:00 New York on a trading day, while the app is open (block 29, Pass 5).
         .openingBell(calendar: store.home?.calendar ?? [])
@@ -433,6 +434,8 @@ struct HomeView: View {
         if link == "sunny://aftershock" { router.openAftershock(animated: false) }
         // The 8:00 AM reminder for a to do due today opens the list.
         if link == "sunny://todo", todo.allowed { brief.sheet = .todo }
+        // Sundial's pushes (a buy, the plan, a big drop) open the Sundial tab, for a login that has it
+        if link == "sunny://sundial", SundialGate.shared.visible { router.tab = .income; router.incomeTop += 1 }
     }
 
     /// The book's names and the watchlist: the first of them in a to do's text is 600 (Nik, 10 Nov 2026: those only).
