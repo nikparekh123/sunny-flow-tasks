@@ -378,6 +378,7 @@ struct SDWorkingColumn: View {
 struct SDWorkBox: View {
     let group: SDBoard.WorkGroup
     let name: String
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
@@ -390,6 +391,9 @@ struct SDWorkBox: View {
             ForEach(Array(group.legs.enumerated()), id: \.offset) { _, l in row(l) }
         }
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 3)
+        // On black (Nik, 30 Nov: "working cards are almost invisible") the box takes the card fill like every other
+        // column; light mode keeps the ring alone.
+        .background(RoundedRectangle(cornerRadius: 16).fill(scheme == .dark ? SDC.box : .clear))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(SDC.ring, lineWidth: 1))
     }
 

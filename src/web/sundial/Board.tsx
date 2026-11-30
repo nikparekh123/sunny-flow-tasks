@@ -267,7 +267,7 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
             <section aria-label="Working" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
               <Head title="Working" ct={S.ct} sum={working.groups.length ? `${mask(kT(working.total))} to go` : 'None'} />
               {working.groups.map((g: J) => (
-                <div key={g.t} data-ib="2" style={{ display: 'flex', flexDirection: 'column', padding: '2px 14px 3px', borderRadius: 16, boxShadow: RING }}>
+                <div key={g.t} data-ib="2" style={{ display: 'flex', flexDirection: 'column', padding: '2px 14px 3px', borderRadius: 16, background: BOX, boxShadow: RING }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0 9px' }}>
                     <Logo t={g.t} size={20} />
                     <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: '19px', fontWeight: 500, color: INK2 }}>{nameOf(g.t)}</span>
