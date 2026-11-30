@@ -283,7 +283,7 @@ struct SDDropCard: View {
             RoundedRectangle(cornerRadius: 18).fill(SDC.sell)
                 .shadow(color: .black.opacity(scheme == .light ? 0.16 : 0), radius: 14, y: 12)
         )
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(SDC.dropRing, lineWidth: scheme == .dark ? 1 : 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(SDC.dropRing, lineWidth: 1.5))
         .accessibilityElement(children: .combine)
     }
 }

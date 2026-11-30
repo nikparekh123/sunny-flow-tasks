@@ -111,7 +111,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
       <Segmented label="Expiry" items={exItems} value={e.ex} onPick={(x) => setPick({ ex: x, selC: null, selP: null })} wrapStyle={{ width: 600, maxWidth: '100%' }} />
       <span style={{ fontSize: 13, color: MU }}>{e.long} · {e.cd <= 0 ? 'ends today' : e.cd === 1 ? '1 day' : `${e.cd} days`} · {M.kind}</span>
     </div>
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '16px 18px', borderRadius: 18, background: 'rgba(255,255,255,.04)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)', ...tnum }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '16px 18px', borderRadius: 18, background: 'rgba(255,255,255,.04)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)', ...tnum }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
           <span style={{ fontSize: 17, fontWeight: 500 }}>SD calculator</span>
@@ -124,7 +124,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
       {pick.why && (
         <div role="list" aria-label="Why the rule picks these strikes" style={{ display: 'flex', flexDirection: 'column', borderTop: '1px solid rgba(255,255,255,.08)' }}>
           {e.sig.map((g, i) => (
-            <div key={g.key} role="listitem" style={{ display: 'grid', gridTemplateColumns: '24px 130px 170px minmax(0,1fr)', gap: 12, alignItems: 'baseline', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
+            <div key={g.key} role="listitem" style={{ display: 'grid', gridTemplateColumns: '24px 130px 170px minmax(0,1fr)', gap: 12, alignItems: 'baseline', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
               <span style={{ fontSize: 12, lineHeight: '16px', fontWeight: 400, color: MU }}>{i + 1}</span>
               <span style={{ fontSize: 14, lineHeight: '18px', fontWeight: 500 }}>{g.k}</span>
               <span style={{ fontSize: 14, lineHeight: '18px', color: g.vTone === 'ink' ? MT : wd(14) }}>

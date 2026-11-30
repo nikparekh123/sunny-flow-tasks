@@ -14,11 +14,12 @@ import { signed, GREEN, RED, ORANGE, INK, INK2, GREY, CHIP_ON } from '../lib/foc
 import { Disc } from '../income/ui';
 import { SundialInfo } from './HowItWorks';
 
-// The Starlink black (handoff 29 Nov): cards #121212 on the #000000 page, To sell like the rest (its big figures and a
-// faint 5% ring set it apart), outlines on black 1 px white at 4% to 8%, dashed at 10%.
+// The Starlink black (handoff 29 Nov): cards #121212 on the #000000 page, To sell like the rest. Outlines at the strength
+// they had before the black page (Nik, 30 Nov: the design's 4-8% were too faint; picked C): card edges 10%, dividers 8%,
+// the line under the column titles 12%, dashed boxes 24%, To sell 14%, the big drop 1.5 px at 42%, unpicked chips 20%.
 const BOX = '#121212', SELL = '#121212', PLAN = '#161616', E1 = '#0B0B0B', E2 = '#060606';
-const TRK = 'rgba(255,255,255,.14)', L8 = 'rgba(255,255,255,.04)', L12 = 'rgba(255,255,255,.06)', DASH = 'rgba(255,255,255,.1)';
-const RING = 'inset 0 0 0 1px rgba(255,255,255,.04)', SRING = 'inset 0 0 0 1px rgba(255,255,255,.05)', DRING = 'inset 0 0 0 1px rgba(255,255,255,.08)';
+const TRK = 'rgba(255,255,255,.14)', L8 = 'rgba(255,255,255,.08)', L12 = 'rgba(255,255,255,.12)', DASH = 'rgba(255,255,255,.24)';
+const RING = 'inset 0 0 0 1px rgba(255,255,255,.1)', SRING = 'inset 0 0 0 1px rgba(255,255,255,.14)', DRING = 'inset 0 0 0 1.5px rgba(255,255,255,.42)';
 const FILLC = '#8C8C8C';
 
 /* ── words and numbers (README §2.2) ── */
@@ -91,7 +92,7 @@ function Head({ title, sum, sub, ct }: { title: string; sum: string; sub?: strin
 function Tag({ k }: { k: 'New' | 'Done' }) {
   return (
     <span style={{ flex: 'none', display: 'inline-block', marginRight: 8, padding: '0 7px', borderRadius: 9, fontSize: 12, lineHeight: '18px', fontWeight: 500, verticalAlign: '.1em',
-      background: k === 'New' ? GREEN : 'transparent', color: k === 'New' ? '#000000' : GREY, boxShadow: k === 'New' ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.08)' }}>{k}</span>
+      background: k === 'New' ? GREEN : 'transparent', color: k === 'New' ? '#000000' : GREY, boxShadow: k === 'New' ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.22)' }}>{k}</span>
   );
 }
 function SellLeg({ l, many, tag }: { l: J; many: boolean; tag?: 'New' | 'Done' }) {
@@ -163,7 +164,7 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
             const on = tk === c.t;
             return (
               <button key={c.t} type="button" aria-pressed={on} onClick={() => setTk(c.t)} className="bare"
-                style={{ flex: 'none', height: 36, padding: '0 16px', borderRadius: 18, background: on ? CHIP_ON : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.08)', color: INK, fontSize: 15, lineHeight: '20px', fontWeight: 500, cursor: 'pointer' }}>
+                style={{ flex: 'none', height: 36, padding: '0 16px', borderRadius: 18, background: on ? CHIP_ON : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.2)', color: INK, fontSize: 15, lineHeight: '20px', fontWeight: 500, cursor: 'pointer' }}>
                 {c.l}{c.p != null && <span style={{ marginLeft: 6, fontWeight: 400, color: on ? INK : GREY, opacity: on ? 0.7 : 1 }}>${c.p.toFixed(2)}</span>}
               </button>
             );
@@ -209,7 +210,7 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
                 </div>
               ))}
               {toSell.cards.map((c: J) => (
-                <div key={c.t} data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: final ? SELL : PLAN, border: final ? 'none' : '1px dashed rgba(255,255,255,.1)', boxShadow: final ? SRING : 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div key={c.t} data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: final ? SELL : PLAN, border: final ? 'none' : '1px dashed rgba(255,255,255,.26)', boxShadow: final ? SRING : 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Logo t={c.t} size={32} />
                     <span style={{ flex: 1, minWidth: 0, fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>{nameOf(c.t)}</span>

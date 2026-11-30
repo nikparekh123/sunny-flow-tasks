@@ -277,7 +277,7 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
         </span>
       );
     })}
-    <span style={{ position: 'absolute', top: 40, left: 0, right: 0, borderTop: '1px solid rgba(255,255,255,.06)', pointerEvents: 'none' }} />
+    <span style={{ position: 'absolute', top: 40, left: 0, right: 0, borderTop: '1px solid rgba(255,255,255,.08)', pointerEvents: 'none' }} />
     {MAs.map(([n, x, w], i) => {
       if (x == null) return null;
       const s = st(x), L = look(s, ''), hold = x < S, f = cl01(x), inL = f < 0.1, col = s === 'touch' ? '252,192,10' : '170,170,170';

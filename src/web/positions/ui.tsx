@@ -31,7 +31,7 @@ export const GLASS: CSSProperties = {
 /** The soft window Sold in SD and Intelligence open into. */
 export const SOFT: CSSProperties = {
   background: 'linear-gradient(160deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.025) 55%,rgba(255,255,255,.05) 100%)',
-  boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08),inset 1px 1px 0 -.5px rgba(255,255,255,.16)',
+  boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1),inset 1px 1px 0 -.5px rgba(255,255,255,.16)',
 };
 const THUMB: CSSProperties = {
   background: 'linear-gradient(160deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.14) 50%,rgba(255,255,255,.22) 100%)',

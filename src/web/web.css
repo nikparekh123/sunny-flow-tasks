@@ -108,7 +108,7 @@ html:has(.sw), body:has(.sw) { background: #000000; color-scheme: dark; }
 /* Soft tile: the economy readings. */
 .sw .soft-econ {
   background: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .025) 55%, rgba(255, 255, 255, .045));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1);
   border-radius: 18px;
   padding: 18px 18px 20px;
 }

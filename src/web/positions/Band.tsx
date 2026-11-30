@@ -227,7 +227,7 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
       </div>
       {v?.near && v.near.length > 0 && (
         <div role="list" aria-label="Your sold strikes, nearest first" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 28px', padding: '12px 16px', borderRadius: 16,
-          background: 'rgba(255,255,255,.05)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)', ...tnum }}>
+          background: 'rgba(255,255,255,.05)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)', ...tnum }}>
           {v.near.map((n) => (
             <div key={n.key} role="listitem" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span aria-hidden="true" style={{ width: 18, height: 0, borderTop: `2px dashed ${TW(n.ty, 1)}` }} />

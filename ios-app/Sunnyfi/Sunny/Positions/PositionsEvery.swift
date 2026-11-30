@@ -216,7 +216,7 @@ enum PEC {
     static let red = PC.red, green = PC.green
     static let tile = S.dynA(0xFAFAFA, 1, 0xFAFAFA, 0.04)
     static let tileRing = S.dynA(0x212121, 0.08, 0xFAFAFA, 0.08)
-    static let rowRule = S.dynA(0x212121, 0.07, 0xFAFAFA, 0.06)
+    static let rowRule = S.dynA(0x212121, 0.07, 0xFAFAFA, 0.08)
     static let switchOff = S.dynA(0x808080, 0.2, 0x808080, 0.32)
     static let chipRing = S.dynA(0x212121, 0.16, 0xFAFAFA, 0.16)
 }

@@ -15,7 +15,7 @@ const INK88 = 'rgba(242,242,242,.88)';
 
 /** The box every Home block sits in. Cards pad 20 24 22; tables (Overnight, the sectors, Every name) 20 24 18. */
 export const BOX: CSSProperties = {
-  boxSizing: 'border-box', borderRadius: 20, background: 'rgba(255,255,255,.04)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)',
+  boxSizing: 'border-box', borderRadius: 20, background: '#121212', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)',
 };
 export const BOX_PAD = '20px 24px 22px', TABLE_PAD = '20px 24px 18px';
 

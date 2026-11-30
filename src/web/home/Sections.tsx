@@ -196,7 +196,7 @@ export default function Sections({ doc, payload, book }: { doc: J; payload: J; b
               grid.push(...gridCards(c, cx, key));
           }
         });
-        if (isBook && tog) full(<div className="tnum" style={{ borderRadius: 20, background: 'rgba(255,255,255,.04)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)',
+        if (isBook && tog) full(<div className="tnum" style={{ borderRadius: 20, background: 'rgba(255,255,255,.04)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)',
           padding: '20px 24px 22px', minWidth: 0 }}><RealizedPL t={tog} /></div>);
         flush();
         /* Together: the headline adds up both accounts, each one's part in a muted line under it ("Sunny $13.7K ·

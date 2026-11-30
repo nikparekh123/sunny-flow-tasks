@@ -276,18 +276,18 @@ enum SDC {
     static let fill = Color(hex: 0x8C8C8C)
     static let box = S.dyn(0xFAFAFA, 0x121212)
     static let trk = S.dynA(0x212121, 0.10, 0xFAFAFA, 0.14)
-    static let l8 = S.dynA(0x212121, 0.08, 0xFAFAFA, 0.04)
-    static let l12 = S.dynA(0x212121, 0.12, 0xFAFAFA, 0.06)
-    static let dash = S.dynA(0x212121, 0.28, 0xFAFAFA, 0.10)
-    static let ring = S.dynA(0x212121, 0.08, 0xFAFAFA, 0.04)
+    static let l8 = S.dynA(0x212121, 0.08, 0xFAFAFA, 0.08)
+    static let l12 = S.dynA(0x212121, 0.12, 0xFAFAFA, 0.12)
+    static let dash = S.dynA(0x212121, 0.28, 0xFAFAFA, 0.24)
+    static let ring = S.dynA(0x212121, 0.08, 0xFAFAFA, 0.10)
     /// To sell (handoff 29 Nov, the Starlink black): dark #121212 like every card, set apart by its big figures and a
-    /// faint 5% ring; light white with a soft shadow. The plan dimmer. Outlines on black stay at 4% to 8%.
+    /// 14% ring; light white with a soft shadow. The plan dimmer. Outlines on black at their pre-black strength (Nik, 30 Nov, C).
     static let sell = S.dyn(0xFFFFFF, 0x121212)
-    static let sellRing = S.dynA(0x212121, 0.06, 0xFAFAFA, 0.05)
+    static let sellRing = S.dynA(0x212121, 0.06, 0xFAFAFA, 0.14)
     static let plan = S.dyn(0xF7F7F7, 0x161616)
-    static let planDash = S.dynA(0x212121, 0.30, 0xFAFAFA, 0.10)
-    static let dropRing = S.dynA(0x212121, 1, 0xFAFAFA, 0.08)
-    static let chipOff = S.dynA(0x212121, 0.20, 0xFAFAFA, 0.08)
+    static let planDash = S.dynA(0x212121, 0.30, 0xFAFAFA, 0.26)
+    static let dropRing = S.dynA(0x212121, 1, 0xFAFAFA, 0.42)
+    static let chipOff = S.dynA(0x212121, 0.20, 0xFAFAFA, 0.20)
     /// A stack's edges under its top card.
     static let e1 = S.dyn(0xF4F4F4, 0x0B0B0B)
     static let e2 = S.dyn(0xEEEEEE, 0x060606)

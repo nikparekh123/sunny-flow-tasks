@@ -246,7 +246,7 @@ function Panel({ act, book, open, focus, read, mark, filter, setFilter, onClose,
                   style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, color: INK }}>Mark all read</button>
               )}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', padding: '0 14px', borderRadius: 22, overflow: 'hidden', background: 'rgba(255,255,255,.05)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', padding: '0 14px', borderRadius: 22, overflow: 'hidden', background: 'rgba(255,255,255,.05)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)' }}>
               {rows.map((e, i) => <Row key={e.key} e={e} first={!i} tm={eventTime(e, g)} unread={unread(e)} open={!!op[e.key]} name={e.t ? names.get(e.t) ?? e.t : ''} onTap={() => tap(e)} />)}
             </div>
           </section>
