@@ -16,6 +16,7 @@
  * the caller itself (cron key, or a signed-in member of a book).
  */
 import * as X from './spacex.ts';
+import { peer, type Peer } from './peers.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -241,6 +242,28 @@ async function weekly(today: string): Promise<Row> {
   return { moves, exp, at: new Date().toISOString() };
 }
 /** Each book's holding in the idea: shares, and bought calls more than 150 days out (the long legs, not the weeklies). */
+/** The peers' multiples, once a week (their filings change quarterly; the close moves the EV): last close from Theta,
+    the rest from their SEC filings. A peer that does not answer keeps last week's figures. */
+async function peers(today: string, prev: Row | null): Promise<Row> {
+  if (prev && Date.now() - Date.parse(prev.at) < 7 * 86_400_000 && Object.keys(prev.list ?? {}).length === Object.keys(X.PEERS).length) return prev;
+  const ymd = (d: string) => d.replaceAll('-', '');
+  const close = async (t: string) => {
+    if (!THETA_URL) return null;
+    const r = await fetch(`${THETA_URL}/v3/stock/history/eod?symbol=${t}&start_date=${ymd(addDays(today, -14))}&end_date=${ymd(today)}&format=json`, { headers: { 'x-proxy-key': THETA_KEY }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!r || !r.ok) { await r?.body?.cancel(); return null; }
+    const rows: Row[] = (await r.json())?.response ?? [];
+    const c = Number(rows.at(-1)?.close);
+    return c > 0 ? c : null;
+  };
+  const list: Record<string, Peer> = { ...(prev?.list ?? {}) };
+  for (const [t, p] of Object.entries(X.PEERS)) {
+    const px = await close(t);
+    const x = px ? await peer(t, p.cik, px).catch(() => null) : null;
+    if (x) list[t] = x;
+  }
+  return { at: new Date().toISOString(), list };
+}
+
 async function holdings(today: string): Promise<Record<string, { d: string; priv: string }>> {
   const out: Record<string, { d: string; priv: string }> = {};
   const who: Record<string, string> = { S: 'Sunny', N: 'Nicolay' };
@@ -289,6 +312,7 @@ async function build(force: boolean) {
   let ln: Row | null = prev?.raw?.launches ?? null;
   if (!ln || ln.last == null || Date.now() - Date.parse(ln.at) > 55 * 60_000) ln = (await launches(today)) ?? ln;
   const g13 = await filers(sec.g13.map((x) => String(x.acc)));
+  const pe = await peers(today, prev?.raw?.peers ?? null);
 
   // feed rows, kept once (the first sighting's time stays)
   const feed = [...pr, ...ev, ...sec.feed];
@@ -316,7 +340,7 @@ async function build(force: boolean) {
   await Promise.all(pushes);
   const since = new Map((await db(`research_breakers?idea=eq.spacex&select=k,since`)).map((r) => [String(r.k), String(r.since)]));
 
-  const raw = { launches: ln, weekly: wk, portal: qa, form4: sec.form4, g13: sec.g13.map((x) => ({ ...x, who: g13.get(String(x.acc)) ?? null })), hold, breakers: br.map((b) => ({ ...b, since: since.get(b.k) ?? nowIso })), built: nowIso };
+  const raw = { peers: pe, launches: ln, weekly: wk, portal: qa, form4: sec.form4, g13: sec.g13.map((x) => ({ ...x, who: g13.get(String(x.acc)) ?? null })), hold, breakers: br.map((b) => ({ ...b, since: since.get(b.k) ?? nowIso })), built: nowIso };
   const doc = { raw, build: BUILD };
   await send('POST', 'research_docs?on_conflict=idea', [{ idea: 'spacex', doc, built_at: nowIso, build: BUILD }], 'resolution=merge-duplicates,return=minimal');
   return { built: nowIso, feed: feed.length, launches: ln, breakers: br.map((b) => `${b.k}:${b.state}`) };
@@ -362,7 +386,7 @@ async function page(books: string[]) {
       { l: 'Q1 2027 guidance, at a year', d: `${money(X.SALES.q1Lo)} to ${money(X.SALES.q1Hi)} a quarter`, lo: y.lo / 1e9, hi: y.hi / 1e9, m: `${mult(V / y.hi).replace('x', '')}x to ${mult(V / y.lo)}`, cur: false },
     ],
     // What the price assumes waits on Nik's method (QUESTIONS R2): no pieces until then
-    pieces: null, bet: null,
+    ...pieces(V, raw.peers),
     exp: raw.weekly?.exp != null ? { v: raw.weekly.exp, d: `${raw.weekly.exp.toFixed(1)}%` } : null,
     weeks: raw.weekly?.moves ?? [],
     read: '',
@@ -464,6 +488,31 @@ async function page(books: string[]) {
     built: d.built_at, build: d.doc.build,
   };
 }
+/** What the price assumes (Nik, 30 Nov): each business at its peers' average multiple, net cash, and the rest, the bet.
+    Greys for today's businesses, white for the bet; the bar's widths from the raw values. */
+function pieces(V: number, pe: Row | null): { pieces: Row[] | null; bet: string | null; piecesUpd: string } {
+  const list: Record<string, Row> = pe?.list ?? {};
+  const rows: Row[] = [];
+  const shades = ['#8C8C8C', '#6A6A6A', '#4A4A4A', '#3A3A3A'];
+  for (const [i, x] of X.PIECES.entries()) {
+    const ms = x.peers.map((t) => list[t]?.[x.basis === 'ebitda' ? 'evEbitda' : 'evSales']).filter((m): m is number => typeof m === 'number' && m > 0);
+    if (!ms.length) return { pieces: null, bet: null, piecesUpd: '' };
+    const m = ms.reduce((a, b) => a + b, 0) / ms.length, v = x.base * m;
+    const names = x.peers.map((t) => X.PEERS[t].name);
+    rows.push({ k: x.k, l: x.l, v, bg: shades[i], how: `${mult(m)} ${x.basis === 'ebitda' ? 'Q3 EBITDA' : 'Q3 sales'} at a year, like ${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0]}` });
+  }
+  rows.push({ k: 'cash', l: 'Net cash', v: X.NET_CASH, bg: shades[3], how: 'Cash and securities less debt, Sep 30' });
+  const today = rows.reduce((a, r) => a + r.v, 0), bet = Math.max(0, V - today);
+  rows.push({ k: 'bet', l: X.BET, v: bet, bg: '#F2F2F2', how: '' });
+  const pct = (x: number) => `${(x / V * 100).toFixed(1)}%`;
+  return {
+    pieces: rows.map((r) => ({ k: r.k, l: r.l, d: money(r.v), f: Math.round(r.v / 1e9), bg: r.bg,
+      s: r.k === 'bet' ? `${pct(r.v)} of the price` : `${pct(r.v)} · ${r.how}` })),
+    bet: bet > 0 ? `${pct(bet)} of the price is the bet` : "Today's businesses alone are worth the price",
+    piecesUpd: pe?.at ? `Peers' multiples from their filings and closes, ${md(ny(new Date(pe.at)).day)} · weekly` : '',
+  };
+}
+
 /** The ideas list: one card per idea, tripped first, then watching, then all clear. */
 function card(p: Row) {
   return { k: p.idea, name: p.name, ticker: p.ticker, logo: p.logo, price: p.price, value: p.value, st: p.st, stLine: p.stLine, stAt: p.stAt, hold: p.hold,

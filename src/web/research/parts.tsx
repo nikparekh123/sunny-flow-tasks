@@ -170,6 +170,23 @@ export function Valuation({ d }: { d: J }) {
             })}
           </div>
         </div>
+        {v.pieces && v.pieces.length ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 18, borderTop: L8 }}>
+            <Label>What the price assumes</Label>
+            <div role="img" aria-label={v.pieces.map((p: J) => `${p.l} ${p.d}`).join(', ')} style={{ display: 'flex', gap: 2, height: 12, borderRadius: 6, overflow: 'hidden' }}>
+              {v.pieces.map((p: J) => <span key={p.k} style={{ flex: `${Math.max(1, p.f)} 1 0`, minWidth: 4, background: p.bg }} />)}
+            </div>
+            {v.pieces.map((p: J) => (
+              <div key={p.k} style={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr) auto', gap: '2px 10px', alignItems: 'baseline' }}>
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: p.bg }} />
+                <span style={{ minWidth: 0, fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{p.l}</span>
+                <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, textAlign: 'right' }}>{p.d}</span>
+                <span /><span style={{ gridColumn: '2 / 4', fontSize: 13, lineHeight: '17px', color: GREY }}>{p.s}</span>
+              </div>
+            ))}
+            {v.piecesUpd ? <span style={{ fontSize: 13, lineHeight: '16px', color: GREY }}>{v.piecesUpd}</span> : null}
+          </div>
+        ) : null}
         {v.exp && wk.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 18, borderTop: L8 }}>
             <Label>Expected weekly move</Label>

@@ -381,6 +381,38 @@ private struct RValuation: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
+                let pcs = v["pieces"].array
+                if !pcs.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("What the price assumes").sType(IncT.t(13, 16, 500), tabular: false).foregroundStyle(RC.grey)
+                        GeometryReader { g in
+                            let tot = max(1, pcs.reduce(0) { $0 + max(1, $1["f"].double ?? 0) }), gaps = CGFloat(pcs.count - 1) * 2
+                            HStack(spacing: 2) {
+                                ForEach(Array(pcs.enumerated()), id: \.offset) { _, p in
+                                    Rectangle().fill(Color(hex: UInt32(String((p["bg"].string ?? "#8C8C8C").dropFirst()), radix: 16) ?? 0x8C8C8C))
+                                        .frame(width: max(4, (g.size.width - gaps) * CGFloat(max(1, p["f"].double ?? 0) / tot)))
+                                }
+                            }
+                        }
+                        .frame(height: 12).clipShape(RoundedRectangle(cornerRadius: 6))
+                        .accessibilityElement().accessibilityLabel(pcs.map { "\($0["l"].string ?? "") \($0["d"].string ?? "")" }.joined(separator: ", "))
+                        ForEach(Array(pcs.enumerated()), id: \.offset) { _, p in
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                RoundedRectangle(cornerRadius: 3).fill(Color(hex: UInt32(String((p["bg"].string ?? "#8C8C8C").dropFirst()), radix: 16) ?? 0x8C8C8C)).frame(width: 10, height: 10)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(alignment: .firstTextBaseline) {
+                                        Text(p["l"].string ?? "").sType(IncT.t(15, 20, 500), tabular: false).foregroundStyle(RC.ink)
+                                        Spacer(minLength: 8)
+                                        Text(p["d"].string ?? "").sType(IncT.t(15, 20, 500)).foregroundStyle(RC.ink)
+                                    }
+                                    Text(p["s"].string ?? "").sType(IncT.t(13, 17), tabular: false).foregroundStyle(RC.grey)
+                                }
+                            }
+                        }
+                        if let u = v["piecesUpd"].string, !u.isEmpty { Text(u).sType(IncT.t(13, 16), tabular: false).foregroundStyle(RC.grey) }
+                    }
+                    .padding(.top, 18).rTop(true)
+                }
                 let wk = v["weeks"].array, exp = v["exp"]
                 if !exp.isNull && !wk.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {

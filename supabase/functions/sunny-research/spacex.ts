@@ -195,3 +195,20 @@ export const PRIZE = {
     { m: 'Terafab chips', size: '1 TW of chips a year · test chip May or June 2027 · volume about Q3 2028', whose: 'Claim', ind: 'Claims only · no market figure (Morgan Stanley puts the plant at $35B to $45B)', priced: 'Not priced', claim: true, url: 'https://www.fool.com/earnings/call-transcripts/2026/10/20/spacex-spcx-q3-2026-earnings-call-transcript/', iurl: 'https://futurism.com/artificial-intelligence/elon-musk-terafab-finances' },
   ],
 };
+
+// ── What the price assumes (Nik, 30 Nov: "yes use those companies"): today's businesses at listed peers' multiples,
+// refreshed weekly from their SEC filings and closing prices; the rest of the company value is the bet.
+// Bases are SpaceX's Q3 2026 figures at a year (x4): SI and Connectivity on Adj EBITDA, Space (launch) on revenue, as
+// Rocket Lab has no earnings to compare. Net cash: $51.3B cash + $38.6B securities - $38.0B debt (10-Q, Sep 30).
+export const PEERS: Record<string, { name: string; cik: number }> = {
+  CRWV: { name: 'CoreWeave', cik: 1769628 }, ORCL: { name: 'Oracle', cik: 1341439 },
+  TMUS: { name: 'T-Mobile', cik: 1283699 }, VZ: { name: 'Verizon', cik: 732712 }, T: { name: 'AT&T', cik: 732717 },
+  RKLB: { name: 'Rocket Lab', cik: 1819994 },
+};
+export const PIECES = [
+  { k: 'si', l: 'SI on its current earnings', base: 4.953e9 * 4, basis: 'ebitda', peers: ['CRWV', 'ORCL'], baseD: 'Q3 Adj EBITDA $5.0B, at a year' },
+  { k: 'conn', l: 'Connectivity at telecom multiples', base: 3.499e9 * 4, basis: 'ebitda', peers: ['TMUS', 'VZ', 'T'], baseD: 'Q3 Adj EBITDA $3.5B, at a year' },
+  { k: 'launch', l: 'Launch at peer multiples', base: 1.767e9 * 4, basis: 'sales', peers: ['RKLB'], baseD: 'Q3 Space revenue $1.8B, at a year' },
+] as const;
+export const NET_CASH = 51.3e9 + 38.6e9 - 38.0e9;
+export const BET = 'The bet: compute to 13 GW, Starship, Mobile as a carrier';
