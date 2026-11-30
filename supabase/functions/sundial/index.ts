@@ -30,7 +30,7 @@ import { addDays, bs, callSd, dropLine, isWeekday, ivFrom, putSd, room, RULES, s
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-11-29.7';
+const BUILD = '2026-11-30.1';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -378,7 +378,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const isEarly = (l: Lot) => nm.early && l.type === 'call' && l.ex > day && (() => { const age = tdays(l.day, day, c.closed); return age >= 1 && age <= RULES.earlyDays; })() && l.px > 0 && 1 - valueNow(l) / l.px >= RULES.earlyKept;
   // After 3:45 PM the Close list is the one the day's plan saved (frozen), so a tick after the decision cannot add or drop
   // a card; a card clears when its lots are bought back.
-  const inFrozen = (l: Lot) => !!frozen && l.type === 'call' && frozen.some((f) => Number(f.K) === l.K && String(f.ex) === l.ex) && (() => { const age = tdays(l.day, day, c.closed); return age >= 1 && age <= RULES.earlyDays; })();
+  const inFrozen = (l: Lot) => !!frozen && l.type === 'call' && l.ex > day && frozen.some((f) => Number(f.K) === l.K && String(f.ex) === l.ex) && (() => { const age = tdays(l.day, day, c.closed); return age >= 1 && age <= RULES.earlyDays; })();
   const closeLots = frozen ? sold.filter(inFrozen) : sold.filter(isEarly);
   let close: Row[] = group(closeLots).map((g) => ({ ...rowOf(g), action: 'buy back' }));
   const expiring: Row[] = group(sold.filter((l) => l.ex === day && !afterClose)).map((g) => {
@@ -391,6 +391,15 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     return { ...r, action, outcome, S: r2(S), distance: r2(dist), buyBack: outcome === 'Buy back and sell again' ? Math.round(g.now * g.n * 100) : null,
       line: { lo: r2(Math.min(S, g.K) - pad), hi: r2(Math.max(S, g.K) + pad) } };
   });
+  // ⚠ IN THE MONEY ON EXPIRY DAY (Nik, 30 Nov 2026, after 10 SpaceX Nov 30 $136 calls closed $1.92 in the money with no
+  // warning: "I specifically said that I am not looking to close my shares before a year"; he picked the push at 3:30 and
+  // the Close column). From 30 minutes before the close (3:30 PM, 12:30 PM on a half day) a sold call expiring today that
+  // is in the money, or within 1% of its strike, leaves Expiring today for Close: due now, buy back before the close.
+  // Not when shares held over a year cover it (those may go). The tick pushes it then, and again when one crosses in.
+  const warnNow = c.open && c.mins >= c.closeMins - 30 && c.mins < c.closeMins;
+  const callWarn = (x: Row) => x.type === 'call' && (x.itm || S >= x.K * 0.99) && yearOld < x.n * 100;
+  const expWarn = warnNow ? expiring.filter(callWarn) : [];
+  const expiringShown = expWarn.length ? expiring.filter((x) => !expWarn.includes(x)) : expiring;
   const working: Row[] = group(sold.filter((l) => l.ex > day && !closeLots.includes(l))).map(rowOf);
 
   // ── To sell ──
@@ -463,7 +472,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       if (nD > 0) toSell.unshift(putsDrop);
     }
   }
-  close = close.filter((x) => x.n > 0);
+  close = [...close.filter((x) => x.n > 0), ...expWarn.map((x) => ({ ...x, action: 'buy back before the close', warn: true }))];
   const wk = sig.freak ? 'Up 20% today' : sig.z >= 2 ? 'Big up week' : sig.z >= 1 ? 'Up week' : sig.z <= -2 ? 'Big down week' : sig.z <= -1 ? 'Down week' : 'Flat week';
   const tr = sig.trend === 'down' ? 'under the 50-day' : sig.trend === 'up' ? 'over the 200-day' : sig.ma50 ? 'over the 50-day' : null;
   const reason = [wk, tr, sig.rich ? 'options rich' : sig.cheap ? 'options cheap' : 'options fair', earn && er ? `earnings ${md(er.d)}` : null].filter(Boolean).join(' · ');
@@ -475,7 +484,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     earnings: er, target, saleDay,
     plan: { calls, puts },
     drop: { line: r2(putsDrop?.line ?? dropLine(prevClose, ivPrev)), level: putsDrop?.level ?? 0, fired: !!putsDrop, puts: putsDrop },
-    toSell, close, working, expiring,
+    toSell, close, working, expiring: expiringShown,
     banked: { total: Math.round(bankedTot), rows: banked.map((b) => ({ ...b, kept: Math.round(b.kept) })), legs: bankLegs },
     monthKept, reason, todays, closeMins: c.closeMins,
     holds: { shares, avg: avg && r2(avg), callsBought: live.filter((l) => l.side > 0 && l.type === 'call').reduce((a, l) => a + l.n, 0), putsBought: live.filter((l) => l.side > 0 && l.type === 'put').reduce((a, l) => a + l.n, 0), soldPutsOpen, putCap: RULES.putCap },
@@ -576,7 +585,10 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
         const dAt = dr ? Date.parse(dr.run_at) : Date.now(), n = d.puts.n - (!live && dr ? since(w, dr.payload, dAt, 'put', d.puts.K, d.puts.ex) : 0);
         if (n > 0) { const l = legOf(d.puts, n); drops.push({ t: w.t, at: new Date(dAt).toISOString(), price: r2(Number(dr?.payload?.S ?? w.S)), line: `Under $${kfmt(d.line)}`, credit: l.credit, legs: [l] }); }
       }
-      for (const x of w.close as Row[]) closeCards.push({ t: w.t, qty: x.n, expiry: x.ex, strike: x.K, type: 'call', soldAt: x.at, now: x.now, keptPct: Math.round(x.kept * 100), buyBack: Math.round(x.n * x.now * 100), deadline: hm(finalAt), due: final, day: Math.max(1, Math.min(RULES.earlyDays, x.age ?? RULES.earlyDays)), of: RULES.earlyDays });
+      for (const x of w.close as Row[]) closeCards.push(x.warn
+        // in the money (or within 1%) on expiry day: due now, the buy-back before the close
+        ? { t: w.t, qty: x.n, expiry: x.ex, strike: x.K, type: 'call', soldAt: x.at, now: x.now, keptPct: Math.round(x.kept * 100), buyBack: Math.round(x.n * x.now * 100), deadline: hm(c.closeMins), due: true, day: 1, of: 1, itm: !!x.itm, expiring: true, price: x.S }
+        : { t: w.t, qty: x.n, expiry: x.ex, strike: x.K, type: 'call', soldAt: x.at, now: x.now, keptPct: Math.round(x.kept * 100), buyBack: Math.round(x.n * x.now * 100), deadline: hm(finalAt), due: final, day: Math.max(1, Math.min(RULES.earlyDays, x.age ?? RULES.earlyDays)), of: RULES.earlyDays });
       const wl = (w.working as Row[]).map((x) => ({ qty: x.n, strike: x.K, type: x.type, expiry: x.ex, daysLeft: x.days, keptPct: Math.round(x.kept * 100), sd: x.sd, pct: x.pct, itm: x.itm, toGo: x.toGo }));
       if (wl.length) workGroups.push({ t: w.t, total: wl.reduce((a, x) => a + x.toGo, 0), legs: wl });
       for (const x of w.expiring as Row[]) expCards.push({ t: w.t, qty: x.n, strike: x.K, type: x.type, expiry: x.ex, price: x.S, distance: x.distance, sd: x.sd, itm: x.itm, outcome: x.outcome, buyBack: x.buyBack, line: x.line });
@@ -721,7 +733,11 @@ Deno.serve(async (req) => {
   if (!who) return json(401, { error: 'not allowed' });
   const body = await req.json().catch(() => ({})) as Row;
   const mode = String(body.mode ?? 'view');
-  const { day, mins } = nyNow();
+  const now = nyNow();
+  // checks only: the scheduler's key may replay the board at another minute of today (`at`, minutes after midnight)
+  // (the board, or a dry tick that sends and saves nothing and stops after the expiry-day warning)
+  const dry = who.cron && mode === 'tick' && body.dry === true;
+  const day = now.day, mins = who.cron && (mode === 'board' || dry) && Number.isFinite(Number(body.at)) ? Number(body.at) : now.mins;
   const cal = await calendar(day);
   const ctx: Ctx = { day, mins, ...cal };
   try {
@@ -763,6 +779,30 @@ Deno.serve(async (req) => {
     const has = (t: string, kind: string) => done.some((r) => r.ticker === t && r.kind === kind);
     const planDue = mins >= cal.closeMins - 15;
     const out: Row[] = [];
+    // ⚠ EXPIRY-DAY WARNING (Nik, 30 Nov 2026): from 30 minutes before the close, a sold call expiring today that is in the
+    // money or within 1% of its strike pushes once ("near"), and again the first time it is in the money ("itm").
+    if (mins >= cal.closeMins - 30) {
+      const closeAt = `${Math.floor(cal.closeMins / 60) - 12}:${String(cal.closeMins % 60).padStart(2, '0')} PM`;
+      for (const n of NAMES) {
+        const tr = await db(`option_trades?book_id=eq.${n.book}&ticker=eq.${n.t}&option_type=eq.call&direction=eq.short&expiry=eq.${day}&voided_at=is.null&select=action,contracts,strike`);
+        const openK = new Map<number, number>();
+        for (const r of tr) openK.set(Number(r.strike), (openK.get(Number(r.strike)) ?? 0) + (r.action === 'open' ? 1 : -1) * Number(r.contracts));
+        const ks = [...openK].filter(([, q]) => q > 0).map(([k]) => k);
+        if (!ks.length) continue;
+        const q = await db(`ticker_quotes_live?ticker=eq.${n.t}&select=spot`), S0 = Number(q[0]?.spot);
+        if (!(S0 > 0) || !ks.some((k) => S0 >= k * 0.99)) continue;
+        const w = await work(n, ctx);
+        for (const x of (w.close as Row[]).filter((x) => x.warn)) {
+          const what = `${x.n} $${kfmt(x.K)} ${kind(x.n, 'call')}`, cost = k1(x.n * x.now * 100);
+          const msg = x.itm
+            ? { key: `sundial:${n.t}:itm:${day}:${x.K}`, title: `${n.label}: ${what} in the money`, body: `Buy back before ${closeAt} · about ${cost} · ${n.label} $${w.S}` }
+            : { key: `sundial:${n.t}:near:${day}:${x.K}`, title: `${n.label}: ${what} near the strike`, body: `${n.label} $${w.S}, ${(100 * (1 - w.S / x.K)).toFixed(1)}% under $${kfmt(x.K)}. Buy back before ${closeAt} if it crosses · about ${cost}` };
+          const sent = dry ? false : await push(msg.key, msg.title, msg.body, n.t);
+          out.push({ t: n.t, warn: x.itm ? 'itm' : 'near', K: x.K, sent, ...(dry ? msg : {}) });
+        }
+      }
+    }
+    if (dry) return json(200, { build: BUILD, day, mins, dry: true, out });
     for (const n of NAMES) {
       const dr0 = dropRun(n.t), lvl0 = Number(dr0?.level ?? 0);
       const needPlan = planDue && !has(n.t, 'plan'), needDrop = n.drop && (!dr0 || (!!n.dropPuts && lvl0 < 3));
