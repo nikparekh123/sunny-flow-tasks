@@ -57,7 +57,8 @@ opens its own page.
      - **$100B run-rate:** December revenue under about $8.3B. Known in the late-January report.
      - **Q1 2027 revenue:** under the $33B low end of guidance.
      - **Compute:** under 2.5 GW at year end, or a 2027 pace too slow for 13 GW.
-     - **Funding:** the investment-grade rating lost, or net cash (about $52B) turning negative.
+     - **Funding:** the investment-grade rating lost, or net cash (about $52B) turning negative. Q4 capex is guided at
+       $35B to $40B, and the $40B GPU financing of 26 Oct adds to what is owed.
      - **Colossus II:** an injunction in the Clean Air Act suit (the court refused to dismiss it on 19 Oct).
      - **Starship:** no catch of both stages by Q1 2027, or an FAA grounding.
      - **Starlink revenue per user:** under $65 (Q2 was $66, Q3 $69).
@@ -68,7 +69,9 @@ opens its own page.
    - a tag: fact, claim, forecast, opinion or promise
    - its source, which opens the filing, launch record, video moment or post
 
-   Big items are marked. A quiet week says so.
+   Big items are marked. A quiet week says so. Company news comes from SpaceX's investor relations feed, tagged as
+   fact; recent examples: $40B GPU financing, "the largest GPU financing ever" (26 Oct 2026); a director, Don
+   Harrison, leaves the board (6 Nov 2026); "SpaceX to Invest in the Next Generation of Americans" (25 Nov 2026).
 4. **Valuation.**
    - its value against its sales, both on the latest quarter run at a year (Q3: $14.6B, about $58B a year) and on
      guidance (the $100B run-rate target for December; Q1 2027 guided at $33B to $37B)
@@ -137,6 +140,8 @@ opens its own page.
        launch, 2028 the aim and 2029 "highly likely" (Musk); Terafab volume production around Q3 2028 (Musk); about
        100x Starlink bandwidth and about 100,000 satellites within about 3 years (Musk).
 9. **Owners and insiders.**
+   - The board (SpaceX's leadership page: Ira Ehrenpreis, Randy Glein, Antonio J. Gracias, Steve Jurvetson, Luke
+     Nosek, Roelof Botha), with board changes as they are announced.
    - Insider sales and buys, with a one-line summary ("3 insiders sold $41M in 30 days, none bought").
    - Top-holder changes each quarter.
    - Short interest and days to cover.
@@ -157,6 +162,11 @@ opens its own page.
     - The Q3 documents give only management's own figures (connectivity "several hundred billion dollars" a year;
       bandwidth demand up 1,000 times in 3 to 5 years; about 90% of mass to orbit today) and no independent estimate,
       so design the "no independent estimate yet" state.
+    - Terafab (terafab.ai, a joint Tesla and SpaceX page, undated): about 1 TW of chips a year from a roughly
+      100,000,000 sq ft site; the AI5, AI6 and D3 chips; scale goals of 1 billion Optimus robots, 10 million tonnes a
+      year to orbit and 1 TW+ of solar. These are claims, tagged as such with the page as source, never valuation
+      inputs. Terafab's dated promises (test chip in May or June 2027, volume around Q3 2028) come from the Q3 call
+      and sit in the promise ledger.
 12. **What shareholders are asking.** SpaceX runs an investor question portal before each call (Q3: 102 questions,
     1,707 people, closed 19 Oct). Show the top questions by votes, tagged as questions, never as facts. It has no
     answers; the webcast took two of them. Its text must be shown as plain text.
@@ -311,6 +321,10 @@ whenever a feed brings something new.
 | Price, day move, company value | the app's quote feed | every 15 s, 9:30 to 4:00 ET |
 | Filings: 8-K, 10-Q, Form 4, 13D/G, S-3 | SEC EDGAR (free) | checked every 15 min |
 | Quarterly results, webcast transcript, guidance | SpaceX investor relations (release, transcript PDF) | quarterly, on report day |
+| Company news (results, financings, board changes) | SpaceX IR press releases: RSS `https://ir.spacex.com/rss/pressrelease.aspx`, or JSON `https://ir.spacex.com/feed/PressRelease.svc/GetPressReleaseList` (headline, date, PDF link) | checked every 15 min |
+| Earnings dates, webcasts, decks | SpaceX IR events, JSON `https://ir.spacex.com/feed/Event.svc/GetEventList` (the RSS event feed is empty) | daily; the call is announced about 4 days before |
+| Board | SpaceX IR leadership page (6 directors and the governance papers); changes arrive as press releases | when a release says so |
+| SpaceX on X | not readable without the paid X API | only links Nik shares by hand |
 | What shareholders are asking | SpaceX's investor question portal (public JSON of questions and votes, no answers) | before each call |
 | Launches, Starship tests, anomalies | public launch data (free) | hourly, every 15 min on launch days |
 | FCC and FAA decisions | FCC and FAA sites (free) | daily |
