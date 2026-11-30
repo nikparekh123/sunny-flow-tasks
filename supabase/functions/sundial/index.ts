@@ -30,7 +30,7 @@ import { addDays, bs, callSd, dropLine, isWeekday, ivFrom, putSd, room, RULES, s
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-11-29.6';
+const BUILD = '2026-11-29.7';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -72,22 +72,23 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 const kfmt = (K: number) => (K % 1 ? K.toFixed(K * 2 % 1 ? 2 : 1) : String(K));
 
 // ── Who may call ──
-async function caller(req: Request): Promise<{ cron: boolean; books: string[] } | null> {
+async function caller(req: Request): Promise<{ cron: boolean; books: string[]; full: boolean } | null> {
   const cron = Deno.env.get('CRON_SECRET');
-  if (cron && (req.headers.get('x-cron-key') === cron || req.headers.get('x-admin-key') === cron)) return { cron: true, books: [...new Set(NAMES.map((n) => n.book))] };
+  if (cron && (req.headers.get('x-cron-key') === cron || req.headers.get('x-admin-key') === cron)) return { cron: true, books: [...new Set(NAMES.map((n) => n.book))], full: true };
   const auth = req.headers.get('authorization') ?? '';
   if (!auth.startsWith('Bearer ')) return null;
-  // ⚠ NOT NICOLAY'S LOGIN (Nik, 29 Nov 2026: "Hide the Sundial link only for Nicolay"): his login gets a 401 though he
-  // owns book N. The check is the database's sundial_allowed().
+  // ⚠ RESULTS ONLY FOR NICOLAY (Nik, 29 Nov 2026: "I trade it he has no view of it. He is not involved in day to day"):
+  // every owner sees the board, but a login the database's sundial_allowed() says no to (Nicolay's) gets it without
+  // the action cards (To buy, To sell, Close, the big drop), so the two of them can never act on one plan.
   const ok = await fetch(`${URL_}/rest/v1/rpc/sundial_allowed`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
   if (!ok.ok) { await ok.body?.cancel(); return null; }
-  if ((await ok.json()) !== true) return null;
+  const full = (await ok.json()) === true;
   const r = await fetch(`${URL_}/rest/v1/rpc/my_owned_books`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
   if (!r.ok) { await r.body?.cancel(); return null; }
   const books = (await r.json()) as unknown[];
   const ids = books.map((b) => (typeof b === 'string' ? b : (b as Row)?.my_owned_books));
   const own = [...new Set(NAMES.map((n) => n.book))].filter((b) => ids.includes(b));
-  return own.length ? { cron: false, books: own } : null;
+  return own.length ? { cron: false, books: own, full } : null;
 }
 const db = async (path: string): Promise<Row[]> => {
   const r = await fetch(`${URL_}/rest/v1/${path}`, { headers: { apikey: SK, Authorization: `Bearer ${SK}` } });
@@ -727,7 +728,11 @@ Deno.serve(async (req) => {
     if (mode === 'board') {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'b';
       const nm = String(body.name ?? 'all');
-      return json(200, await board(acct, NAMES.some((n) => n.t === nm) ? nm : 'all', ctx, who.books));
+      const b = await board(acct, NAMES.some((n) => n.t === nm) ? nm : 'all', ctx, who.books);
+      if (who.full) return json(200, b);
+      // results only: the month, Working, Expiring today and Banked stay; the orders go (actions: false)
+      const strip = (v: Row) => ({ ...v, actions: false, toBuy: null, toSell: { total: 0, done: 0, cards: [] }, drop: null, drops: [], close: { total: 0, cards: [] } });
+      return json(200, { ...strip(b), views: Object.fromEntries(Object.entries(b.views ?? {}).map(([k, v]) => [k, strip(v as Row)])) });
     }
     if (mode === 'audit') {
       // 10 AM, 12 PM, 2 PM and 4 PM New York (the scheduler calls every hour on weekdays); `force` runs it now.
@@ -745,6 +750,7 @@ Deno.serve(async (req) => {
       return json(200, { build: BUILD, day, slot: slotName, problems, results });
     }
     if (mode === 'view' || !who.cron) {
+      if (!who.full) return json(401, { error: 'not allowed' });   // the full workings carry the orders
       const names = [];
       for (const n of NAMES.filter((x) => who.books.includes(x.book))) names.push(await work(n, ctx));
       return json(200, { build: BUILD, at: new Date().toISOString(), day, mins, open: cal.open, closesAt: cal.closeMins, names });

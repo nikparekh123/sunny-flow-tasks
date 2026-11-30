@@ -36,6 +36,8 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
     let banked: Banked?
     /// The stay-long buys (NVDA, server 2026-11-29): the day's buy card, a progress line, calls due out at 45 days.
     let toBuy: Buy?
+    /// false for a results-only login (Nicolay, 29 Nov 2026): no To buy, To sell or Close sections.
+    let actions: Bool?
     /// Every chip's view in the same reply (server 2026-11-27.4), so a chip switches without asking again.
     let views: [String: SDBoard]?
 

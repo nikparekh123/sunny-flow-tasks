@@ -1,9 +1,9 @@
 //
 //  SundialGate.swift
-//  Sundial is hidden from Nicolay's login (Nik, 29 Nov 2026: "Hide the Sundial link only for Nicolay"; he keeps the
-//  Home card). The server enforces it: the sundial function and Sundial's tables refuse that login, both through the
-//  database's sundial_allowed(). This asks the same question, so the Sundial tab and the card's "Every rung" link stay
-//  out of his app. Hidden until the answer is yes, and hidden again for a new login.
+//  Who sees what of Sundial (Nik, 29 Nov 2026: "I trade it he has no view of it. He is not involved in day to day").
+//  Every login with a book sees the Sundial tab (visible). Only a login the database's sundial_allowed() says yes to
+//  sees the orders (full): To buy, To sell, Close and the big drop. Nicolay gets the results only; the sundial function
+//  strips the orders from his board (actions: false), and Sundial's tables answer only full logins.
 //
 
 import SwiftUI
@@ -22,7 +22,7 @@ final class SundialBuyToday {
         struct Call: Decodable { let n: Int }
     }
     func refresh() async {
-        guard SundialGate.shared.visible else { line = nil; return }
+        guard SundialGate.shared.full else { line = nil; return }
         let f = DateFormatter(); f.timeZone = TimeZone(identifier: "America/New_York"); f.dateFormat = "yyyy-MM-dd"
         do {
             let rows: [Row] = try await SupabaseService.client.from("sundial_runs").select("ticker,buy:payload->stay->buy")
@@ -42,20 +42,24 @@ final class SundialBuyToday {
 @MainActor @Observable
 final class SundialGate {
     static let shared = SundialGate()
+    /// The Sundial tab and its results: every signed-in login.
     private(set) var visible = false
+    /// The orders (To buy, To sell, Close, the buy line on Home): only a login sundial_allowed() says yes to.
+    private(set) var full = false
     private var lastUser: String?
 
     func refresh() async {
         #if DEBUG && targetEnvironment(simulator)
         // Screens checked on saved replies without signing in (`-sundialDir`): Sundial shows.
-        if ProcessInfo.processInfo.arguments.contains("-sundialDir") { visible = true; return }
+        if ProcessInfo.processInfo.arguments.contains("-sundialDir") { visible = true; full = true; return }
         #endif
         let uid = try? await SupabaseService.client.auth.session.user.id.uuidString
-        if uid != lastUser { visible = false; lastUser = uid }
+        if uid != lastUser { visible = false; full = false; lastUser = uid }
         guard uid != nil else { return }
+        visible = true
         do {
             let ok: Bool = try await SupabaseService.client.rpc("sundial_allowed").execute().value
-            visible = ok
+            full = ok
         } catch {
             print("[SundialGate] check failed: \(error)")
         }

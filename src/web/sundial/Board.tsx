@@ -132,7 +132,7 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
 
   const S = narrow
     ? { h1: 30, hero: 48, ct: 22, cols: 'minmax(0,1fr)', cg: 32, minW: 0, ox: 'visible' as const, gap: 28 }
-    : { h1: 32, hero: 64, ct: 20, cols: 'repeat(5,minmax(200px,1fr))', cg: 16, minW: 1080, ox: 'auto' as const, gap: 36 };
+    : { h1: 32, hero: 64, ct: 20, cols: data?.actions === false ? 'repeat(3,minmax(200px,1fr))' : 'repeat(5,minmax(200px,1fr))', cg: 16, minW: data?.actions === false ? 660 : 1080, ox: 'auto' as const, gap: 36 };
 
   const toSell = data?.toSell ?? { total: 0, cards: [] }, drops: J[] = data?.drops ?? (data?.drop ? [data.drop] : []);
   const close = data?.close ?? { total: 0, cards: [] }, working = data?.working ?? { total: 0, groups: [] };
@@ -176,13 +176,15 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
       </div>
 
       {/* To buy (Nik 29 Nov, option A): above the five columns, the stay-long buy card or its one quiet line */}
-      {data?.toBuy && (data.toBuy.cards?.length || data.toBuy.progress?.length || data.toBuy.out?.length)
+      {data?.actions !== false && data?.toBuy && (data.toBuy.cards?.length || data.toBuy.progress?.length || data.toBuy.out?.length)
         ? <BuyBlock tb={data.toBuy} nameOf={nameOf} mask={mask} ct={S.ct} narrow={narrow} /> : null}
 
       {data && (
         <div className="noscroll" style={{ overflowX: S.ox, margin: narrow ? 0 : '0 -4px', padding: narrow ? 0 : '0 4px 4px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: S.cols, gap: S.cg, alignItems: 'start', minWidth: S.minW }}>
 
+            {/* the orders (To sell, Close): only for the login that trades; a results-only board says actions: false */}
+            {data.actions !== false && <>
             {/* To sell */}
             <section aria-label="To sell" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
               <Head title="To sell" ct={S.ct} sum={newN ? mask(sT(toSell.total)) : sellN ? 'All sold' : 'None'} sub={!final && newN ? `Plan · final at ${hm12(finalAt)}` : undefined} />
@@ -257,6 +259,7 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
                 </div>
               ))}
             </section>
+            </>}
 
             {/* Working */}
             <section aria-label="Working" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>

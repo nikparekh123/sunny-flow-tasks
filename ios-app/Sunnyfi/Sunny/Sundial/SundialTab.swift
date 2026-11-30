@@ -149,9 +149,12 @@ struct SundialBoardView: View {
             SundialHead(board: board, account: account, name: $name)
             VStack(alignment: .leading, spacing: 32) {
                 // To buy first (Nik 29 Nov, option A): the stay-long buy card, or its one quiet line
-                SDToBuy(board: board)
-                SDToSell(board: board)
-                SDCloseColumn(board: board)
+                // the orders: only for the login that trades (a results-only board says actions: false)
+                if board.actions != false {
+                    SDToBuy(board: board)
+                    SDToSell(board: board)
+                    SDCloseColumn(board: board)
+                }
                 SDWorkingColumn(board: board)
                 SDExpiringColumn(board: board)
                 SDBankedColumn(board: board)

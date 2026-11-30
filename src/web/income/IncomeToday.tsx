@@ -19,8 +19,9 @@ const CARD: CSSProperties = { boxSizing: 'border-box', display: 'flex', flexDire
 
 export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }) {
   const nav = useNavigate();
-  const sundial = useSundialAllowed() === true;
-  const buyLine = useBuyToday(sundial);
+  // the orders' line only for the login that trades; Every rung for everyone (29 Nov 2026)
+  const full = useSundialAllowed() === true;
+  const buyLine = useBuyToday(full);
   const inc = useMemo(() => readIncome(payload), [payload]);
   const g = useMemo(() => (inc ? todayGroups(inc) : null), [inc]);
   const flips = useMemo(() => (inc ? inc.names.map((n: IncName) => ({ t: n.t, f: flipOf(n) })).filter((x) => x.f) : []), [inc]);
@@ -46,13 +47,13 @@ export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }
           {sub && <span style={{ fontSize: 13, lineHeight: '18px', color: MU, textWrap: 'pretty' } as CSSProperties}>{sub}</span>}
         </div>
         {/* the link into the Sundial tab: not for Nicolay's login (29 Nov 2026) */}
-        {sundial && <button type="button" className="bare sw-inc-open" onClick={() => { nav('/sundial'); }}
+        {<button type="button" className="bare sw-inc-open" onClick={() => { nav('/sundial'); }}
           style={{ flex: 'none', height: 34, padding: '0 14px', borderRadius: 999, boxShadow: `inset 0 0 0 1px ${ln(0.16)}`, fontSize: 13, lineHeight: '34px', fontWeight: 400, whiteSpace: 'nowrap' }}>
           Every rung ›
         </button>}
       </div>
       {/* A stay-long buy today (Nik 29 Nov, option A): one line, which opens Sundial */}
-      {sundial && buyLine && (
+      {full && buyLine && (
         <button type="button" className="bare sw-inc-open" onClick={() => { nav('/sundial'); }}
           style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 0, textAlign: 'left', cursor: 'pointer', fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>
           <span aria-hidden="true" style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: '#4CBB6C' }} />
