@@ -39,7 +39,7 @@ struct PosPriceChart: View {
                         } label: {
                             // On: the ink capsule with the page's colour on it (it read black on black in light mode, Nik 18 Nov).
                             // Plain glass, not .interactive(): on iOS 27 that took the touches around it (the Payoff scrub).
-                            Text("1 SD").sType(PT.t(13, 16, 600), tabular: false).foregroundStyle(cone ? PC.onInk : PC.ink)
+                            Text("1 SD").sType(PT.t(15, 20, 600), tabular: false).foregroundStyle(cone ? PC.onInk : PC.ink)
                                 .padding(.horizontal, 12).frame(minHeight: 30)
                                 .background { if cone { Capsule().fill(PC.ink) } }
                                 .glassEffect(cone ? .identity : .regular, in: .capsule)
@@ -56,7 +56,7 @@ struct PosPriceChart: View {
                 // gone (Nik, 18 Nov 2026), and it no longer grows when 1 SD is on, which jumped the page.
                 (Text("Past week ") + Text("\(p.move < 0 ? "▼" : "▲") \(PE.pcx(p.move))")
                  + Text(" · to \(p.fridayWords)"))
-                    .sType(PT.t(12, 16), tabular: true).foregroundStyle(PC.mu)
+                    .sType(PT.t(13, 16), tabular: true).foregroundStyle(PC.mu)
                     .accessibilityLabel(PosSay.words("Past week \(p.move < 0 ? "down" : "up") \(PE.pcx(p.move)), to \(p.fridayWords)"))
                 if !p.near.isEmpty { nearCard(p) }
             } else {
@@ -180,8 +180,8 @@ struct PosPriceChart: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(S.dynA(0x212121, 0.04, 0xFFFFFF, 0.05)))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(S.dynA(0x212121, 0.08, 0xFFFFFF, 0.08), lineWidth: 1))
     }
 
 /// Nik, 14 Nov 2026 ("4 + 2"): bright text on a solid pill so the numbers read. Sold: the strike 700 ink, the %
@@ -349,7 +349,7 @@ struct PosPayoffView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 (Text(lab).fontWeight(.semibold).foregroundStyle(PC.ink) + Text(" · \(sub)").foregroundStyle(PC.mu))
-                    .sType(PT.t(14, 18), tabular: true).lineLimit(1)
+                    .sType(PT.t(15, 20), tabular: true).lineLimit(1)
                 Spacer(minLength: 0)
             }
             PosSlider(value: $at, lo: 0, hi: N, label: "Date the curve is drawn for",
@@ -381,7 +381,7 @@ struct PosPayoffView: View {
                     ForEach(0...N, id: \.self) { i in
                         let ex = i == N || (i > 0 && !dates[i].ends.isEmpty)
                         if few || dates[i].friday || ex {
-                            Rectangle().fill(ex ? PC.ink.opacity(0.7) : Color.white.opacity(0.22))
+                            Rectangle().fill(ex ? PC.ink.opacity(0.7) : S.dynA(0x212121, 0.22, 0xFFFFFF, 0.22))
                                 .frame(width: 1, height: ex ? 8 : dates[i].friday ? 6 : 4).offset(x: ax(i))
                         }
                     }
@@ -408,13 +408,13 @@ struct PosPayoffView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 (Text("Range ").foregroundStyle(PC.mu) + Text("±\(rangePct)%").fontWeight(.semibold).foregroundStyle(PC.ink))
-                    .sType(PT.t(14, 18), tabular: true)
+                    .sType(PT.t(15, 20), tabular: true)
                 Spacer(minLength: 0)
                 if rangePct != 12 {
                     Button { withAnimation(S.fade) { rangePct = 12 } } label: {
                         // Plain glass, not .interactive() (Nik, 18 Nov 2026: with the range moved, the Payoff would not scrub on
                         // his iOS 27 phone, and it came back on Reset; the interactive glass took the touches around it).
-                        Text("Reset").sType(PT.t(12, 16, 600), tabular: false).foregroundStyle(PC.ink)
+                        Text("Reset").sType(PT.t(13, 16, 600), tabular: false).foregroundStyle(PC.ink)
                             .padding(.horizontal, 12).frame(minHeight: 28)
                             .glassEffect(.regular, in: .capsule)
                     }
@@ -585,7 +585,7 @@ private struct PosPayoffHead: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(privacy ? BriefMask.shown : PC.signed(v0, PosFmt.money(v0))).sType(PT.t(26, 32, 700, tr: -0.02))
                 .foregroundStyle(PC.ink)
-            Text("If \(t) is at \(PosFmt.price(x0))\(move) \(p.byT)\(at == nil ? ", from today’s marks" : "")").sType(PT.t(12, 16)).foregroundStyle(PC.mu)
+            Text("If \(t) is at \(PosFmt.price(x0))\(move) \(p.byT)\(at == nil ? ", from today’s marks" : "")").sType(PT.t(13, 16)).foregroundStyle(PC.mu)
                 .lineLimit(2, reservesSpace: true)
         }
         .accessibilityElement(children: .ignore)

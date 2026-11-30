@@ -4,14 +4,16 @@
 //
 //  The board's five columns (handoff 2026-11-27 README §2.3; SunnyIncomeBoard.dc.html narrow). Each column has one
 //  job, so each looks different; the difference comes from structure, weight and marks, never from coloured words.
-//    To sell     action: the brightest cards, the credit as the hero (32), Keep N under the leg it nets with, the
+//    To sell     action: the brightest cards, the credit as the hero (24), Keep N under the leg it nets with, the
 //                plan dimmer before 3:45 PM, a big-drop card on top (a green dot that breathes)
 //    Close       warning: small cards under the name, an 8 pt red dot, the kept % (24) and a grey bar with a notch
 //                at 50%, the buy-back and the deadline (Day 2 of 2 · 3:45 PM, or Due now)
 //    Working     calm: one quiet box a name, rows only, no hero
 //    Expiring    watch: a clock to the close, the distance (24), a price line with the strike in orange, what
 //                happens at the close, the buy-back when it is in the money
-//    Banked      done: a stack a name, its total (28) on top, the biggest loss on top; a tap fans it out
+//    Banked      done: a stack a name, its total (24) on top, the biggest loss on top; a tap fans it out
+//  Type (handoff 2026-11-30-consistency §6, the phone's one scale): column titles 22/28, card numbers 24/28, card
+//  titles 17/22, rows 15/20, meta 13.
 //  Motion (§2.5, none under Reduce Motion): a card rises 8 pt and fades in once (460 ms; the sections 70 ms apart,
 //  the cards 30 ms), kept bars fill from the left (800 ms after 260 ms), stacks fan with an ease (450 ms).
 //
@@ -20,14 +22,14 @@ import SwiftUI
 
 // MARK: - Shared parts
 
-/// A column's head: the title (22 bold), one grey line with the column's amount, and the plan line when given.
+/// A column's head: the title (22/28 bold), one grey line with the column's amount, and the plan line when given.
 struct SDHead: View {
     let title: String
     let sum: String
     var note: String?
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).sType(IncT.t(22, 26, 700), tabular: false).foregroundStyle(SDC.ink).accessibilityAddTraits(.isHeader)
+            Text(title).sType(IncT.t(22, 28, 700), tabular: false).foregroundStyle(SDC.ink).accessibilityAddTraits(.isHeader)
             Text(sum).sType(IncT.t(15, 20)).foregroundStyle(SDC.mu)
             if let note { Text(note).sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu) }
         }
@@ -171,9 +173,9 @@ struct SDSellLeg: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(SDF.contract(leg.qty, leg.strike, leg.type)).sType(IncT.t(16, 21, 500)).foregroundStyle(done == true ? SDC.dim : SDC.ink)
+                Text(SDF.contract(leg.qty, leg.strike, leg.type)).sType(IncT.t(15, 20, 500)).foregroundStyle(done == true ? SDC.dim : SDC.ink)
                 Spacer(minLength: 0)
-                if showCredit, let c = leg.credit { Text(SDF.signedC(c)).sType(IncT.t(16, 21, 500)).foregroundStyle(done == true ? SDC.dim : SDC.ink) }
+                if showCredit, let c = leg.credit { Text(SDF.signedC(c)).sType(IncT.t(15, 20, 500)).foregroundStyle(done == true ? SDC.dim : SDC.ink) }
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let d = done { SDTag(done: d) }
@@ -203,7 +205,7 @@ struct SDSellLeg: View {
     }
 }
 
-/// The logo (32), the name and the credit as the hero (32 bold).
+/// The logo (32), the name and the credit as the hero (24/28 bold).
 private struct SDCardTop: View {
     let t: String
     let name: String
@@ -214,7 +216,7 @@ private struct SDCardTop: View {
             IncLogo(t: t, size: 32, ring: true)
             Text(name).sType(IncT.t(17, 22, 500), tabular: false).foregroundStyle(SDC.ink).lineLimit(1)
             Spacer(minLength: 8)
-            Text(SDF.signedC(credit)).sType(IncT.t(32, 36, 700, tr: -0.02).heroic).foregroundStyle(heroColor).lineLimit(1)
+            Text(SDF.signedC(credit)).sType(IncT.t(24, 28, 700, tr: -0.02).heroic).foregroundStyle(heroColor).lineLimit(1)
         }
     }
 }
@@ -344,7 +346,7 @@ struct SDCloseCard: View {
             }
             SDKeptBar(pct: card.keptPct, height: 6, notch: true)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("Buy back \(SDF.kC(card.buyBack))").sType(IncT.t(14, 19, 500)).foregroundStyle(SDC.ink)
+                Text("Buy back \(SDF.kC(card.buyBack))").sType(IncT.t(15, 20, 500)).foregroundStyle(SDC.ink)
                 Spacer(minLength: 0)
                 Text(deadline).sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu)
             }
@@ -383,7 +385,7 @@ struct SDWorkBox: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 IncLogo(t: group.t, size: 20, ring: true)
-                Text(name).sType(IncT.t(14, 19, 500), tabular: false).foregroundStyle(SDC.ink2)
+                Text(name).sType(IncT.t(15, 20, 500), tabular: false).foregroundStyle(SDC.ink2)
                 Spacer(minLength: 0)
                 Text(group.legs.count == 1 ? "1 leg" : "\(group.legs.count) legs").sType(IncT.t(13, 16)).foregroundStyle(SDC.mu)
             }
@@ -400,9 +402,9 @@ struct SDWorkBox: View {
     private func row(_ l: SDBoard.WorkLeg) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(SDF.contract(l.qty, l.strike, l.type)).sType(IncT.t(14, 19, 500)).foregroundStyle(SDC.ink2)
+                Text(SDF.contract(l.qty, l.strike, l.type)).sType(IncT.t(15, 20, 500)).foregroundStyle(SDC.ink2)
                 Spacer(minLength: 0)
-                Text(l.keptPct < 0 ? "\u{2212}\(abs(l.keptPct))%" : "\(l.keptPct)%").sType(IncT.t(14, 19, 500)).foregroundStyle(SDC.ink2)
+                Text(l.keptPct < 0 ? "\u{2212}\(abs(l.keptPct))%" : "\(l.keptPct)%").sType(IncT.t(15, 20, 500)).foregroundStyle(SDC.ink2)
             }
             HStack(alignment: .center, spacing: 12) {
                 Text(meta(l)).sType(IncT.t(13, 17)).foregroundStyle(SDC.mu).lineLimit(1)
@@ -485,7 +487,7 @@ struct SDExpCard: View {
                 Text(card.outcome ?? "").sType(IncT.t(15, 20, 500), tabular: false).foregroundStyle(SDC.ink)
                 if let bb = card.buyBack, bb > 0 {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("Buy back \(SDF.kC(bb))").sType(IncT.t(14, 19, 500)).foregroundStyle(SDC.ink)
+                        Text("Buy back \(SDF.kC(bb))").sType(IncT.t(15, 20, 500)).foregroundStyle(SDC.ink)
                         Spacer(minLength: 0)
                         Text("Before \(SDF.t12(closeAt ?? "16:00"))").sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu)
                     }
@@ -577,7 +579,7 @@ struct SDStack: View {
                 IncLogo(t: group.t, size: 24, ring: true)
                 Text(name).sType(IncT.t(15, 20, 500), tabular: false).foregroundStyle(SDC.ink)
                 Spacer(minLength: 8)
-                Text(SDF.signedC(group.total)).sType(IncT.t(28, 32, 700, tr: -0.01).heroic).foregroundStyle(SDC.ink)
+                Text(SDF.signedC(group.total)).sType(IncT.t(24, 28, 700, tr: -0.01).heroic).foregroundStyle(SDC.ink)
             }
             .padding(.horizontal, 2)
             .accessibilityElement(children: .combine)
@@ -609,9 +611,9 @@ struct SDStack: View {
         let full = open || i == 0
         return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(SDF.contract(l.qty, l.strike, l.type)).sType(IncT.t(14, 19, 500)).foregroundStyle(SDC.ink).lineLimit(1)
+                Text(SDF.contract(l.qty, l.strike, l.type)).sType(IncT.t(15, 20, 500)).foregroundStyle(SDC.ink).lineLimit(1)
                 Spacer(minLength: 0)
-                Text(SDF.signedC(l.kept)).sType(IncT.t(14, 19, 500)).foregroundStyle(SDC.ink)
+                Text(SDF.signedC(l.kept)).sType(IncT.t(15, 20, 500)).foregroundStyle(SDC.ink)
             }
             Text("\(SDF.md(l.expiry)) · \(l.how)").sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu)
         }

@@ -39,7 +39,8 @@ export default function App() {
               <Route path="/overview" element={<Navigate to="/home" replace />} />
               <Route path="/t/:ticker" element={<Ticker />} />
               <Route path="/research" element={<Research />} />
-              <Route path="/research/:pg" element={<Research />} />
+              <Route path="/research/:idea" element={<Research />} />
+              <Route path="/research/:idea/:pg" element={<Research />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

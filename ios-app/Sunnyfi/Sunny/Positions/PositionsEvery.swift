@@ -211,8 +211,8 @@ struct PosEvery {
 enum PEC {
     static let ink = PC.ink
     static let mu = PC.mu
-    /// Legs with nothing to do (#AEAEB2 dark, #8E8E93 light).
-    static let quiet = S.dyn(0x8C8C8C, 0xAAAAAA)
+    /// Legs with nothing to do: the secondary grey, #AAAAAA dark, #555555 light (handoff 2026-11-30 §6).
+    static let quiet = S.dyn(0x555555, 0xAAAAAA)
     static let red = PC.red, green = PC.green
     static let tile = S.dynA(0xFAFAFA, 1, 0xFAFAFA, 0.04)
     static let tileRing = S.dynA(0x212121, 0.08, 0xFAFAFA, 0.08)
@@ -237,7 +237,7 @@ struct PosEveryBook: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Every leg").sType(PT.t(20, 26, 700), tabular: false).foregroundStyle(PEC.ink).accessibilityAddTraits(.isHeader)
+                    Text("Every leg").sType(PT.section, tabular: false).foregroundStyle(PEC.ink).accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
                     Text("\(m.legs.count) \(m.legs.count == 1 ? "leg" : "legs")" + (m.nOff > 0 ? " · \(m.nOff) off" : ""))
                         .sType(PT.t(13, 18), tabular: true).foregroundStyle(PEC.mu).lineLimit(1)
@@ -409,7 +409,7 @@ struct PosEveryBook: View {
     private func groupLine(_ g: PosEvery.Group) -> some View {
         (Text(kmL(g.sf)).fontWeight(.bold).foregroundStyle(g.none ? PEC.mu : clSmall(g.sf)) + Text(" so far · ")
          + Text(kmL(g.th)).fontWeight(.bold).foregroundStyle(g.none ? PEC.mu : clSmall(g.th)) + Text(" theta a day"))
-            .sType(PT.t(12, 16), tabular: true).foregroundStyle(PEC.mu).lineLimit(1).minimumScaleFactor(0.85)
+            .sType(PT.t(13, 16), tabular: true).foregroundStyle(PEC.mu).lineLimit(1).minimumScaleFactor(0.85)
             .accessibilityLabel(PosSay.words("\(g.sf <= -0.5 ? "down " : "")\(km(g.sf)) so far, \(g.th <= -0.5 ? "down " : "")\(km(g.th)) theta a day"))
     }
 
@@ -427,7 +427,7 @@ struct PosEveryBook: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ((dot.map { SF.dot($0) } ?? Text("")) + Text(g.title)).sType(PT.t(15, 20, 700), tabular: true).foregroundStyle(tc)
                         .accessibilityLabel(PosSay.words(g.title))
-                    if !g.sub.isEmpty { Text(g.sub).sType(PT.t(12, 16), tabular: false).foregroundStyle(PEC.mu).lineLimit(1) }
+                    if !g.sub.isEmpty { Text(g.sub).sType(PT.t(13, 16), tabular: false).foregroundStyle(PEC.mu).lineLimit(1) }
                     groupLine(g)
                 }
                 .opacity(g.none ? 0.45 : 1)
@@ -450,20 +450,20 @@ struct PosEveryBook: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(l.name).sType(PT.t(15, 20, 600), tabular: true).foregroundStyle(k.tx)
-                    Text(l.exLabel).sType(PT.t(12, 16), tabular: true).foregroundStyle(PEC.mu)
+                    Text(l.exLabel).sType(PT.t(13, 16), tabular: true).foregroundStyle(PEC.mu)
                 }
                 .lineLimit(1)
                 let line = (k.sd0.isEmpty ? Text("") : Text(k.sd0 + " ").foregroundStyle(PEC.mu) + Text("→ ").fontWeight(.bold).foregroundStyle(k.arc))
                     + Text(k.sdN).fontWeight(.semibold).foregroundStyle(k.sdc)
                     + Text(k.px2.isEmpty ? "" : " · " + k.px2).foregroundStyle(k.px2c)
-                if !(k.sdN.isEmpty && k.px2.isEmpty) { line.sType(PT.t(12, 16), tabular: true).lineLimit(2).minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true) }
+                if !(k.sdN.isEmpty && k.px2.isEmpty) { line.sType(PT.t(13, 16), tabular: true).lineLimit(2).minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .opacity(op)
             if l.tryID != nil { xButton(l) }
             VStack(alignment: .trailing, spacing: 1) {
                 Text(k.sf).sType(PT.t(15, 20, 700)).foregroundStyle(k.sfc)
-                Text(l.tryID != nil ? (l.sold ? "Sold ×" : "Bought ×") + PosFmt.count(l.q) : l.count).sType(PT.t(12, 16), tabular: true).foregroundStyle(PEC.mu)
+                Text(l.tryID != nil ? (l.sold ? "Sold ×" : "Bought ×") + PosFmt.count(l.q) : l.count).sType(PT.t(13, 16), tabular: true).foregroundStyle(PEC.mu)
             }
             .lineLimit(1)
             .opacity(op)

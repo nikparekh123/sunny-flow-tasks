@@ -267,8 +267,9 @@ enum SDF {
 
 enum SDC {
     static let ink = S.ink
-    static let ink2 = S.dyn(0x212121, 0xAAAAAA)
-    static let dim = S.dyn(0x6E6E6E, 0xAAAAAA)
+    /// The secondary ink: light #555555 (handoff 2026-11-30-consistency §6, one set of greys), dark #AAAAAA.
+    static let ink2 = S.dyn(0x555555, 0xAAAAAA)
+    static let dim = S.dyn(0x555555, 0xAAAAAA)
     static let mu = S.secondary
     static let red = S.red
     static let green = S.green

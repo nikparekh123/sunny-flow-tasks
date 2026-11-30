@@ -169,7 +169,8 @@ struct BriefTopEdge: View {
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)
                     .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
-                LinearGradient(colors: [S.dyn(0xF2F2F2, 0x000000), S.dyn(0xF2F2F2, 0x000000).opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
+                // handoff 2026-11-30 §3: the same fade on every tab, page colour at 90%, then 72%, then 0
+                LinearGradient(colors: [S.dyn(0xF2F2F2, 0x000000).opacity(0.9), S.dyn(0xF2F2F2, 0x000000).opacity(0.72), .clear], startPoint: .top, endPoint: .bottom)
             }
             .frame(height: 76)
             Spacer(minLength: 0)

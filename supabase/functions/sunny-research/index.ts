@@ -72,7 +72,6 @@ const money = (x: number) => {
 /** "Nov 24 to 30", or "Nov 28 to Dec 4" across a month. */
 const span = (a: string, b: string) => (a.slice(0, 7) === b.slice(0, 7) ? `${md(a)} to ${Number(b.slice(8, 10))}` : `${md(a)} to ${md(b)}`);
 /** A one-line cut at a word, with an ellipsis. */
-const cut = (t: string, n: number) => (t.length <= n ? t : t.slice(0, t.lastIndexOf(' ', n)).replace(/[,;:]$/, '') + '…');
 /** SEC's filer names read as people write them: "FOUNDERS FUND II LP" → "Founders Fund II LP", "Gracias Antonio J." → "Antonio J. Gracias". */
 const filerName = (s: string) => {
   const t = s.replace(/\s+/g, ' ').trim();
@@ -83,6 +82,27 @@ const filerName = (s: string) => {
 };
 const pct1 = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}%`;
 const mult = (x: number) => `${x >= 10 ? Math.round(x) : x.toFixed(1)}x`;
+/** Trend lines (handoff 2026-11-30 §8, Sunny draws them): a least-squares line through the points at `idx` that exist;
+    none under two points. */
+function fit(n: (number | null)[], idx: number[]) {
+  const P = idx.filter((i) => n[i] != null);
+  if (P.length < 2) return null;
+  const mx = P.reduce((a, i) => a + i, 0) / P.length, my = P.reduce((a, i) => a + n[i]!, 0) / P.length;
+  let sxx = 0, sxy = 0;
+  for (const i of P) { sxx += (i - mx) ** 2; sxy += (i - mx) * (n[i]! - my); }
+  const b = sxx ? sxy / sxx : 0, a = my - b * mx;
+  return { P, at: (i: number) => a + b * i };
+}
+/** A trend value written like the last real figure it follows ("$7.6B" with 7.56 behind it, at 11.4 → "$11.5B"). */
+function like(ref: string, rn: number, v: number): string {
+  const m = /^([^\d]*?)([\d,]*\.?\d+)(.*)$/.exec(ref);
+  if (!m || !rn) return '';
+  const pre = m[1].replace('−', ''), num = parseFloat(m[2].replaceAll(',', '')), dec = (m[2].split('.')[1] ?? '').length;
+  const x = Math.abs(v) * num / Math.abs(rn);
+  const t = /,/.test(m[2]) || x >= 10000 ? x.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : x.toFixed(dec);
+  return (v < 0 ? '−' : '') + pre + t + m[3];
+}
+const nextQ = (l: string) => { const m = /Q(\d) (\d{4})/.exec(l); if (!m) return 'next quarter'; const q = +m[1] + 1; return q > 4 ? `Q1 ${+m[2] + 1}` : `Q${q} ${m[2]}`; };
 const n0 = (x: number) => Math.round(x).toLocaleString('en-US');
 const plain = (s: string) => {
   // a shouted headline in sentence case ("SPACEX SECURES $40 BILLION ..." → "SpaceX secures $40 billion ...")
@@ -313,6 +333,11 @@ async function build(force: boolean) {
   if (!ln || ln.last == null || Date.now() - Date.parse(ln.at) > 55 * 60_000) ln = (await launches(today)) ?? ln;
   const g13 = await filers(sec.g13.map((x) => String(x.acc)));
   const pe = await peers(today, prev?.raw?.peers ?? null);
+  const qpx: Record<string, number> = {};
+  for (const x of X.QEND) {
+    const r = (await db(`daily_closes?ticker=eq.${T}&date=lte.${x.end}&date=gte.2026-06-12&select=date,close_price&order=date.desc&limit=1`))[0];
+    if (r && Number(r.close_price) > 0) qpx[x.end] = Number(r.close_price);
+  }
 
   // feed rows, kept once (the first sighting's time stays)
   const feed = [...pr, ...ev, ...sec.feed];
@@ -340,7 +365,7 @@ async function build(force: boolean) {
   await Promise.all(pushes);
   const since = new Map((await db(`research_breakers?idea=eq.spacex&select=k,since`)).map((r) => [String(r.k), String(r.since)]));
 
-  const raw = { peers: pe, launches: ln, weekly: wk, portal: qa, form4: sec.form4, g13: sec.g13.map((x) => ({ ...x, who: g13.get(String(x.acc)) ?? null })), hold, breakers: br.map((b) => ({ ...b, since: since.get(b.k) ?? nowIso })), built: nowIso };
+  const raw = { qpx, peers: pe, launches: ln, weekly: wk, portal: qa, form4: sec.form4, g13: sec.g13.map((x) => ({ ...x, who: g13.get(String(x.acc)) ?? null })), hold, breakers: br.map((b) => ({ ...b, since: since.get(b.k) ?? nowIso })), built: nowIso };
   const doc = { raw, build: BUILD };
   await send('POST', 'research_docs?on_conflict=idea', [{ idea: 'spacex', doc, built_at: nowIso, build: BUILD }], 'resolution=merge-duplicates,return=minimal');
   return { built: nowIso, feed: feed.length, launches: ln, breakers: br.map((b) => `${b.k}:${b.state}`) };
@@ -387,6 +412,7 @@ async function page(books: string[]) {
     ],
     // What the price assumes waits on Nik's method (QUESTIONS R2): no pieces until then
     ...pieces(V, raw.peers),
+    qs: quarters(V / y.q3, raw.qpx ?? {}),
     exp: raw.weekly?.exp != null ? { v: raw.weekly.exp, d: `${raw.weekly.exp.toFixed(1)}%` } : null,
     weeks: raw.weekly?.moves ?? [],
     read: '',
@@ -404,6 +430,13 @@ async function page(books: string[]) {
     const o: Row = { k, kind: 'num', t: c.t, d: c.d, tr: c.tr, per: X.Q.label, upd: X.UPD, cols: X.Q.cols.map((x, i) => ({ x, v: c.v[i], n: c.n[i] })),
       miss: X.Q.cols.filter((_, i) => c.n[i] == null).join(' and '), ln: c.ln ? { v: c.ln[0], t: c.ln[1] } : null, read: c.read ?? '', tone: c.tone ?? 'neutral', tw: TONES[c.tone ?? 'neutral'] };
     if (o.miss) o.miss += ' not reported on its own';
+    // the line fits the last three quarters (the year-ago bar stays for comparison, out of the fit); under two, none
+    const f = fit(c.n, [1, 2, 3]);
+    if (f) {
+      const ri = f.P.at(-1)!, nq = nextQ(X.Q.label), pj = f.at(4), d = like(c.v[ri] ?? '', c.n[ri]!, pj);
+      const said = (ri === 3 && like(c.d, c.n[3]!, pj)) || d;   // spoken with the card's unit ("2.0 GW")
+      o.trend = { i0: f.P[0], a0: f.at(f.P[0]), i1: 4, v: pj, d, x: `${nq.split(' ')[0]} trend`, a: ` Trend: about ${said} in ${nq}.` };
+    } else o.trend = null;
     if (k === 'custb') { o.tone = stateOf('custb') === 'trip' ? 'hurts' : stateOf('custb') === 'watch' ? 'watch' : 'neutral'; o.tw = TONES[o.tone]; }
     if (k === 'launches' && ln) { o.upd = `${ln.now} so far in Q4 · checked ${ny(new Date(ln.at)).time} · hourly`; }
     return o;
@@ -465,7 +498,7 @@ async function page(books: string[]) {
     { k: 'rv', t: 'Rivals and partners', big: X.RIVALS.big, line: X.RIVALS.line, sub: X.RIVALS.sub, mk: '', mdc: '' },
     { k: 'pr', t: 'Musk promise ledger', big: pr.score, line: pr.sub, sub: `${open.filter((o) => o.st === 'open' || o.st === 'late').length} open · ${pr.due31} more due by Dec 31`,
       mk: nLate ? `${nLate} late · ${open.find((o) => o.st === 'late')!.what}` : '', mdc: 'watch' },
-    { k: 'qa', t: 'What shareholders are asking', big: qa ? `${P.event.stats?.questions ?? P.top.length} questions` : 'Not loaded', line: qa ? `Top: ${cut(P.top[0]?.t ?? '', 90)}` : '', sub: qa?.upd ?? '', mk: '', mdc: '' },
+    { k: 'qa', t: 'What shareholders are asking', big: qa ? `${P.event.stats?.questions ?? P.top.length} questions` : 'Not loaded', line: qa ? `Top: ${P.top[0]?.t ?? ''}` : '', sub: qa?.upd ?? '', mk: '', mdc: '' },
     { k: 'ow', t: 'Owners and insiders', big: ow.line, line: ow.last || 'From SEC filings', sub: `${ow.bn} · ${ow.holders.length} large-holder filings`, mk: '', mdc: '' },
     { k: 'lk', t: 'Links and notes', big: `${lk.links.length} ${lk.links.length === 1 ? 'link' : 'links'} · ${lk.notes.length} ${lk.notes.length === 1 ? 'note' : 'notes'}`, line: lk.links[0] ? `Last shared ${lk.links[0].meta.replace('Shared ', '')}` : 'Nothing shared yet', sub: '', mk: '', mdc: '' },
     { k: 'tm', t: 'Size of the prize', big: prize.big, line: prize.line, sub: prize.sub, mk: '', mdc: '' },
@@ -488,6 +521,21 @@ async function page(books: string[]) {
     built: d.built_at, build: d.doc.build,
   };
 }
+/** The multiple, quarter by quarter: the price against sales at each listed quarter end, then today. The trend line
+    waits for three quarter ends (Nik, 30 Nov): a straight line through two lands below zero. */
+function quarters(today: number, qpx: Record<string, number>) {
+  const qe = X.QEND.filter((x) => qpx[x.end]).map((x) => ({ q: x.q, v: qpx[x.end] * X.SHARES / (x.sales * 4) }));
+  const cols: Row[] = qe.map((c) => ({ x: c.q.replace(' 20', ' ’'), d: mult(c.v), v: c.v, cur: false }));
+  cols.push({ x: 'Today', d: mult(today), v: today, cur: true });
+  let trend: Row | null = null;
+  const f = qe.length >= 3 ? fit(qe.map((c) => c.v), qe.map((_, i) => i)) : null;
+  if (f) {
+    const nq = nextQ(qe.at(-1)!.q), pj = f.at(qe.length);
+    trend = { i0: 0, a0: f.at(0), i1: cols.length, v: pj, d: mult(Math.max(0, pj)), x: `${nq.split(' ')[0]} trend`, a: ` Trend: about ${mult(Math.max(0, pj))} in ${nq}.` };
+  }
+  return { cols, trend, a: `The price against sales at each quarter end: ${cols.map((c) => `${c.x.replace('’', '20')} ${c.d}`).join(', ')}.` + (trend?.a ?? '') };
+}
+
 /** What the price assumes (Nik, 30 Nov): each business at its peers' average multiple, net cash, and the rest, the bet.
     Greys for today's businesses, white for the bet; the bar's widths from the raw values. */
 function pieces(V: number, pe: Row | null): { pieces: Row[] | null; bet: string | null; piecesUpd: string } {

@@ -233,8 +233,8 @@ struct AccountChart: View {
         // The design's chart is one column 16 apart: headline, line box, ranges, panel (SunnyHomeChart isMain).
         VStack(alignment: .leading, spacing: 16) {
             headline.padding(.horizontal, S.margin)
-            // Research's line (handoff 2026-11-29-research §3): only while a breaker watches or trips
-            ResearchHomeLine().padding(.horizontal, S.margin)
+            // ⚠ Nothing from Research on Home (Nik, 30 Nov: "never ever add anything like this on homepage", the
+            // handoff's SpaceX Watching line was removed). Breakers reach him by push and on the Research tab only.
             plotBox
             rangesRow
             panel

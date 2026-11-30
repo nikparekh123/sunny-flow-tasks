@@ -188,6 +188,19 @@ export function useResearch(idea = 'spacex') {
   });
 }
 
+/** The ideas list (Research opens on it, handoff 2026-11-29-research §1): one card per idea, tripped first. Also feeds
+    the ideas strip on every Research page. */
+export function useResearchIdeas() {
+  return useQuery({
+    queryKey: ['sw', 'research', 'ideas'],
+    staleTime: 10_000,
+    gcTime: 30 * 60_000,
+    refetchInterval: () => (regularHours() ? 15_000 : 5 * 60_000),
+    placeholderData: (prev) => prev,
+    queryFn: () => (FX ? fx('research/ideas.json') : callFn('sunny-research', { ideas: true })),
+  });
+}
+
 /** One name's Positions grid: P&L and delta by price and date (wide: out to ±50% for the zoom). */
 const positionsKey = (book: BookId | null | undefined, t: string | null | undefined) => ['sw', 'positions', book, t];
 const fetchPositions = (book: BookId, t: string) => (FX ? fx(`grids/${book}-${t}.json`) : callFn('sunny-positions', { book, t, wide: true }));

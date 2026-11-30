@@ -5,9 +5,10 @@
 //  The Sundial tab (handoff 2026-11-27 README §2; SunnyIncomeBoard.dc.html narrow, Round 207c): the board from Sundial
 //  1.0, the five columns as sections down the page in the web's order, To sell first. Sundial decides what to sell,
 //  Nik decides what to buy. It replaces the Income tab's realized banner and calendar.
-//  Under the account strip (it scrolls away with the page as on the other tabs). Top to bottom: "Sundial" 30 bold
-//  with whose book and when beside it, the name chips (All, then each name; they refetch), the hero (November so far,
-//  48), then To sell · Close · Working · Expiring today · Banked this week, 32 apart.
+//  Under the account strip (it scrolls away with the page as on the other tabs). Top to bottom: "Sundial" 34/40 bold
+//  with whose book and when under it (15/20, handoff 2026-11-30-consistency §2: one header on Positions, Sundial and
+//  Research), the name chips (All, then each name; they refetch), the hero (November so far, 34 like Home's balance),
+//  then To sell · Close · Working · Expiring today · Banked this week, 32 apart.
 //  Data: SundialStore, on appear, on an account or name change, and every 60 s while the market is open.
 //  The account switch dips the page as Home does (opacity .15 → 1 over .4 s, 28 pt over .5 s; Reduce Motion fades).
 //
@@ -171,7 +172,7 @@ struct SundialHead: View {
 
     static var title: some View {
         HStack(alignment: .center, spacing: 10) {
-            Text("Sundial").sType(IncT.t(30, 33, 700, tr: -0.01), tabular: false).foregroundStyle(SDC.ink)
+            Text("Sundial").sType(IncT.t(34, 40, 700, tr: -0.02), tabular: false).foregroundStyle(SDC.ink)
                 .accessibilityAddTraits(.isHeader)
             // How Sundial works (Nik, 27 Nov 2026)
             SundialInfoButton(size: 24)
@@ -180,14 +181,12 @@ struct SundialHead: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 16) { Self.title; Spacer(minLength: 0); who }
-                VStack(alignment: .leading, spacing: 6) { Self.title; who }
-            }
+            // The title with whose book and when under it, 2 apart (handoff 2026-11-30-consistency §2)
+            VStack(alignment: .leading, spacing: 2) { Self.title; who }
             chips
             VStack(alignment: .leading, spacing: 8) {
                 Text(board.month?.label ?? "This month").sType(IncT.t(13, 16, 500), tabular: false).foregroundStyle(SDC.mu)
-                Text(SDF.signedT(board.month?.amount ?? 0)).sType(IncT.t(48, 48, 700, tr: -0.02).heroic).foregroundStyle(SDC.ink)
+                Text(SDF.signedT(board.month?.amount ?? 0)).sType(IncT.t(34, 40, 700, tr: -0.02).heroic).foregroundStyle(SDC.ink)
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
             .accessibilityElement(children: .combine)
@@ -198,7 +197,7 @@ struct SundialHead: View {
     private var who: some View {
         TimelineView(.everyMinute) { tl in
             Text("\(board.book ?? account.name) · \(SDF.whoLine(tl.date))")
-                .sType(IncT.t(13, 16), tabular: false).foregroundStyle(SDC.mu).lineLimit(1)
+                .sType(IncT.t(15, 20), tabular: false).foregroundStyle(SDC.mu).lineLimit(1)
         }
     }
 

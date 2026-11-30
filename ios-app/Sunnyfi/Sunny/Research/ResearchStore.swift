@@ -3,8 +3,9 @@
 //  Sunny
 //
 //  Research's data (handoff 2026-11-29-research README §4): one document per idea from sunny-research, every figure
-//  the server's display string. SpaceX is the only idea for now (Nik, 30 Nov: "dont show NVDA for now").
-//  Read on launch (the Home line needs it), when the tab opens, then every 15 s while the market is open (the price on
+//  the server's display string, and the ideas list (one card per idea, tripped first) for All ideas and the chips.
+//  SpaceX is the only idea for now (Nik, 30 Nov: "dont show NVDA for now").
+//  Read on launch (so the tab opens at once), when the tab opens, then every 15 s while the market is open (the price on
 //  it is live) and every 5 minutes otherwise. The document is loose JSON (JSONValue), read by key in the views.
 //
 
@@ -17,18 +18,19 @@ import Supabase
 final class ResearchStore {
     static let shared = ResearchStore()
     private(set) var doc: JSONValue?
+    /// The ideas list: `{ideas: [card]}`.
+    private(set) var ideas: JSONValue?
     private(set) var failed = false
     private var loading = false
-
-    /// The idea needs Nik: a breaker watching or tripped (the Home line and the tab's dot).
-    var needsNik: Bool { let s = doc?["st"].string; return s == "watch" || s == "trip" }
 
     func load() async {
         guard !loading else { return }
         loading = true; defer { loading = false }
         do {
-            let d = try await Self.fetch()
+            async let i = Self.fetch(["ideas": true], file: "ideas.json")
+            let d = try await Self.fetch(["idea": "spacex"], file: nil)
             if d != doc { doc = d }
+            if let l = try? await i, l != ideas { ideas = l }
             failed = false
         } catch {
             if !(error is CancellationError) { failed = true }
@@ -52,12 +54,15 @@ final class ResearchStore {
         return wd != 1 && wd != 7 && m >= 570 && m < 960
     }
 
-    private static func fetch() async throws -> JSONValue {
+    private static func fetch(_ body: [String: Any], file: String?) async throws -> JSONValue {
         #if DEBUG && targetEnvironment(simulator)
-        // Screens checked without signing in: `-researchFile <path>` reads a saved reply.
+        // Screens checked without signing in: `-researchFile <path>` reads a saved reply (the ideas list from
+        // ideas.json beside it).
         let a = ProcessInfo.processInfo.arguments
         if let i = a.firstIndex(of: "-researchFile"), i + 1 < a.count {
-            return try await decode(try Data(contentsOf: URL(fileURLWithPath: a[i + 1])))
+            var u = URL(fileURLWithPath: a[i + 1])
+            if let f = file { u = u.deletingLastPathComponent().appendingPathComponent(f) }
+            return try await decode(try Data(contentsOf: u))
         }
         #endif
         var r = URLRequest(url: URL(string: Secrets.supabaseURL + "/functions/v1/sunny-research")!, timeoutInterval: 30)
@@ -66,7 +71,7 @@ final class ResearchStore {
         r.setValue(Secrets.supabasePublishableKey, forHTTPHeaderField: "apikey")
         let token = try await SupabaseService.client.auth.session.accessToken
         r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        r.httpBody = try JSONSerialization.data(withJSONObject: ["idea": "spacex"])
+        r.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (d, resp) = try await URLSession.shared.data(for: r)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try await decode(d)

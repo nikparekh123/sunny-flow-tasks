@@ -201,7 +201,7 @@ struct PosStrikesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             // The title alone, then the content (Nik, 24 Nov 2026: no explainer under it).
-            Text("Intelligence").sType(PT.t(22, 28, 700), tabular: false).foregroundStyle(PC.ink).accessibilityAddTraits(.isHeader)
+            Text("Intelligence").sType(PT.section, tabular: false).foregroundStyle(PC.ink).accessibilityAddTraits(.isHeader)
             if let m, !m.exps.isEmpty {
                 content(m)
             } else {

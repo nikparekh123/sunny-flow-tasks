@@ -107,7 +107,7 @@ struct HomeView: View {
             await gate
             await SundialBuyToday.shared.refresh()   // after the gate: only a login with Sundial reads it
         }
-        // Research's document for the Home line and the tab: every 15 s in market hours, every 5 minutes otherwise.
+        // Research's document for the tab (nothing from it goes on Home): every 15 s in market hours, every 5 minutes otherwise.
         .task { await ResearchStore.shared.poll() }
         // The opening bell at 9:30:00 New York on a trading day, while the app is open (block 29, Pass 5).
         .openingBell(calendar: store.home?.calendar ?? [])
@@ -133,6 +133,7 @@ struct HomeView: View {
                         .toolbar(.hidden, for: .navigationBar)
                     }
                     .modifier(OwnTabBar())
+                    .modifier(TabIn(tab: .home))
                 }
                 // Sundial (handoff 2026-11-27 §2): the board, its own scroll; Equatable (always equal) as Positions.
                 Tab("Sundial", systemImage: "circle.circle", value: HomeRouter.Tab.income) {
@@ -142,6 +143,7 @@ struct HomeView: View {
                             .toolbar(.hidden, for: .navigationBar)
                     }
                     .modifier(OwnTabBar())
+                    .modifier(TabIn(tab: .income))
                 }
                 // Research (handoff 2026-11-29-research §2.5): SpaceX's page, dark only; mounted with the others so the
                 // first tap is instant. Equatable (always equal) as Positions.
@@ -150,6 +152,7 @@ struct HomeView: View {
                         ResearchTab(author: store.books.contains("S") ? "Nik" : "Nicolay").equatable().toolbar(.hidden, for: .navigationBar)
                     }
                     .modifier(OwnTabBar())
+                    .modifier(TabIn(tab: .research))
                 }
                 Tab("Positions", systemImage: "rectangle.stack.fill", value: HomeRouter.Tab.positions) {
                     // App Explorations 154a (13 Nov 2026), view only. It handles its own loading, empty and error states.
@@ -158,6 +161,7 @@ struct HomeView: View {
                         PositionsTab().equatable().toolbar(.hidden, for: .navigationBar)
                     }
                     .modifier(OwnTabBar())
+                    .modifier(TabIn(tab: .positions))
                 }
             }
             if brief.activityOpen {
@@ -521,6 +525,28 @@ private struct TabBarHost: View {
             .allowsHitTesting(!router.searchOpen && brief.ticker == nil && !brief.activityOpen)
             // A ticker chart pushed from a tile: the bar leaves with it (it used to vanish at once).
             .animation(reduce ? S.fade : .timingCurve(0.32, 0.72, 0, 1, duration: 0.45), value: brief.ticker != nil)
+    }
+}
+
+/// Every tab comes in the same way (handoff 2026-11-30 §6, Nik: one smooth transition across the app): a 220 ms fade
+/// with a 6 pt rise when it becomes the tab on screen; Reduce Motion fades only. Reading the router here redraws this
+/// modifier alone, not the tab under it (each tab is Equatable).
+private struct TabIn: ViewModifier {
+    let tab: HomeRouter.Tab
+    @Environment(HomeRouter.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var shown = true
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduce ? 0 : 6)
+            .onChange(of: router.tab == tab) { _, on in
+                guard on else { return }
+                var t = Transaction(animation: nil)
+                t.disablesAnimations = true
+                withTransaction(t) { shown = false }
+                Task { @MainActor in withAnimation(.timingCurve(0.2, 0.7, 0.2, 1, duration: 0.22)) { shown = true } }
+            }
     }
 }
 

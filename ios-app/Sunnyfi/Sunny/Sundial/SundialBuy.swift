@@ -33,7 +33,7 @@ struct SDToBuy: View {
     }
 }
 
-/// One leg of a buy: the title (16/21), and under it what it is ("Jun 17 · $24.98 each · 825 delta"), with Done
+/// One leg of a buy: the title (15/20, as To sell's legs), and under it what it is ("Jun 17 · $24.98 each · 825 delta"), with Done
 /// once IBKR reports it bought.
 private struct SDBuyLeg: View {
     let title: String
@@ -41,7 +41,7 @@ private struct SDBuyLeg: View {
     var done: Bool? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).sType(IncT.t(16, 21, 500)).foregroundStyle(done == true ? SDC.dim : SDC.ink)
+            Text(title).sType(IncT.t(15, 20, 500)).foregroundStyle(done == true ? SDC.dim : SDC.ink)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let d = done { SDTag(done: d) }
                 Text(meta).sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu)
@@ -86,7 +86,7 @@ struct SDBuyCard: View {
                 IncLogo(t: card.t, size: 32, ring: true)
                 Text(name).sType(IncT.t(17, 22, 500), tabular: false).foregroundStyle(SDC.ink).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(SDF.kC(card.cost ?? 0)).sType(IncT.t(32, 36, 700, tr: -0.02).heroic).foregroundStyle(done ? SDC.dim : SDC.ink).lineLimit(1)
+                Text(SDF.kC(card.cost ?? 0)).sType(IncT.t(24, 28, 700, tr: -0.02).heroic).foregroundStyle(done ? SDC.dim : SDC.ink).lineLimit(1)
             }
             .accessibilityElement(children: .combine)
             HStack(spacing: 8) {
@@ -181,7 +181,7 @@ private struct SDBuyOut: View {
                 .padding(.vertical, 10)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Sell " + SDF.contract(r.qty, r.strike, "call")).sType(IncT.t(14, 19, 500)).foregroundStyle(SDC.ink2)
+                    Text("Sell " + SDF.contract(r.qty, r.strike, "call")).sType(IncT.t(15, 20, 500)).foregroundStyle(SDC.ink2)
                     Text([board.label(r.t), SDF.md(r.expiry), r.daysLeft.map(SDF.days).map { "\($0) left" }, r.value.map { "about \(SDF.kC($0))" }]
                         .compactMap { $0 }.joined(separator: " · ")).sType(IncT.t(13, 17)).foregroundStyle(SDC.mu)
                 }

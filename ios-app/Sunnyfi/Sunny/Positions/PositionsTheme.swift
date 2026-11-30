@@ -14,7 +14,8 @@ import SwiftUI
 enum PC {
     static let ink = S.ink
     static let mu = S.secondary                          // #98989D: labels, sub lines
-    static let muT = S.secondaryOnTint                   // #AEAEB2: muted on tints
+    /// Muted on tints: the secondary grey, #AAAAAA dark, #555555 light (handoff 2026-11-30 §6: three greys a theme).
+    static let muT = S.dyn(0x555555, 0xAAAAAA)
     static let quiet = S.dyn(0x6E6E6E, 0x8C8C8C)         // #8E8E93: quiet words, the empty dash
     static let bright = S.dyn(0x383838, 0xD2D2D2)        // #D1D1D6: Price chart tag text that is not white (Nik 14 Nov)
     static let pillSold = S.dyn(0xE6E6E6, 0x242424)      // the Price chart's put tags, solid (Nik 14 Nov: readable)
@@ -26,7 +27,7 @@ enum PC {
     static let touchedBright = Color(.sRGB, red: 1, green: 214 / 255, blue: 10 / 255, opacity: 1)
     static let ceiling = S.dyn(0x2F5AA8, 0x3E6AE1)
     static let floor = S.dyn(0x995123, 0xC8946A)
-    static let teal = S.dyn(0x6E6E6E, 0xAAAAAA)
+    static let teal = S.dyn(0x555555, 0xAAAAAA)
     static let teal2 = S.dyn(0x6E6E6E, 0xC8C8C8)
     static let tealLabel = S.dyn(0x6E6E6E, 0xC8C8C8)
     static let ivLabel = S.dyn(0x5446B8, 0xD4CEFF)
@@ -100,8 +101,9 @@ enum PC {
 /// The design's type: Inter at size/line, weight, tracking as a fraction of the size.
 enum PT {
     static func t(_ size: CGFloat, _ line: CGFloat, _ w: CGFloat = 400, tr: CGFloat = 0) -> SType { SType(size: size, weight: w, line: line, tracking: tr) }
-    static let title = t(34, 40, 700, tr: -0.03)
-    static let section = t(20, 26, 700)
+    /// The tab title and the section heads, the same on every tab (handoff 2026-11-30 §2, §6).
+    static let title = t(34, 40, 700, tr: -0.02)
+    static let section = t(22, 28, 700, tr: -0.01)
     static let kicker = t(11, 14, 600, tr: 0.05)
 }
 

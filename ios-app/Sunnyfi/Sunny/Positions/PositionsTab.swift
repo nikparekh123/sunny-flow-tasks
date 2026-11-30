@@ -53,7 +53,6 @@ struct PositionsTab: View {
     @State private var view: Band = .payoff
     /// Legs switched off in Every leg (every leg starts on), per "book|TICKER".
     @State private var flip: [String: Set<String>] = [:]
-    @State private var scrolled: CGFloat = 0
     @State private var pos = ScrollPosition()
     @State private var picks = 0
     // The account switch, as Home does it: the page at 15% and 28 pt toward the new account, then back.
@@ -78,7 +77,8 @@ struct PositionsTab: View {
                         AccountStrip(accounts: brief.accounts, selected: brief.account) { a in brief.pick(a) }
                     }
                     content
-                        .padding(.top, brief.showsStrip ? 28 - AccountStrip.lift : 12)
+                        // the title at the same spot as Sundial's and Research's (handoff 2026-11-30 §2)
+                        .padding(.top, brief.showsStrip ? 4 - AccountStrip.lift : 14)
                         .opacity(faded ? 0.15 : 1)
                         .offset(x: slid ? 28 * dipDir : 0)
                 }
@@ -96,7 +96,6 @@ struct PositionsTab: View {
                 withAnimation(S.moving(.easeInOut(duration: 0.45), reduce)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.12)) }
                 scrollTo = nil
             }
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, v in scrolled = v }
             .task {
                 #if DEBUG && targetEnvironment(simulator)
                 // Screens checked in the simulator: `-posAt intel` (or every, pay) scrolls there; `-posView price` shows Price;
@@ -114,19 +113,9 @@ struct PositionsTab: View {
             }
         }
         .background(SBackground(glows: true))   // Home's background, glows fixed (handoff 2026-11-18 §1.1)
+        // The shared fade under the status bar; no compact title bar on scroll (handoff 2026-11-30 §3): the account
+        // strip and the title scroll away with the page, as on every tab.
         .overlay(alignment: .top) { BriefTopEdge() }
-        // The small title once the large one has scrolled under the top edge: "NKE Positions".
-        .overlay(alignment: .top) {
-            let shown = scrolled > (brief.showsStrip ? 110 : 40)
-            Text(name.isEmpty ? "Positions" : "\(name) Positions").sFont(17, .semibold).foregroundStyle(S.ink)
-                .frame(maxWidth: .infinity).frame(height: 44)
-                .background(alignment: .bottom) { Rectangle().fill(.bar).ignoresSafeArea(edges: .top).frame(height: 120, alignment: .bottom) }
-                .overlay(alignment: .bottom) { Rectangle().fill(S.hairline).frame(height: 0.5) }
-                .opacity(shown ? 1 : 0)
-                .animation(S.fade, value: shown)
-                .allowsHitTesting(false)
-                .accessibilityHidden(!shown)
-        }
         .onAppear { arrive() }
         // Per-screen loading (18 Nov 2026): Home's inputs come with each update only while Positions is on show.
         .onAppear { HomeStore.need(.inputs, true) }
@@ -375,7 +364,7 @@ struct PositionsTab: View {
                     TodoLink(open: todo.openCount, action: tap)
                 }
             }
-            Text(subtitle).sType(PT.t(14, 20), tabular: false).foregroundStyle(PC.mu)
+            Text(subtitle).sType(PT.t(15, 20), tabular: false).foregroundStyle(PC.mu)
                 .accessibilityLabel(PosSay.words(subtitle))
             if let t = brief.asOf() {
                 // Was orange: a watch state on a word goes grey under 15 pt, no dot (focus §2.1, §2.3).
@@ -497,7 +486,7 @@ struct PosYourBook: View {
         let count = "\(tickers) \(tickers == 1 ? "ticker" : "tickers") · \(legs) \(legs == 1 ? "leg" : "legs")"
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("Your book").sType(PT.t(20, 24, 700), tabular: false).foregroundStyle(PC.ink).lineLimit(1)
+                Text("Your book").sType(PT.section, tabular: false).foregroundStyle(PC.ink).lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text(count).sType(PT.t(15, 20), tabular: true).foregroundStyle(PC.mu).lineLimit(1)

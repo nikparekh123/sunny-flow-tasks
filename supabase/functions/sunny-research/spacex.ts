@@ -12,6 +12,10 @@ export const Q = { label: 'Q3 2026', cols: ['Q3 2025', 'Q1 2026', 'Q2 2026', 'Q3
 export const UPD = 'From the Q3 10-Q, Oct 22 · next late January';
 export const SHARES = 13.58e9;           // shares outstanding (10-Q cover), for the company value
 export const SALES = { q3: 14.575e9, runRate: 100e9, q1Lo: 33e9, q1Hi: 37e9 };
+/** The multiple, quarter by quarter (handoff 2026-11-30 §8): the close at each quarter end SpaceX has been listed for
+    (it listed 12 Jun 2026) against that quarter's sales at a year, with today's shares. Nik, 30 Nov: real quarter ends
+    only; the dashed trend line and its next-quarter bar come with the third (end of December). Add a row each report day. */
+export const QEND = [{ q: 'Q2 2026', end: '2026-06-30', sales: 7.814e9 }, { q: 'Q3 2026', end: '2026-09-30', sales: 14.575e9 }];
 
 // ── The breakers (nine to start; lines are suggestions until Nik sets them, QUESTIONS.md R1) ──
 // state: this quarter's read; `auto` ones the server re-checks on every build. `short` is the one line on the ideas card

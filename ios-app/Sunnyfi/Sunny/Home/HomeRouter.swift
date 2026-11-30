@@ -54,7 +54,7 @@ final class HomeRouter {
     var topTick: [Tab: Int] = [:]
     /// Every rung on Income today opens the Income tab at its top (handoff 2026-11-24 §2.1), with no scroll to watch.
     var incomeTop = 0
-    /// Research opens on this page when set ("now" or a section key): the Home line and its push open SpaceX.
+    /// Research opens on this page when set ("now" or a section key): the breaker push opens SpaceX.
     var researchOpen: String?
     var receipt: Receipt?
 
