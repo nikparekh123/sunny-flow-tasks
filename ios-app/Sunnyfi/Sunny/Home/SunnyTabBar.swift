@@ -44,6 +44,8 @@ struct SunnyTabBar: View {
                     Group {
                         if t == .income {
                             SundialMark(live: tab == .income, size: 30)
+                        } else if t == .research {
+                            SunnyTelescopeGlyph().frame(width: 26, height: 26)
                         } else {
                             SunnyTabIcon(tab: t).frame(width: 24, height: 24)
                         }
@@ -141,6 +143,7 @@ struct SunnyTabIcon: View {
                 part(9, 18.2, 6, 1.8, 0.9)
                 part(10, 20.8, 4, 1.6, 0.8)
             case .search: SunnySearchGlyph()
+            case .research: SunnyTelescopeGlyph()
             }
         }
         .frame(width: 24, height: 24, alignment: .topLeading)
@@ -177,6 +180,29 @@ struct SunnySearchGlyph: View {
                 p.move(to: CGPoint(x: 15.5 * s, y: 15.5 * s)); p.addLine(to: CGPoint(x: 20 * s, y: 20 * s))
             }
             .stroke(style: StrokeStyle(lineWidth: 2.2 * s, lineCap: .round))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Research's telescope (handoff 2026-11-29-research §2.5): a filled line icon, 26 pt, still. The tube, its eyepiece
+/// and lens cap turned 28° up, on three legs (SunnyResearch's tab-bar SVG, 26 pt box).
+struct SunnyTelescopeGlyph: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let s = size.width / 26
+            var tube = ctx
+            tube.translateBy(x: 13 * s, y: 10 * s); tube.rotate(by: .degrees(-28)); tube.translateBy(x: -13 * s, y: -10 * s)
+            let rr = { (x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, r: CGFloat) in Path(roundedRect: CGRect(x: x * s, y: y * s, width: w * s, height: h * s), cornerRadius: r * s) }
+            tube.fill(rr(6.5, 7, 12, 6, 2.2), with: .foreground)
+            tube.fill(rr(19.2, 5.8, 3.6, 8.4, 1.5), with: .foreground)
+            tube.opacity = 0.6
+            tube.fill(rr(3, 8.4, 2.8, 3.2, 1), with: .foreground)
+            var legs = Path()
+            legs.move(to: CGPoint(x: 13 * s, y: 14.6 * s)); legs.addLine(to: CGPoint(x: 9 * s, y: 23 * s))
+            legs.move(to: CGPoint(x: 13 * s, y: 14.6 * s)); legs.addLine(to: CGPoint(x: 17 * s, y: 23 * s))
+            legs.move(to: CGPoint(x: 13 * s, y: 14.6 * s)); legs.addLine(to: CGPoint(x: 13 * s, y: 22 * s))
+            ctx.stroke(legs, with: .foreground, style: StrokeStyle(lineWidth: 1.9 * s, lineCap: .round))
         }
         .accessibilityHidden(true)
     }

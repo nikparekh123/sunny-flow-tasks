@@ -107,6 +107,8 @@ struct HomeView: View {
             await gate
             await SundialBuyToday.shared.refresh()   // after the gate: only a login with Sundial reads it
         }
+        // Research's document for the Home line and the tab: every 15 s in market hours, every 5 minutes otherwise.
+        .task { await ResearchStore.shared.poll() }
         // The opening bell at 9:30:00 New York on a trading day, while the app is open (block 29, Pass 5).
         .openingBell(calendar: store.home?.calendar ?? [])
     }
@@ -138,6 +140,14 @@ struct HomeView: View {
                         // Nik's login only (SundialGate): any other login never draws or loads the board
                         Group { if SundialGate.shared.visible { SundialTab().equatable() } else { Color.clear } }
                             .toolbar(.hidden, for: .navigationBar)
+                    }
+                    .modifier(OwnTabBar())
+                }
+                // Research (handoff 2026-11-29-research §2.5): SpaceX's page, dark only; mounted with the others so the
+                // first tap is instant. Equatable (always equal) as Positions.
+                Tab("Research", systemImage: "binoculars", value: HomeRouter.Tab.research) {
+                    NavigationStack {
+                        ResearchTab(author: store.books.contains("S") ? "Nik" : "Nicolay").equatable().toolbar(.hidden, for: .navigationBar)
                     }
                     .modifier(OwnTabBar())
                 }
@@ -238,6 +248,7 @@ struct HomeView: View {
         // Debug runs (simulator only): open on a tab or an overlay, privacy on, on the sample or the real book.
         if BriefDebug.tab == "positions" { router.tab = .positions }
         if BriefDebug.tab == "income" || BriefDebug.tab == "sundial" { router.tab = .income }
+        if BriefDebug.tab == "research" { router.tab = .research }
         if BriefDebug.privacy { UserDefaults.standard.set(true, forKey: BriefPrivacy.key) }
         #if DEBUG && targetEnvironment(simulator)
         // A saved-data run (-fixture) sets privacy from its own flag every time, so one run never leaks into the next.
@@ -436,6 +447,8 @@ struct HomeView: View {
         if link == "sunny://todo", todo.allowed { brief.sheet = .todo }
         // Sundial's pushes (a buy, the plan, a big drop) open the Sundial tab, for a login that has it
         if link == "sunny://sundial", SundialGate.shared.visible { router.tab = .income; router.incomeTop += 1 }
+        // Research's breaker pushes (sunny://research/spacex) open the idea's page
+        if link.hasPrefix("sunny://research") { router.tab = .research; router.researchOpen = "now" }
     }
 
     /// The book's names and the watchlist: the first of them in a to do's text is 600 (Nik, 10 Nov 2026: those only).
