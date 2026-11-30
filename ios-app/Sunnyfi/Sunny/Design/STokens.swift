@@ -28,7 +28,7 @@ enum S {
 
     static let ink        = dyn(0x212121, 0xF2F2F2)   // text, selected chip fill
     static let muted      = dyn(0x666666, 0x8C8C8C)   // labels, secondary text (light deepened Oct 28, block 27: 4.5:1 everywhere)
-    static let paper      = dyn(0xFAFAFA, 0x212121)   // solid cards
+    static let paper      = dyn(0xFAFAFA, 0x121212)   // solid cards
     static let surface    = dyn(0xF2F2F2, 0x2A2A2A)   // fills inside cards, soft panels
     static let line       = dyn(0xE4E4E4, 0x383838)   // card outline, hairlines
     static let green      = dyn(0x1C7840, 0x4CBB6C)   // gains, up (light deepened Oct 28)
@@ -55,7 +55,7 @@ enum S {
     static let yellowTint   = Color(hex: 0xFDF3D1)     // summary box, hot tile
     static let yellowInk    = Color(hex: 0x6B5B2E)     // text on the tint
     static let receiptRule  = Color(hex: 0xCFCCC5)
-    static let receiptSlot  = Color(hex: 0x171717)
+    static let receiptSlot  = Color(hex: 0x000000)
 
     // Rank ramp, Performance (UI Kit §01)
     static let rank: [Color] = [0x1F5F21, 0x2E7A30, 0x3B873D, 0x4FA051, 0x4CBB6C].map { Color(hex: $0) }
@@ -84,10 +84,10 @@ enum S {
     // Account chart furniture, as SunnyHomeChart.dc.html sets it: the dotted
     // zero line, the ring round the scrub dot, and a selected chip.
     static let chartBase = dyn(0xC8C8C8, 0x636363)
-    static let chartRing = dyn(0xFAFAFA, 0x171717)
+    static let chartRing = dyn(0xFAFAFA, 0x000000)
     static let chipOn    = Color(UIColor { $0.userInterfaceStyle == .dark
         ? UIColor(hex: 0xF2F2F2) : UIColor(hex: 0x212121).withAlphaComponent(0.9) })
-    static let chipOnInk = dyn(0xFAFAFA, 0x212121)
+    static let chipOnInk = dyn(0xFAFAFA, 0x121212)
 
     // Deck card tones (block 03). Dark mode keeps the three filled tones, so
     // these do not swap; the frosted cards use S.frost and S.ink.
@@ -96,7 +96,7 @@ enum S {
     static let deckGreen  = Color(hex: 0x3B873D)
 
     // The receipt desk and paper (UI Kit §27).
-    static let desk       = dyn(0xE6E3DC, 0x171717)
+    static let desk       = dyn(0xE6E3DC, 0x000000)
     static let deskInk    = dyn(0x212121, 0xF2F2F2)
     static let receiptInk = Color(hex: 0x212121)
     static let receiptNote = Color(hex: 0x5E5E5E)
@@ -130,13 +130,13 @@ enum S {
     static let wallUnclear = dyn(0x6E6E6E, 0xAAAAAA)
     static let downTint    = dynA(0xCC0000, 0.09, 0xE82127, 0.16)
     static let thinTint    = dynA(0xB35200, 0.10, 0xE8A33D, 0.18)
-    static let chartChip   = dynA(0xFAFAFA, 0.9, 0x212121, 0.86)
+    static let chartChip   = dynA(0xFAFAFA, 0.9, 0x121212, 0.86)
     static let mutedOnTile = dyn(0x666666, 0xAAAAAA)
 
     // Added Oct 19 (handoff 26): the strategy mark fill (13b) and the
     // Aftershock countdown bar track (26); the Aftershock deck card (03b).
     static let track = dynA(0x212121, 0.06, 0xFAFAFA, 0.10)
-    static let night = Color(hex: 0x171717)
+    static let night = Color(hex: 0x000000)
 
     // Added Oct 23 (handoff 31): the way tiles on the To do face, the Walls screen's cards and chips
     // (with a 0.5 pt S.line hairline), and the rule's pick (with a 1.5 pt S.green ring).
@@ -156,11 +156,11 @@ enum S {
     static let act             = dyn(0xA34B00, 0xE8A33D)   // orange: thin, act, turns short, Watch
     /// Text on a filled S.act, S.red or S.green: white on the deep light fills, ink on the bright dark ones
     /// (white on #FF9F0A is 2.1:1, on #FF6961 2.7:1, on #65C466 2.2:1; ink on each is 6:1 or better).
-    static let onSignal        = dyn(0xFAFAFA, 0x212121)
+    static let onSignal        = dyn(0xFAFAFA, 0x121212)
     static let navy            = dyn(0x2F5AA8, 0x3E6AE1)   // call walls and call strikes (charts only)
     static let brown           = dyn(0x995123, 0xE8975C)   // put walls (charts only)
     static let teal            = dyn(0x6E6E6E, 0xAAAAAA)   // technicals, accelerator
-    static let sheetFill       = dyn(0xFAFAFA, 0x212121)   // sheets, the Positions chart card
+    static let sheetFill       = dyn(0xFAFAFA, 0x121212)   // sheets, the Positions chart card
     static let chip            = dyn(0xF2F2F2, 0x2A2A2A)   // close buttons, quiet fills
     static let grabber         = dynA(0x3C3C3C, 0.3, 0xEBEBEB, 0.3)   // sheet grabber, inactive deck dots
     /// The economy's older readings (SunnyEconomy --bar): solid on a sheet, see-through on glass; the latest is ink.
@@ -191,9 +191,9 @@ enum S {
     /// Page background: a soft tinted gradient so glass has something to refract.
     static var screen: LinearGradient {
         LinearGradient(stops: [
-            .init(color: dyn(0xF2F2F2, 0x171717), location: 0),
-            .init(color: dyn(0xF2F2F2, 0x171717), location: 0.38),
-            .init(color: dyn(0xF2F2F2, 0x171717), location: 1),
+            .init(color: dyn(0xF2F2F2, 0x000000), location: 0),
+            .init(color: dyn(0xF2F2F2, 0x000000), location: 0.38),
+            .init(color: dyn(0xF2F2F2, 0x000000), location: 1),
         ], startPoint: .top, endPoint: .bottom)
     }
     /// The phone design's default screen, "aurora": three soft glows fixed

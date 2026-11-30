@@ -87,7 +87,7 @@ export default function Login() {
             </div>
             <button type="submit" disabled={!ready} className="bare" style={{ flex: 'none', cursor: ready ? 'pointer' : 'default', height: 44, padding: '0 20px',
               display: 'flex', alignItems: 'center', gap: 8, borderRadius: 999, fontSize: 12, fontWeight: 400, letterSpacing: '.18em',
-              background: on ? '#F2F2F2' : 'rgba(128,128,128,.24)', color: on ? '#171717' : 'rgba(242,242,242,.6)', transition: 'background .2s,color .2s' }}>
+              background: on ? '#F2F2F2' : 'rgba(128,128,128,.24)', color: on ? '#000000' : 'rgba(242,242,242,.6)', transition: 'background .2s,color .2s' }}>
               {busy ? 'SIGNING IN' : 'SIGN IN'}<span aria-hidden="true" style={{ fontSize: 15, letterSpacing: 0 }}>↵</span>
             </button>
           </div>

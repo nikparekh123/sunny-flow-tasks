@@ -27,7 +27,7 @@ enum TD {
     static let track = S.dynA(0x808080, 0.12, 0x808080, 0.24)
     static let panel = S.dynA(0x808080, 0.08, 0x808080, 0.16)
     static let btn = S.dyn(0x212121, 0xF2F2F2)
-    static let btnInk = S.dyn(0xFAFAFA, 0x171717)
+    static let btnInk = S.dyn(0xFAFAFA, 0x000000)
     /// The entry point: one very light gray for the count and the words (Nik asked for it quiet; under 4.5:1 on purpose).
     static let link = S.dyn(0xAAAAAA, 0x636363)
 

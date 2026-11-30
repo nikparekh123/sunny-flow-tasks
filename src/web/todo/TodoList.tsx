@@ -10,7 +10,7 @@ import { CHIP_ON, Dot, FILL } from '../lib/focus';
     (an overdue date keeps a red dot), the done circle the neutral "on" fill, a picked chip or day #424242 with ink. */
 const K = {
   ink: '#F2F2F2', mu: '#8C8C8C', rule: 'rgba(255,255,255,.08)', ring: 'rgba(235,235,235,.36)', G: FILL,
-  accBg: 'rgba(62,106,225,.16)', trk: 'rgba(128,128,128,.24)', pkBg: 'rgba(255,255,255,.06)', btn: '#F2F2F2', btnI: '#171717', on: CHIP_ON,
+  accBg: 'rgba(62,106,225,.16)', trk: 'rgba(128,128,128,.24)', pkBg: 'rgba(255,255,255,.06)', btn: '#F2F2F2', btnI: '#000000', on: CHIP_ON,
 };
 const PAD = '11px 0', CZ = 20, IND = 32, DAY_H = 36, DAY_Z = 32;
 const pretty = { textWrap: 'pretty' } as CSSProperties;

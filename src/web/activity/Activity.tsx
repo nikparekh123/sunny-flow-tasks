@@ -214,7 +214,7 @@ function Panel({ act, book, open, focus, read, mark, filter, setFilter, onClose,
       <div ref={sheet} role="dialog" aria-modal="true" aria-label="Activity" className="noscroll" onKeyDown={trap}
         style={{ position: 'relative', width: 440, maxWidth: '100%', height: '100%', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain',
           padding: '28px 16px 40px', display: 'flex', flexDirection: 'column', gap: 20,
-          background: 'rgba(33,33,33,.9)', WebkitBackdropFilter: 'blur(30px) saturate(180%)', backdropFilter: 'blur(30px) saturate(180%)',
+          background: 'rgba(18,18,18,.9)', WebkitBackdropFilter: 'blur(30px) saturate(180%)', backdropFilter: 'blur(30px) saturate(180%)',
           boxShadow: 'inset 1px 0 0 rgba(255,255,255,.12),-20px 0 60px rgba(0,0,0,.5)' }}>
         <div style={{ flex: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '0 4px' }}>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>

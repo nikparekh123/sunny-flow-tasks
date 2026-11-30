@@ -18,7 +18,7 @@ enum PC {
     static let quiet = S.dyn(0x6E6E6E, 0x8C8C8C)         // #8E8E93: quiet words, the empty dash
     static let bright = S.dyn(0x383838, 0xD2D2D2)        // #D1D1D6: Price chart tag text that is not white (Nik 14 Nov)
     static let pillSold = S.dyn(0xE6E6E6, 0x242424)      // the Price chart's put tags, solid (Nik 14 Nov: readable)
-    static let pillBought = S.dyn(0xF2F2F2, 0x171717)
+    static let pillBought = S.dyn(0xF2F2F2, 0x000000)
     static let green = S.green
     static let red = S.red
     static let orange = S.act                            // #FF9F0A
@@ -33,7 +33,7 @@ enum PC {
     static let ivBracket = S.dynA(0x5446B8, 0.7, 0xBEB4FF, 0.7)
     static let say = S.dyn(0x383838, 0xC8C8C8)
     /// The page under a dot's ring (#060807 in the design).
-    static let page = S.dyn(0xF2F2F2, 0x171717)
+    static let page = S.dyn(0xF2F2F2, 0x000000)
     /// Rules between rows (.08), the strong rule over a total (.2), a box's ring (.14).
     static let rule = S.dynA(0x212121, 0.09, 0xFAFAFA, 0.08)
     static let ruleStrong = S.dynA(0x212121, 0.2, 0xFAFAFA, 0.2)
@@ -44,7 +44,7 @@ enum PC {
     static let totalsFill = S.dynA(0xFAFAFA, 0.6, 0xFAFAFA, 0.05)
     static let cardEdge = S.dynA(0x212121, 0.08, 0xFAFAFA, 0.08)
     /// A box's detail (the web's pop-up), in place.
-    static let detailFill = S.dynA(0xFAFAFA, 0.97, 0x212121, 0.97)
+    static let detailFill = S.dynA(0xFAFAFA, 0.97, 0x121212, 0.97)
     static let detailEdge = S.dynA(0x212121, 0.12, 0xFAFAFA, 0.12)
     static let closeFill = S.dynA(0x808080, 0.16, 0x808080, 0.24)
     /// The lanes' tints (.06 in the design; a touch more on light).
@@ -63,10 +63,10 @@ enum PC {
     static let rangeBar = S.dynA(0x212121, 0.10, 0xFAFAFA, 0.10)
     static let sdBand = S.dynA(0x8080DC, 0.10, 0x8080DC, 0.08)
     static let lossLine = S.dynA(0xCC0000, 0.45, 0xE82127, 0.45)
-    static let labelBg = S.dynA(0xF2F2F2, 0.9, 0x171717, 0.86)
-    static let onInk = S.dyn(0xFAFAFA, 0x171717)
+    static let labelBg = S.dynA(0xF2F2F2, 0.9, 0x000000, 0.86)
+    static let onInk = S.dyn(0xFAFAFA, 0x000000)
     static let dot = S.dyn(0x212121, 0xFAFAFA)
-    static let dotRing = S.dynA(0xFAFAFA, 0.9, 0x171717, 0.6)
+    static let dotRing = S.dynA(0xFAFAFA, 0.9, 0x000000, 0.6)
 
     static func tone(_ t: PE.Tone) -> Color { t == .red ? red : t == .orange ? orange : muT }
 

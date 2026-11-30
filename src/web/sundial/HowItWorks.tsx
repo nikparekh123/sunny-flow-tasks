@@ -32,7 +32,7 @@ export function SundialInfo({ size = 24 }: { size?: number }) {
         <div role="dialog" aria-modal="true" aria-label="How Sundial works"
           style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', justifyContent: 'flex-end' }}>
           <div onClick={() => setOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.55)' }} />
-          <div style={{ position: 'relative', width: narrow ? '100%' : 640, height: '100%', background: '#171717',
+          <div style={{ position: 'relative', width: narrow ? '100%' : 640, height: '100%', background: '#000000',
             boxShadow: narrow ? 'none' : '-1px 0 0 rgba(250,250,250,.08)', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 12px 0' }}>
               {/* A drawn cross, centred (Nik 29 Nov: "Close button is off"; the ✕ character sat low in its circle) */}
@@ -44,7 +44,7 @@ export function SundialInfo({ size = 24 }: { size?: number }) {
                 </svg>
               </button>
             </div>
-            <iframe title="How Sundial works" src={`${HOW_URL}?theme=dark`} style={{ flex: 1, width: '100%', border: 0, background: '#171717' }} />
+            <iframe title="How Sundial works" src={`${HOW_URL}?theme=dark`} style={{ flex: 1, width: '100%', border: 0, background: '#000000' }} />
           </div>
         </div>,
         document.body,

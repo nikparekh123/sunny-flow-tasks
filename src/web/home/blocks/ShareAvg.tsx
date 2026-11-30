@@ -152,7 +152,7 @@ function Chart({ b }: { b: SA }) {
   }
   // Tags beside the chart, nudged apart so none overlap (20 px a tag), each joined to its line.
   const tg = [
-    { k: 'a', y: Y(Math.max(0, avg)) * HH, n: Math.max(0, avg).toFixed(2), s: 'Avg', bg: INK, nc: '#171717', sc: '#474747', fw: 400, pad: '0 7px' },
+    { k: 'a', y: Y(Math.max(0, avg)) * HH, n: Math.max(0, avg).toFixed(2), s: 'Avg', bg: INK, nc: '#000000', sc: '#474747', fw: 400, pad: '0 7px' },
     { k: 'x', y: Y(b.px) * HH, n: b.px.toFixed(2), s: 'Price', bg: 'rgba(255,255,255,.12)', nc: INK, sc: SUB, fw: 400, pad: '0 7px' },
     { k: 'p', y: Y(b.paid) * HH, n: b.paid.toFixed(2), s: 'Paid', bg: 'transparent', nc: SUB, sc: SUB, fw: 500, pad: '0 3px' },
   ].sort((a, z) => a.y - z.y).map((x) => ({ ...x, c: Math.max(9, Math.min(HH - 9, x.y)) }));
@@ -174,8 +174,8 @@ function Chart({ b }: { b: SA }) {
           </svg>
           <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: pc(Y(b.paid)), borderTop: `1px dashed ${SUB}`, opacity: 0.6 }} />
           <span aria-hidden="true" style={dot(X(n - 1), Y(b.px), 6, 'none', PXL)} />
-          <span aria-hidden="true" style={dot(X(0), Y(b.w[0]), 8, `1.5px solid ${INK}`, '#171717')} />
-          <span aria-hidden="true" style={dot(X(n - 1), Y(Math.max(0, avg)), 12, `2.5px solid ${INK}`, '#171717')} />
+          <span aria-hidden="true" style={dot(X(0), Y(b.w[0]), 8, `1.5px solid ${INK}`, '#000000')} />
+          <span aria-hidden="true" style={dot(X(n - 1), Y(Math.max(0, avg)), 12, `2.5px solid ${INK}`, '#000000')} />
         </div>
         <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 96 }}>
           <svg width="8" height="100%" style={{ position: 'absolute', left: 0, top: 0, height: '100%', overflow: 'visible' }}>

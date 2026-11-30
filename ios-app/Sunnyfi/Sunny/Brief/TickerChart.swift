@@ -42,9 +42,9 @@ enum TK {
     static let call = S.dyn(0x2F5AA8, 0x3E6AE1)
     static let put = S.dyn(0x995123, 0xE8975C)
     static let tc = S.dyn(0x6E6E6E, 0xAAAAAA)
-    static let chip = S.dynA(0xFAFAFA, 0.88, 0x212121, 0.88)
-    static let onink = S.dyn(0xFAFAFA, 0x212121)
-    static let ring = S.dyn(0xF2F2F2, 0x171717)
+    static let chip = S.dynA(0xFAFAFA, 0.88, 0x121212, 0.88)
+    static let onink = S.dyn(0xFAFAFA, 0x121212)
+    static let ring = S.dyn(0xF2F2F2, 0x000000)
     /// Overbought / Oversold (the design's --or: #A34B00, dark #F2A93B).
     static let or = S.dyn(0xA34B00, 0xE8A33D)
     /// RSI's 70 to 30 band (--tc-t) and the Walls band, the move priced by Friday (--band).

@@ -156,7 +156,7 @@ struct SDTag: View {
     let done: Bool
     var body: some View {
         Text(done ? "Done" : "New").sType(IncT.t(12, 18, 500), tabular: false)
-            .foregroundStyle(done ? SDC.mu : S.dyn(0xFFFFFF, 0x171717))
+            .foregroundStyle(done ? SDC.mu : S.dyn(0xFFFFFF, 0x000000))
             .padding(.horizontal, 7)
             .background(Capsule().fill(done ? Color.clear : SDC.green))
             .overlay { if done { Capsule().strokeBorder(SDC.mu.opacity(0.45), lineWidth: 1) } }
@@ -283,7 +283,7 @@ struct SDDropCard: View {
             RoundedRectangle(cornerRadius: 18).fill(SDC.sell)
                 .shadow(color: .black.opacity(scheme == .light ? 0.16 : 0), radius: 14, y: 12)
         )
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(SDC.dropRing, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(SDC.dropRing, lineWidth: scheme == .dark ? 1 : 1.5))
         .accessibilityElement(children: .combine)
     }
 }

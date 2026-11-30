@@ -97,7 +97,7 @@ function Tile({ e }: { e: J }) {
             ))}
             {lines.map((z) => (
               <span key={z.k} style={{ position: 'absolute', left: 0, right: 0, top: z.top.toFixed(1) + '%', borderTop: z.bd }}>
-                {z.l ? <span style={{ position: 'absolute', right: 0, top: z.lt, fontSize: 11, lineHeight: '14px', color: C.ink3, background: 'rgba(23,23,23,.9)', borderRadius: 4, padding: '0 4px', whiteSpace: 'nowrap' }}>{z.l}</span> : null}
+                {z.l ? <span style={{ position: 'absolute', right: 0, top: z.lt, fontSize: 11, lineHeight: '14px', color: C.ink3, background: 'rgba(0,0,0,.9)', borderRadius: 4, padding: '0 4px', whiteSpace: 'nowrap' }}>{z.l}</span> : null}
               </span>
             ))}
           </div>

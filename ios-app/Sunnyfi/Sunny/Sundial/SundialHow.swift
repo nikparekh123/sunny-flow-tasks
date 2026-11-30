@@ -40,7 +40,7 @@ struct SundialHowSheet: View {
     @Environment(\.colorScheme) private var scheme
     @State private var failed = false
     /// The page's own background (how.html: #FFFFFF light, #171717 dark), so the sheet and the page are one surface.
-    static let fill = S.dyn(0xFFFFFF, 0x171717)
+    static let fill = S.dyn(0xFFFFFF, 0x000000)
     static let base = "https://sunnyfi.co/sundial/how.html"
 
     var body: some View {

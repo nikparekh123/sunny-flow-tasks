@@ -73,7 +73,7 @@ export function ConeSwitch({ on, toggle }: { on: boolean; toggle: () => void }) 
   return (
     <button type="button" role="switch" aria-checked={on} className="bare" onClick={toggle} aria-label="1 SD cone, when the price could reach your strikes" title="1 SD cone: when the price could reach your strikes"
       style={{ display: 'flex', alignItems: 'center', gap: 6, height: 30, padding: '0 12px', borderRadius: 999, fontSize: 13, lineHeight: '18px', fontWeight: 500, whiteSpace: 'nowrap',
-        color: on ? '#171717' : K, background: on ? K : 'linear-gradient(160deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.15) 100%)',
+        color: on ? '#000000' : K, background: on ? K : 'linear-gradient(160deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.15) 100%)',
         boxShadow: on ? '0 2px 8px rgba(0,0,0,.35)' : 'inset 0 0 0 .5px rgba(255,255,255,.32),inset 1px 1px 0 -.5px rgba(255,255,255,.45),0 2px 8px rgba(0,0,0,.35)',
         transition: rm ? 'none' : 'background .3s ease, color .3s ease' }}>
       <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true" style={{ flex: 'none' }}>
@@ -155,7 +155,7 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
             ))}
             {cn?.dots.map((q) => (
               <span key={q.key} aria-hidden="true" style={{ position: 'absolute', left: `${(q.x * 100).toFixed(2)}%`, top: q.y, width: 9, height: 9, margin: '-4.5px 0 0 -4.5px', borderRadius: '50%',
-                background: TC(q.ty, 1), boxShadow: '0 0 0 2px #171717', opacity: on ? 1 : 0, transition: glide, pointerEvents: 'none' }} />
+                background: TC(q.ty, 1), boxShadow: '0 0 0 2px #000000', opacity: on ? 1 : 0, transition: glide, pointerEvents: 'none' }} />
             ))}
             {v.lines.map((x) => {
               const ty = x.ty ?? 'C', name = x.name ?? '';
@@ -163,14 +163,14 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
               return (
                 <span key={x.key} aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: x.y, borderTop: bd, transition: glide, pointerEvents: 'none' }}>
                   {name && (
-                    <span style={{ position: 'absolute', right: nameRight(x.key, name), top: x.lt ?? -16, zIndex: 1, padding: '0 3px', borderRadius: 3, background: on ? '#171717' : 'transparent',
+                    <span style={{ position: 'absolute', right: nameRight(x.key, name), top: x.lt ?? -16, zIndex: 1, padding: '0 3px', borderRadius: 3, background: on ? '#000000' : 'transparent',
                       fontSize: 12, lineHeight: '14px', fontWeight: 400, color: x.kind === 'w' ? wd(12) : TW(ty, x.kind === 'sold' ? 1 : 0.85), opacity: x.lo === false ? 0 : 1, whiteSpace: 'nowrap' }}>{name}</span>
                   )}
                 </span>
               );
             })}
             <span aria-hidden="true" style={{ position: 'absolute', left: `${(v.dotX * 100).toFixed(3)}%`, top: v.dotY, width: 13, height: 13, margin: '-6.5px 0 0 -6.5px', boxSizing: 'border-box',
-              borderRadius: '50%', border: `2.5px solid ${c}`, background: '#171717', boxShadow: '0 1px 4px rgba(0,0,0,.6)', transition: glide }} />
+              borderRadius: '50%', border: `2.5px solid ${c}`, background: '#000000', boxShadow: '0 1px 4px rgba(0,0,0,.6)', transition: glide }} />
             <Scrub top={0} bottom={0} read={(f) => {
               // The line follows the pointer (up to today's dot); the dot slides along the price line; the read is the
               // nearest point drawn.
@@ -193,7 +193,7 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
               if (x.px) return (
                 <span key={x.key} title={x.title} className="tnum" style={{ position: 'absolute', left: 10, top: x.top, height: v.TH, boxSizing: 'border-box', display: 'flex', alignItems: 'center',
                   padding: '0 8px', borderRadius: 999, whiteSpace: 'nowrap', pointerEvents: 'auto', background: K, transition: glide }}>
-                  <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, color: '#171717' }}>{x.n}</span>
+                  <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, color: '#000000' }}>{x.n}</span>
                 </span>
               );
               // Round 162a: the strike in its type's colour, then its SD on this week's move (red under 0.5 SD or in the
@@ -444,17 +444,17 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
               <span style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, borderLeft: '1px solid rgba(255,255,255,.3)' }} />
               {shx >= 0 && shx <= 100 && (
                 <span style={{ position: 'absolute', left: `${shx.toFixed(2)}%`, top: 0, bottom: 0, borderLeft: `1.5px dotted ${O}` }}>
-                  <span style={{ position: 'absolute', left: 0, bottom: 4, transform: 'translateX(-50%)', padding: '2px 6px', borderRadius: 6, background: 'rgba(23,23,23,.9)',
+                  <span style={{ position: 'absolute', left: 0, bottom: 4, transform: 'translateX(-50%)', padding: '2px 6px', borderRadius: 6, background: 'rgba(0,0,0,.9)',
                     fontSize: 12, lineHeight: '16px', fontWeight: 400, color: wd(12), whiteSpace: 'nowrap' }}>Peaks at {price(sh!)}</span>
                 </span>
               )}
               {tgShow && <>
                 <span style={{ position: 'absolute', left: `${tgx.toFixed(2)}%`, top: 0, bottom: 0, borderLeft: '1.5px dashed rgba(242,242,242,.6)' }}>
                   <span className="tnum" style={{ position: 'absolute', left: 0, bottom: shx >= 0 && Math.abs(shx - tgx) < 22 ? 30 : 4, transform: `translateX(${tgx < 12 ? '0' : tgx > 88 ? '-100%' : '-50%'})`,
-                    padding: '2px 8px', borderRadius: 999, background: 'rgba(23,23,23,.9)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.3)', fontSize: 12, lineHeight: '16px', fontWeight: 400, color: K, whiteSpace: 'nowrap' }}>Target {price(tg!)}</span>
+                    padding: '2px 8px', borderRadius: 999, background: 'rgba(0,0,0,.9)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.3)', fontSize: 12, lineHeight: '16px', fontWeight: 400, color: K, whiteSpace: 'nowrap' }}>Target {price(tg!)}</span>
                 </span>
                 <span style={{ position: 'absolute', left: `${tgx.toFixed(2)}%`, top: `${Math.max(0, Math.min(100, v.fy(tgV))).toFixed(2)}%`, width: 13, height: 13, margin: '-6.5px 0 0 -6.5px',
-                  boxSizing: 'border-box', borderRadius: '50%', border: `2.5px solid ${K}`, background: '#171717' }} />
+                  boxSizing: 'border-box', borderRadius: '50%', border: `2.5px solid ${K}`, background: '#000000' }} />
               </>}
               <span style={{ position: 'absolute', left: '50%', top: `${v.fy(v0).toFixed(2)}%`, width: 14, height: 14, margin: '-7px 0 0 -7px', borderRadius: '50%',
                 background: '#FAFAFA', boxShadow: '0 0 0 3px rgba(0,0,0,.6),0 0 14px rgba(255,255,255,.45)' }} />
@@ -620,7 +620,7 @@ function TargetPop({ open, S0, tg, close, set }: { open: boolean; S0: number; tg
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 8 }}>
         <button type="button" className="bare swp-press" onClick={go} tabIndex={open ? 0 : -1}
-          style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 500, color: '#171717', background: K, boxShadow: '0 2px 8px rgba(0,0,0,.3)' }}>Set target</button>
+          style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 500, color: '#000000', background: K, boxShadow: '0 2px 8px rgba(0,0,0,.3)' }}>Set target</button>
         <button type="button" className="bare swp-press" onClick={() => set(null)} tabIndex={open ? 0 : -1}
           style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 500, color: K, ...GLASS_BTN }}>Clear</button>
       </div>
@@ -689,7 +689,7 @@ function PayHover({ f, setF, read }: { f: number | null; setF: (f: number | null
           <span style={{ position: 'absolute', top: -10, left: x, transform: `translateX(${f! < 0.14 ? '0' : f! > 0.86 ? '-100%' : '-50%'})`, padding: '0 2px',
             textShadow: '0 1px 2px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.85)', fontSize: 13, lineHeight: '18px', fontWeight: 400, color: K, whiteSpace: 'nowrap', ...tnum }}>{h.top}</span>
           <span style={{ position: 'absolute', left: x, top: `${h.y.toFixed(2)}%`, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px', borderRadius: '50%', background: '#FAFAFA', boxShadow: '0 0 8px rgba(255,255,255,.35)' }} />
-          <span style={{ position: 'absolute', left: x, top: `${h.y.toFixed(2)}%`, transform: vt, padding: '0 2px', textShadow: '0 0 2px #171717,0 0 4px #171717,0 0 10px rgba(23,23,23,.95)',
+          <span style={{ position: 'absolute', left: x, top: `${h.y.toFixed(2)}%`, transform: vt, padding: '0 2px', textShadow: '0 0 2px #000000,0 0 4px #000000,0 0 10px rgba(0,0,0,.95)',
             fontSize: 17, lineHeight: '22px', fontWeight: 500, color: h.c, whiteSpace: 'nowrap', ...tnum }}>{h.val}</span>
         </div>
       )}
@@ -783,7 +783,7 @@ function Scrub({ top, bottom, read }: { top: number; bottom: number; read: (f: n
       {q && <>
         <span style={{ position: 'absolute', top: 0, bottom: 0, left: `${(q.x * 100).toFixed(3)}%`, borderLeft: '1px solid rgba(242,242,242,.55)', pointerEvents: 'none' }} />
         <span style={{ position: 'absolute', left: `${(q.x * 100).toFixed(3)}%`, top: `${(q.y * 100).toFixed(3)}%`, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px',
-          borderRadius: '50%', background: q.dot, boxShadow: '0 0 0 2px #171717', pointerEvents: 'none' }} />
+          borderRadius: '50%', background: q.dot, boxShadow: '0 0 0 2px #000000', pointerEvents: 'none' }} />
         {tip}
       </>}
     </div>

@@ -191,9 +191,9 @@ function TickerPage({ t }: { t: string }) {
             ))}
             {tags.map((x) => (
               <span key={'l' + x.k} style={{ position: 'absolute', zIndex: 1, left: x.right ? 'auto' : 8, right: x.right ? 8 : 'auto', top: x.ly - 11,
-                background: 'rgba(23,23,23,.92)', borderRadius: 6, padding: '1px 7px', fontSize: 12, fontWeight: 400, whiteSpace: 'nowrap' }}>{x.l}</span>
+                background: 'rgba(0,0,0,.92)', borderRadius: 6, padding: '1px 7px', fontSize: 12, fontWeight: 400, whiteSpace: 'nowrap' }}>{x.l}</span>
             ))}
-            <span style={{ position: 'absolute', zIndex: 2, left: '88%', top: tp(px), transform: 'translate(-50%,-50%)', background: '#F2F2F2', color: '#171717',
+            <span style={{ position: 'absolute', zIndex: 2, left: '88%', top: tp(px), transform: 'translate(-50%,-50%)', background: '#F2F2F2', color: '#000000',
               borderRadius: 999, padding: '2px 9px', fontSize: 12, fontWeight: 400, whiteSpace: 'nowrap' }}>{price(px)}</span>
             <span ref={lineEl} style={{ position: 'absolute', zIndex: 3, left: 0, top: 0, bottom: 0, borderLeft: '1px solid rgba(255,255,255,.35)', pointerEvents: 'none', opacity: 0 }}>
               <span ref={dateEl} style={{ position: 'absolute', top: -20, left: 0, fontSize: 12, fontWeight: 500, color: C.ink3, whiteSpace: 'nowrap', padding: '0 6px' }} />

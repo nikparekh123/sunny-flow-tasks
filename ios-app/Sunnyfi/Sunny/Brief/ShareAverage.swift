@@ -155,7 +155,7 @@ struct ShareAvgCard: View {
                     Path { p in p.move(to: CGPoint(x: pw, y: x.y)); p.addLine(to: CGPoint(x: pw + 8, y: cs[i])) }.stroke(S.secondary.opacity(0.4), lineWidth: 1)
                     HStack(spacing: 3) {
                         Text(x.n).font(.inter(12, x.k == "a" ? 700 : x.k == "x" ? 600 : 500, tabular: true))
-                            .foregroundStyle(x.k == "a" ? S.dyn(0xFAFAFA, 0x171717) : x.k == "x" ? S.ink : S.secondary)
+                            .foregroundStyle(x.k == "a" ? S.dyn(0xFAFAFA, 0x000000) : x.k == "x" ? S.ink : S.secondary)
                         Text(x.s).font(.inter(10, 500)).foregroundStyle(x.k == "a" ? S.dyn(0xAAAAAA, 0x474747) : S.secondary)
                     }
                     .padding(.horizontal, x.k == "p" ? 3 : 7).frame(height: 18)

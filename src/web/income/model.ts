@@ -12,7 +12,7 @@
 import type { J } from '../lib/data';
 import { shortDate } from '../lib/clock';
 
-export const W = '#F2F2F2', MU = '#8C8C8C', QT = '#AAAAAA', RED = '#E82127', GRN = '#4CBB6C', ONW = '#171717', TRK = '#2A2A2A';
+export const W = '#F2F2F2', MU = '#8C8C8C', QT = '#AAAAAA', RED = '#E82127', GRN = '#4CBB6C', ONW = '#000000', TRK = '#2A2A2A';
 /** Calls and puts in the banner (dark): calls #3E6AE1, puts #C8946A; a loss in red tones. */
 export const CC = '#3E6AE1', PC = '#C8946A', CC_LOSS = '#E82127', PC_LOSS = 'rgba(232,33,39,.5)';
 export const ln = (a: number) => `rgba(255,255,255,${a})`;

@@ -182,7 +182,7 @@ struct YourPositionCard: View {
             VStack(alignment: .trailing, spacing: 2) {
                 let tone = r.rightColor == "red" ? S.red : r.rightColor == "orange" ? S.act : nil
                 Text(r.right).sType(SType(size: 14, weight: 600, line: 18, tracking: 0)).lineLimit(1)
-                    .foregroundStyle(tone == nil ? S.ink : S.dyn(0xFAFAFA, 0x171717))
+                    .foregroundStyle(tone == nil ? S.ink : S.dyn(0xFAFAFA, 0x000000))
                     .padding(.horizontal, 9).frame(minWidth: 68, minHeight: 30)
                     .background(tone ?? S.dynA(0x808080, 0.16, 0x808080, 0.32), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 if !r.at.isEmpty {   // empty for a name with no option prices (no priced move)

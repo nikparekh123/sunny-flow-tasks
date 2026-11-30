@@ -124,7 +124,7 @@ export function Hover({ id, x, w = 22, top = 0, bottom = 0, pop, on, set, aria }
       className="swp-hv" style={{ position: 'absolute', top, bottom, left: `${(x * 100).toFixed(2)}%`, width: w, marginLeft: typeof w === 'number' ? -w / 2 : undefined, zIndex: on ? 6 : 3, cursor: 'default', outline: 'none' }}>
       {on && (
         <span role="tooltip" style={{ position: 'absolute', bottom: 'calc(100% + 6px)', left: '50%', transform: tx, width: 252, padding: '12px 14px', borderRadius: 14,
-          background: 'rgba(33,33,33,.97)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.12),0 12px 32px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', gap: 8,
+          background: 'rgba(18,18,18,.97)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.12),0 12px 32px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', gap: 8,
           pointerEvents: 'none', textAlign: 'left', whiteSpace: 'normal' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: pop.dc }} />

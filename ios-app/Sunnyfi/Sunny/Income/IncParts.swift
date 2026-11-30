@@ -19,7 +19,7 @@ enum IncC {
     static let quiet = S.dyn(0x8C8C8C, 0xAAAAAA)
     static let red = S.red
     static let green = S.green
-    static let onColor = S.dyn(0xFAFAFA, 0x171717)
+    static let onColor = S.dyn(0xFAFAFA, 0x000000)
     static let track = S.dyn(0xE6E6E6, 0x2A2A2A)
     /// rgba(29,29,31,a) light, rgba(255,255,255,a) dark: hairlines and cell fills.
     static func line(_ a: Double) -> Color { S.dynA(0x212121, a, 0xFAFAFA, a) }

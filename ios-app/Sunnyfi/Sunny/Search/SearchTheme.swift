@@ -45,8 +45,8 @@ enum SX {
     static let glowCool = Color(UIColor { $0.userInterfaceStyle == .dark
         ? UIColor(red: 40 / 255, green: 70 / 255, blue: 150 / 255, alpha: 0.36)
         : UIColor(red: 150 / 255, green: 188 / 255, blue: 255 / 255, alpha: 0.24) })
-    static let fadeTop = S.dyn(0xF2F2F2, 0x171717)
-    static let fadeBottom = S.dyn(0xF2F2F2, 0x171717)
+    static let fadeTop = S.dyn(0xF2F2F2, 0x000000)
+    static let fadeBottom = S.dyn(0xF2F2F2, 0x000000)
 
     /// A tone word from the server (up, down, thin, muted, call or put) on words or numbers. Focus §2.1: never a
     /// colour; ink at 15 pt and up, grey under 15 (`size`, the role's design size); call and put words their greys.

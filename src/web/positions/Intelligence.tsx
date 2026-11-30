@@ -156,7 +156,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
           <div className="swp-scroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', margin: -2, padding: 2 }}>
             {tiles.map((kk) => {
               const r = rowAt(e, kk, put)!, on = sel != null && Math.abs(sel - kk) < 1e-9, isRule = Math.abs(kk - rule) < 1e-9, pk = r.K / S - 1;
-              const fc = on ? '#171717' : K, sc = on ? '#383838' : MT, wr = Math.round((1 - r.itm) * 100), lv = levelAt(M, r.K, put), oi = oiText(r.oi);
+              const fc = on ? '#000000' : K, sc = on ? '#383838' : MT, wr = Math.round((1 - r.itm) * 100), lv = levelAt(M, r.K, put), oi = oiText(r.oi);
               return (
                 <button key={kk} type="button" className="bare" aria-pressed={on} onClick={() => setPick(put ? { selP: on ? null : kk } : { selC: on ? null : kk })}
                   aria-label={`${sdl(kk)}, strike ${fmtK(r.K)}, ${(Math.abs(pk) * 100).toFixed(1)}% ${pk >= 0 ? 'above' : 'below'} today, ${wr}% chance it finishes out of the money${oi ? ', open interest ' + oi.replace('OI ', '') : ''}${lv ? ', ' + lv : ''}${isRule ? ', the rule' : ''}`}
@@ -226,7 +226,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
           const closed = a.s !== 'touch';
           return (
             <span key={a.k} style={{ display: 'flex', alignItems: 'center', gap: 6, height: 28, padding: '0 12px', borderRadius: 999, fontSize: 13, fontWeight: 400, whiteSpace: 'nowrap',
-              background: closed ? K : 'rgba(252,192,10,.12)', boxShadow: closed ? 'none' : 'inset 0 0 0 1px rgba(252,192,10,.55)', color: closed ? '#171717' : wd(13) }}>
+              background: closed ? K : 'rgba(252,192,10,.12)', boxShadow: closed ? 'none' : 'inset 0 0 0 1px rgba(252,192,10,.55)', color: closed ? '#000000' : wd(13) }}>
               {!closed && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#FCC00A' }} />}{a.text}
             </span>
           );

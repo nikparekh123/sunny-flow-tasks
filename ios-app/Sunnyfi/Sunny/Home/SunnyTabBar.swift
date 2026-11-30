@@ -103,7 +103,7 @@ struct SunnyTabBar: View {
     private static let thumb = S.dynA(0xFAFAFA, 0.6, 0xFAFAFA, 0.14)
     private static let thumbEdge = S.dynA(0x171717, 0.04, 0xFAFAFA, 0.10)
     private static let thumbTop = S.dynA(0xFAFAFA, 1, 0xFAFAFA, 0.18)
-    private static let thumbShadow = S.dynA(0x171717, 0.10, 0x171717, 0)
+    private static let thumbShadow = S.dynA(0x171717, 0.10, 0x000000, 0)
 }
 
 /// Pressed: the tab or the button grows 8%; under Reduce Motion it dims instead.

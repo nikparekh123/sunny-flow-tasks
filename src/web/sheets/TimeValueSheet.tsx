@@ -20,7 +20,7 @@ import { readyToRoll, strike, tvHedges, tvLeftWeek, tvLegs, type TvHedge, type T
 
 const MU = C.ink2, LN = '1px solid rgba(255,255,255,.08)', OR = '#E8A33D';
 /** The pills (dark): grey for time value still to come, red for what goes out or sits in the money. */
-const GREY = ['rgba(128,128,128,.32)', C.ink], RED = [C.red, '#171717'];
+const GREY = ['rgba(128,128,128,.32)', C.ink], RED = [C.red, '#000000'];
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x), 0);
 /** Time value captured, signed (Nik, 18 Nov 2026: "show negatives"): "52% captured", or "2.1% lost" when the legs
     carry more time value than they were sold for (LULU's 110 calls after a 7% day). */

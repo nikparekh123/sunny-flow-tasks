@@ -408,7 +408,7 @@ struct TimeValueSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(value).sType(SType(size: 14, weight: 600, line: 18, tracking: 0))
-                .foregroundStyle(red ? S.dyn(0xFAFAFA, 0x171717) : S.ink)
+                .foregroundStyle(red ? S.dyn(0xFAFAFA, 0x000000) : S.ink)
                 .padding(.horizontal, 9).frame(minWidth: 68, minHeight: 30)
                 .background(red ? S.red : S.dynA(0x808080, 0.16, 0x808080, 0.32), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }

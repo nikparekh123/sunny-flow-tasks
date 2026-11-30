@@ -73,7 +73,7 @@ export function WhatIf({ pr, base, off, trades, effOn, draft, ivOf, strikes, exp
           </span>
         </span>
         <button type="button" className="bare swp-add" onClick={() => add({ side: draft.side, ty: draft.ty, K: draft.K, ex: draft.ex, n: draft.n, iv })}
-          style={{ flex: 'none', padding: '8px 20px', borderRadius: 999, background: K, color: '#171717', fontSize: 14, fontWeight: 500 }}>Add</button>
+          style={{ flex: 'none', padding: '8px 20px', borderRadius: 999, background: K, color: '#000000', fontSize: 14, fontWeight: 500 }}>Add</button>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: '1px solid rgba(255,255,255,.14)', paddingTop: 10 }}>
         <span style={{ ...kicker, paddingBottom: 4 }}>Your changes</span>

@@ -52,9 +52,9 @@ export interface BookChip { k: string; l: string; on: boolean; go: () => void }
 
 type St = '' | 'itm' | 'dan' | 'wat' | 'safe' | 'roll' | 'hed';
 const ST: Record<Exclude<St, ''>, [string, string, string, string]> = {
-  itm: ['In the money', RED, '#171717', 'none'], dan: ['Danger', 'rgba(232,33,39,.18)', RED, 'none'],
+  itm: ['In the money', RED, '#000000', 'none'], dan: ['Danger', 'rgba(232,33,39,.18)', RED, 'none'],
   wat: ['Watch', 'transparent', QG, 'none'], safe: ['Safe', 'transparent', QG, 'none'],
-  roll: ['Roll', GRN, '#171717', 'none'], hed: ['Bought', 'transparent', MU, 'inset 0 0 0 1px rgba(255,255,255,.22)'],
+  roll: ['Roll', GRN, '#000000', 'none'], hed: ['Bought', 'transparent', MU, 'inset 0 0 0 1px rgba(255,255,255,.22)'],
 };
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "Nov 27", or "Mar 19 ’27" past six months (chips name a day, never only a month). */
@@ -283,7 +283,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
               {([['rows', 'Rows'], ['list', 'List']] as [View, string][]).map(([k, l]) => (
                 <button key={k} type="button" role="radio" aria-checked={view === k} className="bare" onClick={() => setView(k)}
                   style={{ height: 30, padding: '0 18px', borderRadius: 999, background: view === k ? W : 'transparent', fontSize: 13, lineHeight: '30px', fontWeight: 400,
-                    color: view === k ? '#171717' : W, whiteSpace: 'nowrap', transition: 'background .2s,color .2s' }}>{l}</button>
+                    color: view === k ? '#000000' : W, whiteSpace: 'nowrap', transition: 'background .2s,color .2s' }}>{l}</button>
               ))}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
