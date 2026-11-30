@@ -30,7 +30,7 @@ import { addDays, bs, callSd, dropLine, isWeekday, ivFrom, putSd, room, RULES, s
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-11-30.1';
+const BUILD = '2026-11-30.2';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -779,26 +779,48 @@ Deno.serve(async (req) => {
     const has = (t: string, kind: string) => done.some((r) => r.ticker === t && r.kind === kind);
     const planDue = mins >= cal.closeMins - 15;
     const out: Row[] = [];
-    // ⚠ EXPIRY-DAY WARNING (Nik, 30 Nov 2026): from 30 minutes before the close, a sold call expiring today that is in the
-    // money or within 1% of its strike pushes once ("near"), and again the first time it is in the money ("itm").
-    if (mins >= cal.closeMins - 30) {
-      const closeAt = `${Math.floor(cal.closeMins / 60) - 12}:${String(cal.closeMins % 60).padStart(2, '0')} PM`;
+    // ⚠ NO ASSIGNMENT (Nik, 30 Nov 2026, after 10 SpaceX Nov 30 $136 calls were assigned: "Make sure that we dont get
+    // assigned in future"; he picked repeating pushes plus an IBKR guard). Sundial cannot trade, so two nets:
+    //   1. The guard: at 9:45 AM on an expiry day, one push per name with the order to set once in IBKR for every sold
+    //      call expiring today: buy to close at market if the stock is at or above 1% under the strike, after 10 minutes
+    //      before the close (3:50 PM; 12:50 PM on a half day). If every push is missed, IBKR still closes them.
+    //   2. The warning: from 30 minutes before the close, a call expiring today that is in the money or within 1% of its
+    //      strike pushes every 10 minutes ("near", or "in the money" the moment it crosses) and a last call 5 minutes
+    //      before the close, until IBKR shows the buy-back (the leg then leaves Close; the sync takes about 5 minutes).
+    // Calls covered by shares held over a year are left out (those shares may go, Nik's rule).
+    const hhmm = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m >= 720 ? 'PM' : 'AM'}`;
+    const guardNow = mins >= 9 * 60 + 45 && mins < cal.closeMins - 30, warnNow = mins >= cal.closeMins - 30;
+    if (guardNow || warnNow) {
+      const closeAt = hhmm(cal.closeMins), afterAt = hhmm(cal.closeMins - 10);
       for (const n of NAMES) {
         const tr = await db(`option_trades?book_id=eq.${n.book}&ticker=eq.${n.t}&option_type=eq.call&direction=eq.short&expiry=eq.${day}&voided_at=is.null&select=action,contracts,strike`);
         const openK = new Map<number, number>();
         for (const r of tr) openK.set(Number(r.strike), (openK.get(Number(r.strike)) ?? 0) + (r.action === 'open' ? 1 : -1) * Number(r.contracts));
-        const ks = [...openK].filter(([, q]) => q > 0).map(([k]) => k);
-        if (!ks.length) continue;
-        const q = await db(`ticker_quotes_live?ticker=eq.${n.t}&select=spot`), S0 = Number(q[0]?.spot);
-        if (!(S0 > 0) || !ks.some((k) => S0 >= k * 0.99)) continue;
-        const w = await work(n, ctx);
-        for (const x of (w.close as Row[]).filter((x) => x.warn)) {
-          const what = `${x.n} $${kfmt(x.K)} ${kind(x.n, 'call')}`, cost = k1(x.n * x.now * 100);
-          const msg = x.itm
-            ? { key: `sundial:${n.t}:itm:${day}:${x.K}`, title: `${n.label}: ${what} in the money`, body: `Buy back before ${closeAt} · about ${cost} · ${n.label} $${w.S}` }
-            : { key: `sundial:${n.t}:near:${day}:${x.K}`, title: `${n.label}: ${what} near the strike`, body: `${n.label} $${w.S}, ${(100 * (1 - w.S / x.K)).toFixed(1)}% under $${kfmt(x.K)}. Buy back before ${closeAt} if it crosses · about ${cost}` };
+        const open = [...openK].filter(([, q]) => q > 0).sort((a, b) => a[0] - b[0]);
+        if (!open.length) continue;
+        const [q, old] = await Promise.all([db(`ticker_quotes_live?ticker=eq.${n.t}&select=spot`),
+          db(`share_lots?book_id=eq.${n.book}&ticker=eq.${n.t}&voided_at=is.null&qty_remaining=gt.0&acquired_date=lte.${addDays(day, -365)}&select=qty_remaining`)]);
+        const S0 = Number(q[0]?.spot), yearOld = old.reduce((a, r) => a + Number(r.qty_remaining), 0);
+        const guarded = open.filter(([, qty]) => yearOld < qty * 100);
+        if (guardNow && guarded.length) {
+          const lines = guarded.map(([K, qty]) => `Buy to close ${qty} $${kfmt(K)} ${kind(qty, 'call')} at market if ${n.label} is at or above $${(K * 0.99).toFixed(2)} after ${afterAt}`);
+          const msg = { key: `sundial:${n.t}:guard:${day}`, title: `${n.label}: set today's guard in IBKR`, body: lines.join('. ') + '.' };
           const sent = dry ? false : await push(msg.key, msg.title, msg.body, n.t);
-          out.push({ t: n.t, warn: x.itm ? 'itm' : 'near', K: x.K, sent, ...(dry ? msg : {}) });
+          out.push({ t: n.t, guard: guarded.length, sent, ...(dry ? msg : {}) });
+        }
+        if (!warnNow || !(S0 > 0) || !guarded.some(([K]) => S0 >= K * 0.99)) continue;
+        const w = await work(n, ctx);
+        const last = mins >= cal.closeMins - 5, slot = last ? 'last' : String(Math.floor((mins - (cal.closeMins - 30)) / 10));
+        for (const x of (w.close as Row[]).filter((x) => x.warn)) {
+          const what = `${x.n} $${kfmt(x.K)} ${kind(x.n, 'call')}`, cost = k1(x.n * x.now * 100), st = x.itm ? 'itm' : 'near';
+          const msg = {
+            key: `sundial:${n.t}:${st}:${day}:${x.K}:${slot}`,
+            title: `${last ? 'Last call · ' : ''}${n.label}: ${what} ${x.itm ? 'in the money' : 'near the strike'}`,
+            body: x.itm ? `Buy back before ${closeAt} · about ${cost} · ${n.label} $${w.S}`
+              : `${n.label} $${w.S}, ${(100 * (1 - w.S / x.K)).toFixed(1)}% under $${kfmt(x.K)}. Buy back before ${closeAt} if it crosses · about ${cost}`,
+          };
+          const sent = dry ? false : await push(msg.key, msg.title, msg.body, n.t);
+          out.push({ t: n.t, warn: st, K: x.K, slot, sent, ...(dry ? msg : {}) });
         }
       }
     }
