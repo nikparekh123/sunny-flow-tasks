@@ -5,6 +5,7 @@ export const page = {
   Sundial: () => import('./Sundial'),
   Positions: () => import('./Positions'),
   Ticker: () => import('./Ticker'),
+  Research: () => import('./Research'),
   TimeValue: () => import('../sheets/TimeValueSheet'),
 };
 

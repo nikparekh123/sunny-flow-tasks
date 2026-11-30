@@ -173,3 +173,11 @@ html:has(.sw), body:has(.sw) { background: #000000; color-scheme: dark; }
 /* Hide a scrollbar but keep the scroll. */
 .sw .noscroll { scrollbar-width: none; }
 .sw .noscroll::-webkit-scrollbar { display: none; }
+
+/* Research (handoff 2026-11-29-research): the rail's rows, the Details cards and the ghost buttons on hover. */
+.sw .rs-row:hover { background: #1A1A1A !important; }
+.sw .rs-row[aria-current="page"]:hover { background: #1E1E1E !important; }
+.sw .rs-card { transition: background-color .2s, transform .2s; }
+.sw .rs-card:hover { background: #181818 !important; }
+.sw .rs-card:active { transform: scale(.985); }
+.sw .rs-ghost:hover { background: rgba(255, 255, 255, .06); }

@@ -56,17 +56,20 @@ export function Header() {
   const loc = useLocation();
   const n = useNY(15_000);
   const { privacy, setPrivacy } = useWeb();
-  // Home · Sundial · Positions (handoff 2026-11-27 §1: Income is called Sundial). The ticker page keeps the tab it came
+  // Home · Sundial · Positions · Research (handoff 2026-11-27 §1: Income is called Sundial; 2026-11-29: Research). The ticker page keeps the tab it came
   // from selected (state.from: 'home' | 'sundial' | 'positions').
   const from = (loc.state as { from?: string } | null)?.from;
   const tk = loc.pathname.startsWith('/t/');
   const onPositions = loc.pathname.startsWith('/positions') || (tk && from === 'positions');
   const onIncome = loc.pathname.startsWith('/sundial') || (tk && (from === 'sundial' || from === 'income'));
+  const onResearch = loc.pathname.startsWith('/research');
   const tabs = [
-    { k: 'home', l: 'Home', on: !onPositions && !onIncome, go: () => nav('/home') },
+    { k: 'home', l: 'Home', on: !onPositions && !onIncome && !onResearch, go: () => nav('/home') },
     // every login sees Sundial; Nicolay's board comes without the orders (29 Nov 2026)
     { k: 'sundial', l: 'Sundial', on: onIncome, go: () => nav('/sundial') },
     { k: 'positions', l: 'Positions', on: onPositions, go: () => nav('/positions') },
+    // Research, the fourth tab (handoff 2026-11-29-research §1): long-term ideas, SpaceX only for now
+    { k: 'research', l: 'Research', on: onResearch, go: () => nav('/research') },
   ];
   const pvL = privacy ? 'Show amounts' : 'Hide amounts';
   return (

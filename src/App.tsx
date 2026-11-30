@@ -13,6 +13,7 @@ const Home = lazy(page.Home);
 const Sundial = lazy(page.Sundial);
 const Positions = lazy(page.Positions);
 const Ticker = lazy(page.Ticker);
+const Research = lazy(page.Research);
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
@@ -37,6 +38,8 @@ export default function App() {
               <Route path="/positions/:t" element={<Positions />} />
               <Route path="/overview" element={<Navigate to="/home" replace />} />
               <Route path="/t/:ticker" element={<Ticker />} />
+              <Route path="/research" element={<Research />} />
+              <Route path="/research/:pg" element={<Research />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

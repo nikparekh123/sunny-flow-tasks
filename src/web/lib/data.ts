@@ -174,6 +174,20 @@ export function useBoard(book: BookId | null | undefined, name: string) {
   });
 }
 
+/** Research (handoff 2026-11-29-research §4): one idea's document from sunny-research, every figure the server's
+    display string. The document is rebuilt every 15 minutes; the price on it is live, so it is read again every 15 s
+    while the market is open and every 5 minutes otherwise. SpaceX is the only idea for now (Nik, 30 Nov). */
+export function useResearch(idea = 'spacex') {
+  return useQuery({
+    queryKey: ['sw', 'research', idea],
+    staleTime: 10_000,
+    gcTime: 30 * 60_000,
+    refetchInterval: () => (regularHours() ? 15_000 : 5 * 60_000),
+    placeholderData: (prev) => prev,
+    queryFn: () => (FX ? fx(`research/${idea}.json`) : callFn('sunny-research', { idea })),
+  });
+}
+
 /** One name's Positions grid: P&L and delta by price and date (wide: out to ±50% for the zoom). */
 const positionsKey = (book: BookId | null | undefined, t: string | null | undefined) => ['sw', 'positions', book, t];
 const fetchPositions = (book: BookId, t: string) => (FX ? fx(`grids/${book}-${t}.json`) : callFn('sunny-positions', { book, t, wide: true }));
