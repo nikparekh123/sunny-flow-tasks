@@ -12,6 +12,7 @@ import { type J } from '../lib/data';
 import { clock12, ny, useNY } from '../lib/clock';
 import { signed, GREEN, RED, ORANGE, INK, INK2, GREY, CHIP_ON } from '../lib/focus';
 import { Disc } from '../income/ui';
+import { ControlsButton } from './Controls';
 import { SundialInfo } from './HowItWorks';
 
 // The Starlink black (handoff 29 Nov): cards #121212 on the #000000 page, To sell like the rest. Outlines at the strength
@@ -115,11 +116,11 @@ function SellLeg({ l, many, tag }: { l: J; many: boolean; tag?: 'New' | 'Done' }
   );
 }
 
-export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: boolean; tk: string; setTk: (t: string) => void; mask: (s: string) => string }) {
+export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narrow: boolean; tk: string; setTk: (t: string) => void; mask: (s: string) => string; onCtl?: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const n = useNY(1000);
   const [fan, setFan] = useState<Record<string, boolean>>({});
-  const names: { t: string; name: string; price?: number }[] = useMemo(() => data?.names ?? [], [data]);
+  const names: { t: string; name: string; price?: number; chg?: number }[] = useMemo(() => data?.names ?? [], [data]);
   const nm = useMemo(() => Object.fromEntries(names.map((x) => [x.t, x.name])), [names]);
   const nameOf = (t: string) => nm[t] ?? t;
   useEntrance(root, data);
@@ -145,8 +146,12 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
   const sellN = toSell.cards.length + drops.length;
   // What is still to sell (New), apart from what was already sold today (Done)
   const newN = toSell.cards.reduce((a: number, c: J) => a + c.legs.length, 0) + drops.length;
-  // each name's latest price beside it (Nik 29 Nov), in grey
-  const chips: { t: string; l: string; p?: number }[] = [{ t: 'all', l: 'All' }, ...names.map((x) => ({ t: x.t, l: x.name, p: x.price }))];
+  // each name's latest price and today's move (Nik 29 Nov; handoff 2026-12-01 §1.1: an ink arrow and the %, never red or
+  // green), then the Controls button: after the last chip on the web, pinned at the right with the names fading under
+  // it in the narrow layout
+  const chips: { t: string; l: string; p?: number; c?: number }[] = [{ t: 'all', l: 'All' }, ...names.map((x) => ({ t: x.t, l: x.name, p: x.price, c: x.chg }))];
+  const ctlBtn = onCtl ? <ControlsButton onClick={onCtl} label={tk === 'all' ? 'Controls' : `${nameOf(tk)} controls`} /> : null;
+  const fade = 'linear-gradient(to right,#000 0,#000 calc(100% - 28px),transparent 100%)';
   return (
     <div ref={root} className="tnum" style={{ display: 'flex', flexDirection: 'column', gap: S.gap, color: INK }}>
       {/* Header: the title and whose book, the name chips, one hero (README §2.1: nothing else) */}
@@ -158,17 +163,30 @@ export function Board({ data, narrow, tk, setTk, mask }: { data: J; narrow: bool
           </span>
           {data && <span style={{ ...T13, lineHeight: '16px' }}>{who}</span>}
         </div>
-        <div role="group" aria-label="Names" className="noscroll"
-          style={{ display: 'flex', gap: 8, flexWrap: narrow ? 'nowrap' : 'wrap', overflowX: narrow ? 'auto' : 'visible' }}>
-          {chips.map((c) => {
-            const on = tk === c.t;
-            return (
-              <button key={c.t} type="button" aria-pressed={on} onClick={() => setTk(c.t)} className="bare"
-                style={{ flex: 'none', height: 36, padding: '0 16px', borderRadius: 18, background: on ? CHIP_ON : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.2)', color: INK, fontSize: 15, lineHeight: '20px', fontWeight: 500, cursor: 'pointer' }}>
-                {c.l}{c.p != null && <span style={{ marginLeft: 6, fontWeight: 400, color: on ? INK : GREY, opacity: on ? 0.7 : 1 }}>${c.p.toFixed(2)}</span>}
-              </button>
-            );
-          })}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div role="group" aria-label="Names" className="noscroll"
+            style={{ flex: narrow ? '1 1 0' : '0 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, flexWrap: narrow ? 'nowrap' : 'wrap', overflowX: narrow ? 'auto' : 'visible',
+              ...(narrow && ctlBtn ? { WebkitMaskImage: fade, maskImage: fade, paddingRight: 12 } : {}) }}>
+            {chips.map((c) => {
+              const on = tk === c.t, side = on ? INK : INK2, down = (c.c ?? 0) < 0;
+              const pct = c.c != null ? `${Math.abs(c.c).toFixed(1)}%` : null;
+              return (
+                <button key={c.t} type="button" aria-pressed={on} onClick={() => setTk(c.t)} className="bare"
+                  aria-label={c.p != null ? `${c.l}, $${c.p.toFixed(2)}${pct ? `, ${down ? 'down' : 'up'} ${pct}` : ''}` : c.l}
+                  style={{ flex: 'none', height: 36, padding: '0 16px', borderRadius: 18, background: on ? CHIP_ON : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.2)', color: INK, fontSize: 15, lineHeight: '20px', fontWeight: 500, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                  <span>{c.l}</span>
+                  {c.p != null && <span style={{ fontWeight: 400, color: side }}>${c.p.toFixed(2)}</span>}
+                  {c.p != null && pct && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontWeight: 400, color: side }}>
+                      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style={{ flex: 'none', transform: down ? 'rotate(180deg)' : 'none' }}><path d="M5 8.6V1.8M1.9 4.8L5 1.8l3.1 3" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }} /></svg>{pct}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            {!narrow && ctlBtn}
+          </div>
+          {narrow && ctlBtn}
         </div>
         {data && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

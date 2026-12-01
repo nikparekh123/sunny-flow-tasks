@@ -26,13 +26,13 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-11-29.1';
+const BUILD = '2026-12-01.1';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 
 // ── What Nik agreed, written out again from docs/SUNDIAL.md (not read from the engine) ──
-type Agreed = { book: string; cad: 'mwf' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean };
+type Agreed = { book: string; cad: 'mwf' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number };
 const SIX = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false } as const;
 const AGREED: Record<string, Agreed> = {
   NFLX: { ...SIX, up: 0.15, puts: 10, putCap: 1000 },
@@ -45,6 +45,22 @@ const AGREED: Record<string, Agreed> = {
   TLT: { book: 'N', cad: 'weekly', up: 0.065, puts: 10, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 };
 const OFF = ['FIS'];
+// ⚠ CONTROLS (Nik, 1 Dec 2026): he now sets four values a name himself (sundial_controls): the test size, puts an expiry,
+// the put cap (TLT: the shares wanted) and Expiries open. What he saved there IS the agreement for those four, read here
+// on its own (not from the engine); the rest above stays as written.
+const expDef = (a: Agreed) => (a.cad === 'mwf' ? 3 : 1);
+async function agreedNow(): Promise<Record<string, Agreed>> {
+  const rows = await db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries');
+  const out: Record<string, Agreed> = {};
+  for (const [t, a] of Object.entries(AGREED)) {
+    const r = rows.find((x) => x.ticker === t);
+    out[t] = !r ? { ...a, exp: expDef(a) } : {
+      ...a, up: Number(r.up), puts: Number(r.puts), exp: Number(r.expiries),
+      ...(a.putCap === 'target' ? { target: Number(r.target ?? a.target) } : { putCap: r.put_cap == null ? 1000 : Number(r.put_cap) }),
+    };
+  }
+  return out;
+}
 // The stay-long buys (Nik, 28-29 Nov 2026), written out again from the agreement, not read from _shared/staylong.ts
 const STAY_AGREED = { from: '2026-11-30', total: 15000, months: 30, pace: 1000, paceDays: 30, gapDays: 14, brake: 0.3, dipOff: 0.1, dipLook: 63, minShare: 0.35,
   callCap: 3000, oiMin: 100, oiMax: 0.1, outDays: 45, putsPer: 100, putSd: 1.25, tagDays: 150, tagOtm: 0.1, addDays: 182, addOtm: 0.1, e6: 182, e12: 365 };
@@ -158,6 +174,8 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   if (eng.cad !== a.cad) diff.push(`cadence ${eng.cad} (agreed ${a.cad})`);
   if (Number(cfg.puts) !== a.puts) diff.push(`${cfg.puts} puts (agreed ${a.puts})`);
   if (String(cfg.putCap) !== String(a.putCap)) diff.push(`put cap ${cfg.putCap} (agreed ${a.putCap})`);
+  if (a.putCap === 'target' && Number(cfg.target) !== a.target) diff.push(`share target ${cfg.target} (agreed ${a.target})`);
+  if (Number(eng.exp ?? expDef(a)) !== (a.exp ?? expDef(a))) diff.push(`${eng.exp} expiries open (agreed ${a.exp})`);
   if (cfg.earn !== a.earn) diff.push(`earnings ${cfg.earn} (agreed ${a.earn})`);
   if (!!cfg.early !== a.early) diff.push(`early close ${cfg.early ? 'on' : 'off'} (agreed ${a.early ? 'on' : 'off'})`);
   if (!!cfg.drop !== a.drop) diff.push(`big drop ${cfg.drop ? 'on' : 'off'} (agreed ${a.drop ? 'on' : 'off'})`);
@@ -270,7 +288,10 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   const saleDay = open && (a.cad === 'mwf' ? [1, 3, 5].includes(dow(day)) : dow(day) === 5 || (dow(day) === 4 && closed.has(plusDays(day, 1))));
   const exps = (await theta(`/v3/option/list/expirations?symbol=${t}`)).map((x) => String(x.expiration ?? x.date ?? '')).filter(Boolean).map((e) => (e.includes('-') ? e : `${e.slice(0, 4)}-${e.slice(4, 6)}-${e.slice(6, 8)}`)).sort();
   const fri = (e: string) => dow(e) === 5 || (dow(e) === 4 && closed.has(plusDays(e, 1)));
-  const target = exps.find((e) => e >= plusDays(day, 7) && (a.cad === 'mwf' || fri(e))) ?? null;
+  // a week out on the cadence, then moved along the cadence's list by Expiries open less its default (Controls)
+  const onCad = exps.filter((e) => e > day && (a.cad === 'mwf' || fri(e)));
+  const weekOut = onCad.find((e) => e >= plusDays(day, 7)) ?? null, move = (a.exp ?? expDef(a)) - expDef(a);
+  const target = !weekOut || !move ? weekOut : onCad[Math.max(0, Math.min(onCad.length - 1, onCad.indexOf(weekOut) + move))] ?? weekOut;
   checks.target = target;
   if (target !== eng.target) problems.push(`target: engine ${eng.target}, inspector ${target}`);
   if (!target) return { t, problems, notes, checks };
@@ -452,7 +473,8 @@ Deno.serve(async (req) => {
   const syncAt: Record<string, string> = {}; for (const s of syncs) if (!syncAt[s.book_id]) syncAt[s.book_id] = String(s.finished_at);
   const engNames: Row[] = view.names ?? [];
   const ctx = { day, mins, open, closeMins, closed, syncAt };
-  const results = await Promise.all(Object.entries(AGREED).map(([t, a]) => inspect(t, a, engNames.find((n) => n.t === t) ?? null, board.views?.[t] ?? null, ctx)
+  const agreed = await agreedNow();
+  const results = await Promise.all(Object.entries(agreed).map(([t, a]) => inspect(t, a, engNames.find((n) => n.t === t) ?? null, board.views?.[t] ?? null, ctx)
     .catch((e) => ({ t, problems: [`error: ${String((e as Error)?.message ?? e)}`], notes: [], checks: {} }))));
   for (const t of OFF) if (engNames.some((n) => n.t === t)) results.push({ t, problems: [`settings: ${t} is off but the engine covers it`], notes: [], checks: {} });
   for (const n of engNames) if (!AGREED[n.t] && !OFF.includes(n.t)) results.push({ t: n.t, problems: [`settings: the engine covers ${n.t}, which nobody agreed`], notes: [], checks: {} });

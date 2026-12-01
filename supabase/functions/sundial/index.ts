@@ -19,6 +19,10 @@
  *           it watches each name for the big drop (live price at or under yesterday's close less 2 daily SD) and, the
  *           first time a day, saves a 'drop' run and pushes Nik. From 15 minutes before the close (3:45 PM, 12:45 PM on
  *           an early-close day) it saves the day's 'plan' run once and pushes the To sell list.
+ *   'controls'          (any owner) Controls (handoff 2026-12-01 §1): every name the login may see by account, each with
+ *                       its four values, their steps and words, the next sale and the last five changes.
+ *   'controls_preview'  { t, values }: one line a changed value, what it does at the next sale (the engine itself).
+ *   'controls_save'     { t, values } (Nik's logins only, an owner of book S): checks, stores, logs, returns the name.
  * Runs are saved in sundial_runs (one row per book, name, kind and day; owners of the book may read them).
  * Pushes go to Nik's login only (meta.user_id), not to every member of book N.
  *
@@ -30,7 +34,7 @@ import { addDays, bs, callSd, dropLine, isWeekday, ivFrom, putSd, room, RULES, s
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-11-30.2';
+const BUILD = '2026-12-01.1';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -42,9 +46,14 @@ const BUILD = '2026-11-30.2';
 // FIS is off (Nik 27 Nov: hold the shares, sell nothing), so it is not listed. Sunny's names first (Together's order).
 //   dropPuts  [at 2 daily SD, at 3 daily SD]: the extra puts a big drop sells in all that day (none: up to the put cap)
 //   stay      the stay-long buys (NVDA only, Nik 29 Nov 2026; _shared/staylong.ts)
-interface Name { book: string; t: string; label: string; cad: 'mwf' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean }
+//   exp       Expiries open (Controls, Nik 1 Dec 2026): how many expiries carry sold calls at once. Mon/Wed/Fri names
+//             default to 3 (each sale a week out), Friday names to 1. Another count moves the sale's expiry that many
+//             places along the name's own list of expiries, so the default is exactly the rule above.
+// The four Controls values (up, puts, putCap or target, exp) are read from sundial_controls on every run
+// (loadControls); the values below are the defaults when the table cannot be read.
+interface Name { book: string; t: string; label: string; cad: 'mwf' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number }
 const W6 = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false, putCap: 1000 } as const;
-const NAMES: Name[] = [
+const BASE: Name[] = [
   { ...W6, t: 'NFLX', label: 'NFLX', up: 0.15, puts: 10 },
   { ...W6, t: 'UBER', label: 'UBER', up: 0.15, puts: 10 },
   { ...W6, t: 'BABA', label: 'BABA', up: 0.20, puts: 4 },
@@ -54,6 +63,27 @@ const NAMES: Name[] = [
   { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
   { book: 'N', t: 'TLT', label: 'TLT', cad: 'weekly', up: 0.065, puts: 10, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 ];
+let NAMES: Name[] = BASE;
+const NO_CAP = 1000;   // "No limit" on Most puts open (Sunny's Friday names)
+const defExp = (n: { cad: string }) => (n.cad === 'mwf' ? 3 : 1);
+/** The saved Controls over the code's defaults (Nik, 1 Dec 2026). A missing row or an unreadable table keeps the default. */
+async function loadControls() {
+  const rows = await db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries');
+  const by = new Map(rows.map((r) => [String(r.ticker), r]));
+  NAMES = BASE.map((n) => {
+    const r = by.get(n.t);
+    if (!r) return n;
+    const up = Number(r.up), puts = Number(r.puts), exp = Number(r.expiries);
+    const target = r.target == null ? null : Number(r.target), cap = r.put_cap == null ? null : Number(r.put_cap);
+    return {
+      ...n,
+      up: up > 0 && up < 1 ? up : n.up,
+      puts: Number.isInteger(puts) && puts >= 0 ? puts : n.puts,
+      ...(n.putCap === 'target' ? { target: target != null && target >= 0 ? target : n.target } : { putCap: cap != null && cap >= 0 ? cap : NO_CAP }),
+      exp: Number.isInteger(exp) && exp >= 1 ? exp : defExp(n),
+    };
+  });
+}
 const upWord = (up: number) => `Safe to +${String(+(up * 100).toFixed(1))}%`;
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';   // nik@sunnyfi.co: Sundial's pushes go to his phones only
 const URL_ = Deno.env.get('SUPABASE_URL')!;
@@ -72,9 +102,11 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 const kfmt = (K: number) => (K % 1 ? K.toFixed(K * 2 % 1 ? 2 : 1) : String(K));
 
 // ── Who may call ──
-async function caller(req: Request): Promise<{ cron: boolean; books: string[]; full: boolean } | null> {
+// editor: may change Controls (Nik, 1 Dec 2026, question C2: "Only me"): an owner of book S (his logins), or the
+// scheduler's key. uid: the login's user id, for the Controls history.
+async function caller(req: Request): Promise<{ cron: boolean; books: string[]; full: boolean; editor: boolean; uid: string | null } | null> {
   const cron = Deno.env.get('CRON_SECRET');
-  if (cron && (req.headers.get('x-cron-key') === cron || req.headers.get('x-admin-key') === cron)) return { cron: true, books: [...new Set(NAMES.map((n) => n.book))], full: true };
+  if (cron && (req.headers.get('x-cron-key') === cron || req.headers.get('x-admin-key') === cron)) return { cron: true, books: [...new Set(BASE.map((n) => n.book))], full: true, editor: true, uid: null };
   const auth = req.headers.get('authorization') ?? '';
   if (!auth.startsWith('Bearer ')) return null;
   // ⚠ RESULTS ONLY FOR NICOLAY (Nik, 29 Nov 2026: "I trade it he has no view of it. He is not involved in day to day"):
@@ -87,15 +119,28 @@ async function caller(req: Request): Promise<{ cron: boolean; books: string[]; f
   if (!r.ok) { await r.body?.cancel(); return null; }
   const books = (await r.json()) as unknown[];
   const ids = books.map((b) => (typeof b === 'string' ? b : (b as Row)?.my_owned_books));
-  const own = [...new Set(NAMES.map((n) => n.book))].filter((b) => ids.includes(b));
-  return own.length ? { cron: false, books: own, full } : null;
+  const own = [...new Set(BASE.map((n) => n.book))].filter((b) => ids.includes(b));
+  // the token was just accepted by the database, so its subject is the login
+  let uid: string | null = null;
+  try { uid = String(JSON.parse(atob(auth.slice(7).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub ?? '') || null; } catch { uid = null; }
+  return own.length ? { cron: false, books: own, full, editor: own.includes('S'), uid } : null;
 }
-const db = async (path: string): Promise<Row[]> => {
+// A Controls preview works one name out several times (once as saved, once per changed value): within that request each
+// read is fetched once (memo), so the extra runs cost no more database or Theta reads.
+let MEMO: Map<string, Promise<Row[]>> | null = null;
+const memo = (key: string, f: () => Promise<Row[]>): Promise<Row[]> => {
+  if (!MEMO) return f();
+  let p = MEMO.get(key);
+  if (!p) { p = f(); MEMO.set(key, p); }
+  return p;
+};
+const db = (path: string): Promise<Row[]> => memo('db:' + path, async () => {
   const r = await fetch(`${URL_}/rest/v1/${path}`, { headers: { apikey: SK, Authorization: `Bearer ${SK}` } });
   if (!r.ok) { await r.body?.cancel(); return []; }
   return await r.json();
-};
-const dbPage = async (path: string): Promise<Row[]> => {
+});
+const dbPage = (path: string): Promise<Row[]> => memo('page:' + path, () => dbPageRaw(path));
+const dbPageRaw = async (path: string): Promise<Row[]> => {
   const out: Row[] = [];
   for (let from = 0; ; from += 1000) {
     const r = await fetch(`${URL_}/rest/v1/${path}`, { headers: { apikey: SK, Authorization: `Bearer ${SK}`, Range: `${from}-${from + 999}` } });
@@ -119,18 +164,21 @@ async function calendar(day: string) {
   // a year back, so the closes can skip the holidays (the close job stored a close on them until 27 Nov 2026)
   const rows = await db(`market_calendar?date=gte.${addDays(day, -400)}&date=lte.${addDays(day, 60)}&select=date,kind,closes`);
   const closed = new Set(rows.filter((r) => r.kind === 'closed').map((r) => String(r.date)));
-  const today = rows.find((r) => String(r.date) === day);
-  const closeMins = today?.kind === 'early_close' && today.closes ? Number(String(today.closes).slice(0, 2)) * 60 + Number(String(today.closes).slice(3, 5)) : 16 * 60;
+  // early-close days (1 PM), so a sale on one is at 12:45 PM
+  const early = new Map(rows.filter((r) => r.kind === 'early_close' && r.closes).map((r) => [String(r.date), Number(String(r.closes).slice(0, 2)) * 60 + Number(String(r.closes).slice(3, 5))]));
+  const closeMins = early.get(day) ?? 16 * 60;
   const open = isWeekday(day) && !closed.has(day);
-  return { closed, closeMins, open };
+  return { closed, closeMins, open, early };
 }
 
 // ── Theta: expiries and one expiry's live quotes ──
-async function theta(path: string): Promise<Row[]> {
-  if (!THETA_URL) return [];
-  const r = await fetch(`${THETA_URL}${path}&format=json`, { headers: { 'x-proxy-key': THETA_KEY }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  if (!r || !r.ok) { await r?.body?.cancel(); return []; }
-  return ((await r.json())?.response ?? []) as Row[];
+function theta(path: string): Promise<Row[]> {
+  return memo('theta:' + path, async () => {
+    if (!THETA_URL) return [];
+    const r = await fetch(`${THETA_URL}${path}&format=json`, { headers: { 'x-proxy-key': THETA_KEY }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!r || !r.ok) { await r?.body?.cancel(); return []; }
+    return ((await r.json())?.response ?? []) as Row[];
+  });
 }
 async function expiries(t: string): Promise<string[]> {
   const rows = await theta(`/v3/option/list/expirations?symbol=${t}`);
@@ -263,8 +311,20 @@ function lotsOf(trades: Row[], since: string) {
   return { lots: [...open.values()].flat().filter((l) => l.n > 0), banked };
 }
 
+// ── The sale's expiry: a week out on the name's cadence (Mon/Wed/Fri names any expiry, Friday names a Friday, or the
+// Thursday before a Friday holiday), moved along that list by Expiries open less its default (Controls, 1 Dec 2026) ──
+const isFriEx = (e: string, closed: Set<string>) => wd(e) === 5 || (wd(e) === 4 && closed.has(addDays(e, 1)));
+const cadList = (nm: Name, exps: string[], day: string, closed: Set<string>) => exps.filter((e) => e > day && (nm.cad === 'mwf' || isFriEx(e, closed)));
+function targetOf(nm: Name, exps: string[], day: string, closed: Set<string>, exp = nm.exp ?? defExp(nm)): string | null {
+  const list = cadList(nm, exps, day, closed);
+  const base = list.find((e) => e >= addDays(day, 7)) ?? null;
+  const shift = exp - defExp(nm);
+  if (!base || shift === 0) return base;
+  return list[Math.max(0, Math.min(list.length - 1, list.indexOf(base) + shift))] ?? base;
+}
+
 // ── One name, worked out ──
-interface Ctx { day: string; mins: number; closed: Set<string>; closeMins: number; open: boolean }
+interface Ctx { day: string; mins: number; closed: Set<string>; closeMins: number; open: boolean; early?: Map<string, number> }
 async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: string | null = null, buyRun: Row | null = null) {
   const { t, book } = nm, day = c.day, minsLeft = c.open ? Math.max(0, c.closeMins - c.mins) : 0;
   const monday = addDays(day, -((wd(day) + 6) % 7)), monthStart = day.slice(0, 8) + '01';
@@ -334,7 +394,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
 
   // The expiry a week out, its live chain and its own IV
   const fri = (e: string) => wd(e) === 5 || (wd(e) === 4 && c.closed.has(addDays(e, 1)));
-  const target = exps.find((e) => e >= addDays(day, 7) && (nm.cad === 'mwf' || fri(e))) ?? null;
+  const target = targetOf(nm, exps, day, c.closed);
   const er = earnR[0] ? { d: String(earnR[0].report_date), t: String(earnR[0].report_time ?? 'amc') } : null;
   const spans = (ex: string) => !!er && ((er.d > day && er.d < ex) || (er.d === day && er.t !== 'bmo') || (er.d === ex && er.t === 'bmo'));
   let chain: Q[] = [], ivEx = iv30, est = true;
@@ -478,8 +538,13 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const reason = [wk, tr, sig.rich ? 'options rich' : sig.cheap ? 'options cheap' : 'options fair', earn && er ? `earnings ${md(er.d)}` : null].filter(Boolean).join(' · ');
   const bankedTot = banked.reduce((a, b) => a + b.kept, 0);
   const bookTest = test20(S, shares, legs, day, c.closed, minsLeft, nm.up);
+  // The chip's move (handoff 2026-12-01 §1.1, Nik: the arrow is today's move): in the session the live price against
+  // yesterday's close; before the open, on a weekend or a holiday, the last session's own move.
+  const lastC = closes.at(-1)!, prevC = closes.at(-2) ?? lastC;
+  const liveNow = c.open && c.mins >= 9 * 60 + 30, stale = Math.abs(S / lastC - 1) < 0.0005;
+  const chg = Math.round(((liveNow || !stale ? S / lastC : lastC / prevC) - 1) * 10000) / 100;
   return {
-    t, label: nm.label, book, up: nm.up, cad: nm.cad, cfg: { puts: nm.puts, putCap: nm.putCap, target: nm.target ?? null, earn: nm.earn, early: nm.early, drop: nm.drop, dropPuts: nm.dropPuts ?? null, stay: nm.stay ? STAY : null }, S: r2(S), prevClose: r2(prevClose), est,
+    t, label: nm.label, book, up: nm.up, cad: nm.cad, exp: nm.exp ?? defExp(nm), cfg: { puts: nm.puts, putCap: nm.putCap, target: nm.target ?? null, earn: nm.earn, early: nm.early, drop: nm.drop, dropPuts: nm.dropPuts ?? null, stay: nm.stay ? STAY : null }, S: r2(S), prevClose: r2(prevClose), chg, est,
     signals: { z: r2(sig.z), trend: sig.trend, iv30: r2(sig.iv30), hv20: sig.hv20 && r2(sig.hv20), rank: Math.round(sig.rank), rich: sig.rich, cheap: sig.cheap, freak: sig.freak, ivEx: r2(ivEx) },
     earnings: er, target, saleDay,
     plan: { calls, puts },
@@ -487,7 +552,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     toSell, close, working, expiring: expiringShown,
     banked: { total: Math.round(bankedTot), rows: banked.map((b) => ({ ...b, kept: Math.round(b.kept) })), legs: bankLegs },
     monthKept, reason, todays, closeMins: c.closeMins,
-    holds: { shares, avg: avg && r2(avg), callsBought: live.filter((l) => l.side > 0 && l.type === 'call').reduce((a, l) => a + l.n, 0), putsBought: live.filter((l) => l.side > 0 && l.type === 'put').reduce((a, l) => a + l.n, 0), soldPutsOpen, putCap: RULES.putCap },
+    holds: { shares, avg: avg && r2(avg), callsBought: live.filter((l) => l.side > 0 && l.type === 'call').reduce((a, l) => a + l.n, 0), putsBought: live.filter((l) => l.side > 0 && l.type === 'put').reduce((a, l) => a + l.n, 0), soldPutsOpen, putCap: capPuts },
     test: { ok: bookTest.ok, worst: Math.round(bookTest.worst), at: bookTest.at, day: bookTest.day },
     stay,
   };
@@ -602,7 +667,7 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
       closeAt: hm(c.closeMins), finalAt: hm(finalAt),
       month: { label: `${mon} so far`, amount: sum(pick, (w) => w.monthKept) },
       // each chip carries the name's latest price (Nik 29 Nov: "show the latest stock prices in the chips")
-      names: ws.map((w) => ({ t: w.t, name: w.label, price: w.S })),
+      names: ws.map((w) => ({ t: w.t, name: w.label, price: w.S, chg: w.chg })),
       toBuy: { total: sum(buyCards.filter((x) => !x.done), (x) => x.cost), cards: buyCards, progress: stayRows, out: outCards },
       toSell: { total: sum(sellCards, (x) => x.credit) + sum(drops, (x) => x.credit), done: sum(sellCards, (x) => x.doneCredit), cards: sellCards },
       drop: drops[0] ?? null, drops,
@@ -727,6 +792,187 @@ async function audit(c: Ctx) {
   return out;
 }
 
+// ── Controls (handoff 2026-12-01 §1; Nik 1 Dec 2026): four values a name, changed without a code change ──
+// The sheet does no maths: every value, its steps, the words under it, the effect of a change and the history come
+// from here. Only an owner of book S (Nik's logins) saves (C2); the cousin's login reads his names, view only.
+// A save after 3:45 PM waits for the next sale day (C3): the day's plan is saved at 3:45 PM and the board keeps it.
+// Amazon and Microsoft can be saved before Sundial covers them (C5); Sundial acts only on the names in BASE.
+const ACCT: Record<string, string> = { N: 'Nicolay', S: 'Sunny' };
+const FULL: Record<string, string> = { NVDA: 'Nvidia', SPCX: 'SpaceX', TLT: '20+ Year Treasury Bond ETF', BABA: 'Alibaba', LULU: 'Lululemon', NFLX: 'Netflix', NKE: 'Nike', UBER: 'Uber', AMZN: 'Amazon', MSFT: 'Microsoft' };
+const SOON: Name[] = [
+  { book: 'S', t: 'AMZN', label: 'AMZN', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
+  { book: 'S', t: 'MSFT', label: 'MSFT', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
+];
+// Nicolay's names first, then Sunny's (README §1.4); in each, Sundial's own order, then the names not set up
+const CTL_ORDER = ['NVDA', 'SPCX', 'TLT', 'BABA', 'LULU', 'NFLX', 'NKE', 'UBER', 'AMZN', 'MSFT'];
+type Vals = { safe: number; puts: number; maxp: number | null; target: number | null; exp: number };
+interface Opt { v: number | null; s: string; sub?: string }
+interface Ctl { k: 'safe' | 'puts' | 'maxp' | 'target' | 'exp'; label: string; why: string; value: number | null; opts: Opt[]; limits: string }
+const ampm = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m >= 720 ? 'PM' : 'AM'}`;
+const n0 = (x: number) => x.toLocaleString('en-US');
+const pl = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const pct = (v: number) => `+${String(+v.toFixed(1))}%`;
+const valsOf = (n: Name): Vals => ({
+  safe: Math.round(n.up * 1000) / 10, puts: n.puts, exp: n.exp ?? defExp(n),
+  maxp: n.putCap === 'target' ? null : n.putCap >= NO_CAP ? null : n.putCap, target: n.putCap === 'target' ? n.target ?? 0 : null,
+});
+const withVals = (n: Name, v: Vals): Name => ({
+  ...n, up: v.safe / 100, puts: v.puts, exp: v.exp,
+  ...(n.putCap === 'target' ? { target: v.target ?? n.target } : { putCap: v.maxp == null ? NO_CAP : v.maxp }),
+});
+const lineOfVals = (n: Name, v: Vals) => [pct(v.safe), pl(v.puts, 'put', 'puts'),
+  n.putCap === 'target' ? `${n0(v.target ?? 0)} shares` : v.maxp == null ? 'no max' : `${v.maxp} max`, pl(v.exp, 'expiry', 'expiries')].join(' · ');
+const isSale = (n: Name, d: string, closed: Set<string>) => isWeekday(d) && !closed.has(d) && (n.cad === 'mwf' ? [1, 3, 5].includes(wd(d)) : isFriEx(d, closed));
+/** The next sale: today if it is a sale day and its plan (15 minutes before the close) is still to come, else the next. */
+function nextSale(n: Name, c: Ctx): { day: string; closeMins: number } | null {
+  if (isSale(n, c.day, c.closed) && c.mins < c.closeMins - 15) return { day: c.day, closeMins: c.closeMins };
+  for (let i = 1; i <= 21; i++) { const d = addDays(c.day, i); if (isSale(n, d, c.closed)) return { day: d, closeMins: c.early?.get(d) ?? 16 * 60 }; }
+  return null;
+}
+const saleWords = (s: { day: string; closeMins: number } | null) => (s ? `${WD[wd(s.day)]} ${md(s.day)} at ${ampm(s.closeMins - 15)}` : null);
+/** Each control's steps and words for a name. The ranges are the handoff's, widened where a name's own value sits outside. */
+function ctlsOf(n: Name, base: Name, v: Vals, window: (exp: number) => string | null): Ctl[] {
+  const range = (lo: number, hi: number, st: number) => { const a: number[] = []; for (let x = lo; x <= hi + 1e-9; x += st) a.push(Math.round(x * 10) / 10); return a; };
+  const low = base.up < 0.1;   // TLT's test is +6.5%: its own range
+  const safeV = low ? range(2, 15, 0.5) : range(10, 30, 1);
+  const putMax = Math.max(5, 2 * base.puts);
+  const out: Ctl[] = [
+    { k: 'safe', label: 'Safe up to', why: 'The whole book must not lose money if the stock rises this much in a week. Lower sells more calls.', value: v.safe,
+      opts: safeV.map((x) => ({ v: x, s: pct(x) })), limits: low ? '+2% to +15%, steps of 0.5%' : '+10% to +30%, steps of 1%' },
+    { k: 'puts', label: 'Puts per expiry', why: 'Puts sold on each new expiry.', value: v.puts,
+      opts: range(0, putMax, 1).map((x) => ({ v: x, s: String(x) })), limits: `0 to ${putMax}` },
+  ];
+  if (base.putCap === 'target') out.push({ k: 'target', label: 'Shares wanted', why: 'The shares you want to own. New puts stop once the shares held and the puts open reach it.', value: v.target,
+    opts: range(0, 15000, 500).map((x) => ({ v: x, s: n0(x) })), limits: '0 to 15,000, steps of 500' });
+  else {
+    const free = base.putCap >= NO_CAP, hi = free ? 100 : 60;
+    out.push({ k: 'maxp', label: 'Most puts open', why: 'The most shares you can be handed at once.', value: v.maxp,
+      opts: [...range(0, hi, 5).map((x) => ({ v: x, s: String(x), sub: x ? `${n0(x * 100)} shares` : 'No puts' })), ...(free ? [{ v: null, s: 'No limit', sub: 'Puts per expiry only' }] : [])],
+      limits: free ? '0 to 100, steps of 5, or no limit' : '0 to 60, steps of 5' });
+  }
+  out.push({ k: 'exp', label: 'Expiries open', why: 'How many expiries carry sold calls at once.', value: v.exp,
+    opts: range(1, 5, 1).map((x) => ({ v: x, s: String(x), ...(window(x) ? { sub: window(x)! } : {}) })), limits: '1 to 5' });
+  // a saved value off the steps (set before a range changed) stays pickable
+  for (const c of out) if (!c.opts.some((o) => o.v === c.value)) { c.opts.push({ v: c.value, s: c.value == null ? 'No limit' : c.k === 'safe' ? pct(c.value) : n0(c.value) }); c.opts.sort((a, b) => (a.v ?? Infinity) - (b.v ?? Infinity)); }
+  return out;
+}
+const sOf = (c: Ctl, v: number | null) => c.opts.find((o) => o.v === v)?.s ?? (v == null ? 'No limit' : String(v));
+
+async function controlsRead(who: { books: string[]; editor: boolean; cron: boolean }, c: Ctx, only?: string) {
+  const all = [...BASE, ...SOON].filter((n) => (who.cron || who.books.includes(n.book)) && (who.editor || BASE.includes(n)) && (!only || n.t === only));
+  const ts = all.map((n) => n.t);
+  const [rows, log] = await Promise.all([
+    db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries'),
+    ts.length ? db(`sundial_control_log?ticker=in.(${ts.join(',')})&order=at.desc,id.asc&limit=300&select=ticker,control,was,now_is,at,by_name`) : Promise.resolve([] as Row[]),
+  ]);
+  const names = await Promise.all(all.map(async (n0_) => {
+    const r = rows.find((x) => x.ticker === n0_.t);
+    const setUp = BASE.includes(n0_);
+    // the saved values (NAMES has them for Sundial's own names; a name not set up reads its row here)
+    const cur = setUp ? NAMES.find((x) => x.t === n0_.t)! : !r ? n0_ : withVals(n0_, {
+      safe: Number(r.up) * 100, puts: Number(r.puts), exp: Number(r.expiries), maxp: r.put_cap == null ? null : Number(r.put_cap), target: null,
+    });
+    const v = valsOf(cur), sale = nextSale(n0_, c);
+    // Expiries open's words: from the next sale's first expiry to the one that sale would sell on
+    const exps = await expiries(n0_.t).catch(() => [] as string[]);
+    const from = sale ? cadList(n0_, exps, sale.day, c.closed)[0] : null;
+    const window = (x: number) => { if (!sale || !from) return null; const to = targetOf(n0_, exps, sale.day, c.closed, x); return !to ? null : to === from ? md(from) : `${md(from)} to ${md(to)}`; };
+    const history = log.filter((h) => h.ticker === n0_.t).slice(0, 5).map((h) => {
+      const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(String(h.at)));
+      return { text: `${h.control} ${h.was} → ${h.now_is} · ${md(d)} · ${h.by_name}`, at: String(h.at) };
+    });
+    return {
+      t: n0_.t, name: n0_.label, full: FULL[n0_.t] ?? n0_.label, book: n0_.book, account: ACCT[n0_.book], setUp,
+      line: setUp || r ? lineOfVals(n0_, v) : 'Not set up yet', values: v, controls: ctlsOf(cur, n0_, v, window),
+      next: saleWords(sale), history,
+    };
+  }));
+  names.sort((a, b) => CTL_ORDER.indexOf(a.t) - CTL_ORDER.indexOf(b.t));
+  const groups = ['N', 'S'].map((b) => ({ account: ACCT[b], book: b, names: names.filter((x) => x.book === b) })).filter((g) => g.names.length);
+  const afterClose = !c.open || c.mins >= c.closeMins;
+  return { build: BUILD, editor: who.editor, note: afterClose ? 'Worked out from the last close.' : null, groups };
+}
+
+/** What each changed value would do at the next sale, worked out by the engine itself (today's prices and book). */
+async function controlsPreview(t: string, want: Partial<Vals>, c: Ctx) {
+  const n = NAMES.find((x) => x.t === t);
+  if (!n) return { build: BUILD, t, setUp: false, lines: [] as Row[] };
+  const cur = valsOf(n), sale = nextSale(n, c);
+  if (!sale) return { build: BUILD, t, setUp: true, lines: [] };
+  const live = sale.day === c.day;
+  const cs: Ctx = live ? c : { day: sale.day, mins: sale.closeMins - 16, closed: c.closed, closeMins: sale.closeMins, open: true, early: c.early };
+  const keys = (['safe', 'puts', 'maxp', 'target', 'exp'] as const).filter((k) => k in want && want[k] !== cur[k]);
+  if (!keys.length) return { build: BUILD, t, setUp: true, lines: [] };
+  MEMO = new Map();
+  try {
+    const run = (v: Vals) => work(withVals(n, v), cs);
+    // Most puts open and Shares wanted only need the book as it is; the others are worked out again with the change
+    const [b, ...ws] = await Promise.all([run(cur), ...keys.map((k) => (k === 'maxp' || k === 'target' ? Promise.resolve(null) : run({ ...cur, [k]: want[k] } as Vals)))]);
+    const lines = keys.map((k, i) => {
+      const w = ws[i] ?? b, nv = want[k] as number | null, ex = md(String(w.target ?? b.target ?? ''));
+      const er = w.earnings ? ` (earnings ${md(String(w.earnings.d))})` : '';
+      if (k === 'safe') {
+        const lab = `Safe up to ${pct(nv!)}`, bc = Number(b.plan.calls?.n ?? 0), wc = Number(w.plan.calls?.n ?? 0), d = wc - bc;
+        if (w.plan.calls?.earnings) return { k, text: `${lab}: no calls on ${ex}${er}` };
+        if (!bc && !wc) return { k, text: `${lab}: no calls at the next sale either way` };
+        if (d) return { k, text: `${lab}: ${pl(Math.abs(d), 'call', 'calls').replace(/ (calls?)$/, d > 0 ? ' more $1' : ' fewer $1')} at the next sale, ${wc} on ${ex}` };
+        const capped = n.cad === 'mwf' && Number(w.plan.calls?.room ?? 0) > wc;
+        return { k, text: `${lab}: no change, ${pl(wc, 'call', 'calls')} on ${ex}${capped ? ' (the expiry cap)' : ''}` };
+      }
+      if (k === 'puts') {
+        const lab = nv ? `${pl(nv, 'put', 'puts')} an expiry` : 'No puts', bp = Number(b.plan.puts?.n ?? 0), wp = Number(w.plan.puts?.n ?? 0), d = wp - bp;
+        if (w.plan.calls?.earnings && n.earn === 'nothing') return { k, text: `${lab}: no puts on ${ex}${er}` };
+        if (d) return { k, text: `${lab}: ${pl(Math.abs(d), 'put', 'puts').replace(/ (puts?)$/, d > 0 ? ' more $1' : ' fewer $1')} on ${ex}` };
+        return { k, text: `${lab}: still ${wp} on ${ex}${wp < (nv ?? 0) ? ', the put cap leaves no more room' : ''}` };
+      }
+      const open = Number(b.holds.soldPutsOpen ?? 0), at = live ? 'open now' : 'open at the next sale';
+      if (k === 'maxp') {
+        if (nv == null) return { k, text: 'No limit: puts follow Puts per expiry only' };
+        const lab = `At most ${nv} puts open`, r = nv - open;
+        return { k, text: r > 0 ? `${lab} (${n0(nv * 100)} shares): ${open} ${at}, room for ${r} more` : r === 0 ? `${lab}: ${open} ${at}, no room for new puts` : `${lab}: ${open} ${at}, no new puts until ${-r} close` };
+      }
+      if (k === 'target') {
+        const held = Number(b.holds.shares ?? 0), r = Math.max(0, Math.floor(((nv ?? 0) - held) / 100)) - open, lab = `${n0(nv ?? 0)} shares wanted, ${n0(held)} held`;
+        return { k, text: r > 0 ? `${lab}: room for ${pl(r, 'more put', 'more puts')}` : r === 0 ? `${lab}: no room for new puts` : `${lab}: no new puts until ${-r} close` };
+      }
+      const lab = `${pl(nv!, 'expiry', 'expiries')} open`, tb = String(b.target ?? ''), tw = String(w.target ?? '');
+      if (!tw || tw === tb) return { k, text: `${lab}: no other expiry listed yet, the next sale stays on ${md(tb)}` };
+      const wc = Number(w.plan.calls?.n ?? 0);
+      return { k, text: `${lab}: the next sale goes on ${md(tw)}, not ${md(tb)}, ${w.plan.calls?.earnings ? `no calls${er}` : `about ${pl(wc, 'call', 'calls')}`}` };
+    });
+    return { build: BUILD, t, setUp: true, next: saleWords(sale), note: !c.open || c.mins >= c.closeMins ? 'Worked out from the last close.' : null, lines };
+  } finally { MEMO = null; }
+}
+
+/** Save (Nik's logins only): check every value against its steps, store the row, log each change, return the name. */
+async function controlsSave(who: { books: string[]; editor: boolean; cron: boolean; uid: string | null }, t: string, want: Partial<Vals>, c: Ctx) {
+  if (!who.editor) return { status: 403, body: { error: 'View only. Owners change controls.' } };
+  const base = [...BASE, ...SOON].find((x) => x.t === t);
+  if (!base || (!who.cron && !who.books.includes(base.book))) return { status: 404, body: { error: 'no such name' } };
+  const read = await controlsRead({ ...who, books: who.cron ? [base.book] : who.books }, c, t);
+  const nb = read.groups.flatMap((g) => g.names).find((x) => x.t === t);
+  if (!nb) return { status: 404, body: { error: 'no such name' } };
+  const cur = nb.values, next: Vals = { ...cur }, changes: Row[] = [];
+  for (const ctl of nb.controls) {
+    if (!(ctl.k in want)) continue;
+    const raw = (want as Row)[ctl.k], v = raw == null ? null : Number(raw);
+    if (!ctl.opts.some((o) => o.v === v)) return { status: 400, body: { error: `${ctl.label}: ${raw} is not one of its steps` } };
+    if (v !== (cur as Row)[ctl.k]) { (next as Row)[ctl.k] = v; changes.push({ control: ctl.label, was: sOf(ctl, (cur as Row)[ctl.k]), now_is: sOf(ctl, v) }); }
+  }
+  if (changes.length) {
+    const ok = await send('POST', 'sundial_controls?on_conflict=ticker', [{
+      ticker: t, book_id: base.book, up: next.safe / 100, puts: next.puts, expiries: next.exp,
+      put_cap: base.putCap === 'target' ? null : next.maxp, target: base.putCap === 'target' ? next.target : null,
+      updated_at: new Date().toISOString(), updated_by: who.uid,
+    }], 'resolution=merge-duplicates,return=minimal');
+    if (!ok) return { status: 500, body: { error: 'the save did not go through' } };
+    await send('POST', 'sundial_control_log', changes.map((x) => ({ ...x, ticker: t, book_id: base.book, by_user: who.uid, by_name: who.cron ? 'Scheduler' : 'Nik' })));
+    await loadControls();
+  }
+  const fresh = await controlsRead({ ...who, books: who.cron ? [base.book] : who.books }, c, t);
+  return { status: 200, body: { build: BUILD, saved: changes.length, name: fresh.groups.flatMap((g) => g.names).find((x) => x.t === t) ?? null } };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const who = await caller(req);
@@ -738,9 +984,17 @@ Deno.serve(async (req) => {
   // (the board, or a dry tick that sends and saves nothing and stops after the expiry-day warning)
   const dry = who.cron && mode === 'tick' && body.dry === true;
   const day = now.day, mins = who.cron && (mode === 'board' || dry) && Number.isFinite(Number(body.at)) ? Number(body.at) : now.mins;
-  const cal = await calendar(day);
+  const [cal] = await Promise.all([calendar(day), loadControls()]);
   const ctx: Ctx = { day, mins, ...cal };
   try {
+    // Controls (handoff 2026-12-01 §1.6): read every name the login may see, preview a change, save (Nik only)
+    if (mode === 'controls') return json(200, await controlsRead(who, ctx));
+    if (mode === 'controls_preview') {
+      const nb = NAMES.find((x) => x.t === String(body.t ?? ''));
+      if (nb && !who.cron && !who.books.includes(nb.book)) return json(401, { error: 'not allowed' });
+      return json(200, await controlsPreview(String(body.t ?? ''), (body.values ?? {}) as Partial<Vals>, ctx));
+    }
+    if (mode === 'controls_save') { const r = await controlsSave(who, String(body.t ?? ''), (body.values ?? {}) as Partial<Vals>, ctx); return json(r.status, r.body); }
     if (mode === 'board') {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'b';
       const nm = String(body.name ?? 'all');
@@ -859,7 +1113,7 @@ Deno.serve(async (req) => {
         // the first drop of the day keeps its time (sales since it count off the day's total); a 3 SD follow-up updates it
         await send('POST', 'sundial_runs?on_conflict=book_id,ticker,kind,day', [{ book_id: n.book, ticker: n.t, kind: 'drop', day, build: BUILD, payload: w }], 'resolution=merge-duplicates,return=minimal');
         const p = w.drop.puts;
-        await push(`sundial:${n.t}:drop${w.drop.level}:${day}`, `${n.label} under $${kfmt(w.drop.line)}`, p.n > 0 ? `Sell ${p.n} $${kfmt(p.K)} ${kind(p.n, 'put')} · ${md(p.ex)} · +${k1(p.credit)}` : `Puts at the cap of ${RULES.putCap}`, n.t);
+        await push(`sundial:${n.t}:drop${w.drop.level}:${day}`, `${n.label} under $${kfmt(w.drop.line)}`, p.n > 0 ? `Sell ${p.n} $${kfmt(p.K)} ${kind(p.n, 'put')} · ${md(p.ex)} · +${k1(p.credit)}` : `Puts at the cap of ${w.holds.putCap}`, n.t);
         out.push({ t: n.t, drop: true });
       }
       if (needPlan) {

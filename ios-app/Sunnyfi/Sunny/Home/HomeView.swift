@@ -216,6 +216,9 @@ struct HomeView: View {
             // because reading router.tab here rebuilt Home and Positions together, about 250 ms each time).
             TabBarHost(router: router, brief: brief, barDown: barDown, barGone: barGone, reduce: reduce, pick: pickTab, search: openSearch)
         }
+        // Sundial Controls (handoff 2026-12-01 §1.2): a bottom sheet over the board and the tab bar, opened from the
+        // Sundial chips' button only.
+        .overlay { SundialControlsHost().environment(\.sTypeScales, true) }
         .environment(brief)
         .onAppear(perform: briefSetup)
         // The server's brief, decoded once per build (memoized; HomeStore ticks every 15 to 30 s).

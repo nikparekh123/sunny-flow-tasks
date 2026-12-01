@@ -201,32 +201,59 @@ struct SundialHead: View {
         }
     }
 
+    /// The name chips (handoff 2026-12-01 §1.1, Nik picked 218a): each name with today's price and an ink arrow with the
+    /// % move (never red or green), then the Controls button pinned at the right end. The names scroll sideways under
+    /// it and fade out over its last 28 pt, so the button never moves. With All picked it opens the list of names,
+    /// with a name picked that name's page.
     private var chips: some View {
-        // each name's latest price beside it, in grey (Nik 29 Nov: "show the latest stock prices in the chips")
-        let list: [(String, String, Double?)] = [("all", "All", nil)] + (board.names ?? []).map { ($0.t, $0.name ?? $0.t, $0.price) }
-        return ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(list, id: \.0) { k, t, px in
-                    let on = name == k
-                    Button { name = k } label: {
-                        HStack(spacing: 6) {
-                            Text(t).sType(IncT.t(15, 20, 500), tabular: false)
-                            if let px { Text(SDF.money2(px)).sType(IncT.t(15, 20)).opacity(on ? 0.7 : 1).foregroundStyle(on ? SF.chipOnInk : SDC.mu) }
-                        }
-                            .foregroundStyle(on ? SF.chipOnInk : SDC.ink)
-                            .padding(.horizontal, 16).frame(height: 36)
-                            .background(Capsule().fill(on ? SF.chipOn : Color.clear))
-                            .overlay { if !on { Capsule().strokeBorder(SDC.chipOff, lineWidth: 1) } }
-                            .contentShape(.capsule)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? [.isSelected] : [])
+        let list: [SDBoard.Name] = [SDBoard.Name(t: "all", name: "All", price: nil, chg: nil)] + (board.names ?? [])
+        return HStack(spacing: 8) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(list, id: \.t) { n in chip(n) }
+                }
+                .padding(.leading, 16).padding(.trailing, 12)
+            }
+            .scrollIndicators(.hidden)
+            .mask {
+                HStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 28)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, -16)
+            SundialControlsButton { SundialControlsUI.shared.show(name == "all" ? nil : name) }
+                .padding(.vertical, -4).padding(.trailing, -4)
         }
-        .scrollIndicators(.hidden)
-        .padding(.horizontal, -16)
         .sensoryFeedback(.selection, trigger: name)
+    }
+
+    private func chip(_ n: SDBoard.Name) -> some View {
+        let on = name == n.t, t = n.name ?? n.t, side = on ? SF.chipOnInk : SDC.ink2
+        let down = (n.chg ?? 0) < 0, pct = n.chg.map { String(format: "%.1f%%", abs($0)) }
+        return Button { name = n.t } label: {
+            HStack(spacing: 6) {
+                Text(t).sType(IncT.t(15, 20, 500), tabular: false)
+                if let px = n.price {
+                    Text(SDF.money2(px)).sType(IncT.t(15, 20)).foregroundStyle(side)
+                    if let pct {
+                        HStack(spacing: 2) {
+                            SundialChipArrow().stroke(style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+                                .frame(width: 10, height: 10).rotationEffect(.degrees(down ? 180 : 0))
+                            Text(pct).sType(IncT.t(15, 20))
+                        }
+                        .foregroundStyle(side)
+                    }
+                }
+            }
+            .foregroundStyle(on ? SF.chipOnInk : SDC.ink)
+            .padding(.horizontal, 16).frame(height: 36)
+            .background(Capsule().fill(on ? SF.chipOn : Color.clear))
+            .overlay { if !on { Capsule().strokeBorder(SDC.chipOff, lineWidth: 1) } }
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(n.price.map { px in "\(t), \(SDF.money2(px))" + (pct.map { ", \(down ? "down" : "up") \($0)" } ?? "") } ?? t)
+        .accessibilityAddTraits(on ? [.isSelected] : [])
     }
 }

@@ -16,15 +16,22 @@ struct SunnyApp: App {
     @State private var auth = AuthStore()
     @State private var lock = AppLock()
     @State private var store = HomeStore()
+    @State private var theme = ThemeClock()
     @Environment(\.scenePhase) private var scenePhase
     @UIApplicationDelegateAdaptor(PushAppDelegate.self) private var appDelegate
 
     var body: some Scene {
         WindowGroup {
             RootView(auth: auth, lock: lock, store: store)
+                // Light while the market is open, dark once it closes (Nik, 1 Dec 2026), whatever the phone is set to.
+                .preferredColorScheme(theme.scheme)
                 .task { auth.start() }
+                .task { await theme.run { store.home?.calendar ?? [] } }
                 .task { await AXDump.runIfAsked() }   // DEBUG simulator audits only
-                .onChange(of: scenePhase) { _, p in lock.onScenePhaseChange(p) }
+                .onChange(of: scenePhase) { _, p in
+                    lock.onScenePhaseChange(p)
+                    if p == .active { theme.refresh(calendar: store.home?.calendar ?? []) }
+                }
         }
     }
 }

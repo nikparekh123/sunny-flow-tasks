@@ -36,9 +36,11 @@ enum SF {
     static let green = S.green    // #4CBB6C dark, #1C7840 light
     /// A large red or green fill, a progress bar, a switch that is on: neutral grey.
     static let fill = S.dyn(0x707070, 0x707070)
-    /// A chip that is on (dark #424242 with ink words; light keeps the ink chip).
-    static let chipOn = S.dyn(0x212121, 0x424242)
-    static let chipOnInk = S.dyn(0xFAFAFA, 0xF2F2F2)
+    /// A chip that is on: dark #424242 with ink words; light #D6D6D6 with ink words (Nik, 1 Dec 2026, question L3:
+    /// "Light grey, dark text", the Nov 30 token table's chip-on, the same on every tab and on the web). It was the
+    /// black ink chip in light.
+    static let chipOn = S.dyn(0xD6D6D6, 0x424242)
+    static let chipOnInk = S.dyn(0x212121, 0xF2F2F2)
     /// A chip that is off: no fill, a 1 pt ring at 20% ink (as the Sundial chips), so on and off never look alike.
     static let chipOffRing = S.dynA(0x212121, 0.20, 0xFAFAFA, 0.20)
     /// Calls blue and puts brown, on fills only; on words and thin lines they go grey.

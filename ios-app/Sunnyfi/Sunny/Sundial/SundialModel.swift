@@ -42,8 +42,9 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
     let views: [String: SDBoard]?
 
     struct Month: Decodable, Equatable, Sendable { let label: String?; let amount: Double? }
-    /// price: the name's latest price, shown in its chip (server 2026-11-29.5, Nik 29 Nov)
-    struct Name: Decodable, Equatable, Sendable { let t: String; let name: String?; let price: Double? }
+    /// price: the name's latest price, shown in its chip (server 2026-11-29.5, Nik 29 Nov); chg: today's move in %
+    /// (server 2026-12-01.1; before the open, on a weekend or a holiday, the last session's)
+    struct Name: Decodable, Equatable, Sendable { let t: String; let name: String?; let price: Double?; let chg: Double? }
     struct Keep: Decodable, Equatable, Sendable { let qty: Int; let total: Int }
     struct Leg: Decodable, Equatable, Sendable {
         let qty: Int; let expiry: String; let strike: Double; let type: String

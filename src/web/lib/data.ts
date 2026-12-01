@@ -174,6 +174,29 @@ export function useBoard(book: BookId | null | undefined, name: string) {
   });
 }
 
+/** Sundial Controls (handoff 2026-12-01 §1.6; Nik 1 Dec 2026): every name the login may see by account, each with its
+    four values, their steps and words, the next sale and the last five changes; the effect lines for proposed values;
+    and the save (Nik's logins only, the server checks). The panel does no maths. */
+export type CtValues = Record<string, number | null>;
+export function useControls(on: boolean) {
+  return useQuery({
+    queryKey: ['sw', 'controls'],
+    enabled: on,
+    staleTime: 10_000,
+    gcTime: 30 * 60_000,
+    queryFn: () => (FX ? fx('board/controls.json') : callFn('sundial', { mode: 'controls' })),
+  });
+}
+export const controlsPreview = (t: string, values: CtValues): Promise<J> =>
+  FX ? fx(`board/preview-${t}.json`).catch(() => ({ lines: [] })) : callFn('sundial', { mode: 'controls_preview', t, values });
+export async function controlsSave(t: string, values: CtValues): Promise<J> {
+  if (!FX) return callFn('sundial', { mode: 'controls_save', t, values });
+  // fixture mode: a save waits 1.1 s and answers with the name as it was (the server's own save is checked there)
+  await new Promise((r) => setTimeout(r, 1100));
+  const all = await fx('board/controls.json');
+  return { saved: 1, name: all.groups.flatMap((g: J) => g.names).find((n: J) => n.t === t) ?? null };
+}
+
 /** Research (handoff 2026-11-29-research §4): one idea's document from sunny-research, every figure the server's
     display string. The document is rebuilt every 15 minutes; the price on it is live, so it is read again every 15 s
     while the market is open and every 5 minutes otherwise. SpaceX is the only idea for now (Nik, 30 Nov). */
