@@ -144,11 +144,10 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
   const expiring = data?.expiring ?? { total: 0, cards: [] }, banked = data?.banked ?? { total: 0, groups: [] };
   const byName = (cards: J[]) => { const o: { t: string; items: J[] }[] = []; for (const c of cards) { let g = o.find((x) => x.t === c.t); if (!g) o.push(g = { t: c.t, items: [] }); g.items.push(c); } return o; };
 
-  // the stay-long buys (results-only boards carry none): live cards, calls going out, the plan's line
+  // the stay-long buys (results-only boards carry none): live cards and calls going out. The plan's progress line is not
+  // shown (Nik, 1 Dec 2026: remove "NVDA · 0 of 15,000 · ready for a rally or dip ...").
   const tb: J | null = data?.actions !== false ? data?.toBuy ?? null : null;
   const buyCards: J[] = tb?.cards ?? [], buyOut: J[] = tb?.out ?? [], buyLive = buyCards.filter((c) => !c.done);
-  const bp: J | undefined = (tb?.progress ?? [])[0], buyToday = ((tb?.progress ?? []) as J[]).map((x) => x.today).find(Boolean);
-  const buyLine = bp ? [`${bp.t} · ${bp.line}`, buyToday].filter(Boolean).join(' · ') : '';
   const sellN = toSell.cards.length + drops.length;
   // What is still to sell (New), apart from what was already sold today (Done)
   const newN = toSell.cards.reduce((a: number, c: J) => a + c.legs.length, 0) + drops.length;
@@ -252,8 +251,6 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
                 </div>
               ))}
               {!sellN && !buyCards.length && !buyOut.length && <Empty>None today</Empty>}
-              {/* the stay-long plan's quiet line (NVDA · 0 of 15,000 · ready for a rally or dip) at the foot */}
-              {buyLine ? <span style={T13}>{buyLine}</span> : null}
             </section>
 
             {/* Close */}
