@@ -300,10 +300,14 @@ struct PosName {
     private static func stopNear(_ m: PositionsModel, _ T: Double) -> Int? {
         m.stops.indices.min { abs(m.stops[$0].tt - T) < abs(m.stops[$1].tt - T) }
     }
-    /// Where the slider opens: the stop nearest the nearest sold expiry (any leg's when nothing is sold), on the slider.
+    /// Where the slider opens: the stop nearest the nearest sold expiry AFTER TODAY (any leg's when nothing sold ends
+    /// after today), on the slider. Nik, 1 Dec 2026: "make the payoff chart default to the nearest expiry", the same
+    /// as the web (Band.tsx): that close is where Sundial's +20% cap bites; legs expiring today settle at today's price.
     static func openStop(_ m: PositionsModel, _ count: Int) -> Int {
-        let opts = m.legs.filter { $0.ty != .shares }, sold = opts.filter { $0.q < 0 }
-        guard count > 0, let T = (sold.isEmpty ? opts : sold).map(\.T).min(), let i = stopNear(m, T) else { return max(0, count - 1) }
+        let today = MarketClock.ny(SClock.now()).date
+        let opts = m.legs.filter { $0.ty != .shares }, later = opts.filter { $0.iso > today }, soldLater = later.filter { $0.q < 0 }
+        let pick = !soldLater.isEmpty ? soldLater : !later.isEmpty ? later : opts.filter { $0.q < 0 }.isEmpty ? opts : opts.filter { $0.q < 0 }
+        guard count > 0, let T = pick.map(\.T).min(), let i = stopNear(m, T) else { return max(0, count - 1) }
         return min(i, count - 1)
     }
 
