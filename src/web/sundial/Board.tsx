@@ -144,6 +144,11 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
   const expiring = data?.expiring ?? { total: 0, cards: [] }, banked = data?.banked ?? { total: 0, groups: [] };
   const byName = (cards: J[]) => { const o: { t: string; items: J[] }[] = []; for (const c of cards) { let g = o.find((x) => x.t === c.t); if (!g) o.push(g = { t: c.t, items: [] }); g.items.push(c); } return o; };
 
+  // the stay-long buys (results-only boards carry none): live cards, calls going out, the plan's line
+  const tb: J | null = data?.actions !== false ? data?.toBuy ?? null : null;
+  const buyCards: J[] = tb?.cards ?? [], buyOut: J[] = tb?.out ?? [], buyLive = buyCards.filter((c) => !c.done);
+  const bp: J | undefined = (tb?.progress ?? [])[0], buyToday = ((tb?.progress ?? []) as J[]).map((x) => x.today).find(Boolean);
+  const buyLine = bp ? [`${bp.t} · ${bp.line}`, buyToday].filter(Boolean).join(' · ') : '';
   const sellN = toSell.cards.length + drops.length;
   // What is still to sell (New), apart from what was already sold today (Done)
   const newN = toSell.cards.reduce((a: number, c: J) => a + c.legs.length, 0) + drops.length;
@@ -197,19 +202,18 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
         )}
       </div>
 
-      {/* To buy (Nik 29 Nov, option A): above the five columns, the stay-long buy card or its one quiet line */}
-      {data?.actions !== false && data?.toBuy && (data.toBuy.cards?.length || data.toBuy.progress?.length || data.toBuy.out?.length)
-        ? <BuyBlock tb={data.toBuy} nameOf={nameOf} mask={mask} ct={S.ct} narrow={narrow} /> : null}
-
       {data && (
         <div className="noscroll" style={{ overflowX: S.ox, margin: narrow ? 0 : '0 -4px', padding: narrow ? 0 : '0 4px 4px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: S.cols, gap: S.cg, alignItems: 'start', minWidth: S.minW }}>
 
             {/* the orders (To sell, Close): only for the login that trades; a results-only board says actions: false */}
             {data.actions !== false && <>
-            {/* To sell */}
-            <section aria-label="To sell" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-              <Head title="To sell" ct={S.ct} sum={newN ? mask(sT(toSell.total)) : sellN ? 'All sold' : 'None'} sub={!final && newN ? `Plan · final at ${hm12(finalAt)}` : undefined} />
+            {/* To buy/sell (Nik, 1 Dec 2026: "Dont add a new row just change to Sell to be To Buy/Sell"): the stay-long
+                buy card and the calls going out sit on top of the column, then the big drop and the sales */}
+            <section aria-label="To buy or sell" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+              <Head title="To buy/sell" ct={S.ct} sum={[buyLive.length ? `${mask(kC(tb?.total ?? 0))} to buy` : null, newN ? mask(sT(toSell.total)) : sellN ? 'All sold' : null].filter(Boolean).join(' · ') || 'None'}
+                sub={!final && newN ? `Plan · final at ${hm12(finalAt)}` : undefined} />
+              {tb ? <BuyItems tb={tb} nameOf={nameOf} mask={mask} /> : null}
               {drops.map((d) => (
                 <div key={'drop' + d.t} data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: SELL, boxShadow: DRING, display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <span style={{ fontSize: 13, lineHeight: '16px', fontWeight: 500, color: GREY }}>Big drop · {clock12(ny(new Date(d.at)))}{d.price ? ` · $${(+d.price).toFixed(2)}` : ''}</span>
@@ -247,7 +251,9 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
                   </div>
                 </div>
               ))}
-              {!sellN && <Empty>None today</Empty>}
+              {!sellN && !buyCards.length && !buyOut.length && <Empty>None today</Empty>}
+              {/* the stay-long plan's quiet line (NVDA · 0 of 15,000 · ready for a rally or dip) at the foot */}
+              {buyLine ? <span style={T13}>{buyLine}</span> : null}
             </section>
 
             {/* Close */}
@@ -410,17 +416,15 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
   );
 }
 
-/* ── To buy (the stay-long buys on NVDA, Nik 29 Nov 2026): the card in the To sell card's format, the score as context
-   (tap to see the 8 reads; it never changes a size), a quiet progress line on other days, calls out at 45 days. ── */
-function BuyBlock({ tb, nameOf, mask, ct, narrow }: { tb: J; nameOf: (t: string) => string; mask: (s: string) => string; ct: number; narrow: boolean }) {
-  const cards: J[] = tb.cards ?? [], prog: J[] = tb.progress ?? [], out: J[] = tb.out ?? [];
-  const live = cards.filter((c) => !c.done), p = prog[0], today = prog.map((x) => x.today).find(Boolean);
-  const line = p ? `${p.t} · ${p.line}` : 'None';
+/* ── To buy, inside the To buy/sell column (the stay-long buys on NVDA, Nik 29 Nov 2026; one column since 1 Dec 2026):
+   the card in the To sell card's format, the score as context (tap to see the 8 reads; it never changes a size), calls
+   out at 45 days. The plan's quiet line sits at the foot of the column. ── */
+function BuyItems({ tb, nameOf, mask }: { tb: J; nameOf: (t: string) => string; mask: (s: string) => string }) {
+  const cards: J[] = tb.cards ?? [], out: J[] = tb.out ?? [];
   return (
-    <section aria-label="To buy" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <Head title="To buy" ct={ct} sum={live.length ? mask(kC(tb.total ?? 0)) : line} sub={live.length ? line : today ?? undefined} />
+    <>
       {(cards.length > 0 || out.length > 0) && (
-        <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0,1fr)' : 'repeat(auto-fill,minmax(320px,400px))', gap: 16, alignItems: 'start' }}>
+        <>
           {cards.map((c) => <BuyCard key={c.t} c={c} nm={nameOf(c.t)} mask={mask} />)}
           {out.length > 0 && (
             <div style={{ padding: '0 14px 3px', borderRadius: 16, background: BOX, boxShadow: RING }}>
@@ -433,9 +437,9 @@ function BuyBlock({ tb, nameOf, mask, ct, narrow }: { tb: J; nameOf: (t: string)
               ))}
             </div>
           )}
-        </div>
+        </>
       )}
-    </section>
+    </>
   );
 }
 function BuyCard({ c, nm, mask }: { c: J; nm: string; mask: (s: string) => string }) {
@@ -478,7 +482,7 @@ function BuyCard({ c, nm, mask }: { c: J; nm: string; mask: (s: string) => strin
           anyDone ? (x.qty === 0 ? 'Done' : 'New') : undefined, x.qty === 0)}</div>)}
         {c.puts && c.puts.qty > 0
           ? leg(`Then sell ${contract(c.puts.qty, c.puts.strike, 'put')}`, [c.puts.expiry ? md(c.puts.expiry) : '', c.puts.price != null ? `$${(+c.puts.price).toFixed(2)} each` : '', 'in To sell'].filter(Boolean).join(' · '))
-          : c.putsPlanned > 0 ? leg(`Then sell about ${c.putsPlanned} ${c.putsPlanned === 1 ? 'put' : 'puts'}`, 'They show in To sell once the buy fills') : null}
+          : c.putsPlanned > 0 ? leg(`Then sell about ${c.putsPlanned} ${c.putsPlanned === 1 ? 'put' : 'puts'}`, 'They show below once the buy fills') : null}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 12, borderTop: `1px solid ${L8}` }}>
         {why && <span style={T13}>{why}</span>}
