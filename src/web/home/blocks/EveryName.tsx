@@ -29,7 +29,7 @@ const COLS = 'minmax(118px,150px) minmax(84px,110px) minmax(100px,1fr) minmax(88
 const COLS_N = 'minmax(140px,1.2fr) minmax(84px,100px) minmax(96px,120px) minmax(150px,1.6fr) minmax(100px,1fr)';
 /** The tracks' least widths and the gaps: under this the box scrolls sideways. */
 const MIN_W = 118 + 84 + 100 + 88 + 140 + 92 + 5 * 12, MIN_W_N = 140 + 84 + 96 + 150 + 100 + 4 * 12;
-const HAIR = '1px solid rgba(var(--l), .08)';
+const HAIR = '1px solid var(--rule)';
 const PERIOD: Record<Mo, string> = { pre: 'before the bell', open: 'today', post: 'today', weekend: 'the week' };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const md = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return m && d ? `${MON[m - 1]} ${d}` : ''; };
@@ -98,7 +98,7 @@ export function everyNameRows(payload: J, doc: J, book: BookId, fri: (s: string)
 function Logo({ t, dot }: { t: string; dot: string | null }) {
   const [bad, setBad] = useState(false);
   return (
-    <span aria-hidden="true" style={{ flex: 'none', position: 'relative', width: 32, height: 32, borderRadius: '50%', background: '#FAFAFA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <span aria-hidden="true" style={{ flex: 'none', position: 'relative', width: 32, height: 32, borderRadius: '50%', background: 'var(--disc)', boxShadow: 'var(--disc-ring)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       {bad
         ? <span style={{ fontSize: 9, fontWeight: 400, color: '#212121' }}>{t.slice(0, 4)}</span>
         : <img src={`/logos/${encodeURIComponent(t)}.png`} alt="" onError={() => setBad(true)} style={{ width: '60%', height: '60%', objectFit: 'contain' }} />}

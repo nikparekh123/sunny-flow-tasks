@@ -19,7 +19,7 @@ export function Logo({ t }: { t: string }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [t]);
   return (
-    <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', background: '#FAFAFA', boxShadow: '0 0 0 .5px rgba(0,0,0,.12)',
+    <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--disc)', boxShadow: 'var(--disc-ring)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {bad
         ? <span style={{ fontSize: 8, lineHeight: '10px', fontWeight: 400, color: '#212121' }}>{t.slice(0, 4)}</span>

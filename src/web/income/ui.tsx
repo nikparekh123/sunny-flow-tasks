@@ -11,7 +11,7 @@ export function Disc({ t, size, fs, ring, pct = 60, style, children }: { t: stri
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [t]);
   return (
-    <span aria-hidden="true" style={{ position: 'relative', flex: 'none', width: size, height: size, boxSizing: 'border-box', borderRadius: '50%', background: '#FAFAFA',
+    <span aria-hidden="true" style={{ position: 'relative', flex: 'none', width: size, height: size, boxSizing: 'border-box', borderRadius: '50%', background: 'var(--disc)',
       boxShadow: ring ?? 'var(--disc-ring)', display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>
       {bad
         ? <span style={{ fontSize: fs, lineHeight: 1, fontWeight: 400, color: '#000000' }}>{t}</span>
@@ -29,7 +29,7 @@ export function Disc({ t, size, fs, ring, pct = 60, style, children }: { t: stri
 export function RungRow({ x, narrow, col }: { x: Line; narrow: boolean; col?: number }) {
   return (
     <div role="listitem" aria-label={x.aria} className="tnum"
-      style={{ display: 'grid', gridTemplateColumns: `${col ?? (narrow ? 52 : 64)}px minmax(0,1fr)`, gap: `0 ${narrow ? 12 : 24}px`, alignItems: 'center', padding: '10px 0', borderTop: `1px solid ${ln(0.06)}` }}>
+      style={{ display: 'grid', gridTemplateColumns: `${col ?? (narrow ? 52 : 64)}px minmax(0,1fr)`, gap: `0 ${narrow ? 12 : 24}px`, alignItems: 'center', padding: '10px 0', borderTop: `1px solid var(--rule)` }}>
       <span style={{ fontSize: narrow ? 22 : 26, lineHeight: 1.05, fontWeight: 800, letterSpacing: '-.03em', color: wordOf(x.bigC, 22), whiteSpace: 'nowrap' }}>{x.big}</span>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
         <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '2px 12px' }}>

@@ -15,7 +15,7 @@ const INK88 = 'rgba(var(--ink-rgb), .88)';
 
 /** The box every Home block sits in. Cards pad 20 24 22; tables (Overnight, the sectors, Every name) 20 24 18. */
 export const BOX: CSSProperties = {
-  boxSizing: 'border-box', borderRadius: 20, background: 'var(--raised)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)',
+  boxSizing: 'border-box', borderRadius: 20, background: 'var(--raised)', boxShadow: 'inset 0 0 0 1px var(--ring)',
 };
 export const BOX_PAD = '20px 24px 22px', TABLE_PAD = '20px 24px 18px';
 
@@ -137,7 +137,7 @@ export function Rows({ rows }: { rows: Row[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       {rows.map((r, i) => {
-        const style: CSSProperties = { boxSizing: 'border-box', width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, alignItems: 'center', padding: '10px 0', borderTop: i ? '1px solid rgba(var(--l), .08)' : 'none' };
+        const style: CSSProperties = { boxSizing: 'border-box', width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, alignItems: 'center', padding: '10px 0', borderTop: i ? '1px solid var(--rule)' : 'none' };
         const inner = (
           <>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>

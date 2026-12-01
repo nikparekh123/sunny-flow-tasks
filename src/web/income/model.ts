@@ -15,7 +15,7 @@ import { shortDate } from '../lib/clock';
 export const W = 'var(--ink)', MU = 'var(--grey)', QT = 'var(--ink2)', RED = 'var(--red)', GRN = 'var(--green)', ONW = 'var(--page)', TRK = 'var(--raised-2)';
 /** Calls and puts in the banner (dark): calls #3E6AE1, puts #C8946A; a loss in red tones. */
 export const CC = '#3E6AE1', PC = 'var(--puts)', CC_LOSS = 'var(--red)', PC_LOSS = 'rgba(var(--red-rgb), .5)';
-export const ln = (a: number) => `rgba(255,255,255,${a})`;
+export const ln = (a: number) => `rgba(var(--l), ${a})`;
 
 export interface Next { ex: string; exL: string; K: number | null; pr: number | null; z: number; d: number | null }
 export interface Rung {

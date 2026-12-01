@@ -170,7 +170,7 @@ export default function Research() {
     <div ref={box} style={{ maxWidth: 1440, display: 'flex', gap: 48, alignItems: 'flex-start' }}>
       <aside aria-label={d.name} style={{ flex: '0 0 320px', position: 'sticky', top: 88, display: 'flex', flexDirection: 'column', gap: 20 }}>
         <Header d={d} hold={hold} />
-        <nav aria-label="Sections" style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 6, borderRadius: 20, background: BOX, boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)' }}>
+        <nav aria-label="Sections" style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 6, borderRadius: 20, background: BOX, boxShadow: 'inset 0 0 0 1px var(--ring)' }}>
           {rows.map((r) => (
             <button key={r.k} type="button" className="bare rs-row" onClick={() => go(r.k)} aria-current={r.k === pg ? 'page' : undefined}
               style={{ boxSizing: 'border-box', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 8px', gap: '2px 10px', alignItems: 'center', padding: '11px 14px 12px', borderRadius: 14,
@@ -266,7 +266,7 @@ function IdeasList({ ideas, book, privacy, go }: { ideas: J[]; book: string | nu
             <button key={i.k} type="button" className="bare rs-card" onClick={() => go(i.k)}
               aria-label={`${i.name}, ${i.price?.d}, ${i.price?.mv}. ${sw}${i.st === 'clear' ? '' : ': ' + i.stLine}. ${i.wk}.`}
               style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: '18px 20px 20px', borderRadius: 20, background: BOX, textAlign: 'left', color: INK,
-                boxShadow: i.st === 'trip' ? 'inset 0 0 0 1.5px rgba(var(--l), .42)' : 'inset 0 0 0 1px rgba(var(--l), .1)' }}>
+                boxShadow: i.st === 'trip' ? 'inset 0 0 0 1.5px rgba(var(--l), .42)' : 'inset 0 0 0 1px var(--ring)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Disc t={i.ticker} size={32} fs={8} />
                 <span style={{ fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>{i.name}</span>

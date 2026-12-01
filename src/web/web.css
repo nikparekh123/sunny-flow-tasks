@@ -12,7 +12,7 @@
   --blue-hover: #B3C8F6;
   --teal: var(--ink2);
   --hair-strong: rgba(var(--l), .14);
-  --hair: rgba(var(--l), .08);
+  --hair: var(--rule);
   --track: rgba(128, 128, 128, .24);
   --tile: var(--raised);
   --tile-hover: var(--raised-2);
@@ -57,7 +57,7 @@ html.sw-turning .sw, html.sw-turning .sw * { transition: background-color .4s ea
 /* Page frame: max 1440, padding 104 48 112 (the top clears the 64 px header). */
 /* Sundial Controls (handoff 2026-12-01 §1.3): the app's sheet colours, from the theme tokens (dark and light). */
 .sw {
-  --ct-sheet: var(--raised); --ct-ink: var(--ink); --ct-ink2: var(--ink2); --ct-mu: var(--grey); --ct-ln: rgba(var(--l), .08);
+  --ct-sheet: var(--raised); --ct-ink: var(--ink); --ct-ink2: var(--ink2); --ct-mu: var(--grey); --ct-ln: var(--rule);
   --ct-btn: var(--raised-2); --ct-ring: rgba(var(--l), .14); --ct-wb: var(--ink); --ct-wbt: var(--page); --ct-off: var(--raised-2);
   --ct-offt: var(--grey3); --ct-nbg: var(--raised-2);
 }
@@ -115,7 +115,7 @@ html.sw-turning .sw, html.sw-turning .sw * { transition: background-color .4s ea
   background: var(--header);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
-  box-shadow: inset 0 -1px 0 rgba(var(--l), .08);
+  box-shadow: inset 0 -1px 0 var(--rule);
 }
 .sw .glass-sheet {
   background: var(--sheet);
@@ -131,7 +131,7 @@ html.sw-turning .sw, html.sw-turning .sw * { transition: background-color .4s ea
 /* Soft tile: the Positions rail cards. */
 .sw .soft-rail {
   background: linear-gradient(160deg, rgba(var(--l), .07) 0%, rgba(var(--l), .025) 55%, rgba(var(--l), .05) 100%);
-  box-shadow: inset 0 0 0 1px rgba(var(--l), .08), inset 1px 1px 0 -.5px rgba(255, 255, 255, .16);
+  box-shadow: inset 0 0 0 1px var(--ring), inset 1px 1px 0 -.5px rgba(255, 255, 255, .16);
   border-radius: 20px;
   transition: background .2s;
 }
@@ -141,7 +141,7 @@ html.sw-turning .sw, html.sw-turning .sw * { transition: background-color .4s ea
 /* Soft tile: the economy readings. */
 .sw .soft-econ {
   background: linear-gradient(160deg, rgba(var(--l), .06), rgba(var(--l), .025) 55%, rgba(var(--l), .045));
-  box-shadow: inset 0 0 0 1px rgba(var(--l), .1);
+  box-shadow: inset 0 0 0 1px var(--ring);
   border-radius: 18px;
   padding: 18px 18px 20px;
 }
@@ -221,7 +221,7 @@ html.sw-turning .sw, html.sw-turning .sw * { transition: background-color .4s ea
 :root[data-theme="light"] .sw .soft-rail,
 :root[data-theme="light"] .sw .soft-econ {
   background: var(--raised);
-  box-shadow: inset 0 0 0 1px rgba(33, 33, 33, .08), 0 1px 2px rgba(0, 0, 0, .04);
+  box-shadow: inset 0 0 0 1px rgba(33, 33, 33, .10), 0 1px 2px rgba(0, 0, 0, .04);
 }
 :root[data-theme="light"] .sw .soft-rail:hover { background: var(--hover); }
 :root[data-theme="light"] .sw .g2 { box-shadow: inset 0 0 0 .5px rgba(33, 33, 33, .12), 0 18px 48px rgba(0, 0, 0, .14); }

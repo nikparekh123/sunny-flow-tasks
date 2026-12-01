@@ -227,7 +227,7 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
       </div>
       {v?.near && v.near.length > 0 && (
         <div role="list" aria-label="Your sold strikes, nearest first" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 28px', padding: '12px 16px', borderRadius: 16,
-          background: 'rgba(var(--l), .05)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)', ...tnum }}>
+          background: 'rgba(var(--l), .05)', boxShadow: 'inset 0 0 0 1px var(--ring)', ...tnum }}>
           {v.near.map((n) => (
             <div key={n.key} role="listitem" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span aria-hidden="true" style={{ width: 18, height: 0, borderTop: `2px dashed ${TW(n.ty, 1)}` }} />
@@ -467,7 +467,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
               return { y: Math.max(0, Math.min(100, v.fy(val))), top: `${price(x)} · ${fromToday(x, S0)}${full ? ` · Δ ${dl < 0 ? 'short' : 'long'} ${count(dl)}` : ''}`, val: sg(val, mask(money(val))), c: K };
             }} />
           </div>
-          <div className="tnum" style={{ position: 'relative', height: 18, borderTop: '1px solid rgba(var(--l), .08)' }}>
+          <div className="tnum" style={{ position: 'relative', height: 18, borderTop: '1px solid var(--rule)' }}>
             {[-1, -0.5, 0, 0.5, 1].map((r) => (
               <span key={r} style={{ position: 'absolute', top: 4, left: `${xp(S0 * (1 + r * X)).toFixed(2)}%`, transform: `translateX(${r === -1 ? '0' : r === 1 ? '-100%' : '-50%'})`,
                 fontSize: 12, lineHeight: '14px', color: MU, whiteSpace: 'nowrap' }}>{price(S0 * (1 + r * X))}</span>
@@ -493,7 +493,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
         ) : <div />}
         <RangeBox S0={S0} xr={xr} setXr={setXr} tg={tg} setTarget={setTarget} />
       </div>
-      <div className="tnum" aria-live="off" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', paddingTop: 10, borderTop: '1px solid rgba(var(--l), .08)' }}>
+      <div className="tnum" aria-live="off" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', paddingTop: 10, borderTop: '1px solid var(--rule)' }}>
         {gks.map((g) => (
           <span key={g.l} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             <span style={{ fontSize: 12, lineHeight: '16px', color: MU, whiteSpace: 'nowrap' }}>{g.l} · {gkAt}</span>
@@ -770,7 +770,7 @@ function Scrub({ top, bottom, read }: { top: number; bottom: number; read: (f: n
     const right = q.x > 0.6;
     tip = (
       <span style={{ position: 'absolute', top: 0, left: `${(q.x * 100).toFixed(3)}%`, transform: right ? 'translateX(calc(-100% - 10px))' : 'translateX(10px)',
-        display: 'flex', flexDirection: 'column', gap: 1, padding: '6px 9px', borderRadius: 10, background: 'rgba(16,18,17,.94)', boxShadow: '0 0 0 1px rgba(var(--l), .12)',
+        display: 'flex', flexDirection: 'column', gap: 1, padding: '6px 9px', borderRadius: 10, background: 'rgba(16,18,17,.94)', boxShadow: '0 0 0 1px rgba(var(--l), max(.12, var(--ring-a)))',
         whiteSpace: 'nowrap', pointerEvents: 'none', ...tnum }}>
         {q.rows.map((x, i) => <span key={i} style={{ fontSize: x.b ? 15 : 12, lineHeight: x.b ? '20px' : '16px', fontWeight: 500, color: x.c ?? K }}>{x.t}</span>)}
       </span>

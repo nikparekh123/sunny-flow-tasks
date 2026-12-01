@@ -22,7 +22,7 @@ const money0 = (v: number) => {
 import { PARTS, legsIn, type PKey, type Part, type Parts } from './totals';
 import { K, MU } from './ui';
 
-const RULE = '1px solid rgba(var(--l), .08)';
+const RULE = '1px solid var(--rule)';
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** Time value (Nik, 25 Nov 2026: "Instead of TV can we use a time icon?"): the phone's clock. */
@@ -98,7 +98,7 @@ export function BookTotals({ book, nNames, name, t, mask }: { book: Parts; nName
       <Grid ps={book} mask={mask} who="" label="Your book, each part" usd={usd} flip={flip} />
       {t && name && nn > 0 && (
         <>
-          <span aria-hidden="true" style={{ height: 1, background: 'rgba(var(--l), .08)', margin: '4px 0 0' }} />
+          <span aria-hidden="true" style={{ height: 1, background: 'var(--rule)', margin: '4px 0 0' }} />
           <Head l={t} r={plural(nn, 'leg')} />
           <Grid ps={name} mask={mask} who={`${t} `} label={`${t}, each part`} usd={usd} flip={flip} />
         </>

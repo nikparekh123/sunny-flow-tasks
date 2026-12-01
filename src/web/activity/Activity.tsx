@@ -19,7 +19,7 @@ import { useWeb } from '../lib/state';
 import { Segmented, useReducedMotion } from '../positions/ui';
 import { daysOf, eventTime, groupOf, readActivity, syncWords, unreadToday, useReadKeys, type ActEvent, type Activity, type Group, type Kind } from './model';
 
-const INK = C.ink, SUB = C.ink2, LN = '1px solid rgba(var(--l), .08)';
+const INK = C.ink, SUB = C.ink2, LN = '1px solid var(--rule)';
 /** The unread dot (the design's dark blue) and the badge red. */
 const BLUE = '#3E6AE1', BADGE = 'var(--red)';
 const GROUPS: Group[] = ['today', 'yday', 'week', 'last'];
@@ -28,7 +28,7 @@ const FILTERS: [Filter, string][] = [['all', 'All'], ['ibkr', 'IBKR'], ['lvl', '
 /** The design's dark glass for the sync line. */
 const GLASS: CSSProperties = {
   background: 'linear-gradient(160deg,var(--glass-a) 0%,var(--glass-b) 55%,var(--glass-c) 100%)',
-  boxShadow: 'inset 0 0 0 .5px rgba(var(--l), .12),inset 1px 1px 0 -.5px rgba(255,255,255,.18),0 10px 24px -10px rgba(0, 0, 0, calc(.6 * var(--sh)))',
+  boxShadow: 'inset 0 0 0 .5px rgba(var(--l), max(.12, var(--ring-a))),inset 1px 1px 0 -.5px rgba(255,255,255,.18),0 10px 24px -10px rgba(0, 0, 0, calc(.6 * var(--sh)))',
 };
 
 /** A company logo (public/logos/TICKER.png) at 74% of a white disc; the ticker when there is no logo file. */
@@ -36,7 +36,7 @@ export function Logo({ t, size }: { t: string; size: number }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [t]);
   return (
-    <span aria-hidden="true" style={{ flex: 'none', width: size, height: size, borderRadius: '50%', background: '#FAFAFA', boxShadow: 'inset 0 0 0 .5px rgba(0,0,0,.08)',
+    <span aria-hidden="true" style={{ flex: 'none', width: size, height: size, borderRadius: '50%', background: 'var(--disc)', boxShadow: 'var(--disc-ring)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {bad
         ? <span style={{ fontSize: size > 28 ? 9 : 7, lineHeight: '10px', fontWeight: 400, color: '#212121' }}>{t.slice(0, 4)}</span>
@@ -246,7 +246,7 @@ function Panel({ act, book, open, focus, read, mark, filter, setFilter, onClose,
                   style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, color: INK }}>Mark all read</button>
               )}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', padding: '0 14px', borderRadius: 22, overflow: 'hidden', background: 'rgba(var(--l), .05)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', padding: '0 14px', borderRadius: 22, overflow: 'hidden', background: 'rgba(var(--l), .05)', boxShadow: 'inset 0 0 0 1px var(--ring)' }}>
               {rows.map((e, i) => <Row key={e.key} e={e} first={!i} tm={eventTime(e, g)} unread={unread(e)} open={!!op[e.key]} name={e.t ? names.get(e.t) ?? e.t : ''} onTap={() => tap(e)} />)}
             </div>
           </section>

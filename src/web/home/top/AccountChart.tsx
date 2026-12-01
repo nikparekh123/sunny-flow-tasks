@@ -14,7 +14,7 @@ import { useWeb } from '../../lib/state';
 import { changeText, chartModel, RANGES, rangeView, stats, WORDS, type Line, type Range } from './model';
 import { acctParts, changeParts, startingOn, statPart, type StatPart } from './parts';
 
-const HAIR = '1px solid rgba(var(--l), .08)';
+const HAIR = '1px solid var(--rule)';
 /** A stat red for a loss (and grey or ink otherwise) now carries a − instead (handoff 2026-11-25-focus §2.2). */
 const loss = (c: string, s: string) => (c === C.red ? sgn(-1, s) : s);
 

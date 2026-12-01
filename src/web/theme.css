@@ -28,7 +28,13 @@
   --grey5: #474747;
   --level-label: #C8C8C8;
   --l: 255, 255, 255;           /* lines and tints: white in dark, ink in light */
-  --sh: 1;                      /* shadow strength */
+  /* Outlines (handoff 2026-12-01 §3; Nik: in dark the outlines are hard to read). Floors, web only: a 1 px card or chip
+     ring is at least white 14% in dark and ink 10% in light; a divider or border up to 1.5 px is at least 10%. A line
+     already stronger keeps its own value: a ring between 10% and 14% is written rgba(var(--l), max(.12, var(--ring-a))). */
+  --ring-a: .14;
+  --ring: rgba(var(--l), var(--ring-a));
+  --rule: rgba(var(--l), .10);
+  --sh: 1;                     /* shadow strength */
   --scrim: 1;                   /* scrim strength (.5 dark, .22 light) */
   --red: #E82127;
   --red-rgb: 232, 33, 39;
@@ -54,12 +60,14 @@
   --thumb: rgba(255, 255, 255, .20);
   --knob: #F2F2F2;              /* slider thumbs: white in both */
   --knob-ring: 0 0 0 0 transparent;
-  --disc-ring: none;            /* logo discs: a hairline in light only (the app's logoRing) */
+  /* logo discs stay white: #FAFAFA on dark, pure white with an ink hairline on light (the app's logoRing) */
+  --disc: #FAFAFA;
+  --disc-ring: inset 0 0 0 .5px rgba(0, 0, 0, .08);
   /* glass and soft panels (Positions, What if, the sign-in form): see-through glass in dark, a solid card in light */
   --glass-bg: linear-gradient(160deg, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, .03) 38%, rgba(255, 255, 255, .02) 62%, rgba(255, 255, 255, .07) 100%);
   --glass-sh: inset 0 0 0 1px rgba(255, 255, 255, .16), inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .28), inset -1px -1px 0 -.5px rgba(255, 255, 255, .08), inset 0 18px 36px -24px rgba(255, 255, 255, .12), 0 1px 3px rgba(0, 0, 0, .2), 0 10px 24px -6px rgba(0, 0, 0, .4);
   --soft-bg: linear-gradient(160deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, .025) 55%, rgba(255, 255, 255, .05) 100%);
-  --soft-sh: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 1px 1px 0 -.5px rgba(255, 255, 255, .16);
+  --soft-sh: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 1px 1px 0 -.5px rgba(255, 255, 255, .16);
   --thumb-g: linear-gradient(160deg, rgba(255, 255, 255, .30) 0%, rgba(255, 255, 255, .14) 50%, rgba(255, 255, 255, .22) 100%);
   --thumb-gsh: inset 0 0 0 .5px rgba(255, 255, 255, .35), inset 1px 1px 0 -.5px rgba(255, 255, 255, .5), 0 2px 8px rgba(0, 0, 0, .35);
   --thumb-sh: inset 0 0 0 .5px rgba(255, 255, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .3), 0 2px 8px rgba(0, 0, 0, .35);
@@ -95,6 +103,7 @@
   --grey5: #C8C8C8;
   --level-label: #555555;
   --l: 33, 33, 33;
+  --ring-a: .10;
   --sh: .3;
   --scrim: .44;
   --red: #CC0000;
@@ -120,11 +129,12 @@
   --thumb: #FFFFFF;
   --knob: #FFFFFF;
   --knob-ring: inset 0 0 0 .5px rgba(33, 33, 33, .14);
+  --disc: #FFFFFF;
   --disc-ring: inset 0 0 0 .5px rgba(33, 33, 33, .14);
   --glass-bg: #FAFAFA;
-  --glass-sh: inset 0 0 0 1px rgba(33, 33, 33, .08), 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -10px rgba(0, 0, 0, .10);
+  --glass-sh: inset 0 0 0 1px rgba(33, 33, 33, .10), 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -10px rgba(0, 0, 0, .10);
   --soft-bg: #FAFAFA;
-  --soft-sh: inset 0 0 0 1px rgba(33, 33, 33, .08);
+  --soft-sh: inset 0 0 0 1px rgba(33, 33, 33, .10);
   --thumb-g: #FFFFFF;
   --thumb-gsh: inset 0 0 0 .5px rgba(33, 33, 33, .12), 0 1px 3px rgba(0, 0, 0, .12);
   --thumb-sh: inset 0 0 0 .5px rgba(33, 33, 33, .1), 0 1px 3px rgba(0, 0, 0, .12);
@@ -134,7 +144,7 @@
   --sd-plan: #F7F7F7;
   --sd-e1: #F4F4F4;
   --sd-e2: #EEEEEE;
-  --sd-sring: rgba(33, 33, 33, .06);
+  --sd-sring: rgba(33, 33, 33, .10);
   --sd-dring: #212121;
   --scheme: light;
 }

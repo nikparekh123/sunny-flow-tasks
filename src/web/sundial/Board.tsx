@@ -15,12 +15,13 @@ import { Disc } from '../income/ui';
 import { ControlsButton } from './Controls';
 import { SundialInfo } from './HowItWorks';
 
-// The Starlink black (handoff 29 Nov): cards #121212 on the #000000 page, To sell like the rest. Outlines at the strength
-// they had before the black page (Nik, 30 Nov: the design's 4-8% were too faint; picked C): card edges 10%, dividers 8%,
-// the line under the column titles 12%, dashed boxes 24%, To sell 14%, the big drop 1.5 px at 42%, unpicked chips 20%.
+// The Starlink black (handoff 29 Nov): cards #121212 on the #000000 page, To sell like the rest. Outlines on the web
+// (handoff 1 Dec §3, Nik: in dark the outlines are hard to read): card edges at the ring floor (14% dark, 10% light),
+// dividers 10%, the line under the column titles 12%, dashed boxes 24%, To sell 14%, the big drop 1.5 px at 42%,
+// unpicked chips 20%. The app keeps the Nov 29 mild outlines.
 const BOX = 'var(--sd-box)', SELL = 'var(--sd-sell)', PLAN = 'var(--sd-plan)', E1 = 'var(--sd-e1)', E2 = 'var(--sd-e2)';
-const TRK = 'rgba(var(--l), .14)', L8 = 'rgba(var(--l), .08)', L12 = 'rgba(var(--l), .12)', DASH = 'rgba(var(--l), .24)';
-const RING = 'inset 0 0 0 1px rgba(var(--l), .1)', SRING = 'inset 0 0 0 1px var(--sd-sring), var(--sd-sell-sh)', DRING = 'inset 0 0 0 1.5px var(--sd-dring), var(--sd-sell-sh)';
+const TRK = 'rgba(var(--l), .14)', L8 = 'var(--rule)', L12 = 'rgba(var(--l), .12)', DASH = 'rgba(var(--l), .24)';
+const RING = 'inset 0 0 0 1px var(--ring)', SRING = 'inset 0 0 0 1px var(--sd-sring), var(--sd-sell-sh)', DRING = 'inset 0 0 0 1.5px var(--sd-dring), var(--sd-sell-sh)';
 const FILLC = 'var(--grey)';
 
 /* ── words and numbers (README §2.2) ── */

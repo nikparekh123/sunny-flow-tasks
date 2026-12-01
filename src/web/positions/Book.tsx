@@ -210,7 +210,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
   const rowEl = (r: Row) => {
     const c = cell(r);
     return (
-      <div key={r.k} role="row" aria-label={mask(c.aria)} style={{ display: 'grid', gridTemplateColumns: COLS, minWidth: MINW, gap: 16, alignItems: 'center', minHeight: 54, color: c.tx, borderTop: '1px solid rgba(var(--l), .07)' }}>
+      <div key={r.k} role="row" aria-label={mask(c.aria)} style={{ display: 'grid', gridTemplateColumns: COLS, minWidth: MINW, gap: 16, alignItems: 'center', minHeight: 54, color: c.tx, borderTop: '1px solid var(--rule)' }}>
         <Sw on={r.it.on} label={c.swL} go={r.it.tg} />
         <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, opacity: c.op }}>
           <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, whiteSpace: 'nowrap' }}>{c.nm}</span>
@@ -232,7 +232,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
     const c = cell(r);
     return (
       <div key={r.k} role="listitem" aria-label={mask(c.aria)} style={{ color: c.tx, display: 'grid', gridTemplateColumns: '40px minmax(170px,1.3fr) minmax(170px,1fr) minmax(200px,1fr) 96px 112px', gap: 16, alignItems: 'center',
-        minHeight: 62, padding: '9px 18px', borderTop: '1px solid rgba(var(--l), .08)', marginTop: -1 }}>
+        minHeight: 62, padding: '9px 18px', borderTop: '1px solid var(--rule)', marginTop: -1 }}>
         <Sw on={r.it.on} label={c.swL} go={r.it.tg} />
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, opacity: c.op }}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, whiteSpace: 'nowrap' }}>
@@ -279,7 +279,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <div role="radiogroup" aria-label="View" style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 999, background: 'rgba(var(--l), .06)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)' }}>
+            <div role="radiogroup" aria-label="View" style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 999, background: 'rgba(var(--l), .06)', boxShadow: 'inset 0 0 0 1px var(--ring)' }}>
               {([['rows', 'Rows'], ['list', 'List']] as [View, string][]).map(([k, l]) => (
                 <button key={k} type="button" role="radio" aria-checked={view === k} className="bare" onClick={() => setView(k)}
                   style={{ height: 30, padding: '0 18px', borderRadius: 999, background: view === k ? W : 'transparent', fontSize: 13, lineHeight: '30px', fontWeight: 400,
@@ -292,7 +292,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
             </div>
           </div>
         </div>
-        <div role="list" aria-label="The whole book" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 32px', padding: '12px 0', borderTop: '1px solid rgba(var(--l), .08)', borderBottom: '1px solid rgba(var(--l), .08)' }}>
+        <div role="list" aria-label="The whole book" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 32px', padding: '12px 0', borderTop: '1px solid var(--rule)', borderBottom: '1px solid var(--rule)' }}>
           {top.map((x) => (
             <span key={x.k} role="listitem" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span style={head}>{x.l}</span>
@@ -374,7 +374,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
                     <span>Theta a day <span style={{ fontWeight: 400, color: v.thc }}>{v.th}</span></span>
                   </span>
                 </div>
-                <div role="list" style={{ display: 'flex', flexDirection: 'column', borderRadius: 20, background: 'rgba(var(--l), .04)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)', overflow: 'hidden' }}>
+                <div role="list" style={{ display: 'flex', flexDirection: 'column', borderRadius: 20, background: 'rgba(var(--l), .04)', boxShadow: 'inset 0 0 0 1px var(--ring)', overflow: 'hidden' }}>
                   {g.rs.map(listRow)}
                 </div>
               </section>

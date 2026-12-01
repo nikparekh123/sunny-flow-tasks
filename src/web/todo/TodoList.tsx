@@ -9,7 +9,7 @@ import { CHIP_ON, Dot, FILL } from '../lib/focus';
 /** The web colour column of the README's table, in the focus look (handoff 2026-11-25-focus §2): no colour on words
     (an overdue date keeps a red dot), the done circle the neutral "on" fill, a picked chip or day #424242 with ink. */
 const K = {
-  ink: 'var(--ink)', mu: 'var(--grey)', rule: 'rgba(var(--l), .08)', ring: 'rgba(var(--l), .36)', G: FILL,
+  ink: 'var(--ink)', mu: 'var(--grey)', rule: 'var(--rule)', ring: 'rgba(var(--l), .36)', G: FILL,
   accBg: 'rgba(62,106,225,.16)', trk: 'rgba(128,128,128,.24)', pkBg: 'rgba(var(--l), .06)', btn: 'var(--ink)', btnI: 'var(--page)', on: CHIP_ON,
 };
 const PAD = '11px 0', CZ = 20, IND = 32, DAY_H = 36, DAY_Z = 32;

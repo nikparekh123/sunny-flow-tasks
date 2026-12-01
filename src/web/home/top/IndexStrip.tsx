@@ -3,7 +3,7 @@ import { C, wordOf } from '../../lib/format';
 import { Runs, splitHeadline } from './spans';
 import type { Strip } from './strip';
 
-const HAIR = '1px solid rgba(var(--l), .08)';
+const HAIR = '1px solid var(--rule)';
 
 export function IndexStrip({ strip, mask }: { strip: Strip; mask: (s: string) => string }) {
   const h = strip.headline ? splitHeadline(strip.headline) : null;

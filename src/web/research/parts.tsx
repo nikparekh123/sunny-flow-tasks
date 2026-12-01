@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { type J } from '../lib/data';
 
 export const INK = 'var(--ink)', INK2 = 'var(--ink2)', GREY = 'var(--grey)', RED = 'var(--red)', AMB = 'var(--orange)', GRN = 'var(--green)';
-export const BOX = 'var(--raised)', RING = 'inset 0 0 0 1px rgba(var(--l), .1)', L8 = '1px solid rgba(var(--l), .08)', PILL = 'inset 0 0 0 1px rgba(var(--l), .2)';
+export const BOX = 'var(--raised)', RING = 'inset 0 0 0 1px var(--ring)', L8 = '1px solid var(--rule)', PILL = 'inset 0 0 0 1px rgba(var(--l), .2)';
 export const card: CSSProperties = { borderRadius: 20, background: BOX, boxShadow: RING };
 const TONE: Record<string, string> = { helps: GRN, hurts: RED, neutral: GREY, watch: AMB };
 /** A state's dot: [word, fill, ring]. */

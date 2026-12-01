@@ -6,7 +6,7 @@ import { FILL, GREY, INK, signed } from '../lib/focus';
 
 export const G = 'var(--green)', R = 'var(--red)', O = 'var(--orange)', K = 'var(--ink)', MU = 'var(--grey)', MT = 'var(--ink2)', QU = 'var(--grey)', Y = 'var(--yellow)';
 export const CEIL = '#3E6AE1', FLOOR = 'var(--puts)', TEAL = 'var(--ink2)', TEAL2 = 'var(--level-label)', IVL = 'var(--violet-2)';
-export const HAIR = '1px solid rgba(var(--l), .08)', HAIR_S = '1px solid rgba(var(--l), .14)';
+export const HAIR = '1px solid var(--rule)', HAIR_S = '1px solid rgba(var(--l), .14)';
 /** Green from zero up, red below: for marks only (a chart line, a dot), never for words (focus 2.1, 25 Nov 2026). */
 export const cl = (v: number) => (v >= 0 ? G : R);
 /** Focus 2.1: a word that was coloured is ink at 15 px and up, grey under 15. */
@@ -124,7 +124,7 @@ export function Hover({ id, x, w = 22, top = 0, bottom = 0, pop, on, set, aria }
       className="swp-hv" style={{ position: 'absolute', top, bottom, left: `${(x * 100).toFixed(2)}%`, width: w, marginLeft: typeof w === 'number' ? -w / 2 : undefined, zIndex: on ? 6 : 3, cursor: 'default', outline: 'none' }}>
       {on && (
         <span role="tooltip" style={{ position: 'absolute', bottom: 'calc(100% + 6px)', left: '50%', transform: tx, width: 252, padding: '12px 14px', borderRadius: 14,
-          background: 'rgba(var(--raised-rgb), .97)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .12),0 12px 32px rgba(0, 0, 0, calc(.55 * var(--sh)))', display: 'flex', flexDirection: 'column', gap: 8,
+          background: 'rgba(var(--raised-rgb), .97)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), max(.12, var(--ring-a))),0 12px 32px rgba(0, 0, 0, calc(.55 * var(--sh)))', display: 'flex', flexDirection: 'column', gap: 8,
           pointerEvents: 'none', textAlign: 'left', whiteSpace: 'normal' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: pop.dc }} />

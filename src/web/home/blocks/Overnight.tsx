@@ -79,7 +79,7 @@ export default function Overnight({ card }: { card: J }) {
                 const cell = { padding: '9px 0', display: 'flex', flexDirection: 'column' as const, gap: 1, justifyContent: 'center', minWidth: 0 };
                 return (
                   <Fragment key={r.name}>
-                    <span aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1, background: 'rgba(var(--l), .08)' }} />
+                    <span aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1, background: 'var(--rule)' }} />
                     <span style={cell}>
                       <span style={{ fontSize: 15, whiteSpace: 'nowrap' }}>{r.name}</span>
                       <span style={{ fontSize: 12, color: C.ink2, whiteSpace: 'nowrap' }}>{r.sub}</span>

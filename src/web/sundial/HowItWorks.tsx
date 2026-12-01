@@ -33,7 +33,7 @@ export function SundialInfo({ size = 24 }: { size?: number }) {
           style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', justifyContent: 'flex-end' }}>
           <div onClick={() => setOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0, 0, 0, calc(.55 * var(--scrim)))' }} />
           <div style={{ position: 'relative', width: narrow ? '100%' : 640, height: '100%', background: 'var(--page)',
-            boxShadow: narrow ? 'none' : '-1px 0 0 rgba(var(--l), .08)', display: 'flex', flexDirection: 'column' }}>
+            boxShadow: narrow ? 'none' : '-1px 0 0 var(--rule)', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 12px 0' }}>
               {/* A drawn cross, centred (Nik 29 Nov: "Close button is off"; the ✕ character sat low in its circle) */}
               <button type="button" className="bare" aria-label="Close" onClick={() => setOpen(false)}

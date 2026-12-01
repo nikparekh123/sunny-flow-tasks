@@ -52,7 +52,7 @@ export function AccountMenu() {
               <button key={a.k} type="button" role="menuitemradio" aria-checked={account === a.k} className="bare sw-amrow"
                 onClick={() => { setOpen(false); pickAccount(a.k); }}
                 style={{ width: '100%', display: 'grid', fontVariantNumeric: 'tabular-nums', gridTemplateColumns: '36px minmax(0,1fr) 20px', gap: 14,
-                  alignItems: 'center', padding: '14px 20px', borderTop: '1px solid rgba(var(--l), .08)' }}>
+                  alignItems: 'center', padding: '14px 20px', borderTop: '1px solid var(--rule)' }}>
                 <span style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(var(--l), .1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 400 }}>{a.mono}</span>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 15, fontWeight: 500 }}>{a.l}</span>

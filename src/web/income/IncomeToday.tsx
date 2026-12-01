@@ -15,7 +15,7 @@ import { FlipBody, RungRow } from './ui';
 import { SundialInfo } from '../sundial/HowItWorks';
 import { useBuyToday, useSundialAllowed } from '../lib/sundialGate';
 
-const CARD: CSSProperties = { boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: 'rgba(var(--l), .04)', boxShadow: `inset 0 0 0 1px ${ln(0.08)}`, minWidth: 0 };
+const CARD: CSSProperties = { boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: 'rgba(var(--l), .04)', boxShadow: `inset 0 0 0 1px var(--ring)`, minWidth: 0 };
 
 export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }) {
   const nav = useNavigate();
@@ -62,7 +62,7 @@ export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }
       )}
       {flips.length > 0 && (
         <div role="list" aria-label="Where the delta turns short"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: '8px 24px', padding: '12px 0 14px', borderTop: `1px solid ${ln(0.08)}` }}>
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: '8px 24px', padding: '12px 0 14px', borderTop: `1px solid var(--rule)` }}>
           {flips.map((x) => <div key={x.t} role="listitem" style={{ minWidth: 0 }}><FlipBody f={x.f!} size={narrow ? 17 : 20} /></div>)}
         </div>
       )}
@@ -76,7 +76,7 @@ export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }
         </div>
       ))}
       {!g.need && <span style={{ padding: '12px 0', borderTop: `1px solid ${ln(0.12)}`, fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>Nothing needs you today.</span>}
-      {g.foot && <span style={{ padding: '10px 0', borderTop: `1px solid ${ln(0.08)}`, fontSize: 13, lineHeight: '18px', color: MU, textWrap: 'pretty' } as CSSProperties}>{g.foot}</span>}
+      {g.foot && <span style={{ padding: '10px 0', borderTop: `1px solid var(--rule)`, fontSize: 13, lineHeight: '18px', color: MU, textWrap: 'pretty' } as CSSProperties}>{g.foot}</span>}
       <style>{'.sw .sw-inc-open:hover{opacity:.8}'}</style>
     </section>
   );

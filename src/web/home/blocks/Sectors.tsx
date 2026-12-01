@@ -15,7 +15,7 @@ import { BOX, TABLE_PAD } from './Card';
 import { pmove, tileColors } from './util';
 import { useWideTables } from './width';
 
-const HAIR = '1px solid rgba(var(--l), .08)';
+const HAIR = '1px solid var(--rule)';
 /* The columns (Current Web, Nov 24 "still odd"): Sector · Weight · Move · Leads · Trails · Your names. Under 1320 px
    of content (the main column then shares its row with the Income rail) Weight moves under the sector's name, the
    move bar shrinks (48 to 130), and names keep to one line. Leads and Trails put the name over its move. */

@@ -120,7 +120,7 @@ export default function Positions() {
                     style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 70 }}>
                     {/* Handoff 2026-11-18 §3.2: a white disc with the logo at 60%; the ring is an inset shadow, so the dot
                         (pinned to the top right) never moves when a name is picked. */}
-                    <span style={{ position: 'relative', width: 50, height: 50, boxSizing: 'border-box', borderRadius: '50%', background: '#FAFAFA',
+                    <span style={{ position: 'relative', width: 50, height: 50, boxSizing: 'border-box', borderRadius: '50%', background: 'var(--disc)',
                       boxShadow: on ? 'inset 0 0 0 3px var(--ink)' : 'inset 0 0 0 1.5px rgba(var(--l), .2)', transition: rm ? 'none' : 'box-shadow .2s ease',
                       display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Logo t={n.t} />

@@ -111,7 +111,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
       <Segmented label="Expiry" items={exItems} value={e.ex} onPick={(x) => setPick({ ex: x, selC: null, selP: null })} wrapStyle={{ width: 600, maxWidth: '100%' }} />
       <span style={{ fontSize: 13, color: MU }}>{e.long} · {e.cd <= 0 ? 'ends today' : e.cd === 1 ? '1 day' : `${e.cd} days`} · {M.kind}</span>
     </div>
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '16px 18px', borderRadius: 18, background: 'rgba(var(--l), .04)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)', ...tnum }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '16px 18px', borderRadius: 18, background: 'rgba(var(--l), .04)', boxShadow: 'inset 0 0 0 1px var(--ring)', ...tnum }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
           <span style={{ fontSize: 17, fontWeight: 500 }}>SD calculator</span>
@@ -122,9 +122,9 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
         </button>
       </div>
       {pick.why && (
-        <div role="list" aria-label="Why the rule picks these strikes" style={{ display: 'flex', flexDirection: 'column', borderTop: '1px solid rgba(var(--l), .08)' }}>
+        <div role="list" aria-label="Why the rule picks these strikes" style={{ display: 'flex', flexDirection: 'column', borderTop: '1px solid var(--rule)' }}>
           {e.sig.map((g, i) => (
-            <div key={g.key} role="listitem" style={{ display: 'grid', gridTemplateColumns: '24px 130px 170px minmax(0,1fr)', gap: 12, alignItems: 'baseline', padding: '8px 0', borderBottom: '1px solid rgba(var(--l), .08)' }}>
+            <div key={g.key} role="listitem" style={{ display: 'grid', gridTemplateColumns: '24px 130px 170px minmax(0,1fr)', gap: 12, alignItems: 'baseline', padding: '8px 0', borderBottom: '1px solid var(--rule)' }}>
               <span style={{ fontSize: 12, lineHeight: '16px', fontWeight: 400, color: MU }}>{i + 1}</span>
               <span style={{ fontSize: 14, lineHeight: '18px', fontWeight: 500 }}>{g.k}</span>
               <span style={{ fontSize: 14, lineHeight: '18px', color: g.vTone === 'ink' ? MT : wd(14) }}>
@@ -169,7 +169,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
                     <span style={{ fontSize: 22, lineHeight: '26px', fontWeight: 700, letterSpacing: '-.01em', color: fc, whiteSpace: 'nowrap' }}>{fmtK(r.K)}</span>
                     <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 500, color: sc, whiteSpace: 'nowrap' }}>{pk >= 0 ? '↑' : '↓'}{(Math.abs(pk) * 100).toFixed(1)}%</span>
                   </span>
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 8, borderTop: `1px solid ${on ? 'rgba(0, 0, 0, calc(.12 * var(--sh)))' : 'rgba(var(--l), .08)'}` }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 8, borderTop: `1px solid ${on ? 'rgba(0, 0, 0, calc(.12 * var(--sh)))' : 'var(--rule)'}` }}>
                     <span title="Chance it finishes out of the money, from this expiry’s IV" style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, color: fc, whiteSpace: 'nowrap' }}>{wr}% win</span>
                     {oi && <span title="Open interest, contracts" style={{ fontSize: 13, lineHeight: '18px', fontWeight: 500, color: sc, whiteSpace: 'nowrap' }}>{oi}</span>}
                     {lv && <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 400, color: fc, textWrap: 'balance' } as CSSProperties}>{lv}</span>}
@@ -199,7 +199,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
           </span>
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 140px auto', gap: 20, alignItems: 'center', paddingTop: 12, borderTop: '1px solid rgba(var(--l), .08)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 140px auto', gap: 20, alignItems: 'center', paddingTop: 12, borderTop: '1px solid var(--rule)' }}>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
           <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{legs.length ? `Sell ${desc} · ${e.label}` : 'Nothing to sell yet: set a count'}</span>
           <span style={{ fontSize: 13, lineHeight: '18px', color: MU }}>

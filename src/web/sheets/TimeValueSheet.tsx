@@ -18,7 +18,7 @@ import { C, money, pct, sgn, wordOf } from '../lib/format';
 import { useWeb } from '../lib/state';
 import { readyToRoll, strike, tvHedges, tvLeftWeek, tvLegs, type TvHedge, type TvLeg } from '../home/rail/model';
 
-const MU = C.ink2, LN = '1px solid rgba(var(--l), .08)', OR = 'var(--orange)';
+const MU = C.ink2, LN = '1px solid var(--rule)', OR = 'var(--orange)';
 /** The pills (dark): grey for time value still to come, red for what goes out or sits in the money. */
 const GREY = ['rgba(128,128,128,.32)', C.ink], RED = [C.red, 'var(--page)'];
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x), 0);
@@ -192,7 +192,7 @@ export default function TimeValueSheet() {
               </button>
               {rollOpen && r.ready.length > 0 && (
                 <div role="list" aria-label="Strikes to roll" className="tv-in"
-                  style={{ display: 'flex', flexDirection: 'column', padding: '0 16px', borderRadius: 18, background: 'rgba(var(--l), .06)', boxShadow: 'inset 0 0 0 .5px rgba(var(--l), .1)' }}>
+                  style={{ display: 'flex', flexDirection: 'column', padding: '0 16px', borderRadius: 18, background: 'rgba(var(--l), .06)', boxShadow: 'inset 0 0 0 .5px var(--ring)' }}>
                   {r.ready.map((l, i) => {
                     const itm = l.intr > 0 || l.itm;
                     const why = itm ? `In the money by ${l.intr.toFixed(2)}` : `${Math.abs(l.cap)}% ${l.cap < 0 ? 'lost' : 'captured'} · `;
@@ -315,7 +315,7 @@ function Logo({ t, size }: { t: string; size: number }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [t]);
   return (
-    <span aria-hidden="true" style={{ width: size, height: size, borderRadius: '50%', background: '#FAFAFA', boxShadow: '0 0 0 .5px rgba(0,0,0,.12)',
+    <span aria-hidden="true" style={{ width: size, height: size, borderRadius: '50%', background: 'var(--disc)', boxShadow: 'var(--disc-ring)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {bad
         ? <span style={{ fontSize: size > 28 ? 9 : 7, lineHeight: '10px', fontWeight: 400, color: '#212121' }}>{t.slice(0, 4)}</span>

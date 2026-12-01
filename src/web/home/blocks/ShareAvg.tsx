@@ -19,7 +19,7 @@ import { useWeb } from '../../lib/state';
 import { BOX, BOX_PAD } from './Card';
 
 /** The gap's shading and its legend: a large fill, so neutral grey at its own opacity (focus §2.4). */
-const INK = C.ink, SUB = C.ink2, LINE = 'rgba(var(--l), .08)', PXL = 'rgba(var(--ink-rgb), .5)';
+const INK = C.ink, SUB = C.ink2, LINE = 'var(--rule)', PXL = 'rgba(var(--ink-rgb), .5)';
 const LG = ['Calls sold', 'Puts sold'];
 const LC = ['#1C7840', '#3E6AE1'];
 const HH = 160;
@@ -208,7 +208,7 @@ function Logo({ t }: { t: string }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [t]);
   return (
-    <span aria-hidden="true" style={{ flex: 'none', width: 32, height: 32, borderRadius: '50%', background: '#FAFAFA', boxShadow: 'inset 0 0 0 .5px rgba(0,0,0,.08)',
+    <span aria-hidden="true" style={{ flex: 'none', width: 32, height: 32, borderRadius: '50%', background: 'var(--disc)', boxShadow: 'var(--disc-ring)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {bad
         ? <span style={{ fontSize: 9, lineHeight: '10px', fontWeight: 400, color: '#212121' }}>{t.slice(0, 4)}</span>

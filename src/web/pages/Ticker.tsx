@@ -203,7 +203,7 @@ function TickerPage({ t }: { t: string }) {
           </>
         )}
       </div>
-      <div style={{ position: 'relative', boxSizing: 'content-box', height: 16, fontSize: 12, color: C.ink2, borderTop: '1px solid rgba(var(--l), .08)', paddingTop: 6 }}>
+      <div style={{ position: 'relative', boxSizing: 'content-box', height: 16, fontSize: 12, color: C.ink2, borderTop: '1px solid var(--rule)', paddingTop: 6 }}>
         <span style={{ position: 'absolute', left: 0 }}>{d ? s.x0 : ''}</span>
         <span style={{ position: 'absolute', left: '88%', transform: 'translateX(-50%)' }}>Today</span>
       </div>

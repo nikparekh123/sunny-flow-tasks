@@ -33,7 +33,7 @@ const conf = (c: 1 | 2 | 3 | null) => (c ? ['', 'low', 'medium', 'high'][c] : 'n
 interface LaneRowProps { name: string; sub: string; tint: string; track: ReactNode; boxes: BoxQ[] | null; empty?: string; trackH?: number }
 function LaneRow({ name, sub, tint, track, boxes, empty, trackH = 84 }: LaneRowProps) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: COLS, columnGap: 12, alignItems: 'center', height: LANE_H, borderTop: '1px solid rgba(var(--l), .08)', background: tint }}>
+    <div style={{ display: 'grid', gridTemplateColumns: COLS, columnGap: 12, alignItems: 'center', height: LANE_H, borderTop: '1px solid var(--rule)', background: tint }}>
       <span style={{ display: 'flex', flexDirection: 'column', paddingLeft: 12 }}>
         <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{name}</span>
         {sub && <span style={{ fontSize: 12, lineHeight: '16px', color: MU }}>{sub}</span>}
@@ -277,7 +277,7 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
         </span>
       );
     })}
-    <span style={{ position: 'absolute', top: 40, left: 0, right: 0, borderTop: '1px solid rgba(var(--l), .08)', pointerEvents: 'none' }} />
+    <span style={{ position: 'absolute', top: 40, left: 0, right: 0, borderTop: '1px solid var(--rule)', pointerEvents: 'none' }} />
     {MAs.map(([n, x, w], i) => {
       if (x == null) return null;
       const s = st(x), L = look(s, ''), hold = x < S, f = cl01(x), inL = f < 0.1, col = s === 'touch' ? 'var(--yellow-rgb)' : 'var(--l)';
@@ -448,7 +448,7 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
 function PopBox({ pop, tx }: { pop: Pop; tx: string }) {
   return (
     <span role="tooltip" style={{ position: 'absolute', bottom: 'calc(100% + 6px)', left: '50%', transform: tx, width: 252, padding: '12px 14px', borderRadius: 14, background: 'rgba(var(--raised-rgb), .97)',
-      boxShadow: 'inset 0 0 0 1px rgba(var(--l), .12),0 12px 32px rgba(0, 0, 0, calc(.55 * var(--sh)))', display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none', textAlign: 'left', whiteSpace: 'normal' }}>
+      boxShadow: 'inset 0 0 0 1px rgba(var(--l), max(.12, var(--ring-a))),0 12px 32px rgba(0, 0, 0, calc(.55 * var(--sh)))', display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none', textAlign: 'left', whiteSpace: 'normal' }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: pop.dc }} />
         <span style={{ fontSize: 13, lineHeight: '18px', color: MT }}>{pop.t}</span>
