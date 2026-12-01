@@ -4,9 +4,9 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { FILL, GREY, INK, signed } from '../lib/focus';
 
-export const G = '#4CBB6C', R = '#E82127', O = '#E8A33D', K = '#F2F2F2', MU = '#8C8C8C', MT = '#AAAAAA', QU = '#8C8C8C', Y = '#FCC00A';
-export const CEIL = '#3E6AE1', FLOOR = '#C8946A', TEAL = '#AAAAAA', TEAL2 = '#C8C8C8', IVL = '#D4CEFF';
-export const HAIR = '1px solid rgba(255,255,255,.08)', HAIR_S = '1px solid rgba(255,255,255,.14)';
+export const G = 'var(--green)', R = 'var(--red)', O = 'var(--orange)', K = 'var(--ink)', MU = 'var(--grey)', MT = 'var(--ink2)', QU = 'var(--grey)', Y = 'var(--yellow)';
+export const CEIL = '#3E6AE1', FLOOR = 'var(--puts)', TEAL = 'var(--ink2)', TEAL2 = 'var(--level-label)', IVL = 'var(--violet-2)';
+export const HAIR = '1px solid rgba(var(--l), .08)', HAIR_S = '1px solid rgba(var(--l), .14)';
 /** Green from zero up, red below: for marks only (a chart line, a dot), never for words (focus 2.1, 25 Nov 2026). */
 export const cl = (v: number) => (v >= 0 ? G : R);
 /** Focus 2.1: a word that was coloured is ink at 15 px and up, grey under 15. */
@@ -24,18 +24,18 @@ export const tnum: CSSProperties = { fontVariantNumeric: 'tabular-nums' };
 
 /** The one glass recipe (README §4). */
 export const GLASS: CSSProperties = {
-  background: 'linear-gradient(160deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,.03) 38%,rgba(255,255,255,.02) 62%,rgba(255,255,255,.07) 100%)',
+  background: 'var(--glass-bg)',
   WebkitBackdropFilter: 'blur(14px) saturate(180%)', backdropFilter: 'blur(14px) saturate(180%)',
-  boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.16),inset 1.5px 1.5px 0 -.5px rgba(255,255,255,.28),inset -1px -1px 0 -.5px rgba(255,255,255,.08),inset 0 18px 36px -24px rgba(255,255,255,.12),0 1px 3px rgba(0,0,0,.2),0 10px 24px -6px rgba(0,0,0,.4)',
+  boxShadow: 'var(--glass-sh)',
 };
 /** The soft window Sold in SD and Intelligence open into. */
 export const SOFT: CSSProperties = {
-  background: 'linear-gradient(160deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.025) 55%,rgba(255,255,255,.05) 100%)',
-  boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1),inset 1px 1px 0 -.5px rgba(255,255,255,.16)',
+  background: 'var(--soft-bg)',
+  boxShadow: 'var(--soft-sh)',
 };
 const THUMB: CSSProperties = {
-  background: 'linear-gradient(160deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.14) 50%,rgba(255,255,255,.22) 100%)',
-  boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.35),inset 1px 1px 0 -.5px rgba(255,255,255,.5),0 2px 8px rgba(0,0,0,.35)',
+  background: 'var(--thumb-g)',
+  boxShadow: 'var(--thumb-gsh)',
 };
 
 /** Reduce Motion, read live. */
@@ -124,7 +124,7 @@ export function Hover({ id, x, w = 22, top = 0, bottom = 0, pop, on, set, aria }
       className="swp-hv" style={{ position: 'absolute', top, bottom, left: `${(x * 100).toFixed(2)}%`, width: w, marginLeft: typeof w === 'number' ? -w / 2 : undefined, zIndex: on ? 6 : 3, cursor: 'default', outline: 'none' }}>
       {on && (
         <span role="tooltip" style={{ position: 'absolute', bottom: 'calc(100% + 6px)', left: '50%', transform: tx, width: 252, padding: '12px 14px', borderRadius: 14,
-          background: 'rgba(18,18,18,.97)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.12),0 12px 32px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', gap: 8,
+          background: 'rgba(var(--raised-rgb), .97)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .12),0 12px 32px rgba(0, 0, 0, calc(.55 * var(--sh)))', display: 'flex', flexDirection: 'column', gap: 8,
           pointerEvents: 'none', textAlign: 'left', whiteSpace: 'normal' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: pop.dc }} />
@@ -132,7 +132,7 @@ export function Hover({ id, x, w = 22, top = 0, bottom = 0, pop, on, set, aria }
             <span style={{ marginLeft: 'auto', fontSize: 17, lineHeight: '22px', fontWeight: 500, color: K, ...tnum }}>{pop.v}</span>
           </span>
           {pop.rows.length > 0 && (
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,.10)' }}>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 8, borderTop: '1px solid rgba(var(--l), .10)' }}>
               {pop.rows.map((r, i) => (
                 <span key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, lineHeight: '18px' }}>
                   <span style={{ color: MU }}>{r.l}</span><span style={{ fontWeight: 500, color: r.c ?? K, whiteSpace: 'nowrap', ...tnum }}>{r.v}</span>
@@ -140,7 +140,7 @@ export function Hover({ id, x, w = 22, top = 0, bottom = 0, pop, on, set, aria }
               ))}
             </span>
           )}
-          {pop.say && <span style={{ fontSize: 13, lineHeight: '18px', color: '#C8C8C8', textWrap: 'pretty' }}>{pop.say}</span>}
+          {pop.say && <span style={{ fontSize: 13, lineHeight: '18px', color: 'var(--level-label)', textWrap: 'pretty' }}>{pop.say}</span>}
         </span>
       )}
     </span>
@@ -152,7 +152,7 @@ export interface BoxQ { k: string; l: string; v: string; s?: string; vc?: string
 export function Box({ q }: { q: BoxQ }) {
   return (
     <div role="group" aria-label={q.aria ?? `${q.l}, ${q.v}${q.s ? ', ' + q.s : ''}`} style={{ gridColumn: q.span ? '1 / -1' : 'auto', minWidth: 0, padding: '10px 10px 10px 11px', borderRadius: 12,
-      boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.14)', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      boxShadow: 'inset 0 0 0 1px rgba(var(--l), .14)', display: 'flex', flexDirection: 'column', gap: 2 }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
         {q.icon}
         {q.dot && <span style={{ flex: 'none', width: 6, height: 6, borderRadius: '50%', background: q.dot }} />}
@@ -183,7 +183,7 @@ export function WallIcon({ kind, size, color }: { kind: 'ceiling' | 'floor' | 'a
     read's fade-in. */
 export function PosStyles() {
   return (
-    <style>{`.sw .swp-row:hover{background:rgba(255,255,255,.03)}
+    <style>{`.sw .swp-row:hover{background:rgba(var(--l), .03)}
 .sw .swp-cell:hover{filter:brightness(1.25)}
 .sw .swp-add:hover{background:#FAFAFA!important}
 .sw .swp-hv:focus-visible{outline:2px solid #3E6AE1;outline-offset:2px;border-radius:6px}

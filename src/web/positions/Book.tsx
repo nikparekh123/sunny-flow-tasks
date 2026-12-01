@@ -25,7 +25,7 @@ import { fk, type PLeg, type Pricer } from './model';
 import { sideOf } from './totals';
 import { sgL, wd } from './ui';
 
-const W = '#F2F2F2', MU = '#8C8C8C', TX = '#AAAAAA', QG = '#8C8C8C', RED = '#E82127', GRN = '#4CBB6C';
+const W = 'var(--ink)', MU = 'var(--grey)', TX = 'var(--ink2)', QG = 'var(--grey)', RED = 'var(--red)', GRN = 'var(--green)';
 const VKEY = 'sunny.book196w';
 type View = 'rows' | 'list';
 const readView = (): View => { try { return localStorage.getItem(VKEY) === 'list' ? 'list' : 'rows'; } catch { return 'rows'; } };
@@ -52,9 +52,9 @@ export interface BookChip { k: string; l: string; on: boolean; go: () => void }
 
 type St = '' | 'itm' | 'dan' | 'wat' | 'safe' | 'roll' | 'hed';
 const ST: Record<Exclude<St, ''>, [string, string, string, string]> = {
-  itm: ['In the money', RED, '#000000', 'none'], dan: ['Danger', 'rgba(232,33,39,.18)', RED, 'none'],
+  itm: ['In the money', RED, 'var(--page)', 'none'], dan: ['Danger', 'rgba(var(--red-rgb), .18)', RED, 'none'],
   wat: ['Watch', 'transparent', QG, 'none'], safe: ['Safe', 'transparent', QG, 'none'],
-  roll: ['Roll', GRN, '#000000', 'none'], hed: ['Bought', 'transparent', MU, 'inset 0 0 0 1px rgba(255,255,255,.22)'],
+  roll: ['Roll', GRN, 'var(--page)', 'none'], hed: ['Bought', 'transparent', MU, 'inset 0 0 0 1px rgba(var(--l), .22)'],
 };
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "Nov 27", or "Mar 19 ’27" past six months (chips name a day, never only a month). */
@@ -69,7 +69,7 @@ function Sw({ on, label, go }: { on: boolean | 'mixed'; label: string; go: () =>
   return (
     <button type="button" role="switch" aria-checked={on === 'mixed' ? 'mixed' : on} aria-label={label} onClick={go} className="bare"
       style={{ position: 'relative', flex: 'none', width: 40, height: 24, borderRadius: 12, background: s.bg, transition: 'background .2s' }}>
-      <span style={{ position: 'absolute', top: 2, left: s.kl, width: 20, height: 20, borderRadius: '50%', background: '#FAFAFA', boxShadow: '0 2px 4px rgba(0,0,0,.35)', transition: 'left .2s cubic-bezier(.22,1,.36,1)' }} />
+      <span style={{ position: 'absolute', top: 2, left: s.kl, width: 20, height: 20, borderRadius: '50%', background: '#FAFAFA', boxShadow: '0 2px 4px rgba(0, 0, 0, calc(.35 * var(--sh)))', transition: 'left .2s cubic-bezier(.22,1,.36,1)' }} />
     </button>
   );
 }
@@ -123,7 +123,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
       arc: MU, sdN, sdc: sold && it.sN < 0.5 ? wd(14) : tx, sdD: sold && it.sN < 0.5,
       be: sold && it.sN < 0.5 ? `Breakeven ${f2(r.be)}` : '', px1, px2, px2c: MU,
       sf: it.added ? 'new' : sgL(r.sf, km(r.sf)), sfc: it.added ? MU : qc(r.sf), dl: dTx(r.dl), th: sh ? '$0' : sgL(r.th, km(r.th)), thc: sh ? MU : qc(r.th),
-      kw: `${Math.max(0, Math.min(100, r.kp ?? 0))}%`, kbg: (r.kp ?? 0) >= 90 ? FILL : '#636363',
+      kw: `${Math.max(0, Math.min(100, r.kp ?? 0))}%`, kbg: (r.kp ?? 0) >= 90 ? FILL : 'var(--grey3)',
       ftL: sh ? 'Delta' : 'Theta a day', ftV: sh ? dTx(r.dl) : sgL(r.th, km(r.th)), ftc: sh ? tx : qc(r.th),
       aria: [nm, ex0, cnt, P ? P[0] : '', sold ? `sold at ${s0 == null ? 'an SD not saved' : s0 < 0 ? 'in the money' : f2(s0) + ' SD'}, now ${sdN}${dS < 0 ? ', closer' : dS > 0 ? ', farther' : ''}` : sdN, px2,
         it.added ? 'new' : `${r.sf < 0 ? 'down ' : 'up '}${km(r.sf)} so far`, it.eff ? '' : 'off'].filter(Boolean).join(', '),
@@ -204,13 +204,13 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
   const today = (k: string, pad: string) => (
     <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: MINW, padding: pad }}>
       <span style={{ fontSize: 12, lineHeight: '16px', fontWeight: 400, whiteSpace: 'nowrap' }}>{f2(S0)} today</span>
-      <span aria-hidden="true" style={{ flex: 1, height: 1, background: 'rgba(242,242,242,.4)' }} />
+      <span aria-hidden="true" style={{ flex: 1, height: 1, background: 'rgba(var(--ink-rgb), .4)' }} />
     </div>
   );
   const rowEl = (r: Row) => {
     const c = cell(r);
     return (
-      <div key={r.k} role="row" aria-label={mask(c.aria)} style={{ display: 'grid', gridTemplateColumns: COLS, minWidth: MINW, gap: 16, alignItems: 'center', minHeight: 54, color: c.tx, borderTop: '1px solid rgba(255,255,255,.07)' }}>
+      <div key={r.k} role="row" aria-label={mask(c.aria)} style={{ display: 'grid', gridTemplateColumns: COLS, minWidth: MINW, gap: 16, alignItems: 'center', minHeight: 54, color: c.tx, borderTop: '1px solid rgba(var(--l), .07)' }}>
         <Sw on={r.it.on} label={c.swL} go={r.it.tg} />
         <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, opacity: c.op }}>
           <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, whiteSpace: 'nowrap' }}>{c.nm}</span>
@@ -232,7 +232,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
     const c = cell(r);
     return (
       <div key={r.k} role="listitem" aria-label={mask(c.aria)} style={{ color: c.tx, display: 'grid', gridTemplateColumns: '40px minmax(170px,1.3fr) minmax(170px,1fr) minmax(200px,1fr) 96px 112px', gap: 16, alignItems: 'center',
-        minHeight: 62, padding: '9px 18px', borderTop: '1px solid rgba(255,255,255,.08)', marginTop: -1 }}>
+        minHeight: 62, padding: '9px 18px', borderTop: '1px solid rgba(var(--l), .08)', marginTop: -1 }}>
         <Sw on={r.it.on} label={c.swL} go={r.it.tg} />
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, opacity: c.op }}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, whiteSpace: 'nowrap' }}>
@@ -245,7 +245,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
         <span style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, opacity: c.op }}>
           <span style={{ fontSize: 14, lineHeight: '20px', whiteSpace: 'nowrap' }}>{c.px1}{c.px2 && <span style={{ color: c.px2c }}> · {c.px2}</span>}</span>
           {r.sold && (
-            <span aria-hidden="true" style={{ position: 'relative', display: 'block', height: 4, maxWidth: 180, borderRadius: 2, background: '#2A2A2A', overflow: 'hidden' }}>
+            <span aria-hidden="true" style={{ position: 'relative', display: 'block', height: 4, maxWidth: 180, borderRadius: 2, background: 'var(--raised-2)', overflow: 'hidden' }}>
               <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: c.kw, borderRadius: 2, background: c.kbg }} />
             </span>
           )}
@@ -279,11 +279,11 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <div role="radiogroup" aria-label="View" style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 999, background: 'rgba(255,255,255,.06)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)' }}>
+            <div role="radiogroup" aria-label="View" style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 999, background: 'rgba(var(--l), .06)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)' }}>
               {([['rows', 'Rows'], ['list', 'List']] as [View, string][]).map(([k, l]) => (
                 <button key={k} type="button" role="radio" aria-checked={view === k} className="bare" onClick={() => setView(k)}
                   style={{ height: 30, padding: '0 18px', borderRadius: 999, background: view === k ? W : 'transparent', fontSize: 13, lineHeight: '30px', fontWeight: 400,
-                    color: view === k ? '#000000' : W, whiteSpace: 'nowrap', transition: 'background .2s,color .2s' }}>{l}</button>
+                    color: view === k ? 'var(--page)' : W, whiteSpace: 'nowrap', transition: 'background .2s,color .2s' }}>{l}</button>
               ))}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
@@ -292,7 +292,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
             </div>
           </div>
         </div>
-        <div role="list" aria-label="The whole book" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 32px', padding: '12px 0', borderTop: '1px solid rgba(255,255,255,.08)', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
+        <div role="list" aria-label="The whole book" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 32px', padding: '12px 0', borderTop: '1px solid rgba(var(--l), .08)', borderBottom: '1px solid rgba(var(--l), .08)' }}>
           {top.map((x) => (
             <span key={x.k} role="listitem" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span style={head}>{x.l}</span>
@@ -303,10 +303,10 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
         <div role="group" aria-label="Switch legs on and off" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
           {chips.map((row, i) => (
             <span key={i} style={{ display: 'contents' }}>
-              {i > 0 && <span aria-hidden="true" style={{ width: 1, height: 20, margin: '0 6px', background: 'rgba(255,255,255,.14)' }} />}
+              {i > 0 && <span aria-hidden="true" style={{ width: 1, height: 20, margin: '0 6px', background: 'rgba(var(--l), .14)' }} />}
               {row.map((c) => (
                 <button key={c.k} type="button" aria-pressed={c.on} aria-label={`${c.on ? 'Switch off' : 'Switch on'} ${c.l}`} onClick={c.go} className="bare"
-                  style={{ height: 32, padding: '0 12px', borderRadius: 999, background: c.on ? CHIP_ON : 'transparent', boxShadow: c.on ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.16)',
+                  style={{ height: 32, padding: '0 12px', borderRadius: 999, background: c.on ? CHIP_ON : 'transparent', boxShadow: c.on ? 'none' : 'inset 0 0 0 1px rgba(var(--l), .16)',
                     fontSize: 13, lineHeight: '32px', fontWeight: 400, color: c.on ? INK : QG, whiteSpace: 'nowrap', transition: 'background .2s,color .2s' }}>{c.l}</button>
               ))}
             </span>
@@ -314,10 +314,10 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
             {reset && (
               <button type="button" className="bare swb-out" onClick={reset} aria-label="Reset the chips, every chip on"
-                style={{ height: 32, padding: '0 14px', borderRadius: 999, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.16)', fontSize: 13, lineHeight: '32px', fontWeight: 400, color: W, whiteSpace: 'nowrap' }}>Reset</button>
+                style={{ height: 32, padding: '0 14px', borderRadius: 999, boxShadow: 'inset 0 0 0 1px rgba(var(--l), .16)', fontSize: 13, lineHeight: '32px', fontWeight: 400, color: W, whiteSpace: 'nowrap' }}>Reset</button>
             )}
             <button type="button" className="bare swb-out" onClick={mGo}
-              style={{ height: 32, padding: '0 14px', borderRadius: 999, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.16)', fontSize: 13, lineHeight: '32px', fontWeight: 400, color: W, whiteSpace: 'nowrap' }}>{mL}</button>
+              style={{ height: 32, padding: '0 14px', borderRadius: 999, boxShadow: 'inset 0 0 0 1px rgba(var(--l), .16)', fontSize: 13, lineHeight: '32px', fontWeight: 400, color: W, whiteSpace: 'nowrap' }}>{mL}</button>
           </span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px' }}>
@@ -337,7 +337,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
             const v = tri(g.s, 14);
             return (
               <div key={g.k} role="rowgroup" style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: COLS, minWidth: MINW, gap: 16, alignItems: 'center', padding: '14px 0 10px', borderTop: '1px solid rgba(255,255,255,.16)', opacity: g.s.none ? 0.45 : 1, transition: 'opacity .2s' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: COLS, minWidth: MINW, gap: 16, alignItems: 'center', padding: '14px 0 10px', borderTop: '1px solid rgba(var(--l), .16)', opacity: g.s.none ? 0.45 : 1, transition: 'opacity .2s' }}>
                   <Sw on={g.s.ac} label={`${g.s.own ? 'Switch off every leg in' : 'Switch on every leg in'} ${g.t}`} go={mTog(g.rs)} />
                   <button type="button" className="bare" onClick={() => setCol((c) => ({ ...c, [g.k]: g.open }))} aria-expanded={g.open}
                     style={{ gridColumn: '2 / 6', display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -374,7 +374,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
                     <span>Theta a day <span style={{ fontWeight: 400, color: v.thc }}>{v.th}</span></span>
                   </span>
                 </div>
-                <div role="list" style={{ display: 'flex', flexDirection: 'column', borderRadius: 20, background: 'rgba(255,255,255,.04)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)', overflow: 'hidden' }}>
+                <div role="list" style={{ display: 'flex', flexDirection: 'column', borderRadius: 20, background: 'rgba(var(--l), .04)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)', overflow: 'hidden' }}>
                   {g.rs.map(listRow)}
                 </div>
               </section>
@@ -382,7 +382,7 @@ export function Book({ t, S0, P0, pr, items, chips, mL, mGo, reset, setL, mask }
           })}
         </div>
       )}
-      <style>{'.sw .swb-out:hover{background:rgba(255,255,255,.06)}'}</style>
+      <style>{'.sw .swb-out:hover{background:rgba(var(--l), .06)}'}</style>
     </div>
   );
 }

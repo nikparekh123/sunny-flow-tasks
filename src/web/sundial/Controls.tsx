@@ -267,7 +267,7 @@ export function ControlsButton({ onClick, label }: { onClick: () => void; label:
   return (
     <button type="button" onClick={onClick} aria-label={label} className="bare ct-row"
       style={{ flex: 'none', width: 44, height: 44, margin: '-4px -4px -4px 0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'none', color: 'var(--ct-ink)' }}>
-      <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.2)' }}>
+      <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .2)' }}>
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 5.5h1.7M8.8 5.5h6.7M2.5 12.5h6.7M13.8 12.5h1.7" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' }} /><circle cx="6.5" cy="5.5" r="2.3" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.8 }} /><circle cx="11.5" cy="12.5" r="2.3" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.8 }} /></svg>
       </span>
     </button>

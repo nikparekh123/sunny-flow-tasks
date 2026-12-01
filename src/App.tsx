@@ -6,6 +6,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { RequireAuth } from './web/components/RequireAuth';
 import { page } from './web/pages/load';
+// The colour tokens and the market-hours theme (light 9:30 to the close, dark otherwise), set before the first paint.
+import './web/theme.css';
+import './web/lib/theme';
 
 const Login = lazy(() => import('./web/pages/Login'));
 const WebLayout = lazy(() => import('./web/WebLayout'));
@@ -19,7 +22,7 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
 });
 
-const Blank = () => <div style={{ minHeight: '100vh', background: '#000000' }} />;
+const Blank = () => <div style={{ minHeight: '100vh', background: 'var(--page)' }} />;
 
 export default function App() {
   return (

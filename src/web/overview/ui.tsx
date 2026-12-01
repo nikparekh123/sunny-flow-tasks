@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { C } from '../lib/format';
 
 /** Lines between rows (the web's line between sections). */
-export const LINE = '1px solid rgba(255,255,255,.14)';
+export const LINE = '1px solid rgba(var(--l), .14)';
 /** The selected range pill and the segmented track. */
 export const CHIP = 'rgba(128,128,128,.24)';
 /** Green made, red lost, grey neither (half a dollar either side is neither): the bars' tone; on words it becomes a

@@ -28,7 +28,7 @@ import { G, K, MT, MU, O, QU, R, TW, kicker, sg, tnum, useReducedMotion, wd } fr
 
 /* ── Price ─────────────────────────────────────────────────────────────── */
 /** Bright gray: the text on the tags that is not white (Nik 14 Nov: the gray % was hard to read). */
-const LT = '#D2D2D2';
+const LT = 'var(--ink-soft)';
 const TAGW = 112, MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** Calls blue, puts brown (Nov 16): on fills only since the focus look; words and thin lines take TW. */
 const TC = (ty: 'C' | 'P', a: number) => (ty === 'C' ? `rgba(62,106,225,${a})` : `rgba(200,148,106,${a})`);
@@ -73,8 +73,8 @@ export function ConeSwitch({ on, toggle }: { on: boolean; toggle: () => void }) 
   return (
     <button type="button" role="switch" aria-checked={on} className="bare" onClick={toggle} aria-label="1 SD cone, when the price could reach your strikes" title="1 SD cone: when the price could reach your strikes"
       style={{ display: 'flex', alignItems: 'center', gap: 6, height: 30, padding: '0 12px', borderRadius: 999, fontSize: 13, lineHeight: '18px', fontWeight: 500, whiteSpace: 'nowrap',
-        color: on ? '#000000' : K, background: on ? K : 'linear-gradient(160deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.15) 100%)',
-        boxShadow: on ? '0 2px 8px rgba(0,0,0,.35)' : 'inset 0 0 0 .5px rgba(255,255,255,.32),inset 1px 1px 0 -.5px rgba(255,255,255,.45),0 2px 8px rgba(0,0,0,.35)',
+        color: on ? 'var(--page)' : K, background: on ? K : 'linear-gradient(160deg,rgba(var(--l), .20) 0%,rgba(var(--l), .09) 50%,rgba(var(--l), .15) 100%)',
+        boxShadow: on ? '0 2px 8px rgba(0, 0, 0, calc(.35 * var(--sh)))' : 'inset 0 0 0 .5px rgba(var(--l), .32),inset 1px 1px 0 -.5px rgba(255,255,255,.45),0 2px 8px rgba(0, 0, 0, calc(.35 * var(--sh)))',
         transition: rm ? 'none' : 'background .3s ease, color .3s ease' }}>
       <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true" style={{ flex: 'none' }}>
         <path d="M1.5 6 L12.5 1.5 M1.5 6 L12.5 10.5" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }} />
@@ -140,8 +140,8 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
                   {cn.fG && <path d={poly(cn.fG)} style={{ fill: 'rgba(140,140,140,.24)', stroke: 'none' }} />}
                   {cn.fU && <path d={poly(cn.fU)} style={{ fill: 'rgba(140,140,140,.45)', stroke: 'none' }} />}
                   {cn.fD && <path d={poly(cn.fD)} style={{ fill: 'rgba(140,140,140,.45)', stroke: 'none' }} />}
-                  <path d={P(cn.YU)} style={{ fill: 'none', stroke: 'rgba(242,242,242,.8)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
-                  <path d={P(cn.YD)} style={{ fill: 'none', stroke: 'rgba(242,242,242,.8)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
+                  <path d={P(cn.YU)} style={{ fill: 'none', stroke: 'rgba(var(--ink-rgb), .8)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
+                  <path d={P(cn.YD)} style={{ fill: 'none', stroke: 'rgba(var(--ink-rgb), .8)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
                 </g>
               </svg>
             )}
@@ -155,7 +155,7 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
             ))}
             {cn?.dots.map((q) => (
               <span key={q.key} aria-hidden="true" style={{ position: 'absolute', left: `${(q.x * 100).toFixed(2)}%`, top: q.y, width: 9, height: 9, margin: '-4.5px 0 0 -4.5px', borderRadius: '50%',
-                background: TC(q.ty, 1), boxShadow: '0 0 0 2px #000000', opacity: on ? 1 : 0, transition: glide, pointerEvents: 'none' }} />
+                background: TC(q.ty, 1), boxShadow: '0 0 0 2px var(--page)', opacity: on ? 1 : 0, transition: glide, pointerEvents: 'none' }} />
             ))}
             {v.lines.map((x) => {
               const ty = x.ty ?? 'C', name = x.name ?? '';
@@ -163,14 +163,14 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
               return (
                 <span key={x.key} aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: x.y, borderTop: bd, transition: glide, pointerEvents: 'none' }}>
                   {name && (
-                    <span style={{ position: 'absolute', right: nameRight(x.key, name), top: x.lt ?? -16, zIndex: 1, padding: '0 3px', borderRadius: 3, background: on ? '#000000' : 'transparent',
+                    <span style={{ position: 'absolute', right: nameRight(x.key, name), top: x.lt ?? -16, zIndex: 1, padding: '0 3px', borderRadius: 3, background: on ? 'var(--page)' : 'transparent',
                       fontSize: 12, lineHeight: '14px', fontWeight: 400, color: x.kind === 'w' ? wd(12) : TW(ty, x.kind === 'sold' ? 1 : 0.85), opacity: x.lo === false ? 0 : 1, whiteSpace: 'nowrap' }}>{name}</span>
                   )}
                 </span>
               );
             })}
             <span aria-hidden="true" style={{ position: 'absolute', left: `${(v.dotX * 100).toFixed(3)}%`, top: v.dotY, width: 13, height: 13, margin: '-6.5px 0 0 -6.5px', boxSizing: 'border-box',
-              borderRadius: '50%', border: `2.5px solid ${c}`, background: '#000000', boxShadow: '0 1px 4px rgba(0,0,0,.6)', transition: glide }} />
+              borderRadius: '50%', border: `2.5px solid ${c}`, background: 'var(--page)', boxShadow: '0 1px 4px rgba(0, 0, 0, calc(.6 * var(--sh)))', transition: glide }} />
             <Scrub top={0} bottom={0} read={(f) => {
               // The line follows the pointer (up to today's dot); the dot slides along the price line; the read is the
               // nearest point drawn.
@@ -187,13 +187,13 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
           </div>
           <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: TAGW }}>
             <svg width="10" height={CH} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
-              {v.conn.map((x, i) => <path key={i} d={`M0 ${x.y0.toFixed(1)} L8 ${x.y1.toFixed(1)}`} style={{ fill: 'none', stroke: 'rgba(242,242,242,.4)', strokeWidth: 1 }} />)}
+              {v.conn.map((x, i) => <path key={i} d={`M0 ${x.y0.toFixed(1)} L8 ${x.y1.toFixed(1)}`} style={{ fill: 'none', stroke: 'rgba(var(--ink-rgb), .4)', strokeWidth: 1 }} />)}
             </svg>
             {v.tags.map((x) => {
               if (x.px) return (
                 <span key={x.key} title={x.title} className="tnum" style={{ position: 'absolute', left: 10, top: x.top, height: v.TH, boxSizing: 'border-box', display: 'flex', alignItems: 'center',
                   padding: '0 8px', borderRadius: 999, whiteSpace: 'nowrap', pointerEvents: 'auto', background: K, transition: glide }}>
-                  <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, color: '#000000' }}>{x.n}</span>
+                  <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, color: 'var(--page)' }}>{x.n}</span>
                 </span>
               );
               // Round 162a: the strike in its type's colour, then its SD on this week's move (red under 0.5 SD or in the
@@ -227,7 +227,7 @@ export function PriceChart({ chart, failed, S0, closed, legs, trades, sold, rg, 
       </div>
       {v?.near && v.near.length > 0 && (
         <div role="list" aria-label="Your sold strikes, nearest first" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 28px', padding: '12px 16px', borderRadius: 16,
-          background: 'rgba(255,255,255,.05)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)', ...tnum }}>
+          background: 'rgba(var(--l), .05)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)', ...tnum }}>
           {v.near.map((n) => (
             <div key={n.key} role="listitem" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span aria-hidden="true" style={{ width: 18, height: 0, borderTop: `2px dashed ${TW(n.ty, 1)}` }} />
@@ -404,9 +404,9 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
           <CountUp v={sg(v0, mask(money(v0)))} style={{ fontSize: 30, lineHeight: '36px', fontWeight: 700, letterSpacing: '-.02em', color: K }} />
           <span style={{ fontSize: 13, color: MU }}>If {t} is at {price(S0)} {byT}, from today’s marks</span>
           {tg != null && (
-            <span className="tnum" style={{ fontSize: 13, color: '#C8C8C8' }}>At your target {price(tg)} · {fromToday(tg, S0)}, {byT}: <span style={{ fontWeight: 400, color: wd(13) }}>{sg(tgV, mask(money(tgV)))}</span></span>
+            <span className="tnum" style={{ fontSize: 13, color: 'var(--level-label)' }}>At your target {price(tg)} · {fromToday(tg, S0)}, {byT}: <span style={{ fontWeight: 400, color: wd(13) }}>{sg(tgV, mask(money(tgV)))}</span></span>
           )}
-          {chg && <span style={{ fontSize: 13, color: '#AAAAAA' }}>Without your changes: <span style={{ fontWeight: 400, color: wd(13) }}>{sg(vb0, mask(money(vb0)))}</span></span>}
+          {chg && <span style={{ fontSize: 13, color: 'var(--ink2)' }}>Without your changes: <span style={{ fontWeight: 400, color: wd(13) }}>{sg(vb0, mask(money(vb0)))}</span></span>}
         </span>
         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', textAlign: 'right', gap: 2 }}>
           <span style={{ fontSize: 15, fontWeight: 500, color: K }}>
@@ -420,7 +420,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
           <div style={{ position: 'relative', height: PH }} aria-label={`P&L chart, ${mask(money(v0))} at ${price(S0)} ${byT}`} role="img">
             {mv > 0 && (
               <span style={{ position: 'absolute', top: 0, bottom: 0, left: `${bL.toFixed(2)}%`, width: `${Math.max(0, bR - bL).toFixed(2)}%`, pointerEvents: 'none',
-                background: 'linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.06) 20%,rgba(255,255,255,.06) 80%,rgba(255,255,255,0))' }}>
+                background: 'linear-gradient(180deg,rgba(var(--l), 0),rgba(var(--l), .06) 20%,rgba(var(--l), .06) 80%,rgba(var(--l), 0))' }}>
                 <span style={{ position: 'absolute', left: 8, top: 4, fontSize: 12, lineHeight: '16px', color: MU, whiteSpace: 'nowrap' }}>
                   Priced move ±{(mv * 100).toFixed(1)}%{ti === 0 ? ' a day' : ` by ${sh8}`}
                 </span>
@@ -438,26 +438,26 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
                 <path d={v.dW} style={{ fill: 'none', stroke: R, strokeWidth: 2.5, strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' }} />
               </svg>
               <svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
-                <line x1="0" y1={zy} x2="400" y2={zy} style={{ stroke: 'rgba(255,255,255,.3)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
-                {chg && <path d={v.dB} style={{ fill: 'none', stroke: 'rgba(255,255,255,.55)', strokeWidth: 1.75, strokeDasharray: '6 5', vectorEffect: 'non-scaling-stroke' }} />}
+                <line x1="0" y1={zy} x2="400" y2={zy} style={{ stroke: 'rgba(var(--l), .3)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
+                {chg && <path d={v.dB} style={{ fill: 'none', stroke: 'rgba(var(--l), .55)', strokeWidth: 1.75, strokeDasharray: '6 5', vectorEffect: 'non-scaling-stroke' }} />}
               </svg>
-              <span style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, borderLeft: '1px solid rgba(255,255,255,.3)' }} />
+              <span style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, borderLeft: '1px solid rgba(var(--l), .3)' }} />
               {shx >= 0 && shx <= 100 && (
                 <span style={{ position: 'absolute', left: `${shx.toFixed(2)}%`, top: 0, bottom: 0, borderLeft: `1.5px dotted ${O}` }}>
-                  <span style={{ position: 'absolute', left: 0, bottom: 4, transform: 'translateX(-50%)', padding: '2px 6px', borderRadius: 6, background: 'rgba(0,0,0,.9)',
+                  <span style={{ position: 'absolute', left: 0, bottom: 4, transform: 'translateX(-50%)', padding: '2px 6px', borderRadius: 6, background: 'rgba(var(--page-rgb), .9)',
                     fontSize: 12, lineHeight: '16px', fontWeight: 400, color: wd(12), whiteSpace: 'nowrap' }}>Peaks at {price(sh!)}</span>
                 </span>
               )}
               {tgShow && <>
-                <span style={{ position: 'absolute', left: `${tgx.toFixed(2)}%`, top: 0, bottom: 0, borderLeft: '1.5px dashed rgba(242,242,242,.6)' }}>
+                <span style={{ position: 'absolute', left: `${tgx.toFixed(2)}%`, top: 0, bottom: 0, borderLeft: '1.5px dashed rgba(var(--ink-rgb), .6)' }}>
                   <span className="tnum" style={{ position: 'absolute', left: 0, bottom: shx >= 0 && Math.abs(shx - tgx) < 22 ? 30 : 4, transform: `translateX(${tgx < 12 ? '0' : tgx > 88 ? '-100%' : '-50%'})`,
-                    padding: '2px 8px', borderRadius: 999, background: 'rgba(0,0,0,.9)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.3)', fontSize: 12, lineHeight: '16px', fontWeight: 400, color: K, whiteSpace: 'nowrap' }}>Target {price(tg!)}</span>
+                    padding: '2px 8px', borderRadius: 999, background: 'rgba(var(--page-rgb), .9)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .3)', fontSize: 12, lineHeight: '16px', fontWeight: 400, color: K, whiteSpace: 'nowrap' }}>Target {price(tg!)}</span>
                 </span>
                 <span style={{ position: 'absolute', left: `${tgx.toFixed(2)}%`, top: `${Math.max(0, Math.min(100, v.fy(tgV))).toFixed(2)}%`, width: 13, height: 13, margin: '-6.5px 0 0 -6.5px',
-                  boxSizing: 'border-box', borderRadius: '50%', border: `2.5px solid ${K}`, background: '#000000' }} />
+                  boxSizing: 'border-box', borderRadius: '50%', border: `2.5px solid ${K}`, background: 'var(--page)' }} />
               </>}
               <span style={{ position: 'absolute', left: '50%', top: `${v.fy(v0).toFixed(2)}%`, width: 14, height: 14, margin: '-7px 0 0 -7px', borderRadius: '50%',
-                background: '#FAFAFA', boxShadow: '0 0 0 3px rgba(0,0,0,.6),0 0 14px rgba(255,255,255,.45)' }} />
+                background: '#FAFAFA', boxShadow: '0 0 0 3px rgba(var(--page-rgb), .6),0 0 14px rgba(var(--l), .45)' }} />
             </div>
             <PayHover f={hf} setF={setHf} read={(f, full) => {
               const k = f * (NP - 1), i = Math.min(NP - 2, Math.floor(k)), w = k - i, val = v.vW[i] + (v.vW[i + 1] - v.vW[i]) * w;
@@ -467,7 +467,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
               return { y: Math.max(0, Math.min(100, v.fy(val))), top: `${price(x)} · ${fromToday(x, S0)}${full ? ` · Δ ${dl < 0 ? 'short' : 'long'} ${count(dl)}` : ''}`, val: sg(val, mask(money(val))), c: K };
             }} />
           </div>
-          <div className="tnum" style={{ position: 'relative', height: 18, borderTop: '1px solid rgba(255,255,255,.08)' }}>
+          <div className="tnum" style={{ position: 'relative', height: 18, borderTop: '1px solid rgba(var(--l), .08)' }}>
             {[-1, -0.5, 0, 0.5, 1].map((r) => (
               <span key={r} style={{ position: 'absolute', top: 4, left: `${xp(S0 * (1 + r * X)).toFixed(2)}%`, transform: `translateX(${r === -1 ? '0' : r === 1 ? '-100%' : '-50%'})`,
                 fontSize: 12, lineHeight: '14px', color: MU, whiteSpace: 'nowrap' }}>{price(S0 * (1 + r * X))}</span>
@@ -493,7 +493,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
         ) : <div />}
         <RangeBox S0={S0} xr={xr} setXr={setXr} tg={tg} setTarget={setTarget} />
       </div>
-      <div className="tnum" aria-live="off" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', paddingTop: 10, borderTop: '1px solid rgba(255,255,255,.08)' }}>
+      <div className="tnum" aria-live="off" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', paddingTop: 10, borderTop: '1px solid rgba(var(--l), .08)' }}>
         {gks.map((g) => (
           <span key={g.l} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             <span style={{ fontSize: 12, lineHeight: '16px', color: MU, whiteSpace: 'nowrap' }}>{g.l} · {gkAt}</span>
@@ -529,7 +529,7 @@ function DateTicks({ pts, ti }: { pts: PayDay[]; ti: number }) {
       {pts.map((p, i) => {
         const ex = p.ends.length > 0;
         if (!few && !p.fri && !ex && i !== N) return null;
-        return <span key={'k' + i} style={{ position: 'absolute', top: 0, left: at(i), width: 1, height: ex ? 8 : p.fri ? 6 : 4, background: ex ? 'rgba(242,242,242,.7)' : 'rgba(255,255,255,.22)' }} />;
+        return <span key={'k' + i} style={{ position: 'absolute', top: 0, left: at(i), width: 1, height: ex ? 8 : p.fri ? 6 : 4, background: ex ? 'rgba(var(--ink-rgb), .7)' : 'rgba(var(--l), .22)' }} />;
       })}
       {lbs.map((i) => (
         <span key={'b' + i} className="tnum" style={{ position: 'absolute', top: 11, left: i === 0 ? 0 : i === N ? '100%' : at(i), transform: `translateX(${i === 0 ? '0' : i === N ? '-100%' : '-50%'})`,
@@ -540,8 +540,8 @@ function DateTicks({ pts, ti }: { pts: PayDay[]; ti: number }) {
 }
 
 const GLASS_BTN: CSSProperties = {
-  background: 'linear-gradient(160deg,rgba(255,255,255,.24) 0%,rgba(255,255,255,.10) 50%,rgba(255,255,255,.18) 100%)',
-  boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.35),inset 1px 1px 0 -.5px rgba(255,255,255,.5),0 2px 6px rgba(0,0,0,.3)',
+  background: 'var(--thumb-g)',
+  boxShadow: 'var(--thumb-gsh)',
 };
 /** Range ±N% with Reset once moved, the target button and its popover, the range slider. */
 function RangeBox({ S0, xr, setXr, tg, setTarget }: { S0: number; xr: number; setXr: (x: number) => void; tg: number | null; setTarget: (x: number | null) => void }) {
@@ -593,7 +593,7 @@ function TargetPop({ open, S0, tg, close, set }: { open: boolean; S0: number; tg
     <div role="dialog" aria-label="Target price" aria-hidden={!open} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(true); } }}
       style={{ position: 'absolute', right: 0, bottom: 'calc(100% + 10px)', zIndex: 6, width: 300, maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box', padding: 18, borderRadius: 22,
         display: 'flex', flexDirection: 'column', gap: 14, background: 'rgba(36,36,40,.8)', backdropFilter: 'blur(24px) saturate(1.6)', WebkitBackdropFilter: 'blur(24px) saturate(1.6)',
-        boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.28),inset 1px 1px 0 -.5px rgba(255,255,255,.4),0 18px 48px rgba(0,0,0,.6)',
+        boxShadow: 'inset 0 0 0 .5px rgba(var(--l), .28),inset 1px 1px 0 -.5px rgba(255,255,255,.4),0 18px 48px rgba(0, 0, 0, calc(.6 * var(--sh)))',
         opacity: open ? 1 : 0, transform: open || rm ? 'none' : 'translateY(6px) scale(.97)', visibility: open ? 'visible' : 'hidden', pointerEvents: open ? 'auto' : 'none', transformOrigin: '100% 100%',
         transition: rm ? `opacity .18s ease, visibility 0s linear ${open ? '0s' : '.18s'}` : `opacity .18s ease, transform .26s cubic-bezier(.34,1.36,.64,1), visibility 0s linear ${open ? '0s' : '.18s'}` }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
@@ -602,13 +602,13 @@ function TargetPop({ open, S0, tg, close, set }: { open: boolean; S0: number; tg
           <span style={{ fontSize: 13, lineHeight: '18px', color: MU, textWrap: 'pretty' }}>Marks the price on the chart and reads your P&amp;L there.</span>
         </span>
         <button type="button" className="bare" onClick={() => close(true)} aria-label="Close" tabIndex={open ? 0 : -1}
-          style={{ flex: 'none', width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#C8C8C8', ...GLASS_BTN }}>
+          style={{ flex: 'none', width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--level-label)', ...GLASS_BTN }}>
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" style={{ stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }} /></svg>
         </button>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 2, width: 132, height: 40, boxSizing: 'border-box', padding: '0 12px', borderRadius: 12, background: 'rgba(128,128,128,.24)',
-          boxShadow: bad ? 'inset 0 0 0 1.5px #E82127' : 'none' }}>
+          boxShadow: bad ? 'inset 0 0 0 1.5px var(--red)' : 'none' }}>
           <span style={{ fontSize: 17, lineHeight: '22px', color: MU }}>$</span>
           <input ref={inp} type="text" inputMode="decimal" autoComplete="off" aria-label="Target price in dollars" value={txt} tabIndex={open ? 0 : -1}
             onChange={(e) => { setTxt(e.target.value); setBad(false); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } }}
@@ -620,7 +620,7 @@ function TargetPop({ open, S0, tg, close, set }: { open: boolean; S0: number; tg
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 8 }}>
         <button type="button" className="bare swp-press" onClick={go} tabIndex={open ? 0 : -1}
-          style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 500, color: '#000000', background: K, boxShadow: '0 2px 8px rgba(0,0,0,.3)' }}>Set target</button>
+          style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 500, color: 'var(--page)', background: K, boxShadow: '0 2px 8px rgba(0, 0, 0, calc(.3 * var(--sh)))' }}>Set target</button>
         <button type="button" className="bare swp-press" onClick={() => set(null)} tabIndex={open ? 0 : -1}
           style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 500, color: K, ...GLASS_BTN }}>Clear</button>
       </div>
@@ -656,8 +656,8 @@ function Slider({ label, min, max, value, onPick, text }: { label: string; min: 
       <span style={{ position: 'absolute', left: 0, right: 0, top: 16, height: 4, borderRadius: 2, background: 'rgba(128,128,128,.32)' }} />
       <span style={{ position: 'absolute', left: 0, top: 16, height: 4, borderRadius: 2, width: x, background: K }} />
       <span style={{ position: 'absolute', left: x, top: 18, width: 34, height: 22, borderRadius: 999, transform: `translate(-50%,-50%) scale(${drag && !rm ? 1.16 : 1})`,
-        background: drag ? 'rgba(255,255,255,.2)' : K, backdropFilter: drag ? 'blur(6px) saturate(1.6)' : 'none', WebkitBackdropFilter: drag ? 'blur(6px) saturate(1.6)' : 'none',
-        boxShadow: drag ? 'inset 0 0 0 .5px rgba(255,255,255,.6),inset 1px 1px 0 -.5px rgba(255,255,255,.75),0 4px 14px rgba(0,0,0,.45)' : '0 1px 2px rgba(0,0,0,.3),0 3px 10px rgba(0,0,0,.35)',
+        background: drag ? 'rgba(var(--l), .2)' : 'var(--knob)', backdropFilter: drag ? 'blur(6px) saturate(1.6)' : 'none', WebkitBackdropFilter: drag ? 'blur(6px) saturate(1.6)' : 'none',
+        boxShadow: drag ? 'inset 0 0 0 .5px rgba(var(--l), .6),inset 1px 1px 0 -.5px rgba(255,255,255,.75),0 4px 14px rgba(0, 0, 0, calc(.45 * var(--sh)))' : 'var(--knob-ring),0 1px 2px rgba(0, 0, 0, calc(.3 * var(--sh))),0 3px 10px rgba(0, 0, 0, calc(.35 * var(--sh)))',
         transition: rm ? 'none' : 'transform .22s cubic-bezier(.34,1.36,.64,1),background .2s ease,box-shadow .2s ease' }} />
     </div>
   );
@@ -685,11 +685,11 @@ function PayHover({ f, setF, read }: { f: number | null; setF: (f: number | null
       style={{ position: 'absolute', inset: 0, cursor: 'crosshair', touchAction: 'pan-y', userSelect: 'none', WebkitUserSelect: 'none' }}>
       {h && (
         <div style={{ position: 'absolute', left: 0, right: 0, top: 10, bottom: 10, pointerEvents: 'none' }}>
-          <span style={{ position: 'absolute', top: 12, bottom: -10, left: x, borderLeft: '1px solid rgba(242,242,242,.85)' }} />
+          <span style={{ position: 'absolute', top: 12, bottom: -10, left: x, borderLeft: '1px solid rgba(var(--ink-rgb), .85)' }} />
           <span style={{ position: 'absolute', top: -10, left: x, transform: `translateX(${f! < 0.14 ? '0' : f! > 0.86 ? '-100%' : '-50%'})`, padding: '0 2px',
-            textShadow: '0 1px 2px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.85)', fontSize: 13, lineHeight: '18px', fontWeight: 400, color: K, whiteSpace: 'nowrap', ...tnum }}>{h.top}</span>
-          <span style={{ position: 'absolute', left: x, top: `${h.y.toFixed(2)}%`, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px', borderRadius: '50%', background: '#FAFAFA', boxShadow: '0 0 8px rgba(255,255,255,.35)' }} />
-          <span style={{ position: 'absolute', left: x, top: `${h.y.toFixed(2)}%`, transform: vt, padding: '0 2px', textShadow: '0 0 2px #000000,0 0 4px #000000,0 0 10px rgba(0,0,0,.95)',
+            textShadow: '0 1px 2px rgba(var(--page-rgb), .9),0 0 10px rgba(var(--page-rgb), .85)', fontSize: 13, lineHeight: '18px', fontWeight: 400, color: K, whiteSpace: 'nowrap', ...tnum }}>{h.top}</span>
+          <span style={{ position: 'absolute', left: x, top: `${h.y.toFixed(2)}%`, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px', borderRadius: '50%', background: '#FAFAFA', boxShadow: '0 0 8px rgba(var(--l), .35)' }} />
+          <span style={{ position: 'absolute', left: x, top: `${h.y.toFixed(2)}%`, transform: vt, padding: '0 2px', textShadow: '0 0 2px var(--page),0 0 4px var(--page),0 0 10px rgba(var(--page-rgb), .95)',
             fontSize: 17, lineHeight: '22px', fontWeight: 500, color: h.c, whiteSpace: 'nowrap', ...tnum }}>{h.val}</span>
         </div>
       )}
@@ -715,7 +715,7 @@ function PayTable({ t, pr, set, pts, ti, pick, mask, tg, chg }: { t: string; pr:
   const later = cols.some((c) => c.idx < 0);
   return (
     <div className="tnum" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: tpl, gap: 2, borderBottom: '1px solid rgba(255,255,255,.14)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: tpl, gap: 2, borderBottom: '1px solid rgba(var(--l), .14)' }}>
         <span style={{ ...kicker, padding: '6px 0' }}>If {t} is at</span>
         {cols.map(({ c, idx }) => {
           const on = idx >= 0 && idx === ti;
@@ -739,7 +739,7 @@ function PayTable({ t, pr, set, pts, ti, pick, mask, tg, chg }: { t: string; pr:
                 aria-label={`${price(r.x)} by ${col.c.label}, ${mask(money(val))}${val < 0 ? ' loss' : ''}`}
                 style={{ textAlign: 'center', padding: '4px 0', borderRadius: 6, fontSize: 13, lineHeight: '18px', fontWeight: 500,
                   color: z ? MU : wd(13), background: z ? 'transparent' : `${val > 0 ? 'rgba(76,187,108,' : 'rgba(232,33,39,'}${(0.05 + a * 0.18).toFixed(3)})`,
-                  boxShadow: on ? 'inset 0 0 0 1.5px rgba(242,242,242,.8)' : r.tg ? 'inset 0 0 0 1px rgba(242,242,242,.35)' : 'none', cursor: col.idx < 0 ? 'default' : 'pointer' }}>{z ? '$0' : sg(val, mask(money(val)))}</button>
+                  boxShadow: on ? 'inset 0 0 0 1.5px rgba(var(--ink-rgb), .8)' : r.tg ? 'inset 0 0 0 1px rgba(var(--ink-rgb), .35)' : 'none', cursor: col.idx < 0 ? 'default' : 'pointer' }}>{z ? '$0' : sg(val, mask(money(val)))}</button>
             );
           })}
         </div>
@@ -770,7 +770,7 @@ function Scrub({ top, bottom, read }: { top: number; bottom: number; read: (f: n
     const right = q.x > 0.6;
     tip = (
       <span style={{ position: 'absolute', top: 0, left: `${(q.x * 100).toFixed(3)}%`, transform: right ? 'translateX(calc(-100% - 10px))' : 'translateX(10px)',
-        display: 'flex', flexDirection: 'column', gap: 1, padding: '6px 9px', borderRadius: 10, background: 'rgba(16,18,17,.94)', boxShadow: '0 0 0 1px rgba(255,255,255,.12)',
+        display: 'flex', flexDirection: 'column', gap: 1, padding: '6px 9px', borderRadius: 10, background: 'rgba(16,18,17,.94)', boxShadow: '0 0 0 1px rgba(var(--l), .12)',
         whiteSpace: 'nowrap', pointerEvents: 'none', ...tnum }}>
         {q.rows.map((x, i) => <span key={i} style={{ fontSize: x.b ? 15 : 12, lineHeight: x.b ? '20px' : '16px', fontWeight: 500, color: x.c ?? K }}>{x.t}</span>)}
       </span>
@@ -781,9 +781,9 @@ function Scrub({ top, bottom, read }: { top: number; bottom: number; read: (f: n
       onPointerUp={(e) => { if (e.pointerType === 'touch') setF(null); }} aria-hidden="true"
       style={{ position: 'absolute', left: 0, right: 0, top, bottom, cursor: 'crosshair', touchAction: 'pan-y', userSelect: 'none' }}>
       {q && <>
-        <span style={{ position: 'absolute', top: 0, bottom: 0, left: `${(q.x * 100).toFixed(3)}%`, borderLeft: '1px solid rgba(242,242,242,.55)', pointerEvents: 'none' }} />
+        <span style={{ position: 'absolute', top: 0, bottom: 0, left: `${(q.x * 100).toFixed(3)}%`, borderLeft: '1px solid rgba(var(--ink-rgb), .55)', pointerEvents: 'none' }} />
         <span style={{ position: 'absolute', left: `${(q.x * 100).toFixed(3)}%`, top: `${(q.y * 100).toFixed(3)}%`, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px',
-          borderRadius: '50%', background: q.dot, boxShadow: '0 0 0 2px #000000', pointerEvents: 'none' }} />
+          borderRadius: '50%', background: q.dot, boxShadow: '0 0 0 2px var(--page)', pointerEvents: 'none' }} />
         {tip}
       </>}
     </div>

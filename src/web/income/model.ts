@@ -12,9 +12,9 @@
 import type { J } from '../lib/data';
 import { shortDate } from '../lib/clock';
 
-export const W = '#F2F2F2', MU = '#8C8C8C', QT = '#AAAAAA', RED = '#E82127', GRN = '#4CBB6C', ONW = '#000000', TRK = '#2A2A2A';
+export const W = 'var(--ink)', MU = 'var(--grey)', QT = 'var(--ink2)', RED = 'var(--red)', GRN = 'var(--green)', ONW = 'var(--page)', TRK = 'var(--raised-2)';
 /** Calls and puts in the banner (dark): calls #3E6AE1, puts #C8946A; a loss in red tones. */
-export const CC = '#3E6AE1', PC = '#C8946A', CC_LOSS = '#E82127', PC_LOSS = 'rgba(232,33,39,.5)';
+export const CC = '#3E6AE1', PC = 'var(--puts)', CC_LOSS = 'var(--red)', PC_LOSS = 'rgba(var(--red-rgb), .5)';
 export const ln = (a: number) => `rgba(255,255,255,${a})`;
 
 export interface Next { ex: string; exL: string; K: number | null; pr: number | null; z: number; d: number | null }

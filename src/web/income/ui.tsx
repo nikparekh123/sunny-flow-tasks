@@ -12,7 +12,7 @@ export function Disc({ t, size, fs, ring, pct = 60, style, children }: { t: stri
   useEffect(() => setBad(false), [t]);
   return (
     <span aria-hidden="true" style={{ position: 'relative', flex: 'none', width: size, height: size, boxSizing: 'border-box', borderRadius: '50%', background: '#FAFAFA',
-      boxShadow: ring, display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>
+      boxShadow: ring ?? 'var(--disc-ring)', display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>
       {bad
         ? <span style={{ fontSize: fs, lineHeight: 1, fontWeight: 400, color: '#000000' }}>{t}</span>
         : <img src={`/logos/${encodeURIComponent(t)}.png`} alt="" draggable={false} onError={() => setBad(true)}

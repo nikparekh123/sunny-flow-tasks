@@ -18,7 +18,7 @@ import { strike } from '../rail/model';
 import { BOX } from './Card';
 
 type When = 'today' | 'yday' | 'week';
-const SUB = C.ink2, THIN = 'rgba(242,242,242,.72)', LN = '1px solid rgba(255,255,255,.08)';
+const SUB = C.ink2, THIN = 'rgba(var(--ink-rgb), .72)', LN = '1px solid rgba(var(--l), .08)';
 const SPAN: Record<When, string> = { today: 'today', yday: 'yesterday', week: 'this week' };
 const HEAD: Record<When, string> = { today: 'Today', yday: 'Yesterday', week: 'This week' };
 /** The averages in plain words: '1' over, '0' under, for the 20, 50 and 200-day. */

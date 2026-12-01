@@ -22,7 +22,7 @@ import { RANGES, positionLines, series, sma, spread, spreadAround, wallLines, ty
 const H = 440;
 /** A target as the design writes it: $34, $46.68. */
 const tgtP = (v: number) => (v % 1 ? price(v) : '$' + v.toLocaleString('en-US'));
-const SG = 'inset 0 0 0 .5px rgba(255,255,255,.22),inset 0 1px 0 rgba(255,255,255,.3),0 2px 8px rgba(0,0,0,.35)';
+const SG = 'var(--thumb-sh)';
 type Layer = 'pos' | 'tech' | 'walls' | 'tgt';
 const LAYERS: [Layer, string][] = [['pos', 'Positions'], ['tech', 'Technicals'], ['walls', 'Walls'], ['tgt', 'Targets']];
 
@@ -89,8 +89,8 @@ function TickerPage({ t }: { t: string }) {
 
   const tp = (v: number) => (g.yf(v) * 100).toFixed(2) + '%';
   const hl = [
-    ...(on.pos ? pos.map((l) => ({ k: 'p' + l.k, v: l.k, l: l.label, bd: `1.5px ${l.solid ? 'solid' : 'dotted'} rgba(242,242,242,.72)`, right: false })) : []),
-    ...(on.walls ? walls.map((l) => ({ k: 'w' + l.label, v: l.k, l: l.label, bd: `2px dashed rgba(242,242,242,${l.floor ? '.42' : '.72'})`, right: true })) : []),
+    ...(on.pos ? pos.map((l) => ({ k: 'p' + l.k, v: l.k, l: l.label, bd: `1.5px ${l.solid ? 'solid' : 'dotted'} rgba(var(--ink-rgb), .72)`, right: false })) : []),
+    ...(on.walls ? walls.map((l) => ({ k: 'w' + l.label, v: l.k, l: l.label, bd: `2px dashed rgba(var(--ink-rgb),${l.floor ? '.42' : '.72'})`, right: true })) : []),
   ];
   const side = (r: boolean) => {
     const xs = hl.filter((x) => x.right === r);
@@ -191,29 +191,29 @@ function TickerPage({ t }: { t: string }) {
             ))}
             {tags.map((x) => (
               <span key={'l' + x.k} style={{ position: 'absolute', zIndex: 1, left: x.right ? 'auto' : 8, right: x.right ? 8 : 'auto', top: x.ly - 11,
-                background: 'rgba(0,0,0,.92)', borderRadius: 6, padding: '1px 7px', fontSize: 12, fontWeight: 400, whiteSpace: 'nowrap' }}>{x.l}</span>
+                background: 'rgba(var(--page-rgb), .92)', borderRadius: 6, padding: '1px 7px', fontSize: 12, fontWeight: 400, whiteSpace: 'nowrap' }}>{x.l}</span>
             ))}
-            <span style={{ position: 'absolute', zIndex: 2, left: '88%', top: tp(px), transform: 'translate(-50%,-50%)', background: '#F2F2F2', color: '#000000',
+            <span style={{ position: 'absolute', zIndex: 2, left: '88%', top: tp(px), transform: 'translate(-50%,-50%)', background: 'var(--ink)', color: 'var(--page)',
               borderRadius: 999, padding: '2px 9px', fontSize: 12, fontWeight: 400, whiteSpace: 'nowrap' }}>{price(px)}</span>
-            <span ref={lineEl} style={{ position: 'absolute', zIndex: 3, left: 0, top: 0, bottom: 0, borderLeft: '1px solid rgba(255,255,255,.35)', pointerEvents: 'none', opacity: 0 }}>
+            <span ref={lineEl} style={{ position: 'absolute', zIndex: 3, left: 0, top: 0, bottom: 0, borderLeft: '1px solid rgba(var(--l), .35)', pointerEvents: 'none', opacity: 0 }}>
               <span ref={dateEl} style={{ position: 'absolute', top: -20, left: 0, fontSize: 12, fontWeight: 500, color: C.ink3, whiteSpace: 'nowrap', padding: '0 6px' }} />
             </span>
             <span ref={dotEl} style={{ position: 'absolute', zIndex: 3, left: 0, top: 0, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px', borderRadius: '50%',
-              background: lc, boxShadow: '0 0 0 3px rgba(0,0,0,.6)', pointerEvents: 'none', opacity: 0 }} />
+              background: lc, boxShadow: '0 0 0 3px rgba(var(--page-rgb), .6)', pointerEvents: 'none', opacity: 0 }} />
           </>
         )}
       </div>
-      <div style={{ position: 'relative', boxSizing: 'content-box', height: 16, fontSize: 12, color: C.ink2, borderTop: '1px solid rgba(255,255,255,.08)', paddingTop: 6 }}>
+      <div style={{ position: 'relative', boxSizing: 'content-box', height: 16, fontSize: 12, color: C.ink2, borderTop: '1px solid rgba(var(--l), .08)', paddingTop: 6 }}>
         <span style={{ position: 'absolute', left: 0 }}>{d ? s.x0 : ''}</span>
         <span style={{ position: 'absolute', left: '88%', transform: 'translateX(-50%)' }}>Today</span>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', paddingTop: 10, borderBottom: '1px solid rgba(255,255,255,.14)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', paddingTop: 10, borderBottom: '1px solid rgba(var(--l), .14)' }}>
         <div role="radiogroup" aria-label="Range" style={{ display: 'flex', gap: 26 }}>
           {RANGES.map((r) => (
             <button key={r} type="button" role="radio" aria-checked={r === rg} className="bare" onClick={() => setRg(r)}
-              style={{ padding: '10px 0 9px', fontSize: 14, fontWeight: r === rg ? 500 : 400, color: r === rg ? '#F2F2F2' : C.ink2,
-                boxShadow: `inset 0 -2px 0 ${r === rg ? '#F2F2F2' : 'transparent'}` }}>{r}</button>
+              style={{ padding: '10px 0 9px', fontSize: 14, fontWeight: r === rg ? 500 : 400, color: r === rg ? 'var(--ink)' : C.ink2,
+                boxShadow: `inset 0 -2px 0 ${r === rg ? 'var(--ink)' : 'transparent'}` }}>{r}</button>
           ))}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingBottom: 8 }}>
@@ -222,8 +222,8 @@ function TickerPage({ t }: { t: string }) {
             return (
               <button key={k} type="button" className="bare sw-tkl" aria-pressed={sel} aria-disabled={!can} onClick={can ? () => toggle(k) : undefined}
                 style={{ padding: '6px 14px', borderRadius: 999, fontSize: 14, lineHeight: '18px', fontWeight: 500,
-                  color: !can ? 'rgba(255,255,255,.3)' : sel ? '#FAFAFA' : '#F2F2F2', background: sel ? 'rgba(255,255,255,.20)' : 'transparent',
-                  boxShadow: sel ? SG : 'none', outline: '1px solid rgba(255,255,255,.14)', outlineOffset: -1, whiteSpace: 'nowrap', cursor: can ? 'pointer' : 'default' }}>
+                  color: !can ? 'rgba(var(--l), .3)' : 'var(--ink)', background: sel ? 'var(--thumb)' : 'transparent',
+                  boxShadow: sel ? SG : 'none', outline: '1px solid rgba(var(--l), .14)', outlineOffset: -1, whiteSpace: 'nowrap', cursor: can ? 'pointer' : 'default' }}>
                 {can || !d ? l : `${l} · n/a`}
               </button>
             );
@@ -236,7 +236,7 @@ function TickerPage({ t }: { t: string }) {
       {on.tgt && tg && (
         <span style={{ fontSize: 13, color: C.violet }}>Analysts, 12 months: low {tgtP(tg.low)} · average {tgtP(tg.avg)} · high {tgtP(tg.high)}</span>
       )}
-      <style>{`.sw .sw-tkb:hover{color:#F2F2F2!important}.sw .sw-tkl:focus-visible{outline:2px solid #3E6AE1!important;outline-offset:2px!important}`}</style>
+      <style>{`.sw .sw-tkb:hover{color:var(--ink)!important}.sw .sw-tkl:focus-visible{outline:2px solid #3E6AE1!important;outline-offset:2px!important}`}</style>
     </div>
   );
 }

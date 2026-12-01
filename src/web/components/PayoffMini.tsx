@@ -41,15 +41,15 @@ export default function PayoffMini({ values, height, stroke = 1.75, pad = 0.12, 
     <span aria-hidden="true" style={{ position: 'relative', display: 'block', height, ...style }}>
       <svg viewBox="0 0 400 100" preserveAspectRatio="none" style={{ ...box, clipPath: `inset(0 0 ${(100 - g.z).toFixed(1)}% 0)` }}>
         <path d={g.area} fill="url(#sunGU)" />
-        <path d={g.line} style={ln('#4CBB6C')} />
+        <path d={g.line} style={ln('var(--green)')} />
       </svg>
       <svg viewBox="0 0 400 100" preserveAspectRatio="none" style={{ ...box, clipPath: `inset(${zs}% 0 0 0)` }}>
         <path d={g.area} fill="url(#sunGD)" />
-        <path d={g.line} style={ln('#E82127')} />
+        <path d={g.line} style={ln('var(--red)')} />
       </svg>
       <svg viewBox="0 0 400 100" preserveAspectRatio="none" style={box}>
-        <line x1="0" y1={zs} x2="400" y2={zs} style={{ stroke: 'rgba(255,255,255,.22)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
-        <line x1={x0} y1="-6" x2={x0} y2="106" style={{ stroke: 'rgba(255,255,255,.35)', strokeWidth: 1, strokeDasharray: '2 3', vectorEffect: 'non-scaling-stroke' }} />
+        <line x1="0" y1={zs} x2="400" y2={zs} style={{ stroke: 'rgba(var(--l), .22)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
+        <line x1={x0} y1="-6" x2={x0} y2="106" style={{ stroke: 'rgba(var(--l), .35)', strokeWidth: 1, strokeDasharray: '2 3', vectorEffect: 'non-scaling-stroke' }} />
       </svg>
     </span>
   );

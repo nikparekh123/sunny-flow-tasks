@@ -22,7 +22,7 @@ const money0 = (v: number) => {
 import { PARTS, legsIn, type PKey, type Part, type Parts } from './totals';
 import { K, MU } from './ui';
 
-const RULE = '1px solid rgba(255,255,255,.08)';
+const RULE = '1px solid rgba(var(--l), .08)';
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** Time value (Nik, 25 Nov 2026: "Instead of TV can we use a time icon?"): the phone's clock. */
@@ -93,12 +93,12 @@ export function BookTotals({ book, nNames, name, t, mask }: { book: Parts; nName
   const [usd, setUsd] = useState(() => { try { return localStorage.getItem('sw-pos-usd') === '1'; } catch { return false; } });
   const flip = () => setUsd((u) => { try { localStorage.setItem('sw-pos-usd', u ? '0' : '1'); } catch { /* private window */ } return !u; });
   return (
-    <section aria-label="Your book" className="tnum" style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '16px 0 20px', borderTop: '1px solid rgba(255,255,255,.14)', borderBottom: RULE }}>
+    <section aria-label="Your book" className="tnum" style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '16px 0 20px', borderTop: '1px solid rgba(var(--l), .14)', borderBottom: RULE }}>
       <Head l="Your book" r={`${plural(nNames, 'ticker')} · ${plural(nl, 'leg')}`} />
       <Grid ps={book} mask={mask} who="" label="Your book, each part" usd={usd} flip={flip} />
       {t && name && nn > 0 && (
         <>
-          <span aria-hidden="true" style={{ height: 1, background: 'rgba(255,255,255,.08)', margin: '4px 0 0' }} />
+          <span aria-hidden="true" style={{ height: 1, background: 'rgba(var(--l), .08)', margin: '4px 0 0' }} />
           <Head l={t} r={plural(nn, 'leg')} />
           <Grid ps={name} mask={mask} who={`${t} `} label={`${t}, each part`} usd={usd} flip={flip} />
         </>

@@ -7,6 +7,8 @@ import './web.css';
 import { Header } from './components/Header';
 import { WebStateProvider, useWeb } from './lib/state';
 import { page, preloadPages } from './pages/load';
+import { useHome } from './lib/data';
+import { useMarketTheme } from './lib/theme';
 
 const TimeValueSheet = lazy(page.TimeValue);
 
@@ -37,6 +39,14 @@ function useScrollKeeper() {
   }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/** Light while the market is open, dark once it closes (Nik, 1 Dec 2026), on the exchange calendar Home carries. */
+function ThemeKeeper() {
+  const { book } = useWeb();
+  const h = useHome(book);
+  useMarketTheme(h.data?.payload?.calendar);
+  return null;
+}
+
 function Sheet() {
   const { tvOpen } = useWeb();
   if (!tvOpen) return null;
@@ -53,6 +63,7 @@ export default function WebLayout() {
   }, []);
   return (
     <WebStateProvider>
+      <ThemeKeeper />
       <div className="sw">
         <div className="sw-ambient" aria-hidden="true" />
         {/* The payoff fills every chart shares (README "Payoff fills"): large fills, so neutral grey #707070 at the

@@ -10,7 +10,7 @@ import { BOX, TABLE_PAD } from './Card';
 import { isNeg, numOf, unsign } from './util';
 
 type Filter = 'all' | 'w' | 'n';
-const SEG_ON = 'inset 0 0 0 .5px rgba(255,255,255,.22),inset 0 1px 0 rgba(255,255,255,.3),0 2px 8px rgba(0,0,0,.35)';
+const SEG_ON = 'var(--thumb-sh)';
 /** The readings that cross zero are drawn from a zero line (the design's 'zero' kind). */
 const ZERO = new Set(['curve_10y3m', 'stress_index', 'sahm', 'lending_standards']);
 
@@ -38,8 +38,8 @@ export default function Economy({ list }: { list: J[] }) {
             const on = f === k;
             return (
               <button key={k} type="button" role="radio" aria-checked={on} className="bare swb-chip" onClick={() => setF(k)}
-                style={{ padding: '6px 14px', borderRadius: 999, fontSize: 14, lineHeight: '18px', fontWeight: 500, color: on ? '#FAFAFA' : C.ink,
-                  background: on ? 'rgba(255,255,255,.20)' : 'transparent', boxShadow: on ? SEG_ON : 'none', whiteSpace: 'nowrap' }}>
+                style={{ padding: '6px 14px', borderRadius: 999, fontSize: 14, lineHeight: '18px', fontWeight: 500, color: C.ink,
+                  background: on ? 'var(--thumb)' : 'transparent', boxShadow: on ? SEG_ON : 'none', whiteSpace: 'nowrap' }}>
                 {l}
               </button>
             );
@@ -69,13 +69,13 @@ function Tile({ e }: { e: J }) {
     if (zero) {
       const dmax = Math.max(0, ...vals, ref ? ref.v : 0), dmin = Math.min(0, ...vals, ref ? ref.v : 0);
       const yv = (x: number) => 10 + (dmax - x) / ((dmax - dmin) || 1) * 80, y0 = yv(0);
-      lines.push({ k: 'z', top: y0, bd: '1px solid rgba(255,255,255,.28)' });
-      if (ref) { const ry = yv(ref.v); lines.push({ k: 'r', top: ry, bd: '1px dashed rgba(255,255,255,.28)', l: ref.l, lt: ry < 30 ? 2 : -16 }); }
+      lines.push({ k: 'z', top: y0, bd: '1px solid rgba(var(--l), .28)' });
+      if (ref) { const ry = yv(ref.v); lines.push({ k: 'r', top: ry, bd: '1px dashed rgba(var(--l), .28)', l: ref.l, lt: ry < 30 ? 2 : -16 }); }
       geo = vals.map((x) => { const y = yv(x), hh = Math.abs(y - y0); return hh < 3 ? [y0 - 1.5, 3] : x > 0 ? [y, hh] : [y0, hh]; });
     } else {
       const lo = Math.min(...vals, ref ? ref.v : Infinity), hi = Math.max(...vals, ref ? ref.v : -Infinity);
       const hf = (x: number) => (hi === lo ? 55 : 22 + 66 * (x - lo) / (hi - lo));
-      if (ref) { const ry = 96 - hf(ref.v); lines.push({ k: 'r', top: ry, bd: '1px dashed rgba(255,255,255,.28)', l: ref.l, lt: ry < 30 ? 2 : -16 }); }
+      if (ref) { const ry = 96 - hf(ref.v); lines.push({ k: 'r', top: ry, bd: '1px dashed rgba(var(--l), .28)', l: ref.l, lt: ry < 30 ? 2 : -16 }); }
       geo = vals.map((x) => [96 - hf(x), hf(x)]);
     }
   }
@@ -85,19 +85,19 @@ function Tile({ e }: { e: J }) {
         <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{clean(e.name ?? e.label)}</span>
         {fl ? (
           <span style={{ flex: 'none', borderRadius: 999, padding: '2px 9px', fontSize: 11, lineHeight: '16px', fontWeight: 400, whiteSpace: 'nowrap',
-            background: fl === 'w' ? 'rgba(232,163,61,.16)' : 'rgba(255,255,255,.10)', color: fl === 'w' ? C.orange : C.ink }}>{clean(e.tag)}</span>
+            background: fl === 'w' ? 'rgba(var(--orange-rgb), .16)' : 'rgba(var(--l), .10)', color: fl === 'w' ? C.orange : C.ink }}>{clean(e.tag)}</span>
         ) : null}
       </div>
       <span style={{ fontSize: 30, lineHeight: '34px', fontWeight: 600, letterSpacing: '-.02em', color: C.ink }}>{minus(e.value)}</span>
       {pts.length ? (
         <>
-          <div role="img" aria-label={clean(e.chartAria)} style={{ position: 'relative', height: 56, borderBottom: '1px solid rgba(255,255,255,.12)' }}>
+          <div role="img" aria-label={clean(e.chartAria)} style={{ position: 'relative', height: 56, borderBottom: '1px solid rgba(var(--l), .12)' }}>
             {geo.map(([top, h], i) => (
-              <span key={i} style={{ position: 'absolute', left: (i * 25 + 5) + '%', width: '15%', top: top.toFixed(1) + '%', height: h.toFixed(1) + '%', borderRadius: 3, background: i === L ? '#F2F2F2' : 'rgba(255,255,255,.16)' }} />
+              <span key={i} style={{ position: 'absolute', left: (i * 25 + 5) + '%', width: '15%', top: top.toFixed(1) + '%', height: h.toFixed(1) + '%', borderRadius: 3, background: i === L ? 'var(--ink)' : 'rgba(var(--l), .16)' }} />
             ))}
             {lines.map((z) => (
               <span key={z.k} style={{ position: 'absolute', left: 0, right: 0, top: z.top.toFixed(1) + '%', borderTop: z.bd }}>
-                {z.l ? <span style={{ position: 'absolute', right: 0, top: z.lt, fontSize: 11, lineHeight: '14px', color: C.ink3, background: 'rgba(0,0,0,.9)', borderRadius: 4, padding: '0 4px', whiteSpace: 'nowrap' }}>{z.l}</span> : null}
+                {z.l ? <span style={{ position: 'absolute', right: 0, top: z.lt, fontSize: 11, lineHeight: '14px', color: C.ink3, background: 'rgba(var(--page-rgb), .9)', borderRadius: 4, padding: '0 4px', whiteSpace: 'nowrap' }}>{z.l}</span> : null}
               </span>
             ))}
           </div>

@@ -15,7 +15,7 @@ import { BOX, TABLE_PAD } from './Card';
 import { pmove, tileColors } from './util';
 import { useWideTables } from './width';
 
-const HAIR = '1px solid rgba(255,255,255,.08)';
+const HAIR = '1px solid rgba(var(--l), .08)';
 /* The columns (Current Web, Nov 24 "still odd"): Sector · Weight · Move · Leads · Trails · Your names. Under 1320 px
    of content (the main column then shares its row with the Income rail) Weight moves under the sector's name, the
    move bar shrinks (48 to 130), and names keep to one line. Leads and Trails put the name over its move. */
@@ -81,8 +81,8 @@ export function SectorTable({ secs, sub, onRow }: { secs: Sec[]; sub: string; on
             </span>
             {wide && <span style={{ fontSize: 14, color: C.ink2, whiteSpace: 'nowrap' }}>{x.w}</span>}
             <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <span style={{ flex: '1 1 auto', minWidth: 48, maxWidth: 130, position: 'relative', height: 6, borderRadius: 3, background: 'rgba(255,255,255,.06)' }}>
-                <span style={{ position: 'absolute', left: '50%', top: -4, bottom: -4, borderLeft: '1px solid rgba(255,255,255,.3)' }} />
+              <span style={{ flex: '1 1 auto', minWidth: 48, maxWidth: 130, position: 'relative', height: 6, borderRadius: 3, background: 'rgba(var(--l), .06)' }}>
+                <span style={{ position: 'absolute', left: '50%', top: -4, bottom: -4, borderLeft: '1px solid rgba(var(--l), .3)' }} />
                 <span style={{ position: 'absolute', top: 0, height: '100%', left: (up ? 50 : 50 - wd).toFixed(1) + '%', width: wd.toFixed(1) + '%', background: up ? C.green : C.red, borderRadius: 3 }} />
               </span>
               <span style={{ fontSize: 14, fontWeight: 500, color: C.ink2, whiteSpace: 'nowrap' }}>{pmove(x.mv)}</span>
@@ -167,7 +167,7 @@ export function SectorMaps({ secs, held, linked }: { secs: Sec[]; held: Set<stri
                     onPointerEnter={ok ? () => pre(q.t) : undefined} onFocus={ok ? () => pre(q.t) : undefined}
                     style={{ position: 'absolute', left: (q.x / MW0 * 100).toFixed(2) + '%', top: (q.y / MH * 100).toFixed(2) + '%', width: (q.w / MW0 * 100).toFixed(2) + '%', height: (q.h / MH * 100).toFixed(2) + '%', padding: 1.5, cursor: ok ? 'pointer' : 'default' }}>
                     <span style={{ boxSizing: 'border-box', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
-                      border: held.has(q.t) ? '1.5px solid rgba(242,242,242,.6)' : '1px solid rgba(0,0,0,.28)', borderRadius: 5, background: bg, color: fg, overflow: 'hidden' }}>
+                      border: held.has(q.t) ? '1.5px solid rgba(var(--ink-rgb), .6)' : '1px solid rgba(0,0,0,.28)', borderRadius: 5, background: bg, color: fg, overflow: 'hidden' }}>
                       {showT ? <span style={{ maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: fs, fontWeight: fs >= 14 ? 500 : 400, lineHeight: 1.1 }}>{q.t}</span> : null}
                       {showP ? <span style={{ fontSize: 11, lineHeight: 1.15 }}>{p}</span> : null}
                     </span>

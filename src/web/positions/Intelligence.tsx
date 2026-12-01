@@ -54,8 +54,8 @@ export function Intelligence(props: IntelProps) {
             <span style={{ fontSize: 13, color: MU }}>The SD calculator, the read and the lanes on one price scale{M ? `, for ${M.e.label}` : ''}</span>
           </span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 'none' }}>
-            {alS && <span style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999, background: 'rgba(252,192,10,.12)', boxShadow: 'inset 0 0 0 1px rgba(252,192,10,.55)',
-              color: wd(13), fontSize: 13, lineHeight: '18px', fontWeight: 400, whiteSpace: 'nowrap' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: '#FCC00A' }} />{alS}</span>}
+            {alS && <span style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999, background: 'rgba(var(--yellow-rgb), .12)', boxShadow: 'inset 0 0 0 1px rgba(var(--yellow-rgb), .55)',
+              color: wd(13), fontSize: 13, lineHeight: '18px', fontWeight: 400, whiteSpace: 'nowrap' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--yellow)' }} />{alS}</span>}
             <span style={{ fontSize: 14, fontWeight: 500 }}>Open</span>
           </span>
         </button>
@@ -111,7 +111,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
       <Segmented label="Expiry" items={exItems} value={e.ex} onPick={(x) => setPick({ ex: x, selC: null, selP: null })} wrapStyle={{ width: 600, maxWidth: '100%' }} />
       <span style={{ fontSize: 13, color: MU }}>{e.long} · {e.cd <= 0 ? 'ends today' : e.cd === 1 ? '1 day' : `${e.cd} days`} · {M.kind}</span>
     </div>
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '16px 18px', borderRadius: 18, background: 'rgba(255,255,255,.04)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)', ...tnum }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '16px 18px', borderRadius: 18, background: 'rgba(var(--l), .04)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)', ...tnum }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
           <span style={{ fontSize: 17, fontWeight: 500 }}>SD calculator</span>
@@ -122,9 +122,9 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
         </button>
       </div>
       {pick.why && (
-        <div role="list" aria-label="Why the rule picks these strikes" style={{ display: 'flex', flexDirection: 'column', borderTop: '1px solid rgba(255,255,255,.08)' }}>
+        <div role="list" aria-label="Why the rule picks these strikes" style={{ display: 'flex', flexDirection: 'column', borderTop: '1px solid rgba(var(--l), .08)' }}>
           {e.sig.map((g, i) => (
-            <div key={g.key} role="listitem" style={{ display: 'grid', gridTemplateColumns: '24px 130px 170px minmax(0,1fr)', gap: 12, alignItems: 'baseline', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
+            <div key={g.key} role="listitem" style={{ display: 'grid', gridTemplateColumns: '24px 130px 170px minmax(0,1fr)', gap: 12, alignItems: 'baseline', padding: '8px 0', borderBottom: '1px solid rgba(var(--l), .08)' }}>
               <span style={{ fontSize: 12, lineHeight: '16px', fontWeight: 400, color: MU }}>{i + 1}</span>
               <span style={{ fontSize: 14, lineHeight: '18px', fontWeight: 500 }}>{g.k}</span>
               <span style={{ fontSize: 14, lineHeight: '18px', color: g.vTone === 'ink' ? MT : wd(14) }}>
@@ -156,12 +156,12 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
           <div className="swp-scroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', margin: -2, padding: 2 }}>
             {tiles.map((kk) => {
               const r = rowAt(e, kk, put)!, on = sel != null && Math.abs(sel - kk) < 1e-9, isRule = Math.abs(kk - rule) < 1e-9, pk = r.K / S - 1;
-              const fc = on ? '#000000' : K, sc = on ? '#383838' : MT, wr = Math.round((1 - r.itm) * 100), lv = levelAt(M, r.K, put), oi = oiText(r.oi);
+              const fc = on ? 'var(--page)' : K, sc = on ? 'var(--raised-3)' : MT, wr = Math.round((1 - r.itm) * 100), lv = levelAt(M, r.K, put), oi = oiText(r.oi);
               return (
                 <button key={kk} type="button" className="bare" aria-pressed={on} onClick={() => setPick(put ? { selP: on ? null : kk } : { selC: on ? null : kk })}
                   aria-label={`${sdl(kk)}, strike ${fmtK(r.K)}, ${(Math.abs(pk) * 100).toFixed(1)}% ${pk >= 0 ? 'above' : 'below'} today, ${wr}% chance it finishes out of the money${oi ? ', open interest ' + oi.replace('OI ', '') : ''}${lv ? ', ' + lv : ''}${isRule ? ', the rule' : ''}`}
                   style={{ flex: '1 0 124px', display: 'flex', flexDirection: 'column', gap: 6, padding: '14px 16px', borderRadius: 16, background: on ? K : 'rgba(128,128,128,.24)', transition: 'background .2s',
-                    boxShadow: !on && sel == null && isRule ? 'inset 0 0 0 1.5px rgba(242,242,242,.45)' : 'none' }}>
+                    boxShadow: !on && sel == null && isRule ? 'inset 0 0 0 1.5px rgba(var(--ink-rgb), .45)' : 'none' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, lineHeight: '18px', fontWeight: 500, color: sc, whiteSpace: 'nowrap' }}>
                     <span style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: sdColour(Math.max(0.25, Math.abs(kk))) }} />{sdl(kk)}{isRule ? ' · rule' : ''}
                   </span>
@@ -169,7 +169,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
                     <span style={{ fontSize: 22, lineHeight: '26px', fontWeight: 700, letterSpacing: '-.01em', color: fc, whiteSpace: 'nowrap' }}>{fmtK(r.K)}</span>
                     <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 500, color: sc, whiteSpace: 'nowrap' }}>{pk >= 0 ? '↑' : '↓'}{(Math.abs(pk) * 100).toFixed(1)}%</span>
                   </span>
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 8, borderTop: `1px solid ${on ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.08)'}` }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 8, borderTop: `1px solid ${on ? 'rgba(0, 0, 0, calc(.12 * var(--sh)))' : 'rgba(var(--l), .08)'}` }}>
                     <span title="Chance it finishes out of the money, from this expiry’s IV" style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, color: fc, whiteSpace: 'nowrap' }}>{wr}% win</span>
                     {oi && <span title="Open interest, contracts" style={{ fontSize: 13, lineHeight: '18px', fontWeight: 500, color: sc, whiteSpace: 'nowrap' }}>{oi}</span>}
                     {lv && <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 400, color: fc, textWrap: 'balance' } as CSSProperties}>{lv}</span>}
@@ -199,7 +199,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
           </span>
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 140px auto', gap: 20, alignItems: 'center', paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.08)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 140px auto', gap: 20, alignItems: 'center', paddingTop: 12, borderTop: '1px solid rgba(var(--l), .08)' }}>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
           <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{legs.length ? `Sell ${desc} · ${e.label}` : 'Nothing to sell yet: set a count'}</span>
           <span style={{ fontSize: 13, lineHeight: '18px', color: MU }}>
@@ -216,7 +216,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
         </span>
         <button type="button" className="bare" onClick={tryIt} disabled={!legs.length && !tried}
           style={{ padding: '10px 22px', borderRadius: 999, fontSize: 14, lineHeight: '18px', fontWeight: 500, whiteSpace: 'nowrap', transition: 'background .2s',
-            background: tried ? 'rgba(76,187,108,.18)' : 'rgba(128,128,128,.24)', color: tried ? wd(14) : K, opacity: legs.length || tried ? 1 : 0.4 }}>{tried ? 'In What if · Undo' : 'Try in What if'}</button>
+            background: tried ? 'rgba(var(--green-rgb), .18)' : 'rgba(128,128,128,.24)', color: tried ? wd(14) : K, opacity: legs.length || tried ? 1 : 0.4 }}>{tried ? 'In What if · Undo' : 'Try in What if'}</button>
       </div>
     </div>
     {M.alerts.length > 0 && (
@@ -226,8 +226,8 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
           const closed = a.s !== 'touch';
           return (
             <span key={a.k} style={{ display: 'flex', alignItems: 'center', gap: 6, height: 28, padding: '0 12px', borderRadius: 999, fontSize: 13, fontWeight: 400, whiteSpace: 'nowrap',
-              background: closed ? K : 'rgba(252,192,10,.12)', boxShadow: closed ? 'none' : 'inset 0 0 0 1px rgba(252,192,10,.55)', color: closed ? '#000000' : wd(13) }}>
-              {!closed && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#FCC00A' }} />}{a.text}
+              background: closed ? K : 'rgba(var(--yellow-rgb), .12)', boxShadow: closed ? 'none' : 'inset 0 0 0 1px rgba(var(--yellow-rgb), .55)', color: closed ? 'var(--page)' : wd(13) }}>
+              {!closed && <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--yellow)' }} />}{a.text}
             </span>
           );
         })}
@@ -236,7 +236,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 27 * 2 + 24, maxWidth: 980 }}>
       <span style={kicker}>The read · {e.long}{M.picked ? '' : ' · the rule’s strikes'}</span>
       <p key={M.read.lead + M.read.rest} className="swp-fade" style={{ margin: 0, fontSize: 19, lineHeight: '27px', letterSpacing: '-.01em', textWrap: 'pretty' }}>
-        <span style={{ fontWeight: 500, color: K }}>{M.read.lead}</span> <span style={{ fontWeight: 400, color: 'rgba(242,242,242,.72)' }}>{M.read.rest}</span>
+        <span style={{ fontWeight: 500, color: K }}>{M.read.lead}</span> <span style={{ fontWeight: 400, color: 'rgba(var(--ink-rgb), .72)' }}>{M.read.rest}</span>
       </p>
     </div>
     <Lanes d={d} M={M} t={t} mask={mask} />

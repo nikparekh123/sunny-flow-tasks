@@ -6,8 +6,8 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { type J } from '../lib/data';
 
-export const INK = '#F2F2F2', INK2 = '#AAAAAA', GREY = '#8C8C8C', RED = '#E82127', AMB = '#E8A33D', GRN = '#4CBB6C';
-export const BOX = '#121212', RING = 'inset 0 0 0 1px rgba(255,255,255,.1)', L8 = '1px solid rgba(255,255,255,.08)', PILL = 'inset 0 0 0 1px rgba(255,255,255,.2)';
+export const INK = 'var(--ink)', INK2 = 'var(--ink2)', GREY = 'var(--grey)', RED = 'var(--red)', AMB = 'var(--orange)', GRN = 'var(--green)';
+export const BOX = 'var(--raised)', RING = 'inset 0 0 0 1px rgba(var(--l), .1)', L8 = '1px solid rgba(var(--l), .08)', PILL = 'inset 0 0 0 1px rgba(var(--l), .2)';
 export const card: CSSProperties = { borderRadius: 20, background: BOX, boxShadow: RING };
 const TONE: Record<string, string> = { helps: GRN, hurts: RED, neutral: GREY, watch: AMB };
 /** A state's dot: [word, fill, ring]. */
@@ -49,7 +49,7 @@ const Label = ({ children, style }: { children: ReactNode; style?: CSSProperties
 export function Tripped({ d, toSc }: { d: J; toSc: () => void }) {
   const t = d.tripped;
   return (
-    <div role="alert" style={{ boxSizing: 'border-box', padding: '22px 26px 24px', borderRadius: 20, background: BOX, boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,.42)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div role="alert" style={{ boxSizing: 'border-box', padding: '22px 26px 24px', borderRadius: 20, background: BOX, boxShadow: 'inset 0 0 0 1.5px rgba(var(--l), .42)', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, lineHeight: '16px', fontWeight: 500, color: GREY }}><Dot c={RED} /><span style={{ color: INK }}>Tripped</span><span>· {t.at}</span></div>
       <span style={{ fontSize: 28, lineHeight: '34px', fontWeight: 700, letterSpacing: '-.01em', textWrap: 'pretty' }}>{t.t}</span>
       <span style={{ fontSize: 17, lineHeight: '23px', fontWeight: 500, color: INK2 }}>{t.s}</span>
@@ -123,7 +123,7 @@ export function Week({ d, narrow }: { d: J; narrow: boolean }) {
                   <div style={{ gridArea: 'bd', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                       <span style={{ minWidth: 0, fontSize: it.big ? 17 : 15, lineHeight: it.big ? '23px' : '21px', fontWeight: 500, textWrap: 'pretty' }}>{it.line}</span>
-                      {it.big ? <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', height: 20, marginTop: 2, padding: '0 8px', borderRadius: 10, background: INK, color: '#000000', fontSize: 12, lineHeight: '12px', fontWeight: 500 }}>Big</span> : null}
+                      {it.big ? <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', height: 20, marginTop: 2, padding: '0 8px', borderRadius: 10, background: INK, color: 'var(--page)', fontSize: 12, lineHeight: '12px', fontWeight: 500 }}>Big</span> : null}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px 10px', flexWrap: 'wrap' }}><Pill>{it.tag}</Pill>{it.was ? <span style={{ fontSize: 13, lineHeight: '17px', color: GREY }}>{it.was}</span> : null}</div>
                   </div>
@@ -160,7 +160,7 @@ export function Valuation({ d }: { d: J }) {
                 <div key={r.l} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '6px 12px', alignItems: 'baseline' }}>
                   <span style={{ minWidth: 0, fontSize: 15, lineHeight: '20px', fontWeight: 500, color: c }}>{r.l}</span>
                   <span style={{ fontSize: 20, lineHeight: '24px', fontWeight: 700, color: c, whiteSpace: 'nowrap' }}>{r.m}</span>
-                  <span style={{ gridColumn: '1 / -1', display: 'flex', height: 8, borderRadius: 4, background: 'rgba(255,255,255,.08)', overflow: 'hidden' }}>
+                  <span style={{ gridColumn: '1 / -1', display: 'flex', height: 8, borderRadius: 4, background: 'rgba(var(--l), .08)', overflow: 'hidden' }}>
                     <span style={{ width: `${(r.lo / mx * 100).toFixed(1)}%`, background: bg }} />
                     <span style={{ width: `${((r.hi - r.lo) / mx * 100).toFixed(1)}%`, background: `repeating-linear-gradient(135deg,${bg} 0 2px,transparent 2px 5px)` }} />
                   </span>
@@ -200,7 +200,7 @@ export function Valuation({ d }: { d: J }) {
             <div role="img" aria-label={`Real weekly moves, ${wk[0].wk} to ${wk[wk.length - 1].wk}: ${wk.map((w) => w.v + '%').join(', ')}. Options expect ${v.exp.d}.`} style={{ position: 'relative', height: 56, marginTop: 6 }}>
               <span style={{ position: 'absolute', left: 0, right: 0, bottom: vk(v.exp.v), borderTop: `1.5px dashed ${GREY}` }} />
               <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: 6 }}>
-                {wk.map((w) => <span key={w.wk} style={{ flex: 1, height: Math.max(2, vk(w.v)), borderRadius: '3px 3px 1px 1px', background: w.v > v.exp.v ? INK : '#474747' }} />)}
+                {wk.map((w) => <span key={w.wk} style={{ flex: 1, height: Math.max(2, vk(w.v)), borderRadius: '3px 3px 1px 1px', background: w.v > v.exp.v ? INK : 'var(--grey5)' }} />)}
               </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, lineHeight: '16px', fontWeight: 500, color: GREY }}><span>{wk[0].wk}</span><span>Real weekly moves</span><span>{wk[wk.length - 1].wk}</span></div>
@@ -222,7 +222,7 @@ export function DetailCards({ d, go }: { d: J; go: (k: string) => void }) {
           <button key={s.k} type="button" className="bare rs-card" onClick={() => go(s.k)} aria-label={`${s.t}. ${s.big}. ${s.line}${s.mk ? '. ' + s.mk : ''}`}
             style={{ boxSizing: 'border-box', gridColumn: s.groups ? 'span 2' : 'auto', display: 'flex', flexWrap: 'wrap', gap: '20px 40px', minHeight: 196, padding: '18px 20px 20px', textAlign: 'left', ...card }}>
             <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 24 }}><span style={{ flex: 1, minWidth: 0, fontSize: 15, lineHeight: '20px', fontWeight: 500, color: GREY }}>{s.t}</span><span aria-hidden="true" style={{ flex: 'none', fontSize: 20, lineHeight: '20px', color: '#5A5A5A' }}>›</span></div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 24 }}><span style={{ flex: 1, minWidth: 0, fontSize: 15, lineHeight: '20px', fontWeight: 500, color: GREY }}>{s.t}</span><span aria-hidden="true" style={{ flex: 'none', fontSize: 20, lineHeight: '20px', color: 'var(--grey4)' }}>›</span></div>
               <span style={{ paddingTop: 10, fontSize: 28, lineHeight: '34px', fontWeight: 700, letterSpacing: '-.01em', textWrap: 'balance' }}>{s.big}</span>
               <span style={{ paddingTop: 6, fontSize: 15, lineHeight: '21px', color: INK2, textWrap: 'pretty' }}>{s.line}</span>
               <span style={{ flex: 1, minHeight: 16 }} />
@@ -302,7 +302,7 @@ function QBars({ cols, line, trend, label }: { cols: { x: string; v: string | nu
           {all.map((b: J, i: number) => { const ms = b.n == null, g = i === ghost, top = i === latest, h = ms ? 26 : kk(b.n); return (
             <div key={b.x + i} style={{ position: 'relative' }}>
               <span style={{ position: 'absolute', left: 6, right: 6, bottom: 0, boxSizing: 'border-box', height: h, borderRadius: '4px 4px 1px 1px',
-                background: ms ? 'transparent' : g ? 'rgba(255,255,255,.06)' : top ? INK : '#474747', border: ms ? '1.5px dashed #5A5A5A' : g ? `1.5px dashed ${GREY}` : 'none' }} />
+                background: ms ? 'transparent' : g ? 'rgba(var(--l), .06)' : top ? INK : 'var(--grey5)', border: ms ? '1.5px dashed var(--grey4)' : g ? `1.5px dashed ${GREY}` : 'none' }} />
               <span style={{ position: 'absolute', zIndex: 1, left: '50%', bottom: h + 4, transform: 'translateX(-50%)', padding: '0 3px', borderRadius: 3, background: BOX, textAlign: 'center', fontSize: 13, lineHeight: '16px', fontWeight: top && !ms ? 500 : 400, color: top && !ms ? INK : g ? INK2 : GREY, whiteSpace: 'nowrap' }}>{ms ? 'No data' : b.v}</span>
             </div>
           ); })}
@@ -323,7 +323,7 @@ function StageCard({ c }: { c: J }) {
       <div style={{ display: 'flex', flexDirection: 'column', marginTop: 12 }}>
         {c.stages.map((s: J) => (
           <div key={s.l} style={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr) auto', gap: 12, alignItems: 'center', padding: '6px 0' }}>
-            <Dot size={10} c={s.s === 'done' ? INK : 'transparent'} ring={s.s === 'done' ? 'none' : s.s === 'next' ? `inset 0 0 0 2px ${INK}` : 'inset 0 0 0 1.5px #5A5A5A'} />
+            <Dot size={10} c={s.s === 'done' ? INK : 'transparent'} ring={s.s === 'done' ? 'none' : s.s === 'next' ? `inset 0 0 0 2px ${INK}` : 'inset 0 0 0 1.5px var(--grey4)'} />
             <span style={{ minWidth: 0, fontSize: 15, lineHeight: '20px', fontWeight: s.s === 'next' ? 500 : 400, color: s.s === 'later' ? GREY : INK }}>{s.l}</span>
             <span style={{ fontSize: 13, lineHeight: '16px', color: GREY, whiteSpace: 'nowrap' }}>{s.d}</span>
           </div>
@@ -390,7 +390,7 @@ export function Rules({ d, h }: { d: J; h: number }) {
             </div>
             <div style={{ flex: '0 0 240px', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{x.stage}</span>
-              <div style={{ display: 'flex', gap: 3 }}>{x.steps.map((l: string, j: number) => <span key={l} style={{ flex: 1, height: 4, borderRadius: 2, background: j <= x.at ? INK : 'rgba(255,255,255,.12)' }} />)}</div>
+              <div style={{ display: 'flex', gap: 3 }}>{x.steps.map((l: string, j: number) => <span key={l} style={{ flex: 1, height: 4, borderRadius: 2, background: j <= x.at ? INK : 'rgba(var(--l), .12)' }} />)}</div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4, fontSize: 12, lineHeight: '16px', color: GREY }}>{x.steps.map((l: string) => <span key={l}>{l}</span>)}</div>
             </div>
             <div style={{ flex: '0 0 170px', display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -420,7 +420,7 @@ export function Rivals({ d, h, narrow }: { d: J; h: number; narrow: boolean }) {
               {p.rows.map((x: J) => (
                 <div key={x.n} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '6px 12px', alignItems: 'baseline' }}>
                   <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: x.ours ? 500 : 400, color: x.ours ? INK : INK2 }}>{x.n}</span><span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, textAlign: 'right' }}>{x.d}</span>
-                  <span style={{ gridColumn: '1 / -1', height: 6, borderRadius: 3, background: 'rgba(255,255,255,.08)', display: 'flex', overflow: 'hidden' }}><span style={{ width: `${Math.max(1.5, x.v / mx * 100).toFixed(1)}%`, borderRadius: 3, background: x.ours ? INK : '#5A5A5A' }} /></span>
+                  <span style={{ gridColumn: '1 / -1', height: 6, borderRadius: 3, background: 'rgba(var(--l), .08)', display: 'flex', overflow: 'hidden' }}><span style={{ width: `${Math.max(1.5, x.v / mx * 100).toFixed(1)}%`, borderRadius: 3, background: x.ours ? INK : 'var(--grey4)' }} /></span>
                 </div>
               ))}
             </div>
@@ -475,7 +475,7 @@ export function Promises({ d, h, narrow }: { d: J; h: number; narrow: boolean })
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ fontSize: 34, lineHeight: '38px', fontWeight: 700, letterSpacing: '-.02em' }}>{p.score}</span><span style={{ fontSize: 15, lineHeight: '20px', color: INK2 }}>{p.sub}</span></div>
         <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div role="img" aria-label={`${n('kept')} on time, ${n('late')} late, ${n('dropped')} dropped`} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {p.dots.map((s: string, i: number) => <Dot key={i} size={14} c={s === 'kept' ? INK : s === 'late' ? '#5A5A5A' : 'transparent'} ring={s === 'dropped' ? `inset 0 0 0 1.5px ${GREY}` : 'none'} />)}
+            {p.dots.map((s: string, i: number) => <Dot key={i} size={14} c={s === 'kept' ? INK : s === 'late' ? 'var(--grey4)' : 'transparent'} ring={s === 'dropped' ? `inset 0 0 0 1.5px ${GREY}` : 'none'} />)}
           </div>
           <span style={{ fontSize: 13, lineHeight: '16px', color: GREY }}>On time {n('kept')} · Late {n('late')} · Dropped {n('dropped')} · from 2003 to 2026</span>
         </div>
@@ -576,7 +576,7 @@ export function Links({ d, h, narrow, author, onChange, noteOpen, setNoteOpen }:
     if (error) { setErr('Could not save the note'); return; }
     setNote(''); setErr(''); setNoteOpen(false); onChange();
   };
-  const field: CSSProperties = { boxSizing: 'border-box', border: 'none', background: '#000000', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.2)', color: INK, font: 'inherit', fontSize: 15, outline: 'none', borderRadius: 12 };
+  const field: CSSProperties = { boxSizing: 'border-box', border: 'none', background: 'var(--page)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .2)', color: INK, font: 'inherit', fontSize: 15, outline: 'none', borderRadius: 12 };
   return (
     <section aria-label="Links and notes" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <Head t="Links and notes" sum={`${l.links.length} ${l.links.length === 1 ? 'link' : 'links'} · ${l.notes.length} ${l.notes.length === 1 ? 'note' : 'notes'}`} upd={l.links[0] ? `Last shared ${l.links[0].meta.replace('Shared ', '')}` : undefined} size={h} />
@@ -584,7 +584,7 @@ export function Links({ d, h, narrow, author, onChange, noteOpen, setNoteOpen }:
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <input data-r-in="1" type="url" value={url} onChange={(e) => { setUrl(e.target.value); setErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter') void add(); }}
             placeholder="Paste a YouTube, X or article link" aria-label="Link to add" style={{ ...field, flex: '1 1 320px', minWidth: 0, height: 40, padding: '0 14px' }} />
-          <button type="button" className="bare" onClick={() => void add()} style={{ boxSizing: 'border-box', height: 40, padding: '0 18px', borderRadius: 20, background: INK, color: '#000000', fontSize: 15, lineHeight: '40px', fontWeight: 500 }}>Add</button>
+          <button type="button" className="bare" onClick={() => void add()} style={{ boxSizing: 'border-box', height: 40, padding: '0 18px', borderRadius: 20, background: INK, color: 'var(--page)', fontSize: 15, lineHeight: '40px', fontWeight: 500 }}>Add</button>
           <button type="button" className="bare" onClick={() => setNoteOpen(!noteOpen)} aria-expanded={noteOpen} style={{ boxSizing: 'border-box', height: 40, padding: '0 18px', borderRadius: 20, boxShadow: PILL, fontSize: 15, lineHeight: '40px', fontWeight: 500 }}>Add a note</button>
         </div>
         {noteOpen && (
@@ -592,7 +592,7 @@ export function Links({ d, h, narrow, author, onChange, noteOpen, setNoteOpen }:
             <textarea data-r-note="1" value={note} onChange={(e) => { setNote(e.target.value); setErr(''); }} rows={3} placeholder="A note on SpaceX" aria-label="Note" style={{ ...field, width: '100%', padding: '12px 14px', lineHeight: '21px', resize: 'vertical' }} />
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button type="button" className="bare" onClick={() => setNoteOpen(false)} style={{ height: 36, padding: '0 16px', fontSize: 15, fontWeight: 500, color: INK2 }}>Cancel</button>
-              <button type="button" className="bare" onClick={() => void save()} style={{ boxSizing: 'border-box', height: 36, padding: '0 16px', borderRadius: 18, background: INK, color: '#000000', fontSize: 15, fontWeight: 500 }}>Save note</button>
+              <button type="button" className="bare" onClick={() => void save()} style={{ boxSizing: 'border-box', height: 36, padding: '0 16px', borderRadius: 18, background: INK, color: 'var(--page)', fontSize: 15, fontWeight: 500 }}>Save note</button>
             </div>
           </div>
         )}

@@ -15,7 +15,7 @@ import { FlipBody, RungRow } from './ui';
 import { SundialInfo } from '../sundial/HowItWorks';
 import { useBuyToday, useSundialAllowed } from '../lib/sundialGate';
 
-const CARD: CSSProperties = { boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: 'rgba(255,255,255,.04)', boxShadow: `inset 0 0 0 1px ${ln(0.08)}`, minWidth: 0 };
+const CARD: CSSProperties = { boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: 'rgba(var(--l), .04)', boxShadow: `inset 0 0 0 1px ${ln(0.08)}`, minWidth: 0 };
 
 export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }) {
   const nav = useNavigate();
@@ -56,7 +56,7 @@ export function IncomeToday({ payload, narrow }: { payload: J; narrow: boolean }
       {full && buyLine && (
         <button type="button" className="bare sw-inc-open" onClick={() => { nav('/sundial'); }}
           style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 0, textAlign: 'left', cursor: 'pointer', fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>
-          <span aria-hidden="true" style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: '#4CBB6C' }} />
+          <span aria-hidden="true" style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: 'var(--green)' }} />
           {buyLine} ›
         </button>
       )}

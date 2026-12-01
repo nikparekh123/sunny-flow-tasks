@@ -18,9 +18,9 @@ import { C, money, pct, sgn, wordOf } from '../lib/format';
 import { useWeb } from '../lib/state';
 import { readyToRoll, strike, tvHedges, tvLeftWeek, tvLegs, type TvHedge, type TvLeg } from '../home/rail/model';
 
-const MU = C.ink2, LN = '1px solid rgba(255,255,255,.08)', OR = '#E8A33D';
+const MU = C.ink2, LN = '1px solid rgba(var(--l), .08)', OR = 'var(--orange)';
 /** The pills (dark): grey for time value still to come, red for what goes out or sits in the money. */
-const GREY = ['rgba(128,128,128,.32)', C.ink], RED = [C.red, '#000000'];
+const GREY = ['rgba(128,128,128,.32)', C.ink], RED = [C.red, 'var(--page)'];
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x), 0);
 /** Time value captured, signed (Nik, 18 Nov 2026: "show negatives"): "52% captured", or "2.1% lost" when the legs
     carry more time value than they were sold for (LULU's 110 calls after a 7% day). */
@@ -170,7 +170,7 @@ export default function TimeValueSheet() {
             {p && <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 500, color: MU }}>{r.when}</span>}
           </span>
           <button ref={xRef} type="button" onClick={close} aria-label="Close" className="xbtn"
-            style={{ flex: 'none', width: 32, height: 32, fontSize: 13, color: '#AAAAAA' }}>✕</button>
+            style={{ flex: 'none', width: 32, height: 32, fontSize: 13, color: 'var(--ink2)' }}>✕</button>
         </div>
 
         {!p ? null : !r.any ? (
@@ -192,7 +192,7 @@ export default function TimeValueSheet() {
               </button>
               {rollOpen && r.ready.length > 0 && (
                 <div role="list" aria-label="Strikes to roll" className="tv-in"
-                  style={{ display: 'flex', flexDirection: 'column', padding: '0 16px', borderRadius: 18, background: 'rgba(255,255,255,.06)', boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.1)' }}>
+                  style={{ display: 'flex', flexDirection: 'column', padding: '0 16px', borderRadius: 18, background: 'rgba(var(--l), .06)', boxShadow: 'inset 0 0 0 .5px rgba(var(--l), .1)' }}>
                   {r.ready.map((l, i) => {
                     const itm = l.intr > 0 || l.itm;
                     const why = itm ? `In the money by ${l.intr.toFixed(2)}` : `${Math.abs(l.cap)}% ${l.cap < 0 ? 'lost' : 'captured'} · `;
@@ -210,7 +210,7 @@ export default function TimeValueSheet() {
                           </span>
                         </span>
                         <span style={{ flex: 'none', height: 24, padding: '0 10px', borderRadius: 12, display: 'inline-flex', alignItems: 'center',
-                          fontSize: 12, fontWeight: 400, color: OR, background: 'rgba(232,163,61,.18)' }}>Roll</span>
+                          fontSize: 12, fontWeight: 400, color: OR, background: 'rgba(var(--orange-rgb), .18)' }}>Roll</span>
                       </div>
                     );
                   })}
@@ -245,7 +245,7 @@ export default function TimeValueSheet() {
             </div>
 
             {r.itm && (
-              <div style={{ display: 'flex', flexDirection: 'column', paddingTop: 6, borderTop: '1px solid rgba(255,255,255,.14)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', paddingTop: 6, borderTop: '1px solid rgba(var(--l), .14)' }}>
                 <LineRow l={r.itm} dot open={open === 'itm'} toggle={() => setOpen(open === 'itm' ? null : 'itm')} items={stable('itm', r.itm.items)} />
               </div>
             )}

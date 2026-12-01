@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-const INK = '#F2F2F2';
+const INK = 'var(--ink)';
 export const HOW_URL = '/sundial/how.html';
 
 export function SundialInfo({ size = 24 }: { size?: number }) {
@@ -23,7 +23,7 @@ export function SundialInfo({ size = 24 }: { size?: number }) {
     <>
       <button type="button" className="bare" aria-label="How Sundial works" title="How Sundial works"
         onClick={(e) => { e.stopPropagation(); setOpen(true); }}
-        style={{ flex: 'none', width: size, height: size, borderRadius: '50%', boxShadow: 'inset 0 0 0 1.5px rgba(250,250,250,.42)',
+        style={{ flex: 'none', width: size, height: size, borderRadius: '50%', boxShadow: 'inset 0 0 0 1.5px rgba(var(--l), .42)',
           color: INK, fontSize: Math.round(size * 0.58), lineHeight: `${size}px`, fontWeight: 500, fontStyle: 'italic', fontFamily: 'Georgia, serif',
           textAlign: 'center', cursor: 'pointer', padding: 0, alignSelf: 'center' }}>
         i
@@ -31,20 +31,20 @@ export function SundialInfo({ size = 24 }: { size?: number }) {
       {open && createPortal(
         <div role="dialog" aria-modal="true" aria-label="How Sundial works"
           style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', justifyContent: 'flex-end' }}>
-          <div onClick={() => setOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.55)' }} />
-          <div style={{ position: 'relative', width: narrow ? '100%' : 640, height: '100%', background: '#000000',
-            boxShadow: narrow ? 'none' : '-1px 0 0 rgba(250,250,250,.08)', display: 'flex', flexDirection: 'column' }}>
+          <div onClick={() => setOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0, 0, 0, calc(.55 * var(--scrim)))' }} />
+          <div style={{ position: 'relative', width: narrow ? '100%' : 640, height: '100%', background: 'var(--page)',
+            boxShadow: narrow ? 'none' : '-1px 0 0 rgba(var(--l), .08)', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 12px 0' }}>
               {/* A drawn cross, centred (Nik 29 Nov: "Close button is off"; the ✕ character sat low in its circle) */}
               <button type="button" className="bare" aria-label="Close" onClick={() => setOpen(false)}
-                style={{ width: 36, height: 36, borderRadius: 18, background: '#2A2A2A', border: 0, boxShadow: 'none', cursor: 'pointer', padding: 0,
+                style={{ width: 36, height: 36, borderRadius: 18, background: 'var(--raised-2)', border: 0, boxShadow: 'none', cursor: 'pointer', padding: 0,
                   display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                   <path d="M2 2 L12 12 M12 2 L2 12" stroke={INK} strokeWidth="2" strokeLinecap="round" fill="none" />
                 </svg>
               </button>
             </div>
-            <iframe title="How Sundial works" src={`${HOW_URL}?theme=dark`} style={{ flex: 1, width: '100%', border: 0, background: '#000000' }} />
+            <iframe title="How Sundial works" src={`${HOW_URL}?theme=${document.documentElement.dataset.theme === "light" ? "light" : "dark"}`} style={{ flex: 1, width: '100%', border: 0, background: 'var(--page)' }} />
           </div>
         </div>,
         document.body,

@@ -13,7 +13,7 @@ import { dayLabel, dom, monthDay, type Month, type Together } from './together';
 
 const H = 132;
 /** Each account's bar colour: the first solid, the next lighter; green made, red lost. */
-const tint = (i: number, v: number) => (v >= 0 ? (i ? 'rgba(76,187,108,.42)' : '#4CBB6C') : (i ? 'rgba(232,33,39,.42)' : '#E82127'));
+const tint = (i: number, v: number) => (v >= 0 ? (i ? 'rgba(var(--green-rgb), .42)' : 'var(--green)') : (i ? 'rgba(var(--red-rgb), .42)' : 'var(--red)'));
 
 export function RealizedPL({ t }: { t: Together }) {
   const { mask } = useWeb();
@@ -113,7 +113,7 @@ export function RealizedPL({ t }: { t: Together }) {
           <div style={{ position: 'relative', height: H }}>
             <svg viewBox={`0 0 ${nM * 100} ${H}`} preserveAspectRatio="none" aria-hidden="true"
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none' }}>
-              <line x1="0" x2={nM * 100} y1={y0.toFixed(1)} y2={y0.toFixed(1)} style={{ stroke: 'rgba(255,255,255,.14)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
+              <line x1="0" x2={nM * 100} y1={y0.toFixed(1)} y2={y0.toFixed(1)} style={{ stroke: 'rgba(var(--l), .14)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
             </svg>
             <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: `repeat(${nM},minmax(0,1fr))` }}>
               {months.map((m, mi) => {

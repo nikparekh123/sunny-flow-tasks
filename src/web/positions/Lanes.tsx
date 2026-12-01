@@ -22,7 +22,7 @@ import { Box, CEIL, FLOOR, G, Hover, IVL, K, MT, MU, O, QU, R, TEAL, TEAL2, TW, 
 const wc = (c: string, fs: number) => (c === CEIL ? TW('C') : c === FLOOR ? TW('P') : c === O || c === Y || c === R || c === G ? wd(fs) : c);
 
 const LANE_H = 96, TRACK = 'minmax(0,1fr)', COLS = `110px ${TRACK} 416px`;
-const TINT = { iv: 'rgba(150,124,232,.06)', sd: 'rgba(128,128,220,.06)', w: 'rgba(62,106,225,.06)', t: 'rgba(170,170,170,.06)', mv: 'rgba(255,255,255,.035)', h: 'rgba(76,187,108,.06)' };
+const TINT = { iv: 'rgba(150,124,232,.06)', sd: 'rgba(128,128,220,.06)', w: 'rgba(62,106,225,.06)', t: 'rgba(170,170,170,.06)', mv: 'rgba(var(--l), .035)', h: 'rgba(var(--green-rgb), .06)' };
 const p2 = (x: number) => `${(x * 100).toFixed(2)}%`;
 const f2 = (x: number) => '$' + x.toFixed(2);
 const pc1 = (x: number) => (Math.abs(x) * 100).toFixed(1) + '%';
@@ -33,7 +33,7 @@ const conf = (c: 1 | 2 | 3 | null) => (c ? ['', 'low', 'medium', 'high'][c] : 'n
 interface LaneRowProps { name: string; sub: string; tint: string; track: ReactNode; boxes: BoxQ[] | null; empty?: string; trackH?: number }
 function LaneRow({ name, sub, tint, track, boxes, empty, trackH = 84 }: LaneRowProps) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: COLS, columnGap: 12, alignItems: 'center', height: LANE_H, borderTop: '1px solid rgba(255,255,255,.08)', background: tint }}>
+    <div style={{ display: 'grid', gridTemplateColumns: COLS, columnGap: 12, alignItems: 'center', height: LANE_H, borderTop: '1px solid rgba(var(--l), .08)', background: tint }}>
       <span style={{ display: 'flex', flexDirection: 'column', paddingLeft: 12 }}>
         <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{name}</span>
         {sub && <span style={{ fontSize: 12, lineHeight: '16px', color: MU }}>{sub}</span>}
@@ -92,8 +92,8 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
   const todayRow = (s: LevelState) => ({ l: 'Today', v: stateWords[s].replace(' today', ''), c: s === 'touch' ? wd(13) : s === 'idle' ? MT : K });
   const alertLine = (k: string, x: number, s: LevelState) => s === 'idle' ? null : (
     <span key={'al' + k} aria-hidden="true" style={{ pointerEvents: 'none' }}>
-      {s === 'touch' && <span style={{ position: 'absolute', top: '50%', left: p2(fr(x)), width: 56, height: 56, margin: '-28px 0 0 -28px', borderRadius: '50%', background: 'radial-gradient(circle,rgba(252,192,10,.32),rgba(252,192,10,0) 70%)' }} />}
-      <span style={{ position: 'absolute', top: -6, bottom: -6, left: p2(fr(x)), borderLeft: s === 'touch' ? '1.5px solid rgba(252,192,10,.8)' : '1.5px solid rgba(242,242,242,.9)' }} />
+      {s === 'touch' && <span style={{ position: 'absolute', top: '50%', left: p2(fr(x)), width: 56, height: 56, margin: '-28px 0 0 -28px', borderRadius: '50%', background: 'radial-gradient(circle,rgba(var(--yellow-rgb), .32),rgba(var(--yellow-rgb), 0) 70%)' }} />}
+      <span style={{ position: 'absolute', top: -6, bottom: -6, left: p2(fr(x)), borderLeft: s === 'touch' ? '1.5px solid rgba(var(--yellow-rgb), .8)' : '1.5px solid rgba(var(--ink-rgb), .9)' }} />
     </span>
   );
 
@@ -116,7 +116,7 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
     <span style={{ position: 'absolute', top: 20, height: 28, left: 0, right: 0, overflow: 'hidden', borderRadius: 8 }}>
       {cells.map((c) => (
         <span key={c.k} title={`${c.k} strike · IV ${pc1(c.v)}`} style={{ position: 'absolute', top: 0, bottom: 0, left: p2(fr(c.k - SP / 2)), width: p2(SP / sc.W),
-          background: `oklch(${(0.3 + 0.42 * rr(c.v)).toFixed(3)} ${(0.05 + 0.12 * rr(c.v)).toFixed(3)} 282)`, borderRight: '1px solid #000000' }} />
+          background: `oklch(${(0.3 + 0.42 * rr(c.v)).toFixed(3)} ${(0.05 + 0.12 * rr(c.v)).toFixed(3)} 282)`, borderRight: '1px solid var(--page)' }} />
       ))}
     </span>
     <span style={{ position: 'absolute', top: 52, height: 6, left: p2(cl01(lo1)), width: p2(cl01(hi1) - cl01(lo1)), border: '1.5px solid rgba(190,180,255,.7)', borderTop: 'none', borderRadius: '0 0 4px 4px' }} />
@@ -137,19 +137,19 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
     </span>
     {!M.picked && (() => { const Kx = M.side === 'p' ? Kp : Kc, w = tx(`Sell ${+Kx.toFixed(2)} calls`) + 16; return inSc(Kx) ? (
       <span style={{ position: 'absolute', top: 0, left: at(fr(Kx), w, 'c', tx(`1 SD ${mv}`) + 10), fontSize: 12, lineHeight: '16px', fontWeight: 400, whiteSpace: 'nowrap' }}>
-        <span style={{ padding: '1px 7px', borderRadius: 999, background: K, color: '#000000' }}>Sell {+Kx.toFixed(2)} {M.side === 'p' ? 'puts' : 'calls'}</span>
+        <span style={{ padding: '1px 7px', borderRadius: 999, background: K, color: 'var(--page)' }}>Sell {+Kx.toFixed(2)} {M.side === 'p' ? 'puts' : 'calls'}</span>
       </span>) : null; })()}
     <span style={{ position: 'absolute', top: 24, height: 34, left: 0, right: 0, overflow: 'hidden' }}>
       {LV.slice().reverse().map((k) => (
         <span key={k} style={{ position: 'absolute', top: 0, bottom: 0, left: p2(cl01(atSd(S, -k, m))), width: p2(cl01(atSd(S, k, m)) - cl01(atSd(S, -k, m))), borderRadius: 8,
-          background: M.picked ? 'rgba(255,255,255,.07)' : SD_RAMP[LV.indexOf(k)], transition: 'background .25s' }} />
+          background: M.picked ? 'rgba(var(--l), .07)' : SD_RAMP[LV.indexOf(k)], transition: 'background .25s' }} />
       ))}
       {M.picked && (() => {
         const a = cl01(Kp), b = cl01(Kc), sp = b > a ? Math.max(0, Math.min(100, ((fr(S) - a) / (b - a)) * 100)) : 50;
-        return <span style={{ position: 'absolute', top: 0, bottom: 0, left: p2(a), width: p2(Math.max(0, b - a)), borderRadius: 8, boxShadow: 'inset 0 0 0 1.5px #F2F2F2',
+        return <span style={{ position: 'absolute', top: 0, bottom: 0, left: p2(a), width: p2(Math.max(0, b - a)), borderRadius: 8, boxShadow: 'inset 0 0 0 1.5px var(--ink)',
           background: `linear-gradient(90deg,${sdColour(M.kp || 0.25)} 0 ${sp.toFixed(1)}%,${sdColour(M.kc)} ${sp.toFixed(1)}% 100%)` }} />;
       })()}
-      {!M.picked && inSc(M.side === 'p' ? Kp : Kc) && <span style={{ position: 'absolute', top: 0, bottom: 0, left: p2(fr(M.side === 'p' ? Kp : Kc)), borderLeft: '2px solid #F2F2F2' }} />}
+      {!M.picked && inSc(M.side === 'p' ? Kp : Kc) && <span style={{ position: 'absolute', top: 0, bottom: 0, left: p2(fr(M.side === 'p' ? Kp : Kc)), borderLeft: '2px solid var(--ink)' }} />}
     </span>
     {M.picked ? (() => {
       const wp = tx(`Put ${+Kp.toFixed(2)}`), wc = tx(`Call ${+Kc.toFixed(2)}`), lp = at(cl01(Kp), wp), lc = Math.min(tw - wc, Math.max(at(cl01(Kc), wc), lp + wp + 6));
@@ -179,7 +179,7 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
     if (!inSc(w.K)) return null;
     const s = st(w.K), L = look(s, base), lab = `${L.ar}${+w.K.toFixed(2)}`;
     const lw = tx(lab) + (L.closed ? 12 : 0), chip = { fontSize: 12, lineHeight: '16px', whiteSpace: 'nowrap' as const, borderRadius: 999, padding: L.closed ? '0 6px' : 0,
-      background: L.closed ? K : 'transparent', color: L.closed ? '#000000' : wc(L.c, 12) };
+      background: L.closed ? K : 'transparent', color: L.closed ? 'var(--page)' : wc(L.c, 12) };
     if (w.kind === 'accelerator') {
       const near = flip != null && Math.abs(fr(w.K) - fr(flip)) < 0.08, top = near ? 66 : 50;
       return (
@@ -218,10 +218,10 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
       <span style={{ opacity: L.o, pointerEvents: 'none' }}>
         <span style={{ position: 'absolute', top: 50, left: p2(f), marginLeft: -9, color: L.c, lineHeight: 0 }}><WallIcon kind="flip" size={18} color="currentColor" /></span>
         <span style={{ position: 'absolute', top: 51, left: at(f, lw, f * tw + 12 + lw <= tw ? 'r' : 'l'), fontSize: 12, lineHeight: '16px', fontWeight: 400, whiteSpace: 'nowrap', borderRadius: 999,
-          padding: L.closed ? '0 6px' : 0, background: L.closed ? K : 'transparent', color: L.closed ? '#000000' : wc(L.c, 12) }}>{lab}</span>
+          padding: L.closed ? '0 6px' : 0, background: L.closed ? K : 'transparent', color: L.closed ? 'var(--page)' : wc(L.c, 12) }}>{lab}</span>
       </span>); })()}
     {ac && wallMark(ac, MT)}
-    {rings.map((l, i) => <span key={i} style={{ position: 'absolute', top: 71, left: p2(fr(l.K)), width: 12, height: 12, marginLeft: -6, borderRadius: '50%', border: '2px solid #F2F2F2', background: '#000000' }} />)}
+    {rings.map((l, i) => <span key={i} style={{ position: 'absolute', top: 71, left: p2(fr(l.K)), width: 12, height: 12, marginLeft: -6, borderRadius: '50%', border: '2px solid var(--ink)', background: 'var(--page)' }} />)}
   </> : <Quiet t={`No gamma walls for ${e.label} yet.`} />;
   const wBox = (k: string, l: string, x: { K: number; gex: number; conf: 1 | 2 | 3 | null } | null, icon: ReactNode): BoxQ => {
     if (!x) return { k, l, v: 'none', vc: MT, icon };
@@ -267,27 +267,27 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
     }, 14) : null))}
     {zones.map((z, i) => {
       const s = st(z.mid), L = look(s, ''), hold = z.kind === 'support', a = (0.35 + 0.5 * (z.strength / zmx)).toFixed(2);
-      const col = s === 'touch' ? '252,192,10' : '170,170,170';
+      const col = s === 'touch' ? 'var(--yellow-rgb)' : 'var(--l)';
       const bg = hold ? `rgba(${col},${a})` : `repeating-linear-gradient(135deg,rgba(${col},${a}) 0 2px,transparent 2px 5px)`;
       return (
         <span key={'zz' + i} style={{ pointerEvents: 'none', opacity: L.o }}>
           <span style={{ position: 'absolute', top: 0, height: 20, left: p2(cl01(z.lo)), width: `max(12px, ${p2(cl01(z.hi) - cl01(z.lo))})`, borderRadius: 5, background: bg, boxShadow: hold ? 'none' : `inset 0 0 0 1.5px rgba(${col},.8)` }} />
           {zLab.has(i) && <span style={{ position: 'absolute', top: 22, left: zLab.get(i), fontSize: 12, lineHeight: '16px', fontWeight: 400, whiteSpace: 'nowrap', borderRadius: 999,
-            padding: L.closed ? '0 6px' : 0, background: L.closed ? K : 'transparent', color: L.closed ? '#000000' : s === 'touch' ? wd(12) : K }}>{L.ar}{f2(z.mid)}</span>}
+            padding: L.closed ? '0 6px' : 0, background: L.closed ? K : 'transparent', color: L.closed ? 'var(--page)' : s === 'touch' ? wd(12) : K }}>{L.ar}{f2(z.mid)}</span>}
         </span>
       );
     })}
-    <span style={{ position: 'absolute', top: 40, left: 0, right: 0, borderTop: '1px solid rgba(255,255,255,.08)', pointerEvents: 'none' }} />
+    <span style={{ position: 'absolute', top: 40, left: 0, right: 0, borderTop: '1px solid rgba(var(--l), .08)', pointerEvents: 'none' }} />
     {MAs.map(([n, x, w], i) => {
       if (x == null) return null;
-      const s = st(x), L = look(s, ''), hold = x < S, f = cl01(x), inL = f < 0.1, col = s === 'touch' ? '252,192,10' : '170,170,170';
+      const s = st(x), L = look(s, ''), hold = x < S, f = cl01(x), inL = f < 0.1, col = s === 'touch' ? 'var(--yellow-rgb)' : 'var(--l)';
       return (
         <span key={n} style={{ pointerEvents: 'none', opacity: L.o }}>
           <span style={{ position: 'absolute', top: 44 + i * 10, height: 6, left: p2(f), right: 0, borderRadius: '3px 0 0 3px',
             background: hold ? `rgba(${col},${w})` : `repeating-linear-gradient(135deg,rgba(${col},${w}) 0 2px,transparent 2px 5px)`, boxShadow: hold ? 'none' : `inset 0 0 0 1px rgba(${col},${w})` }} />
           <span style={{ position: 'absolute', top: 42 + i * 10, left: inL ? f * tw + 4 : Math.max(0, f * tw - 5 - tx(L.ar + n, 11)), height: 10, display: 'inline-flex', alignItems: 'center',
             padding: L.closed ? '0 4px' : 0, borderRadius: 999, background: L.closed ? K : 'transparent', fontSize: 11, lineHeight: '10px', fontWeight: 400, whiteSpace: 'nowrap',
-            color: L.closed ? '#000000' : s === 'touch' ? (inL && hold ? '#2A2200' : wd(11)) : inL && hold ? '#000000' : '#C8C8C8' }}>{L.ar}{n}</span>
+            color: L.closed ? 'var(--page)' : s === 'touch' ? (inL && hold ? '#2A2200' : wd(11)) : inL && hold ? 'var(--page)' : 'var(--level-label)' }}>{L.ar}{n}</span>
         </span>
       );
     })}
@@ -335,7 +335,7 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
           style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(${p2(Math.min(x1, x2))} - 11px)`, width: `calc(${p2(Math.abs(x2 - x1))} + 22px)`, zIndex: on ? 6 : 3, outline: 'none' }}>
           {on && <PopBox pop={a.pop} tx={mid < 0.2 ? 'translateX(-24px)' : mid > 0.8 ? 'translateX(calc(-100% + 24px))' : 'translateX(-50%)'} />}
         </span>
-        {a.rg && <span style={{ position: 'absolute', top: 11, height: 6, left: p2(cl01(a.rg[0])), width: p2(cl01(a.rg[1]) - cl01(a.rg[0])), borderRadius: 3, background: 'rgba(255,255,255,.10)' }} />}
+        {a.rg && <span style={{ position: 'absolute', top: 11, height: 6, left: p2(cl01(a.rg[0])), width: p2(cl01(a.rg[1]) - cl01(a.rg[0])), borderRadius: 3, background: 'rgba(var(--l), .10)' }} />}
         <span style={{ position: 'absolute', top: 13, left: p2(Math.min(x1, x2)), width: p2(Math.abs(x2 - x1)), borderTop: `2px ${a.dash ? 'dashed' : 'solid'} ${a.c}` }} />
         <span style={{ position: 'absolute', top: 9, left: p2(x2), width: 0, height: 0, marginLeft: up ? -7 : 0, borderTop: '5px solid transparent', borderBottom: '5px solid transparent',
           borderLeft: up ? `7px solid ${a.c}` : '0 solid transparent', borderRight: up ? '0 solid transparent' : `7px solid ${a.c}` }} />
@@ -367,9 +367,9 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
     const base = [{ l: 'Sold', v: sidesOf(L) }, { l: 'Premium', v: mask(money(L.inc)) }, { l: 'Chance of profit', v: pc1(L.cp) }];
     return <>
       <span style={{ position: 'absolute', left: 0, right: 0, top: 39, height: 2, borderRadius: 1, background: 'rgba(140,140,140,.45)' }} />
-      {!L.none && <span style={{ position: 'absolute', top: 33, height: 14, left: p2(z.zl), width: p2(Math.max(0.004, z.zr - z.zl)), borderRadius: 7, background: z.bg, boxShadow: 'inset 0 0 0 1.5px rgba(242,242,242,.85)' }} />}
-      {ab && [L.callsAlone!, L.putsAlone!].filter(inSc).map((x, i) => <span key={'al' + i} style={{ position: 'absolute', top: 27, height: 26, left: p2(fr(x)), borderLeft: '1.5px dashed rgba(242,242,242,.6)' }} />)}
-      {L.strikes.filter(inSc).map((x) => <span key={'K' + x} style={{ position: 'absolute', top: 40, left: p2(fr(x)), width: 10, height: 10, margin: '-5px 0 0 -5px', borderRadius: '50%', border: '2px solid #F2F2F2', background: '#000000' }} />)}
+      {!L.none && <span style={{ position: 'absolute', top: 33, height: 14, left: p2(z.zl), width: p2(Math.max(0.004, z.zr - z.zl)), borderRadius: 7, background: z.bg, boxShadow: 'inset 0 0 0 1.5px rgba(var(--ink-rgb), .85)' }} />}
+      {ab && [L.callsAlone!, L.putsAlone!].filter(inSc).map((x, i) => <span key={'al' + i} style={{ position: 'absolute', top: 27, height: 26, left: p2(fr(x)), borderLeft: '1.5px dashed rgba(var(--ink-rgb), .6)' }} />)}
+      {L.strikes.filter(inSc).map((x) => <span key={'K' + x} style={{ position: 'absolute', top: 40, left: p2(fr(x)), width: 10, height: 10, margin: '-5px 0 0 -5px', borderRadius: '50%', border: '2px solid var(--ink)', background: 'var(--page)' }} />)}
       {(() => {
         // The two breakevens' words: the price over the tick, how far under it; the down side leans left, the up side
         // right, never past the track or into each other.
@@ -380,7 +380,7 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
         const su = up != null ? Math.min(tw - sw(up), Math.max(at(fr(up), sw(up), 0.15), dn != null ? sd + sw(dn) + 6 : 0)) : 0;
         return [[dn, pd, sd], [up, pu, su]].map(([x, lp, ls], i) => (x != null ? (
           <span key={'be' + i}>
-            <span style={{ position: 'absolute', top: 28, height: 24, left: p2(fr(x)), marginLeft: -1, borderLeft: '2px solid #F2F2F2' }} />
+            <span style={{ position: 'absolute', top: 28, height: 24, left: p2(fr(x)), marginLeft: -1, borderLeft: '2px solid var(--ink)' }} />
             <span style={{ position: 'absolute', top: 6, left: lp!, fontSize: 12, lineHeight: '16px', fontWeight: 400, whiteSpace: 'nowrap' }}>{f2(x)}</span>
             <span style={{ position: 'absolute', bottom: 4, left: ls!, fontSize: 11, lineHeight: '14px', fontWeight: 500, color: MT, whiteSpace: 'nowrap' }}>{beT(x)}</span>
           </span>) : null));
@@ -409,7 +409,7 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
       <div style={{ display: 'grid', gridTemplateColumns: COLS, columnGap: 12, height: 26 }}>
         <span />
         <span style={{ position: 'relative' }}>
-          <span className="tnum" style={{ position: 'absolute', left: at(fr(S), tx(`Today ${f2(S)}`) + 16), bottom: 4, padding: '2px 8px', borderRadius: 999, background: K, color: '#000000',
+          <span className="tnum" style={{ position: 'absolute', left: at(fr(S), tx(`Today ${f2(S)}`) + 16), bottom: 4, padding: '2px 8px', borderRadius: 999, background: K, color: 'var(--page)',
             fontSize: 12, lineHeight: '16px', fontWeight: 400, whiteSpace: 'nowrap' }}>Today {f2(S)}</span>
         </span>
         <span />
@@ -426,9 +426,9 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
           boxes={lxBoxes(M.LN, null)} empty="Nothing to sell yet. Set a count in the calculator." trackH={80} />
         <LaneRow name="= Both" sub="Held and New" tint={TINT.h} track={M.LB.has ? hnb('b', M.LB, 'Both') : <Quiet t="Nothing held or new." />}
           boxes={lxBoxes(M.LB, M.LH)} empty="Nothing yet." trackH={80} />
-        <span aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(122px + (100% - 550px) * ${fr(S).toFixed(4)})`, borderLeft: '1.5px solid rgba(242,242,242,.85)', pointerEvents: 'none' }} />
+        <span aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(122px + (100% - 550px) * ${fr(S).toFixed(4)})`, borderLeft: '1.5px solid rgba(var(--ink-rgb), .85)', pointerEvents: 'none' }} />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: COLS, columnGap: 12, height: 22, borderTop: '1px solid rgba(255,255,255,.14)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: COLS, columnGap: 12, height: 22, borderTop: '1px solid rgba(var(--l), .14)' }}>
         <span />
         <span className="tnum" style={{ position: 'relative' }}>
           {sc.ticks.map((v) => <span key={v} style={{ position: 'absolute', top: 4, left: at(fr(v), tx('$' + (+v.toFixed(2)))), fontSize: 12, lineHeight: '14px', color: MU }}>${+v.toFixed(2)}</span>)}
@@ -437,7 +437,7 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
       </div>
       {rings.length > 0 && (
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, paddingLeft: 122, paddingTop: 8, fontSize: 12, lineHeight: '16px', color: MT }}>
-          <span style={{ width: 12, height: 12, borderRadius: '50%', border: '2px solid #F2F2F2' }} />
+          <span style={{ width: 12, height: 12, borderRadius: '50%', border: '2px solid var(--ink)' }} />
           Your {M.held.map((l) => `${l.n} ${l.put ? 'puts' : 'calls'} at ${+l.K.toFixed(2)}`).join(' and ')}, sold for {e.label}
         </span>
       )}
@@ -447,21 +447,21 @@ export function Lanes({ d, M, t, mask }: { d: SdReply; M: IntelModel; t: string;
 
 function PopBox({ pop, tx }: { pop: Pop; tx: string }) {
   return (
-    <span role="tooltip" style={{ position: 'absolute', bottom: 'calc(100% + 6px)', left: '50%', transform: tx, width: 252, padding: '12px 14px', borderRadius: 14, background: 'rgba(18,18,18,.97)',
-      boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.12),0 12px 32px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none', textAlign: 'left', whiteSpace: 'normal' }}>
+    <span role="tooltip" style={{ position: 'absolute', bottom: 'calc(100% + 6px)', left: '50%', transform: tx, width: 252, padding: '12px 14px', borderRadius: 14, background: 'rgba(var(--raised-rgb), .97)',
+      boxShadow: 'inset 0 0 0 1px rgba(var(--l), .12),0 12px 32px rgba(0, 0, 0, calc(.55 * var(--sh)))', display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none', textAlign: 'left', whiteSpace: 'normal' }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: pop.dc }} />
         <span style={{ fontSize: 13, lineHeight: '18px', color: MT }}>{pop.t}</span>
         <span style={{ marginLeft: 'auto', fontSize: 17, lineHeight: '22px', fontWeight: 500, color: K }}>{pop.v}</span>
       </span>
-      <span style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,.10)' }}>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 8, borderTop: '1px solid rgba(var(--l), .10)' }}>
         {pop.rows.map((r, i) => (
           <span key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, lineHeight: '18px' }}>
             <span style={{ color: MU }}>{r.l}</span><span style={{ fontWeight: 500, color: r.c ?? K, whiteSpace: 'nowrap' }}>{r.v}</span>
           </span>
         ))}
       </span>
-      <span style={{ fontSize: 13, lineHeight: '18px', color: '#C8C8C8' }}>{pop.say}</span>
+      <span style={{ fontSize: 13, lineHeight: '18px', color: 'var(--level-label)' }}>{pop.say}</span>
     </span>
   );
 }

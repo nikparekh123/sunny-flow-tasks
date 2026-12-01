@@ -3,7 +3,7 @@ import { C, wordOf } from '../../lib/format';
 import { Runs, splitHeadline } from './spans';
 import type { Strip } from './strip';
 
-const HAIR = '1px solid rgba(255,255,255,.08)';
+const HAIR = '1px solid rgba(var(--l), .08)';
 
 export function IndexStrip({ strip, mask }: { strip: Strip; mask: (s: string) => string }) {
   const h = strip.headline ? splitHeadline(strip.headline) : null;
@@ -13,7 +13,7 @@ export function IndexStrip({ strip, mask }: { strip: Strip; mask: (s: string) =>
       {h && (
         <span style={{ fontSize: 17, lineHeight: '24px', fontWeight: 500, letterSpacing: '-.01em' }}>
           <Runs spans={h.thick} mask={mask} bold={500} fs={17} />
-          {h.thin.length > 0 && <> <span style={{ fontWeight: 400, color: 'rgba(242,242,242,.72)' }}><Runs spans={h.thin} mask={mask} bold={400} fs={17} /></span></>}
+          {h.thin.length > 0 && <> <span style={{ fontWeight: 400, color: 'rgba(var(--ink-rgb), .72)' }}><Runs spans={h.thin} mask={mask} bold={400} fs={17} /></span></>}
         </span>
       )}
       {strip.cols.length > 0 && (

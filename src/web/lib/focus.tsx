@@ -19,12 +19,12 @@
 //   2.6 A chip that is on, in a row of 3 or more, is CHIP_ON with INK words. The one primary action stays white.
 import type { CSSProperties } from 'react';
 
-export const PAGE = '#000000', RAISED = '#121212', RAISED2 = '#2A2A2A', RAISED3 = '#383838', CHIP_ON = '#424242';
-export const INK = '#F2F2F2', INK2 = '#AAAAAA', GREY = '#8C8C8C', GREY3 = '#636363', WHITE_FILL = '#FAFAFA';
-export const RED = '#E82127', GREEN = '#4CBB6C', ORANGE = '#E8A33D', YELLOW = '#FCC00A';
-export const CALLS = '#3E6AE1', PUTS = '#C8946A', CALLS_W = '#BEBEBE', PUTS_W = '#969696';
+export const PAGE = 'var(--page)', RAISED = 'var(--raised)', RAISED2 = 'var(--raised-2)', RAISED3 = 'var(--raised-3)', CHIP_ON = 'var(--chip-on)';
+export const INK = 'var(--ink)', INK2 = 'var(--ink2)', GREY = 'var(--grey)', GREY3 = 'var(--grey3)', WHITE_FILL = '#FAFAFA';
+export const RED = 'var(--red)', GREEN = 'var(--green)', ORANGE = 'var(--orange)', YELLOW = 'var(--yellow)';
+export const CALLS = '#3E6AE1', PUTS = 'var(--puts)', CALLS_W = 'var(--calls-w)', PUTS_W = 'var(--puts-w)';
 export const FILL = '#707070';
-export const LEVEL = '#AAAAAA', LEVEL_LABEL = '#C8C8C8';
+export const LEVEL = 'var(--ink2)', LEVEL_LABEL = 'var(--level-label)';
 
 /** Text colour by size: INK at 15 px and up, GREY under. */
 export const word = (fs: number) => (fs >= 15 ? INK : GREY);

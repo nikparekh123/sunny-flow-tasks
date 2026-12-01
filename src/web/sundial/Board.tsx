@@ -18,10 +18,10 @@ import { SundialInfo } from './HowItWorks';
 // The Starlink black (handoff 29 Nov): cards #121212 on the #000000 page, To sell like the rest. Outlines at the strength
 // they had before the black page (Nik, 30 Nov: the design's 4-8% were too faint; picked C): card edges 10%, dividers 8%,
 // the line under the column titles 12%, dashed boxes 24%, To sell 14%, the big drop 1.5 px at 42%, unpicked chips 20%.
-const BOX = '#121212', SELL = '#121212', PLAN = '#161616', E1 = '#0B0B0B', E2 = '#060606';
-const TRK = 'rgba(255,255,255,.14)', L8 = 'rgba(255,255,255,.08)', L12 = 'rgba(255,255,255,.12)', DASH = 'rgba(255,255,255,.24)';
-const RING = 'inset 0 0 0 1px rgba(255,255,255,.1)', SRING = 'inset 0 0 0 1px rgba(255,255,255,.14)', DRING = 'inset 0 0 0 1.5px rgba(255,255,255,.42)';
-const FILLC = '#8C8C8C';
+const BOX = 'var(--sd-box)', SELL = 'var(--sd-sell)', PLAN = 'var(--sd-plan)', E1 = 'var(--sd-e1)', E2 = 'var(--sd-e2)';
+const TRK = 'rgba(var(--l), .14)', L8 = 'rgba(var(--l), .08)', L12 = 'rgba(var(--l), .12)', DASH = 'rgba(var(--l), .24)';
+const RING = 'inset 0 0 0 1px rgba(var(--l), .1)', SRING = 'inset 0 0 0 1px var(--sd-sring), var(--sd-sell-sh)', DRING = 'inset 0 0 0 1.5px var(--sd-dring), var(--sd-sell-sh)';
+const FILLC = 'var(--grey)';
 
 /* ── words and numbers (README §2.2) ── */
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -93,7 +93,7 @@ function Head({ title, sum, sub, ct }: { title: string; sum: string; sub?: strin
 function Tag({ k }: { k: 'New' | 'Done' }) {
   return (
     <span style={{ flex: 'none', display: 'inline-block', marginRight: 8, padding: '0 7px', borderRadius: 9, fontSize: 12, lineHeight: '18px', fontWeight: 500, verticalAlign: '.1em',
-      background: k === 'New' ? GREEN : 'transparent', color: k === 'New' ? '#000000' : GREY, boxShadow: k === 'New' ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.22)' }}>{k}</span>
+      background: k === 'New' ? GREEN : 'transparent', color: k === 'New' ? 'var(--page)' : GREY, boxShadow: k === 'New' ? 'none' : 'inset 0 0 0 1px rgba(var(--l), .22)' }}>{k}</span>
   );
 }
 function SellLeg({ l, many, tag }: { l: J; many: boolean; tag?: 'New' | 'Done' }) {
@@ -173,7 +173,7 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
               return (
                 <button key={c.t} type="button" aria-pressed={on} onClick={() => setTk(c.t)} className="bare"
                   aria-label={c.p != null ? `${c.l}, $${c.p.toFixed(2)}${pct ? `, ${down ? 'down' : 'up'} ${pct}` : ''}` : c.l}
-                  style={{ flex: 'none', height: 36, padding: '0 16px', borderRadius: 18, background: on ? CHIP_ON : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 1px rgba(255,255,255,.2)', color: INK, fontSize: 15, lineHeight: '20px', fontWeight: 500, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                  style={{ flex: 'none', height: 36, padding: '0 16px', borderRadius: 18, background: on ? CHIP_ON : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 1px rgba(var(--l), .2)', color: INK, fontSize: 15, lineHeight: '20px', fontWeight: 500, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
                   <span>{c.l}</span>
                   {c.p != null && <span style={{ fontWeight: 400, color: side }}>${c.p.toFixed(2)}</span>}
                   {c.p != null && pct && (
@@ -228,7 +228,7 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
                 </div>
               ))}
               {toSell.cards.map((c: J) => (
-                <div key={c.t} data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: final ? SELL : PLAN, border: final ? 'none' : '1px dashed rgba(255,255,255,.26)', boxShadow: final ? SRING : 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div key={c.t} data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: final ? SELL : PLAN, border: final ? 'none' : '1px dashed rgba(var(--l), .26)', boxShadow: final ? SRING : 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Logo t={c.t} size={32} />
                     <span style={{ flex: 1, minWidth: 0, fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>{nameOf(c.t)}</span>

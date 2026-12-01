@@ -9,8 +9,8 @@ import { fK } from '../../../supabase/functions/_shared/book-engine.ts';
 import { signed, word } from './focus';
 
 export const C = {
-  ink: '#F2F2F2', ink2: '#8C8C8C', ink3: '#AAAAAA',
-  green: '#4CBB6C', red: '#E82127', orange: '#E8A33D', blue: '#3E6AE1', teal: '#AAAAAA', violet: '#B9A3F0',
+  ink: 'var(--ink)', ink2: 'var(--grey)', ink3: 'var(--ink2)',
+  green: 'var(--green)', red: 'var(--red)', orange: 'var(--orange)', blue: '#3E6AE1', teal: 'var(--ink2)', violet: 'var(--violet)',
 } as const;
 
 /** Money in K and M, no sign: $624, $5.9K, $1.2M (`signBy` / `signed` put the sign on). */
@@ -55,7 +55,7 @@ export const named = (c: string | null | undefined, fallback: string = C.ink) =>
 };
 
 /* ── The focus look (handoff 2026-11-25-focus §2.1, §2.2) ─────────────────────────────────────────────────────── */
-const HUES = new Set<string>([C.green, C.red, C.orange, C.blue, C.violet, '#FCC00A']);
+const HUES = new Set<string>([C.green, C.red, C.orange, C.blue, C.violet, 'var(--yellow)']);
 /** §2.1: a colour on words turns neutral, ink at 15 px and up, grey under; ink, grey or no colour stays as it is. */
 export const wordOf = (c: string | null | undefined, fs: number): string | undefined =>
   (c && HUES.has(c.toUpperCase()) ? word(fs) : c ?? undefined);

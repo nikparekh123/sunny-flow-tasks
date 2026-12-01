@@ -19,7 +19,7 @@ import { useWeb } from '../../lib/state';
 import { BOX, BOX_PAD } from './Card';
 
 /** The gap's shading and its legend: a large fill, so neutral grey at its own opacity (focus §2.4). */
-const INK = C.ink, SUB = C.ink2, LINE = 'rgba(255,255,255,.08)', PXL = 'rgba(242,242,242,.5)';
+const INK = C.ink, SUB = C.ink2, LINE = 'rgba(var(--l), .08)', PXL = 'rgba(var(--ink-rgb), .5)';
 const LG = ['Calls sold', 'Puts sold'];
 const LC = ['#1C7840', '#3E6AE1'];
 const HH = 160;
@@ -49,7 +49,7 @@ export default function ShareAvg({ card, payload }: { card: J; payload?: J }) {
         <div key={g.k} style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
           {g.nm && (
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>
-              <span aria-hidden="true" style={{ flex: 'none', width: 22, height: 22, borderRadius: '50%', background: '#2A2A2A', boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.22)',
+              <span aria-hidden="true" style={{ flex: 'none', width: 22, height: 22, borderRadius: '50%', background: 'var(--raised-2)', boxShadow: 'inset 0 0 0 .5px rgba(var(--l), .22)',
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, lineHeight: 1, fontWeight: 400 }}>{g.ini}</span>
               {g.nm}
             </span>
@@ -152,8 +152,8 @@ function Chart({ b }: { b: SA }) {
   }
   // Tags beside the chart, nudged apart so none overlap (20 px a tag), each joined to its line.
   const tg = [
-    { k: 'a', y: Y(Math.max(0, avg)) * HH, n: Math.max(0, avg).toFixed(2), s: 'Avg', bg: INK, nc: '#000000', sc: '#474747', fw: 400, pad: '0 7px' },
-    { k: 'x', y: Y(b.px) * HH, n: b.px.toFixed(2), s: 'Price', bg: 'rgba(255,255,255,.12)', nc: INK, sc: SUB, fw: 400, pad: '0 7px' },
+    { k: 'a', y: Y(Math.max(0, avg)) * HH, n: Math.max(0, avg).toFixed(2), s: 'Avg', bg: INK, nc: 'var(--page)', sc: 'var(--grey5)', fw: 400, pad: '0 7px' },
+    { k: 'x', y: Y(b.px) * HH, n: b.px.toFixed(2), s: 'Price', bg: 'rgba(var(--l), .12)', nc: INK, sc: SUB, fw: 400, pad: '0 7px' },
     { k: 'p', y: Y(b.paid) * HH, n: b.paid.toFixed(2), s: 'Paid', bg: 'transparent', nc: SUB, sc: SUB, fw: 500, pad: '0 3px' },
   ].sort((a, z) => a.y - z.y).map((x) => ({ ...x, c: Math.max(9, Math.min(HH - 9, x.y)) }));
   tg.forEach((x, i) => { if (i && x.c < tg[i - 1].c + 20) x.c = tg[i - 1].c + 20; });
@@ -174,8 +174,8 @@ function Chart({ b }: { b: SA }) {
           </svg>
           <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: pc(Y(b.paid)), borderTop: `1px dashed ${SUB}`, opacity: 0.6 }} />
           <span aria-hidden="true" style={dot(X(n - 1), Y(b.px), 6, 'none', PXL)} />
-          <span aria-hidden="true" style={dot(X(0), Y(b.w[0]), 8, `1.5px solid ${INK}`, '#000000')} />
-          <span aria-hidden="true" style={dot(X(n - 1), Y(Math.max(0, avg)), 12, `2.5px solid ${INK}`, '#000000')} />
+          <span aria-hidden="true" style={dot(X(0), Y(b.w[0]), 8, `1.5px solid ${INK}`, 'var(--page)')} />
+          <span aria-hidden="true" style={dot(X(n - 1), Y(Math.max(0, avg)), 12, `2.5px solid ${INK}`, 'var(--page)')} />
         </div>
         <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 96 }}>
           <svg width="8" height="100%" style={{ position: 'absolute', left: 0, top: 0, height: '100%', overflow: 'visible' }}>

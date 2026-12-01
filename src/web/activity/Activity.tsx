@@ -19,16 +19,16 @@ import { useWeb } from '../lib/state';
 import { Segmented, useReducedMotion } from '../positions/ui';
 import { daysOf, eventTime, groupOf, readActivity, syncWords, unreadToday, useReadKeys, type ActEvent, type Activity, type Group, type Kind } from './model';
 
-const INK = C.ink, SUB = C.ink2, LN = '1px solid rgba(255,255,255,.08)';
+const INK = C.ink, SUB = C.ink2, LN = '1px solid rgba(var(--l), .08)';
 /** The unread dot (the design's dark blue) and the badge red. */
-const BLUE = '#3E6AE1', BADGE = '#E82127';
+const BLUE = '#3E6AE1', BADGE = 'var(--red)';
 const GROUPS: Group[] = ['today', 'yday', 'week', 'last'];
 type Filter = 'all' | Kind;
 const FILTERS: [Filter, string][] = [['all', 'All'], ['ibkr', 'IBKR'], ['lvl', 'Levels'], ['move', 'Moves']];
 /** The design's dark glass for the sync line. */
 const GLASS: CSSProperties = {
-  background: 'linear-gradient(160deg,#323232 0%,#1F1F1F 55%,#282828 100%)',
-  boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.12),inset 1px 1px 0 -.5px rgba(255,255,255,.18),0 10px 24px -10px rgba(0,0,0,.6)',
+  background: 'linear-gradient(160deg,var(--glass-a) 0%,var(--glass-b) 55%,var(--glass-c) 100%)',
+  boxShadow: 'inset 0 0 0 .5px rgba(var(--l), .12),inset 1px 1px 0 -.5px rgba(255,255,255,.18),0 10px 24px -10px rgba(0, 0, 0, calc(.6 * var(--sh)))',
 };
 
 /** A company logo (public/logos/TICKER.png) at 74% of a white disc; the ticker when there is no logo file. */
@@ -106,10 +106,10 @@ export function ActivityBell() {
       {/* Under 480 px the bar's gaps are 10; the bell's 44 px target overlaps them so the glyph sits 12 from To do and the
           eye. Under 400 px (a 390 phone) the bar needs about 12 px more for the clock to stay whole on two lines, so
           the bell overlaps a little more and the tabs close up a little, only while the bell is drawn. */}
-      <style>{`.sw .sw-bell:hover{color:#F2F2F2!important}
+      <style>{`.sw .sw-bell:hover{color:var(--ink)!important}
 @media (max-width:480px){.sw .sw-hd .sw-bell{margin:0 -10px!important}}
 @media (max-width:400px){.sw .sw-hd .sw-bell{margin:0 -13px!important}.sw .sw-hd .sw-hd-l{gap:12px!important}.sw .sw-hd .sw-hd-tabs{gap:14px!important}}
-.sw .act-row:hover{background:rgba(255,255,255,.03)}.sw .act-mark:hover{opacity:.7}`}</style>
+.sw .act-row:hover{background:rgba(var(--l), .03)}.sw .act-mark:hover{opacity:.7}`}</style>
     </>
   );
 }
@@ -210,12 +210,12 @@ function Panel({ act, book, open, focus, read, mark, filter, setFilter, onClose,
   return (
     <div className="tnum" style={{ position: 'fixed', inset: 0, zIndex: 30, display: 'flex', justifyContent: 'flex-end', overflow: 'hidden', pointerEvents: open ? 'auto' : 'none' }}>
       <button ref={scrim} type="button" tabIndex={-1} aria-label="Close Activity" className="bare" onClick={onClose}
-        style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.4)', cursor: 'default' }} />
+        style={{ position: 'absolute', inset: 0, background: 'rgba(0, 0, 0, calc(.4 * var(--scrim)))', cursor: 'default' }} />
       <div ref={sheet} role="dialog" aria-modal="true" aria-label="Activity" className="noscroll" onKeyDown={trap}
         style={{ position: 'relative', width: 440, maxWidth: '100%', height: '100%', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain',
           padding: '28px 16px 40px', display: 'flex', flexDirection: 'column', gap: 20,
-          background: 'rgba(18,18,18,.9)', WebkitBackdropFilter: 'blur(30px) saturate(180%)', backdropFilter: 'blur(30px) saturate(180%)',
-          boxShadow: 'inset 1px 0 0 rgba(255,255,255,.12),-20px 0 60px rgba(0,0,0,.5)' }}>
+          background: 'rgba(var(--raised-rgb), .9)', WebkitBackdropFilter: 'blur(30px) saturate(180%)', backdropFilter: 'blur(30px) saturate(180%)',
+          boxShadow: 'inset 1px 0 0 rgba(var(--l), .12),-20px 0 60px rgba(0, 0, 0, calc(.5 * var(--sh)))' }}>
         <div style={{ flex: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '0 4px' }}>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             <span role="heading" aria-level={2} style={{ fontSize: 28, lineHeight: '34px', fontWeight: 700, letterSpacing: '-.03em' }}>Activity</span>
@@ -246,7 +246,7 @@ function Panel({ act, book, open, focus, read, mark, filter, setFilter, onClose,
                   style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, color: INK }}>Mark all read</button>
               )}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', padding: '0 14px', borderRadius: 22, overflow: 'hidden', background: 'rgba(255,255,255,.05)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', padding: '0 14px', borderRadius: 22, overflow: 'hidden', background: 'rgba(var(--l), .05)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)' }}>
               {rows.map((e, i) => <Row key={e.key} e={e} first={!i} tm={eventTime(e, g)} unread={unread(e)} open={!!op[e.key]} name={e.t ? names.get(e.t) ?? e.t : ''} onTap={() => tap(e)} />)}
             </div>
           </section>
@@ -290,7 +290,7 @@ function Row({ e, first, tm, unread, open, name, onTap }: { e: ActEvent; first: 
         </span>
       </button>
       {pickup && open && (
-        <div role="list" aria-label="Trades" style={{ display: 'flex', flexDirection: 'column', margin: '0 0 12px 44px', padding: '2px 12px', borderRadius: 14, background: 'rgba(255,255,255,.04)' }}>
+        <div role="list" aria-label="Trades" style={{ display: 'flex', flexDirection: 'column', margin: '0 0 12px 44px', padding: '2px 12px', borderRadius: 14, background: 'rgba(var(--l), .04)' }}>
           {e.trades.map((x, j) => {
             const [st, sc] = STATUS[x.st] ?? [x.st ? x.st[0].toUpperCase() + x.st.slice(1) : 'Added', INK];
             return (

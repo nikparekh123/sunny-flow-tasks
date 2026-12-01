@@ -73,9 +73,9 @@ export function WhatIf({ pr, base, off, trades, effOn, draft, ivOf, strikes, exp
           </span>
         </span>
         <button type="button" className="bare swp-add" onClick={() => add({ side: draft.side, ty: draft.ty, K: draft.K, ex: draft.ex, n: draft.n, iv })}
-          style={{ flex: 'none', padding: '8px 20px', borderRadius: 999, background: K, color: '#000000', fontSize: 14, fontWeight: 500 }}>Add</button>
+          style={{ flex: 'none', padding: '8px 20px', borderRadius: 999, background: K, color: 'var(--page)', fontSize: 14, fontWeight: 500 }}>Add</button>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: '1px solid rgba(255,255,255,.14)', paddingTop: 10 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: '1px solid rgba(var(--l), .14)', paddingTop: 10 }}>
         <span style={{ ...kicker, paddingBottom: 4 }}>Your changes</span>
         {pr.trades.map((l) => {
           const u = trades.find((x) => x.id === l.trade);
@@ -94,7 +94,7 @@ export function WhatIf({ pr, base, off, trades, effOn, draft, ivOf, strikes, exp
             </div>
           );
         })}
-        {nOff > 0 && <span style={{ padding: '4px 0', fontSize: 13, lineHeight: '18px', color: '#AAAAAA' }}>{nOff} {nOff === 1 ? 'leg' : 'legs'} switched off in Every leg</span>}
+        {nOff > 0 && <span style={{ padding: '4px 0', fontSize: 13, lineHeight: '18px', color: 'var(--ink2)' }}>{nOff} {nOff === 1 ? 'leg' : 'legs'} switched off in Every leg</span>}
         {!trades.length && !nOff && <span style={{ fontSize: 13, lineHeight: '18px', color: MU }}>Nothing yet. Add a trade here, try one from Intelligence, or switch a leg off in Every leg.</span>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
@@ -104,7 +104,7 @@ export function WhatIf({ pr, base, off, trades, effOn, draft, ivOf, strikes, exp
           {chg && <><span style={{ color: MU }}>→</span><span style={{ color: d1 < 0 ? wd(14) : K }}>{dTx(d1)}</span></>}
         </span>
       </div>
-      <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTop: '1px solid rgba(255,255,255,.14)', paddingTop: 12 }}>
+      <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTop: '1px solid rgba(var(--l), .14)', paddingTop: 12 }}>
         <span style={{ display: 'flex', flexDirection: 'column' }}>
           <span style={{ fontSize: 12, color: MU }}>Cash today</span>
           <span style={{ fontSize: 18, fontWeight: 500, color: K }}>{sg(cashC, mask(money(cashC)))}</span>

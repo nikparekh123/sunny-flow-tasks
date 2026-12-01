@@ -111,7 +111,7 @@ export default function Positions() {
       {names.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px 18px', flexWrap: 'wrap' }}>
           {strip.map((g, gi) => (
-            <div key={gi} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: gi ? 18 : 0, borderLeft: gi ? '1px solid rgba(255,255,255,.16)' : 'none' }}>
+            <div key={gi} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: gi ? 18 : 0, borderLeft: gi ? '1px solid rgba(var(--l), .16)' : 'none' }}>
               {g.map((n) => {
                 const on = n.t === t, dot = nameDot(n.st, sold.rows, n.t);
                 return (
@@ -121,7 +121,7 @@ export default function Positions() {
                     {/* Handoff 2026-11-18 §3.2: a white disc with the logo at 60%; the ring is an inset shadow, so the dot
                         (pinned to the top right) never moves when a name is picked. */}
                     <span style={{ position: 'relative', width: 50, height: 50, boxSizing: 'border-box', borderRadius: '50%', background: '#FAFAFA',
-                      boxShadow: on ? 'inset 0 0 0 3px #F2F2F2' : 'inset 0 0 0 1.5px rgba(255,255,255,.2)', transition: rm ? 'none' : 'box-shadow .2s ease',
+                      boxShadow: on ? 'inset 0 0 0 3px var(--ink)' : 'inset 0 0 0 1.5px rgba(var(--l), .2)', transition: rm ? 'none' : 'box-shadow .2s ease',
                       display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Logo t={n.t} />
                       {dot && <span style={{ position: 'absolute', right: 0, top: 0, width: 11, height: 11, borderRadius: '50%', background: dot === 'red' ? R : O }} />}

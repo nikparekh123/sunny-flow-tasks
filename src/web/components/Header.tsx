@@ -24,7 +24,7 @@ function Sun() {
   const A = (v: string) => (rm ? 'none' : v);
   const glow: CSSProperties = {
     position: 'absolute', left: -38, bottom: 0, width: 220, height: 1, transformOrigin: '66px 0', pointerEvents: 'none',
-    background: 'linear-gradient(90deg, rgba(232,163,61,0) 0%, #E8A33D 24%, #E8A33D 36%, rgba(232,163,61,0) 100%)',
+    background: 'linear-gradient(90deg, rgba(var(--orange-rgb), 0) 0%, var(--orange) 24%, var(--orange) 36%, rgba(var(--orange-rgb), 0) 100%)',
     animation: A(`s138glow 1.3s ${EASE} .2s both, s138breathe 6s ease-in-out 1.8s infinite`),
   };
   return (
@@ -32,14 +32,14 @@ function Sun() {
       <span aria-hidden="true" style={glow} />
       <svg aria-hidden="true" width={56} height={31} viewBox="14 22 72 40" style={{ flex: 'none', display: 'block' }}>
         <defs>
-          <linearGradient id="swSunTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFE98F" /><stop offset="1" stopColor="#FCC00A" /></linearGradient>
+          <linearGradient id="swSunTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFE98F" /><stop offset="1" stopColor="var(--yellow)" /></linearGradient>
           {/* The horizon: the disc rises from under the bar's edge and is clipped there. */}
           <clipPath id="swSunTopClip"><rect x="0" y="0" width="100" height="62" /></clipPath>
         </defs>
         <g clipPath="url(#swSunTopClip)">
           <path d="M28,62 A22,22 0 0 1 72,62 Z" fill="url(#swSunTop)" style={{ animation: A(`s138rise 1.1s ${EASE} both`) }} />
         </g>
-        <g style={{ stroke: '#FCC00A', strokeWidth: 4.5, strokeLinecap: 'round' }}>
+        <g style={{ stroke: 'var(--yellow)', strokeWidth: 4.5, strokeLinecap: 'round' }}>
           {RAYS.map(([o, x1, y1, x2, y2]) => (
             // 0.70 s the middle, 0.79 s the inner pair, 0.88 s the outer pair, each 0.45 s.
             <line key={o} x1={x1} y1={y1} x2={x2} y2={y2}
@@ -85,7 +85,7 @@ export function Header() {
             {tabs.map((t) => (
               <button key={t.k} type="button" className="bare sw-navtab" onClick={t.go} aria-current={t.on ? 'page' : undefined}
                 style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 9, fontSize: 14, lineHeight: '20px', fontWeight: 400,
-                  color: t.on ? '#F2F2F2' : '#8C8C8C', boxShadow: `inset 0 -1px 0 ${t.on ? '#F2F2F2' : 'transparent'}` }}>{t.l}</button>
+                  color: t.on ? 'var(--ink)' : 'var(--grey)', boxShadow: `inset 0 -1px 0 ${t.on ? 'var(--ink)' : 'transparent'}` }}>{t.l}</button>
             ))}
           </nav>
         </div>
@@ -94,9 +94,9 @@ export function Header() {
         {/* Activity (161a, 16 Nov 2026): the bell between To do and the eye, when the book's payload carries it. */}
         <ActivityBell />
         <button type="button" className="bare sw-pv" onClick={() => setPrivacy(!privacy)} aria-pressed={privacy} aria-label={pvL} title={pvL}
-          style={{ flex: 'none', width: 36, height: 36, borderRadius: '50%', background: privacy ? 'rgba(255,255,255,.2)' : 'rgba(128,128,128,.2)',
+          style={{ flex: 'none', width: 36, height: 36, borderRadius: '50%', background: privacy ? 'rgba(var(--l), .2)' : 'rgba(128,128,128,.2)',
             display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ fill: 'none', stroke: '#F2F2F2', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ fill: 'none', stroke: 'var(--ink)', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }}>
             <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
             {privacy && <path d="M4 4l16 16" />}
           </svg>
@@ -104,12 +104,12 @@ export function Header() {
         {/* The clock never clips (handoff 2026-11-18): the whole line on a wide bar, the time alone under 720 px; the
             bar's gaps narrow under 760 px and close up under 640 px (three tabs since 24 Nov 2026), where the time may
             wrap onto two lines ("11:00" over "AM ET"). */}
-        <span style={{ flex: '0 1 auto', minWidth: 0, fontSize: 12, lineHeight: '14px', letterSpacing: '.04em', color: '#8C8C8C', textAlign: 'right' }}>
+        <span style={{ flex: '0 1 auto', minWidth: 0, fontSize: 12, lineHeight: '14px', letterSpacing: '.04em', color: 'var(--grey)', textAlign: 'right' }}>
           <span className="sw-clk-l" style={{ whiteSpace: 'nowrap' }}>{headerTime(n)}</span>
           <span className="sw-clk-s">{clock12(n)}{'\u00A0'}ET</span>
         </span>
       </div>
-      <style>{`.sw .sw-navtab:hover{color:#F2F2F2!important}.sw .sw-pv:hover{filter:brightness(1.3)}
+      <style>{`.sw .sw-navtab:hover{color:var(--ink)!important}.sw .sw-pv:hover{filter:brightness(1.3)}
 .sw .sw-clk-s{display:none}
 @media (max-width:720px){.sw .sw-clk-l{display:none}.sw .sw-clk-s{display:inline}}
 @media (max-width:760px){.sw .sw-hd{padding:0 32px!important;gap:20px!important}.sw .sw-hd-l{gap:20px!important}.sw .sw-hd-tabs{gap:20px!important}}

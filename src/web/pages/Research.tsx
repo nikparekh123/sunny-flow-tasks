@@ -151,7 +151,7 @@ export default function Research() {
                 <button type="button" className="bare rs-ghost" onClick={() => go('now')} style={{ ...btn, alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0 16px 0 10px' }}>
                   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }} /></svg>{d.name}
                 </button>
-                <nav aria-label="Details" style={{ display: 'flex', gap: 28, overflowX: 'auto', scrollbarWidth: 'none', boxShadow: 'inset 0 -1px 0 rgba(255,255,255,.1)' }}>
+                <nav aria-label="Details" style={{ display: 'flex', gap: 28, overflowX: 'auto', scrollbarWidth: 'none', boxShadow: 'inset 0 -1px 0 rgba(var(--l), .1)' }}>
                   {ORDER.slice(1).map((k) => (
                     <button key={k} type="button" className="bare" onClick={() => go(k)} aria-current={k === pg ? 'page' : undefined}
                       style={{ flex: 'none', padding: '8px 0 11px', fontSize: 15, lineHeight: '20px', fontWeight: k === pg ? 500 : 400, color: k === pg ? INK : GREY, boxShadow: `inset 0 -2px 0 ${k === pg ? INK : 'transparent'}`, whiteSpace: 'nowrap' }}>{SHORT[k]}</button>
@@ -170,11 +170,11 @@ export default function Research() {
     <div ref={box} style={{ maxWidth: 1440, display: 'flex', gap: 48, alignItems: 'flex-start' }}>
       <aside aria-label={d.name} style={{ flex: '0 0 320px', position: 'sticky', top: 88, display: 'flex', flexDirection: 'column', gap: 20 }}>
         <Header d={d} hold={hold} />
-        <nav aria-label="Sections" style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 6, borderRadius: 20, background: BOX, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)' }}>
+        <nav aria-label="Sections" style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 6, borderRadius: 20, background: BOX, boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)' }}>
           {rows.map((r) => (
             <button key={r.k} type="button" className="bare rs-row" onClick={() => go(r.k)} aria-current={r.k === pg ? 'page' : undefined}
               style={{ boxSizing: 'border-box', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 8px', gap: '2px 10px', alignItems: 'center', padding: '11px 14px 12px', borderRadius: 14,
-                background: r.k === pg ? '#1E1E1E' : 'transparent', textAlign: 'left', transition: 'background-color .2s' }}>
+                background: r.k === pg ? 'var(--hover-2)' : 'transparent', textAlign: 'left', transition: 'background-color .2s' }}>
               <span style={{ minWidth: 0, fontSize: 15, lineHeight: '20px', fontWeight: 500, color: INK }}>{r.t}</span>
               <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: r.mk ? r.mdc : 'transparent' }} />
               <span style={{ gridColumn: '1 / -1', fontSize: 13, lineHeight: '17px', color: GREY }}>{r.s}</span>
@@ -222,7 +222,7 @@ function holdLine(hold: J, book: string | null | undefined, privacy: boolean): s
   return h ? (privacy ? h.priv : h.d) : '';
 }
 
-const DOT: Record<string, [string, string, string]> = { trip: ['Tripped', RED, 'none'], watch: ['Watching', AMB, 'none'], clear: ['All clear', 'transparent', 'inset 0 0 0 1.5px #8C8C8C'] };
+const DOT: Record<string, [string, string, string]> = { trip: ['Tripped', RED, 'none'], watch: ['Watching', AMB, 'none'], clear: ['All clear', 'transparent', 'inset 0 0 0 1.5px var(--grey)'] };
 
 /** The ideas strip on top of every Research page: All ideas, then each idea with its logo, and a dot while a breaker
     watches (amber) or trips (red). The picked chip is a #424242 fill; the rest a 20% ring. */
@@ -236,7 +236,7 @@ function Strip({ ideas, on, go }: { ideas: J[]; on: string; go: (k: string) => v
           <button key={c.k} type="button" className={picked ? 'bare' : 'bare rs-ghost'} onClick={() => go(c.k)} aria-pressed={picked}
             aria-label={c.t + (dot ? `, ${DOT[c.st][0]}` : '')}
             style={{ boxSizing: 'border-box', height: 36, padding: `0 16px 0 ${c.tk ? 6 : 16}px`, borderRadius: 18, display: 'inline-flex', alignItems: 'center', gap: 8,
-              background: picked ? '#424242' : 'transparent', boxShadow: picked ? 'none' : PILL, fontSize: 15, lineHeight: '20px', fontWeight: 500, color: INK, whiteSpace: 'nowrap', transition: 'background-color .2s' }}>
+              background: picked ? 'var(--chip-on)' : 'transparent', boxShadow: picked ? 'none' : PILL, fontSize: 15, lineHeight: '20px', fontWeight: 500, color: INK, whiteSpace: 'nowrap', transition: 'background-color .2s' }}>
             {c.tk ? <Disc t={c.tk} size={24} fs={6} /> : null}
             <span>{c.t}</span>
             {dot ? <span aria-hidden="true" style={{ flex: 'none', width: 6, height: 6, borderRadius: '50%', background: dot }} /> : null}
@@ -266,12 +266,12 @@ function IdeasList({ ideas, book, privacy, go }: { ideas: J[]; book: string | nu
             <button key={i.k} type="button" className="bare rs-card" onClick={() => go(i.k)}
               aria-label={`${i.name}, ${i.price?.d}, ${i.price?.mv}. ${sw}${i.st === 'clear' ? '' : ': ' + i.stLine}. ${i.wk}.`}
               style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: '18px 20px 20px', borderRadius: 20, background: BOX, textAlign: 'left', color: INK,
-                boxShadow: i.st === 'trip' ? 'inset 0 0 0 1.5px rgba(255,255,255,.42)' : 'inset 0 0 0 1px rgba(255,255,255,.1)' }}>
+                boxShadow: i.st === 'trip' ? 'inset 0 0 0 1.5px rgba(var(--l), .42)' : 'inset 0 0 0 1px rgba(var(--l), .1)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Disc t={i.ticker} size={32} fs={8} />
                 <span style={{ fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>{i.name}</span>
                 <span style={{ flex: 1, fontSize: 15, lineHeight: '20px', fontWeight: 500, color: GREY }}>{i.ticker}</span>
-                <span aria-hidden="true" style={{ flex: 'none', marginLeft: 4, fontSize: 20, lineHeight: '20px', color: '#5A5A5A' }}>›</span>
+                <span aria-hidden="true" style={{ flex: 'none', marginLeft: 4, fontSize: 20, lineHeight: '20px', color: 'var(--grey4)' }}>›</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px 12px', flexWrap: 'wrap', paddingTop: 14 }}>
                 <span style={{ fontSize: 34, lineHeight: '38px', fontWeight: 700, letterSpacing: '-.02em' }}>{i.price?.d}</span>

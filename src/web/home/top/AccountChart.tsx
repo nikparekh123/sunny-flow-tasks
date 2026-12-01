@@ -14,7 +14,7 @@ import { useWeb } from '../../lib/state';
 import { changeText, chartModel, RANGES, rangeView, stats, WORDS, type Line, type Range } from './model';
 import { acctParts, changeParts, startingOn, statPart, type StatPart } from './parts';
 
-const HAIR = '1px solid rgba(255,255,255,.08)';
+const HAIR = '1px solid rgba(var(--l), .08)';
 /** A stat red for a loss (and grey or ink otherwise) now carries a − instead (handoff 2026-11-25-focus §2.2). */
 const loss = (c: string, s: string) => (c === C.red ? sgn(-1, s) : s);
 
@@ -188,19 +188,19 @@ export function AccountChart({ payload, moment }: { payload: J; moment: Line[] }
           <svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"
             style={{ position: 'absolute', left: 0, top: 14, width: '100%', height: 'calc(100% - 28px)', overflow: 'visible', pointerEvents: 'none' }}>
             <line x1="0" y1={v.y0.toFixed(2)} x2="400" y2={v.y0.toFixed(2)}
-              style={{ stroke: 'rgba(255,255,255,.18)', strokeWidth: 1, strokeDasharray: '2 5', vectorEffect: 'non-scaling-stroke' }} />
+              style={{ stroke: 'rgba(var(--l), .18)', strokeWidth: 1, strokeDasharray: '2 5', vectorEffect: 'non-scaling-stroke' }} />
             {/* One plain 2 px line, as the Positions Price chart (Nik, 13 Nov 2026: no see-through outline under it). */}
             <path d={v.path} style={{ fill: 'none', stroke: LC, strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round', vectorEffect: 'non-scaling-stroke' }} />
           </svg>
         )}
-        <span ref={lineEl} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderLeft: '1px solid rgba(255,255,255,.35)', pointerEvents: 'none', opacity: 0 }}>
+        <span ref={lineEl} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderLeft: '1px solid rgba(var(--l), .35)', pointerEvents: 'none', opacity: 0 }}>
           <span ref={dateEl} style={{ position: 'absolute', top: -6, left: 0, fontSize: 12, fontWeight: 500, color: C.ink3, whiteSpace: 'nowrap', padding: '0 6px' }} />
         </span>
         <span ref={dotEl} style={{ position: 'absolute', left: 0, top: 0, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px', borderRadius: '50%',
-          background: LC, boxShadow: '0 0 0 3px rgba(0,0,0,.6)', pointerEvents: 'none', opacity: 0 }} />
+          background: LC, boxShadow: '0 0 0 3px rgba(var(--page-rgb), .6)', pointerEvents: 'none', opacity: 0 }} />
       </div>
 
-      <div role="tablist" aria-label="Chart range" style={{ display: 'flex', gap: 26, borderBottom: '1px solid rgba(255,255,255,.14)' }}>
+      <div role="tablist" aria-label="Chart range" style={{ display: 'flex', gap: 26, borderBottom: '1px solid rgba(var(--l), .14)' }}>
         {shown.map((r) => {
           const on = r === range;
           return (
@@ -223,7 +223,7 @@ export function AccountChart({ payload, moment }: { payload: J; moment: Line[] }
               <span style={{ fontSize: 12, color: C.ink2, whiteSpace: 'nowrap' }}>{x.l}</span>
               <span className="tnum" style={{ fontSize: 19, lineHeight: '24px', fontWeight: 500, color: wordOf(x.c, 19) }}>{loss(x.c, mask(x.v))}</span>
               {pt && (
-                <span className="tnum" style={{ display: 'flex', flexDirection: 'column', fontSize: 12, lineHeight: '16px', color: '#8C8C8C', whiteSpace: 'nowrap' }}>
+                <span className="tnum" style={{ display: 'flex', flexDirection: 'column', fontSize: 12, lineHeight: '16px', color: 'var(--grey)', whiteSpace: 'nowrap' }}>
                   {pt.map((p) => <span key={p.ini}>{p.ini} <span style={{ color: wordOf(p.c, 12) }}>{loss(p.c, mask(p.v))}</span></span>)}
                 </span>
               )}
@@ -236,7 +236,7 @@ export function AccountChart({ payload, moment }: { payload: J; moment: Line[] }
             : <div key={x.k} style={style}>{inner}</div>;
         })}
       </div>
-      <style>{'.sw .swa-rg:hover{color:#F2F2F2!important}'}</style>
+      <style>{'.sw .swa-rg:hover{color:var(--ink)!important}'}</style>
     </>
   );
 }

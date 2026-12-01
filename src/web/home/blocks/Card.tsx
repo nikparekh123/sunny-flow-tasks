@@ -11,11 +11,11 @@ import { C, signBy, wordOf } from '../../lib/format';
 import { Dot } from '../../lib/focus';
 import { runColor, runText, tileColors, type Span } from './util';
 
-const INK88 = 'rgba(242,242,242,.88)';
+const INK88 = 'rgba(var(--ink-rgb), .88)';
 
 /** The box every Home block sits in. Cards pad 20 24 22; tables (Overnight, the sectors, Every name) 20 24 18. */
 export const BOX: CSSProperties = {
-  boxSizing: 'border-box', borderRadius: 20, background: '#121212', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)',
+  boxSizing: 'border-box', borderRadius: 20, background: 'var(--raised)', boxShadow: 'inset 0 0 0 1px rgba(var(--l), .1)',
 };
 export const BOX_PAD = '20px 24px 22px', TABLE_PAD = '20px 24px 18px';
 
@@ -78,9 +78,9 @@ export function Line({ pts, z, h = 130, cap }: { pts: number[]; z: number; h?: n
     <>
       <div style={{ position: 'relative', height: h }}>
         <svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 8, width: '100%', height: 'calc(100% - 16px)', overflow: 'visible' }}>
-          <line x1="0" y1={z.toFixed(1)} x2="400" y2={z.toFixed(1)} style={{ stroke: 'rgba(255,255,255,.24)', strokeWidth: 1, strokeDasharray: '3 4' }} vectorEffect="non-scaling-stroke" />
-          <path d={d} style={{ fill: 'none', stroke: 'rgba(242,242,242,.14)', strokeWidth: 8 }} vectorEffect="non-scaling-stroke" />
-          <path d={d} style={{ fill: 'none', stroke: '#F2F2F2', strokeWidth: 2 }} vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1={z.toFixed(1)} x2="400" y2={z.toFixed(1)} style={{ stroke: 'rgba(var(--l), .24)', strokeWidth: 1, strokeDasharray: '3 4' }} vectorEffect="non-scaling-stroke" />
+          <path d={d} style={{ fill: 'none', stroke: 'rgba(var(--ink-rgb), .14)', strokeWidth: 8 }} vectorEffect="non-scaling-stroke" />
+          <path d={d} style={{ fill: 'none', stroke: 'var(--ink)', strokeWidth: 2 }} vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
       {cap ? <Caption>{cap}</Caption> : null}
@@ -137,7 +137,7 @@ export function Rows({ rows }: { rows: Row[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       {rows.map((r, i) => {
-        const style: CSSProperties = { boxSizing: 'border-box', width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, alignItems: 'center', padding: '10px 0', borderTop: i ? '1px solid rgba(255,255,255,.08)' : 'none' };
+        const style: CSSProperties = { boxSizing: 'border-box', width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, alignItems: 'center', padding: '10px 0', borderTop: i ? '1px solid rgba(var(--l), .08)' : 'none' };
         const inner = (
           <>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
@@ -165,7 +165,7 @@ export function Bars({ bars }: { bars: Bar[] }) {
       {bars.map((x) => (
         <div key={x.k} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
           <span className="tnum" style={{ fontSize: 12, fontWeight: 400, color: wordOf(x.vc, 12) ?? C.ink }}>{signBy(x.vc, x.v)}</span>
-          <div style={{ width: '100%', height: Math.round(Math.abs(x.h) / mx * 78), borderRadius: 5, background: x.cur ? '#F2F2F2' : 'rgba(255,255,255,.16)' }} />
+          <div style={{ width: '100%', height: Math.round(Math.abs(x.h) / mx * 78), borderRadius: 5, background: x.cur ? 'var(--ink)' : 'rgba(var(--l), .16)' }} />
           <span style={{ fontSize: 12, color: C.ink2, whiteSpace: 'nowrap' }}>{x.l}</span>
         </div>
       ))}
@@ -178,7 +178,7 @@ export function More({ label, open, onToggle }: { label: string; open: boolean; 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       <button type="button" className="bare" onClick={onToggle} aria-expanded={open}
-        style={{ fontSize: 14, fontWeight: 500, color: C.ink, borderBottom: '1px solid rgba(255,255,255,.3)', paddingBottom: 1, alignSelf: 'flex-start' }}>
+        style={{ fontSize: 14, fontWeight: 500, color: C.ink, borderBottom: '1px solid rgba(var(--l), .3)', paddingBottom: 1, alignSelf: 'flex-start' }}>
         {label}
       </button>
     </div>

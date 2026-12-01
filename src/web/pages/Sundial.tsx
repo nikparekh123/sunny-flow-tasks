@@ -55,7 +55,7 @@ export default function Sundial() {
     <>
       <div ref={box} aria-busy={!q.data} style={{ maxWidth: 1440, marginRight: ctl.open ? give : 0, transition: `margin-right .45s ${CURVE}` }}>
         <Board data={view ?? q.data} narrow={narrow} tk={tk} setTk={setTk} mask={mask} onCtl={openCtl} />
-        {q.isError && !q.data && <p style={{ marginTop: 24, fontSize: 15, color: '#8C8C8C' }}>Sundial is not answering. It tries again in a minute.</p>}
+        {q.isError && !q.data && <p style={{ marginTop: 24, fontSize: 15, color: 'var(--grey)' }}>Sundial is not answering. It tries again in a minute.</p>}
       </div>
       <ControlsPanel open={ctl.open} tk={ctl.tk} nonce={ctl.n} onClose={closeCtl} />
     </>
