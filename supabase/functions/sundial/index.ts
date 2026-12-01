@@ -34,7 +34,7 @@ import { addDays, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, putSd, 
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-12-01.2';
+const BUILD = '2026-12-01.3';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -234,6 +234,10 @@ async function stayOf(x: StayIn) {
   else if (kind === 'rally' && need <= 0) why = 'not short';
   else if (kind && !g.ok) why = g.why;
   let buy: Row | null = x.buyRun?.payload?.stay?.buy ?? null;
+  // ⚠ COVERED (Nik, 1 Dec 2026, after buying 20 March calls against the 9:32 rally card: "yes make it clear itself"): the
+  // day's rally buy is worked out once, at the first crossing. When the trades since (calls bought, shares) leave the
+  // whole book no longer short at +1 weekly SD, the buy has done its job: the card clears and the day's line says so.
+  const covered = !!buy && buy.kind === 'rally' && need <= 0;
   if (x.buyRun) why = x.buyRun.payload?.stay?.why ?? why;
   else if (kind && !why) {
     const sh = sharesFor(kind, need, g);
@@ -288,7 +292,7 @@ async function stayOf(x: StayIn) {
     callsToday: held.filter((l) => l.day === day).reduce((a, l) => a + l.n, 0),
     line: `${total.toLocaleString('en-US')} of ${STAY.total.toLocaleString('en-US')}${total >= STAY.total - 10 ? ' · done' : next ? ` · next buy from ${md(next)}` : g.roomShares < 10 ? ' · 1,000 bought in the last 30 days' : ' · ready for a rally or dip'}`,
   };
-  return { lines: { up: r2(ln.up), down: r2(ln.down), hi63: r2(hi63), dipUnder: r2((1 - STAY.dipOff) * hi63) }, kind, why, buy, weeklyWanted, todayPuts, out: [...outMap.values()], fence, today, progress, puts: null as Row | null, score: (x.buyRun?.payload?.stay?.score ?? null) as Row | null };
+  return { lines: { up: r2(ln.up), down: r2(ln.down), hi63: r2(hi63), dipUnder: r2((1 - STAY.dipOff) * hi63) }, kind, why, buy, covered, weeklyWanted, todayPuts, out: [...outMap.values()], fence, today, progress, puts: null as Row | null, score: (x.buyRun?.payload?.stay?.score ?? null) as Row | null };
 }
 
 // ── The book: every open lot of every leg (first in, first out), shares, and what closed since Monday ──
@@ -661,10 +665,12 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
           gap: st.progress.next ? `the 2-week gap runs to ${md(st.progress.next)}` : 'the 2-week gap', pace: '1,000 shares bought in the last 30 days', total: '15,000 reached',
           brake: 'up 30% in a month', 'not short': 'the book is not short at +1 weekly SD', 'nothing to buy': 'nothing left to buy',
         };
-        const todayLine = first?.kind ? `${first.kind === 'rally' ? 'Rally' : 'Dip'} today${first.why ? `, no buy: ${whyWord[first.why] ?? first.why}` : ''}` : null;
+        const todayLine = st.covered ? 'Rally today · covered by your trades since'
+          : first?.kind ? `${first.kind === 'rally' ? 'Rally' : 'Dip'} today${first.why ? `, no buy: ${whyWord[first.why] ?? first.why}` : ''}` : null;
         stayRows.push({ t: w.t, line: st.progress.line, today: todayLine, bought: st.progress.bought, of: st.progress.of, plan: st.progress.plan, next: st.progress.next,
           callDelta: st.progress.callDelta, callCap: st.progress.callCap, lines: st.lines });
-        if (b) {
+        // the card clears once the trades since leave the book no longer short at +1 weekly SD (covered)
+        if (b && !st.covered) {
           const callsLeft: Row[] = (b.calls as Row[]).map((x): Row => ({ ...x, left: Math.max(0, x.n - w.todays.filter((y) => y.action === 'open' && y.side > 0 && y.type === 'call' && y.K === x.K && y.ex === x.ex).reduce((a, y) => a + y.n, 0)) }));
           const sharesLeft = Math.max(0, Number(b.shares) - st.today.shares);
           buyCards.push({
