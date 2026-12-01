@@ -334,14 +334,19 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
   const m = pr.m, S0 = m.S0;
   const { pts, exp, near } = useMemo(() => payDays(m, wi, closed), [m, wi, closed]);
   const N = pts.length - 1;
-  // The day on screen: the one picked, the end when the pick is past it, else this Friday, else the nearest sold
-  // expiry (where the slider used to end), else the end.
+  // The day on screen: the one picked, the end when the pick is past it, else the NEAREST EXPIRY after today where
+  // calls or puts sold end (Nik, 1 Dec 2026: "make the payoff chart default to the nearest expiry"; that close is
+  // where Sundial's +20% cap bites, the Dec 7 view hid it), else the nearest expiry of any leg, else this Friday,
+  // else the end.
   const fIso = m.stops[m.fridayStop] && m.stops[m.fridayStop].tt > 0.01 ? m.isoAt(m.stops[m.fridayStop].tt) : null;
   let ti = day === 'now' ? 0 : day ? pts.findIndex((p, i) => i > 0 && p.iso === day) : -1;
   if (ti < 0 && day && day !== 'now' && N > 0 && day > pts[N].iso) ti = N;
   if (ti < 0) {
+    const d0 = pts[0].iso;
+    const soldEnd = pts.findIndex((p, i) => i > 0 && p.iso > d0 && p.ends.some((l) => l.q < 0));
+    const anyEnd = pts.findIndex((p, i) => i > 0 && p.iso > d0 && p.ends.length > 0);
     const f = fIso ? pts.findIndex((p, i) => i > 0 && p.iso === fIso) : -1, ne = near ? pts.findIndex((p, i) => i > 0 && p.iso === near) : -1;
-    ti = f >= 0 ? f : ne >= 0 ? ne : N;
+    ti = soldEnd >= 0 ? soldEnd : anyEnd >= 0 ? anyEnd : f >= 0 ? f : ne >= 0 ? ne : N;
   }
   const P = pts[ti], D = P.D, X = Math.max(XMIN, Math.min(XMAX, xr)) / 100;
   const full = fullDay(P.iso), sh8 = ti === 0 ? 'Today' : P.cd < 3 ? WD3[dowOf(P.iso)] : mdDay(P.iso), byT = ti === 0 ? 'today' : 'by ' + full;
