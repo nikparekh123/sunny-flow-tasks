@@ -2,8 +2,8 @@
  * sundial: Sundial 1.0, the selling engine (docs/SUNDIAL.md; the rules live in _shared/sundial.ts). For each name it
  * covers (NVDA and SpaceX in book N, Nik 25 Nov 2026) it reads the book as it stands, the price, the closes, the saved
  * IV and the next expiry's live chain, and answers in the Income board's five columns (Nik, 25 Nov 2026):
- *   toSell   what to sell now: at 3:45 PM on Mon, Wed and Fri the calls (count by the +20% test) and 2 puts on the expiry a
- *            week out; on a big drop the puts up to the cap
+ *   toSell   what to sell now: at 3:45 PM on every trading day (NVDA, SpaceX; Fridays for the weekly names) the calls (count
+ *            by the +20% test) and 2 puts on the expiry a week out; on a big drop the puts up to the cap
  *   close    calls worth half or less of their sale price on trading day 1 or 2 after the sale: buy back
  *   working  every other open sold leg, with the share of its premium kept so far (in the money ones flagged; hold)
  *   expiring legs that expire today and what happens to each at the close
@@ -34,9 +34,12 @@ import { addDays, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, putSd, 
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-12-01.3';
+const BUILD = '2026-12-01.4';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
-//   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
+//   cad      'daily' sells every trading day a week out (Nik, 1 Dec 2026: "We dont need to wait for Mon Wed and Friday";
+//            it was Mon, Wed and Fri). NVDA and SpaceX list no Tuesday or Thursday expiries, so a Tuesday sale lands on
+//            the next Wednesday and a Thursday sale on the next Friday, sharing that expiry's cap (half the empty room)
+//            and its 2 puts with the next day's sale;
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
 //   up       the test size: no loss on any rise up to it at any close in the next 5 sessions
 //   puts     puts sold on each new expiry; putCap the most open sold puts ('target': the shares still wanted, in puts)
@@ -46,12 +49,12 @@ const BUILD = '2026-12-01.3';
 // FIS is off (Nik 27 Nov: hold the shares, sell nothing), so it is not listed. Sunny's names first (Together's order).
 //   dropPuts  [at 2 daily SD, at 3 daily SD]: the extra puts a big drop sells in all that day (none: up to the put cap)
 //   stay      the stay-long buys (NVDA only, Nik 29 Nov 2026; _shared/staylong.ts)
-//   exp       Expiries open (Controls, Nik 1 Dec 2026): how many expiries carry sold calls at once. Mon/Wed/Fri names
+//   exp       Expiries open (Controls, Nik 1 Dec 2026): how many expiries carry sold calls at once. Daily names
 //             default to 3 (each sale a week out), Friday names to 1. Another count moves the sale's expiry that many
 //             places along the name's own list of expiries, so the default is exactly the rule above.
 // The four Controls values (up, puts, putCap or target, exp) are read from sundial_controls on every run
 // (loadControls); the values below are the defaults when the table cannot be read.
-interface Name { book: string; t: string; label: string; cad: 'mwf' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number }
+interface Name { book: string; t: string; label: string; cad: 'daily' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number }
 const W6 = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false, putCap: 1000 } as const;
 const BASE: Name[] = [
   { ...W6, t: 'NFLX', label: 'NFLX', up: 0.15, puts: 10 },
@@ -59,13 +62,13 @@ const BASE: Name[] = [
   { ...W6, t: 'BABA', label: 'BABA', up: 0.20, puts: 4 },
   { ...W6, t: 'LULU', label: 'LULU', up: 0.17, puts: 6 },
   { ...W6, t: 'NKE', label: 'NKE', up: 0.11, puts: 5 },
-  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true },
-  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
+  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true },
+  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
   { book: 'N', t: 'TLT', label: 'TLT', cad: 'weekly', up: 0.065, puts: 10, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 ];
 let NAMES: Name[] = BASE;
 const NO_CAP = 1000;   // "No limit" on Most puts open (Sunny's Friday names)
-const defExp = (n: { cad: string }) => (n.cad === 'mwf' ? 3 : 1);
+const defExp = (n: { cad: string }) => (n.cad === 'daily' ? 3 : 1);
 /** The saved Controls over the code's defaults (Nik, 1 Dec 2026). A missing row or an unreadable table keeps the default. */
 async function loadControls() {
   const rows = await db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries');
@@ -315,10 +318,10 @@ function lotsOf(trades: Row[], since: string) {
   return { lots: [...open.values()].flat().filter((l) => l.n > 0), banked };
 }
 
-// ── The sale's expiry: a week out on the name's cadence (Mon/Wed/Fri names any expiry, Friday names a Friday, or the
+// ── The sale's expiry: a week out on the name's cadence (daily names any expiry, Friday names a Friday, or the
 // Thursday before a Friday holiday), moved along that list by Expiries open less its default (Controls, 1 Dec 2026) ──
 const isFriEx = (e: string, closed: Set<string>) => wd(e) === 5 || (wd(e) === 4 && closed.has(addDays(e, 1)));
-const cadList = (nm: Name, exps: string[], day: string, closed: Set<string>) => exps.filter((e) => e > day && (nm.cad === 'mwf' || isFriEx(e, closed)));
+const cadList = (nm: Name, exps: string[], day: string, closed: Set<string>) => exps.filter((e) => e > day && (nm.cad === 'daily' || isFriEx(e, closed)));
 function targetOf(nm: Name, exps: string[], day: string, closed: Set<string>, exp = nm.exp ?? defExp(nm)): string | null {
   const list = cadList(nm, exps, day, closed);
   const base = list.find((e) => e >= addDays(day, 7)) ?? null;
@@ -468,7 +471,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
 
   // ── To sell ──
   const toSell: Row[] = [];
-  const saleDay = c.open && (nm.cad === 'mwf' ? [1, 3, 5].includes(wd(day)) : fri(day));
+  const saleDay = c.open && (nm.cad === 'daily' || fri(day));
   const earn = target ? spans(target) : false, quiet = earn && nm.earn === 'nothing';   // the weekly names sell nothing then
   const capPuts = nm.putCap === 'target' ? Math.max(0, Math.floor(((nm.target ?? 0) - shares) / 100)) : nm.putCap;
   let calls: Row | null = null, puts: Row | null = null, putsDrop: Row | null = null;
@@ -504,7 +507,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       const empty = room(S, sharesC, legsPC.filter((l) => !(l.side < 0 && l.type === 'call')), Kc, target, ivEx, day, c.closed, minsLeft, 150, nm.up);
       // The cap is for the whole expiry: calls already sold on it (and staying on) count toward it.
       const onEx = legsAfter.filter((l) => l.side < 0 && l.type === 'call' && l.ex === target).reduce((a, l) => a + l.n, 0);
-      const cap = nm.cad === 'mwf' ? Math.floor(empty.n * RULES.expiryCap) : Infinity, n = Math.min(r.n, Math.max(0, cap - onEx));
+      const cap = nm.cad === 'daily' ? Math.floor(empty.n * RULES.expiryCap) : Infinity, n = Math.min(r.n, Math.max(0, cap - onEx));
       const tst = n === r.n ? r.test : test20(S, sharesC, [...legsPC, { type: 'call', K: Kc, ex: target, n, side: -1, iv: ivEx }], day, c.closed, minsLeft, nm.up);
       calls = { kind: 'call', n, room: r.n, cap, onEx, K: Kc, ex: target, sd: kc, mid: r2(priceAt(Kc, false, T)), test: { worst: Math.round(tst.worst), at: tst.at, day: tst.day } };
     } else calls = { kind: 'call', n: 0, ex: target, earnings: true, why: `No calls${quiet ? ' or puts' : ''}: ${er ? md(er.d) : ''} earnings before ${md(target)}` };
@@ -823,7 +826,7 @@ async function audit(c: Ctx) {
           const legsF = legs.map((l) => ({ ...l, n: l.n - (l.side > 0 && l.type === 'call' ? (fs.calls as Row[]).filter((f) => f.K === l.K && f.ex === l.ex).reduce((a, f) => a + Number(f.n), 0) : 0) })).filter((l) => l.n > 0);
           const extra = room(S, shares - Number(fs.shares), [...legsF, ...sugg], Kc, target, ivEx, c.day, c.closed, minsLeft, 150, nm.up).n;
           const onEx = [...legs, ...sugg].filter((l) => l.side < 0 && l.type === 'call' && l.ex === target).reduce((a, l) => a + l.n, 0);
-          const capLeft = nm.cad === 'mwf' ? Math.max(0, Number(w.plan?.calls?.cap ?? 0) - onEx) : Infinity;
+          const capLeft = nm.cad === 'daily' ? Math.max(0, Number(w.plan?.calls?.cap ?? 0) - onEx) : Infinity;
           const more = Math.min(extra, capLeft);
           if (more >= 2) res.problems.push(`under: room for ${more} more $${kfmt(Kc)} calls on ${md(target)} that were not suggested`);
         }
@@ -864,8 +867,8 @@ async function audit(c: Ctx) {
 const ACCT: Record<string, string> = { N: 'Nicolay', S: 'Sunny' };
 const FULL: Record<string, string> = { NVDA: 'Nvidia', SPCX: 'SpaceX', TLT: '20+ Year Treasury Bond ETF', BABA: 'Alibaba', LULU: 'Lululemon', NFLX: 'Netflix', NKE: 'Nike', UBER: 'Uber', AMZN: 'Amazon', MSFT: 'Microsoft' };
 const SOON: Name[] = [
-  { book: 'S', t: 'AMZN', label: 'AMZN', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
-  { book: 'S', t: 'MSFT', label: 'MSFT', cad: 'mwf', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
+  { book: 'S', t: 'AMZN', label: 'AMZN', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
+  { book: 'S', t: 'MSFT', label: 'MSFT', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
 ];
 // Nicolay's names first, then Sunny's (README §1.4); in each, Sundial's own order, then the names not set up
 const CTL_ORDER = ['NVDA', 'SPCX', 'TLT', 'BABA', 'LULU', 'NFLX', 'NKE', 'UBER', 'AMZN', 'MSFT'];
@@ -886,7 +889,7 @@ const withVals = (n: Name, v: Vals): Name => ({
 });
 const lineOfVals = (n: Name, v: Vals) => [pct(v.safe), pl(v.puts, 'put', 'puts'),
   n.putCap === 'target' ? `${n0(v.target ?? 0)} shares` : v.maxp == null ? 'no max' : `${v.maxp} max`, pl(v.exp, 'expiry', 'expiries')].join(' · ');
-const isSale = (n: Name, d: string, closed: Set<string>) => isWeekday(d) && !closed.has(d) && (n.cad === 'mwf' ? [1, 3, 5].includes(wd(d)) : isFriEx(d, closed));
+const isSale = (n: Name, d: string, closed: Set<string>) => isWeekday(d) && !closed.has(d) && (n.cad === 'daily' || isFriEx(d, closed));
 /** The next sale: today if it is a sale day and its plan (15 minutes before the close) is still to come, else the next. */
 function nextSale(n: Name, c: Ctx): { day: string; closeMins: number } | null {
   if (isSale(n, c.day, c.closed) && c.mins < c.closeMins - 15) return { day: c.day, closeMins: c.closeMins };
@@ -980,7 +983,7 @@ async function controlsPreview(t: string, want: Partial<Vals>, c: Ctx) {
         if (w.plan.calls?.earnings) return { k, text: `${lab}: no calls on ${ex}${er}` };
         if (!bc && !wc) return { k, text: `${lab}: no calls at the next sale either way` };
         if (d) return { k, text: `${lab}: ${pl(Math.abs(d), 'call', 'calls').replace(/ (calls?)$/, d > 0 ? ' more $1' : ' fewer $1')} at the next sale, ${wc} on ${ex}` };
-        const capped = n.cad === 'mwf' && Number(w.plan.calls?.room ?? 0) > wc;
+        const capped = n.cad === 'daily' && Number(w.plan.calls?.room ?? 0) > wc;
         return { k, text: `${lab}: no change, ${pl(wc, 'call', 'calls')} on ${ex}${capped ? ' (the expiry cap)' : ''}` };
       }
       if (k === 'puts') {

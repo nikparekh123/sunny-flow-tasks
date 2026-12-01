@@ -17,7 +17,7 @@ calls you can sell"), but buying stays his call.
 
 ## Calls
 
-1. **When and which expiry.** At 3:45 PM ET every Monday, Wednesday and Friday, sell on the expiry a week out.
+1. **When and which expiry.** At 3:45 PM ET every trading day, sell on the expiry a week out (Mon, Wed and Fri until 1 Dec 2026; Nik: "We dont need to wait for Mon Wed and Friday"). NVDA and SpaceX list no Tuesday or Thursday expiries, so a Tuesday sale lands on the next Wednesday and a Thursday sale on the next Friday, sharing that expiry's cap and its 2 puts.
    Three expiries are always open.
 2. **Strike.** The 11 Nov tables: the week's move in weekly SD (against the close 5 sessions back), the trend
    (50-day and 200-day), then IV rich (0.25 SD closer) or cheap (0.25 SD wider). **Cheap wins whenever NVDA's
@@ -40,7 +40,7 @@ calls you can sell"), but buying stays his call.
 
 ## Puts
 
-8. **Normal.** 2 puts on each new expiry (a week out) at 3:45 PM on Monday, Wednesday and Friday, strike from
+8. **Normal.** 2 puts on each new expiry (a week out) at 3:45 PM on every trading day, strike from
    the 11 Nov put table. Earnings weeks: 1 SD.
 9. **Big drop.** When NVDA falls 2 daily SD below yesterday's close (daily SD = IV / square root of 252; about
    9% at 71% IV), checked **live every minute**, sell puts up to the cap on the expiry a week out, strike from

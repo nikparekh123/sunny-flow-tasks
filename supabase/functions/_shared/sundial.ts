@@ -3,7 +3,8 @@
  * Agreed with Nik on 25 Nov 2026, one rule at a time; the spec and the evidence are docs/SUNDIAL.md. Names: NVDA and
  * SpaceX (SPCX) in book N, same rules. Nik decides what to BUY; Sundial decides what to SELL.
  *
- *   Calls: at 3:45 PM ET (15 minutes before the close) every Monday, Wednesday and Friday, on the expiry a week out.
+ *   Calls: at 3:45 PM ET (15 minutes before the close) every trading day, on the expiry a week out (Mon, Wed and Fri
+ *          until 1 Dec 2026, when Nik: "We dont need to wait for Mon Wed and Friday").
  *          Strike from the 11 Nov tables (the week's move in weekly SD, the trend, IV rich or cheap; cheap wins when
  *          the 20-day real moves beat the IV). Count: the most that keep the whole book from losing money at any rise
  *          from 0 to +20% at any close in the next 5 trading days (sold legs in full, bought legs only what the move
