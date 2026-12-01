@@ -259,8 +259,8 @@ function NumCard({ c }: { c: J }) {
       </div>
       <span style={{ paddingTop: 10, fontSize: 34, lineHeight: '38px', fontWeight: 700, letterSpacing: '-.02em' }}>{c.d}</span>
       <span style={{ paddingTop: 4, fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{c.tr}</span>
-      <div style={{ marginTop: 16 }}>
-        <QBars cols={c.cols.map((b: J) => ({ x: b.x, v: b.v, n: b.n }))} line={lv} trend={c.trend}
+      <div style={{ marginTop: 24 }}>
+        <QBars card cols={c.cols.map((b: J) => ({ x: b.x, v: b.v, n: b.n }))} line={lv} trend={c.trend}
           label={c.t + ': ' + c.cols.map((b: J) => `${b.x} ${b.v ?? 'not reported'}`).join(', ') + (c.ln ? '. ' + c.ln.t : '')} />
       </div>
       {c.miss ? <span style={{ paddingTop: 8, fontSize: 12, lineHeight: '16px', color: GREY }}>{c.miss}</span> : null}
@@ -277,38 +277,58 @@ function NumCard({ c }: { c: J }) {
     </div>
   );
 }
-/** A quarter bar chart (a scorecard number; the multiple, quarter by quarter): the figure over each bar on a patch of
-    the card, the latest in ink and the rest grey, a missing quarter dashed and marked No data, Nik's line as a dashed
-    rule. Sunny's trend (handoff 2026-11-30 §8, fitted by the server): a dashed best-fit line from the first quarter it
-    fits to a ghost bar for the next quarter (a dashed grey outline, a 6% fill), its figure in the secondary grey. */
-function QBars({ cols, line, trend, label }: { cols: { x: string; v: string | null; n: number | null; hi?: boolean }[]; line?: number | null; trend?: J; label: string }) {
+/** A quarter bar chart (a scorecard number; the multiple, quarter by quarter). Nik's line is a dashed rule. Sunny's
+    trend (handoff 2026-11-30 §8, fitted by the server): a dashed best-fit line from the first quarter it fits to a ghost
+    bar for the next quarter (a dashed grey outline, a 6% fill).
+    `card` (a scorecard card, handoff 2026-12-01 §5; Nik: cramped and unreadable): a 112 px chart with nothing written
+    inside it, bars at most 48 px wide and centred, 4 px between columns; under a hairline, each value under its bar
+    (13/16, the latest in ink at 500) with its quarter under it (12/16 grey, written Q3 ’25), n/a for a missing quarter,
+    Trend under the ghost. Without `card` (Valuation's multiple, unchanged): 88 px, the figure over each bar. */
+function QBars({ cols, line, trend, label, card: cd }: { cols: { x: string; v: string | null; n: number | null; hi?: boolean }[]; line?: number | null; trend?: J; label: string; card?: boolean }) {
   const tv: number | null = trend && typeof trend.v === 'number' ? trend.v : null;
   const all = tv != null ? [...cols, { x: trend.x, v: trend.d, n: tv, ghost: true }] : cols;
   const N = all.length, ghost = tv != null ? N - 1 : -1;
   let latest = -1; cols.forEach((b, i) => { if (b.hi) latest = i; }); if (latest < 0) cols.forEach((b, i) => { if (b.n != null) latest = i; });
   const pos = cols.map((b) => b.n).filter((v): v is number => v != null && v > 0).concat(line == null ? [] : [line]).concat(tv != null && tv > 0 ? [tv] : []);
   const lo = Math.min(...pos), hi = Math.max(...pos), bb = Math.max(0, lo - (hi - lo) * 0.6);
-  const kk = (v: number) => (v <= 0 ? 3 : Math.round(10 + (v - bb) / ((hi - bb) || 1) * 50));
+  const H = cd ? 112 : 88, k0 = cd ? 8 : 10, kr = cd ? 92 : 50, miss = cd ? 20 : 26;
+  const kk = (v: number) => (v <= 0 ? 3 : Math.round(k0 + (v - bb) / ((hi - bb) || 1) * kr));
+  const qx = (x: string, i: number) => (i === ghost ? 'Trend' : String(x).replace(' 20', ' \u2019'));
+  // A missing quarter: the design writes an em dash; Nik's rule is no em dashes anywhere, so n/a (the note under says why).
+  const val = (b: J) => (b.n == null ? 'n/a' : String(b.v ?? '').replace(/^-/, '\u2212'));
+  const cg = cd ? 4 : 0;
   return (
     <div role="img" aria-label={label + (trend?.a ?? '')}>
-      <div style={{ position: 'relative', height: 88 }}>
+      <div style={{ position: 'relative', height: H }}>
         {line != null ? <span style={{ position: 'absolute', left: 0, right: 0, bottom: kk(line), borderTop: `1.5px dashed ${GREY}` }} /> : null}
         {tv != null && trend.i0 != null ? (
-          <svg aria-hidden="true" viewBox={`0 0 ${N * 100} 88`} preserveAspectRatio="none" style={{ position: 'absolute', top: 0, bottom: 0, left: -4, width: 'calc(100% + 8px)', height: 88, overflow: 'visible' }}>
-            <line x1={(trend.i0 + 0.5) * 100} y1={88 - kk(trend.a0)} x2={(ghost + 0.5) * 100} y2={88 - kk(tv)} stroke={INK} strokeWidth={1.5} strokeDasharray="6 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <svg aria-hidden="true" viewBox={`0 0 ${N * 100} ${H}`} preserveAspectRatio="none" style={{ position: 'absolute', top: 0, bottom: 0, left: -4, width: 'calc(100% + 8px)', height: H, overflow: 'visible', pointerEvents: 'none' }}>
+            <line x1={(trend.i0 + 0.5) * 100} y1={H - kk(trend.a0)} x2={(ghost + 0.5) * 100} y2={H - kk(tv)} stroke={INK} strokeWidth={1.5} strokeDasharray="6 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </svg>
         ) : null}
-        <div style={{ position: 'absolute', top: 0, bottom: 0, left: -4, right: -4, display: 'grid', gridTemplateColumns: `repeat(${N},minmax(0,1fr))` }}>
-          {all.map((b: J, i: number) => { const ms = b.n == null, g = i === ghost, top = i === latest, h = ms ? 26 : kk(b.n); return (
+        <div style={{ position: 'absolute', top: 0, bottom: 0, left: -4, right: -4, display: 'grid', gridTemplateColumns: `repeat(${N},minmax(0,1fr))`, columnGap: cg }}>
+          {all.map((b: J, i: number) => { const ms = b.n == null, g = i === ghost, top = i === latest, h = ms ? miss : kk(b.n); return (
             <div key={b.x + i} style={{ position: 'relative' }}>
-              <span style={{ position: 'absolute', left: 6, right: 6, bottom: 0, boxSizing: 'border-box', height: h, borderRadius: '4px 4px 1px 1px',
+              <span style={{ position: 'absolute', bottom: 0, boxSizing: 'border-box', height: h, borderRadius: '4px 4px 1px 1px',
+                ...(cd ? { left: '50%', transform: 'translateX(-50%)', width: 'min(48px, calc(100% - 16px))' } : { left: 6, right: 6 }),
                 background: ms ? 'transparent' : g ? 'rgba(var(--l), .06)' : top ? INK : 'var(--grey5)', border: ms ? '1.5px dashed var(--grey4)' : g ? `1.5px dashed ${GREY}` : 'none' }} />
-              <span style={{ position: 'absolute', zIndex: 1, left: '50%', bottom: h + 4, transform: 'translateX(-50%)', padding: '0 3px', borderRadius: 3, background: BOX, textAlign: 'center', fontSize: 13, lineHeight: '16px', fontWeight: top && !ms ? 500 : 400, color: top && !ms ? INK : g ? INK2 : GREY, whiteSpace: 'nowrap' }}>{ms ? 'No data' : b.v}</span>
+              {cd ? null : <span style={{ position: 'absolute', zIndex: 1, left: '50%', bottom: h + 4, transform: 'translateX(-50%)', padding: '0 3px', borderRadius: 3, background: BOX, textAlign: 'center', fontSize: 13, lineHeight: '16px', fontWeight: top && !ms ? 500 : 400, color: top && !ms ? INK : g ? INK2 : GREY, whiteSpace: 'nowrap' }}>{ms ? 'No data' : b.v}</span>}
             </div>
           ); })}
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${N},minmax(0,1fr))`, margin: '6px -4px 0' }}>{all.map((b: J, i: number) => <span key={b.x + i} style={{ textAlign: 'center', fontSize: 12, lineHeight: '16px', fontWeight: 500, color: i === ghost ? INK2 : GREY, whiteSpace: 'nowrap' }}>{b.x}</span>)}</div>
+      {cd ? (
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${N},minmax(0,1fr))`, columnGap: 4, margin: '12px -4px 0', paddingTop: 12, borderTop: L8 }}>
+          {all.map((b: J, i: number) => { const ms = b.n == null, g = i === ghost, top = i === latest && !ms; return (
+            <div key={b.x + i} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+              <span style={{ fontSize: 13, lineHeight: '16px', fontWeight: top ? 500 : 400, color: top ? INK : g ? INK2 : GREY, whiteSpace: 'nowrap' }}>{val(b)}</span>
+              <span style={{ fontSize: 12, lineHeight: '16px', fontWeight: 500, color: GREY, whiteSpace: 'nowrap' }}>{qx(b.x, i)}</span>
+            </div>
+          ); })}
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${N},minmax(0,1fr))`, margin: '6px -4px 0' }}>{all.map((b: J, i: number) => <span key={b.x + i} style={{ textAlign: 'center', fontSize: 12, lineHeight: '16px', fontWeight: 500, color: i === ghost ? INK2 : GREY, whiteSpace: 'nowrap' }}>{b.x}</span>)}</div>
+      )}
     </div>
   );
 }
@@ -353,7 +373,8 @@ function FactCard({ f, upd }: { f: J; upd: string }) {
     </div>
   );
 }
-const GRID: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(290px,1fr))', gap: 12 };
+// Two cards a row (handoff 2026-12-01 §5): each at least 290 px or half the width, 16 apart; one a row under about 600 px.
+const GRID: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(max(290px,calc(50% - 8px)),1fr))', gap: 16 };
 export function Scorecard({ d, h }: { d: J; h: number }) {
   const s = d.sc;
   return (

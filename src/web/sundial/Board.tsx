@@ -230,9 +230,10 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
               ))}
               {toSell.cards.map((c: J) => (
                 <div key={c.t} data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: final ? SELL : PLAN, border: final ? 'none' : '1px dashed rgba(var(--l), .26)', boxShadow: final ? SRING : 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {/* The header wraps when the figure does not fit beside the name (design Dec 1: wrap, 6 by 10 gaps). */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px' }}>
                     <Logo t={c.t} size={32} />
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>{nameOf(c.t)}</span>
+                    <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>{nameOf(c.t)}</span>
                     <span style={{ flex: 'none', fontSize: 32, lineHeight: '36px', fontWeight: 700, letterSpacing: '-.02em', color: final && c.legs.length ? INK : INK2 }}>{mask(sC(c.legs.length ? c.credit : (c.doneCredit ?? 0)))}</span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

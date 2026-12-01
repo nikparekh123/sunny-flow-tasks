@@ -197,7 +197,7 @@ export function AccountChart({ payload, moment }: { payload: J; moment: Line[] }
           <span ref={dateEl} style={{ position: 'absolute', top: -6, left: 0, fontSize: 12, fontWeight: 500, color: C.ink3, whiteSpace: 'nowrap', padding: '0 6px' }} />
         </span>
         <span ref={dotEl} style={{ position: 'absolute', left: 0, top: 0, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px', borderRadius: '50%',
-          background: LC, boxShadow: '0 0 0 3px rgba(var(--page-rgb), .6)', pointerEvents: 'none', opacity: 0 }} />
+          background: LC, boxShadow: '0 0 0 3px var(--page)', pointerEvents: 'none', opacity: 0 }} />
       </div>
 
       <div role="tablist" aria-label="Chart range" style={{ display: 'flex', gap: 26, borderBottom: '1px solid rgba(var(--l), .14)' }}>
