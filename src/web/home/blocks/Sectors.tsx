@@ -167,7 +167,7 @@ export function SectorMaps({ secs, held, linked }: { secs: Sec[]; held: Set<stri
                     onPointerEnter={ok ? () => pre(q.t) : undefined} onFocus={ok ? () => pre(q.t) : undefined}
                     style={{ position: 'absolute', left: (q.x / MW0 * 100).toFixed(2) + '%', top: (q.y / MH * 100).toFixed(2) + '%', width: (q.w / MW0 * 100).toFixed(2) + '%', height: (q.h / MH * 100).toFixed(2) + '%', padding: 1.5, cursor: ok ? 'pointer' : 'default' }}>
                     <span style={{ boxSizing: 'border-box', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
-                      border: held.has(q.t) ? '1.5px solid rgba(var(--ink-rgb), .6)' : '1px solid rgba(0,0,0,.28)', borderRadius: 5, background: bg, color: fg, overflow: 'hidden' }}>
+                      border: held.has(q.t) ? '1.5px solid rgba(var(--ink-rgb), .6)' : '1px solid var(--heat-edge)', borderRadius: 5, background: bg, color: fg, overflow: 'hidden' }}>
                       {showT ? <span style={{ maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: fs, fontWeight: fs >= 14 ? 500 : 400, lineHeight: 1.1 }}>{q.t}</span> : null}
                       {showP ? <span style={{ fontSize: 11, lineHeight: 1.15 }}>{p}</span> : null}
                     </span>

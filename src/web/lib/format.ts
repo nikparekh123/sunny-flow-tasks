@@ -55,7 +55,15 @@ export const named = (c: string | null | undefined, fallback: string = C.ink) =>
 };
 
 /* ── The focus look (handoff 2026-11-25-focus §2.1, §2.2) ─────────────────────────────────────────────────────── */
-const HUES = new Set<string>([C.green, C.red, C.orange, C.blue, C.violet, 'var(--yellow)']);
+/* The hues a word may never wear, as tokens (var(--red)) and as the hex codes they replaced, matched without case.
+   ⚠ 1 Dec 2026: the light-mode tokens turned C.red into 'var(--red)' and this set was matched upper-cased, so no hue
+   matched and every red or green word came back (Nik: "it's asking for attention everywhere"). Keep both spellings. */
+const HUES = new Set<string>([C.green, C.red, C.orange, C.blue, C.violet, 'var(--yellow)',
+  '#4CBB6C', '#E82127', '#E8A33D', '#3E6AE1', '#B9A3F0', '#FCC00A'].map((x) => x.toUpperCase()));
+const isHue = (c: string | null | undefined, h: string) => !!c && c.toUpperCase() === h.toUpperCase();
+/** A colour that means a loss or a gain, however it is spelled (the token or the old hex). */
+export const isRed = (c: string | null | undefined) => isHue(c, C.red) || isHue(c, '#E82127');
+export const isGreen = (c: string | null | undefined) => isHue(c, C.green) || isHue(c, '#4CBB6C');
 /** §2.1: a colour on words turns neutral, ink at 15 px and up, grey under; ink, grey or no colour stays as it is. */
 export const wordOf = (c: string | null | undefined, fs: number): string | undefined =>
   (c && HUES.has(c.toUpperCase()) ? word(fs) : c ?? undefined);
@@ -67,7 +75,7 @@ export const sgn = (v: number, s: string) => {
   return FIG(body.trim()) ? lead + signed(v, body) : s;
 };
 /** §2.2 by the colour the figure used to wear: green +, red −; any other colour, no sign. */
-export const signBy = (c: string | null | undefined, s: string) => sgn(c === C.green ? 1 : c === C.red ? -1 : 0, s);
+export const signBy = (c: string | null | undefined, s: string) => sgn(isGreen(c) ? 1 : isRed(c) ? -1 : 0, s);
 
 /** Privacy (README): every dollar figure about the book becomes $•••; a $ figure with two decimals (a share price)
     stays, as do prices, strikes and index levels. Same rule as the design's msk(). */

@@ -18,7 +18,7 @@ import { C, money, pct, sgn, wordOf } from '../lib/format';
 import { useWeb } from '../lib/state';
 import { readyToRoll, strike, tvHedges, tvLeftWeek, tvLegs, type TvHedge, type TvLeg } from '../home/rail/model';
 
-const MU = C.ink2, LN = '1px solid var(--rule)', OR = 'var(--orange)';
+const MU = C.ink2, LN = '1px solid var(--rule)';
 /** The pills (dark): grey for time value still to come, red for what goes out or sits in the money. */
 const GREY = ['rgba(128,128,128,.32)', C.ink], RED = [C.red, 'var(--page)'];
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x), 0);
@@ -210,7 +210,7 @@ export default function TimeValueSheet() {
                           </span>
                         </span>
                         <span style={{ flex: 'none', height: 24, padding: '0 10px', borderRadius: 12, display: 'inline-flex', alignItems: 'center',
-                          fontSize: 12, fontWeight: 400, color: OR, background: 'rgba(var(--orange-rgb), .18)' }}>Roll</span>
+                          fontSize: 12, fontWeight: 400, color: 'var(--orange-deep)', background: 'rgba(var(--orange-rgb), .18)' }}>Roll</span>
                       </div>
                     );
                   })}

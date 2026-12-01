@@ -80,6 +80,15 @@
   --sd-e2: #060606;
   --sd-sring: rgba(255, 255, 255, .14);
   --sd-dring: rgba(255, 255, 255, .42);
+  /* heat-map tiles (Your names, the sector maps): the app's heatTile/heatInk (STokens), four steps by the size of the
+     move (under 0.5%, 1.5%, 3%, then more); the word in the tile's own colour, every pair 4.5:1 or better */
+  --hu0: #1D3521; --hu1: #22492A; --hu2: #2A6232; --hu3: #2E7034;
+  --huf0: #A0D6AF; --huf1: #B5E3B0; --huf2: #C8EDC4; --huf3: #E3F5E0;
+  --hd0: #3D2322; --hd1: #572927; --hd2: #77302D; --hd3: #A53A35;
+  --hdf0: #F2A9A5; --hdf1: #F5B8B4; --hdf2: #F9CFCC; --hdf3: #FDE5E3;
+  --heat-edge: rgba(0, 0, 0, .28);
+  --heat-hover: brightness(1.2);
+  --orange-deep: #E8A33D;       /* an orange word on an orange pill (the app's orangeDeep) */
   --scheme: dark;
 }
 
@@ -146,5 +155,13 @@
   --sd-e2: #EEEEEE;
   --sd-sring: rgba(33, 33, 33, .10);
   --sd-dring: #212121;
+  /* light tints, the word a dark shade of the tile's own colour (README §2; the deepest step keeps a pale word) */
+  --hu0: #E2F2E0; --hu1: #C2E4BE; --hu2: #8FCF89; --hu3: #2B7330;
+  --huf0: #1F5A23; --huf1: #1A5220; --huf2: #123F16; --huf3: #E4F4E1;
+  --hd0: #FBE3E2; --hd1: #F6C4C2; --hd2: #EE9B97; --hd3: #B8322D;
+  --hdf0: #8E2420; --hdf1: #7D1F1B; --hdf2: #5E1411; --hdf3: #FDE7E5;
+  --heat-edge: rgba(33, 33, 33, .10);
+  --heat-hover: brightness(.95);
+  --orange-deep: #A34B00;
   --scheme: light;
 }

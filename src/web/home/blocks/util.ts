@@ -1,5 +1,5 @@
 // Shared bits for Home's section blocks: the server's runs of words, the design's numbers rules applied to the
-// server's strings, the heat-map tile colours (the design's dark palette), and a scroll to a block.
+// server's strings, the heat-map tile colours (theme tokens, dark and light), and a scroll to a block.
 import type { J } from '../../lib/data';
 import { C, clean, money, named, pct, signBy, wordOf } from '../../lib/format';
 
@@ -64,13 +64,11 @@ export const numOf = (s: string | null | undefined) => {
   return m ? parseFloat(m[0].replace(/[−]/, '-').replace(/,/g, '')) : NaN;
 };
 
-/** The design's heat tiles on dark (dk() of its UB/UF/DB/DF): by size of move <0.5, <1.5, <3, more; the text in
-    the tile's own colour, lighter on the deeper tiles. */
-const UB = ['#1D3521', '#22492A', '#2A6232', '#2E7034'], UF = ['#A0D6AF', '#B5E3B0', '#C8EDC4', '#E3F5E0'];
-const DB = ['#3D2322', '#572927', '#77302D', '#A53A35'], DF = ['#F2A9A5', '#F5B8B4', '#F9CFCC', '#FDE5E3'];
+/** The heat-map tiles (the app's heatTile/heatInk): by size of move <0.5, <1.5, <3, more; the word in the tile's own
+    colour. Tokens in theme.css: dark tiles with a pale word in dark, light tints with a deep word in light. */
 export const tileColors = (p: number) => {
-  const a = Math.abs(p), L = a < 0.5 ? 0 : a < 1.5 ? 1 : a < 3 ? 2 : 3;
-  return p >= 0 ? { bg: UB[L], fg: UF[L] } : { bg: DB[L], fg: DF[L] };
+  const a = Math.abs(p), L = a < 0.5 ? 0 : a < 1.5 ? 1 : a < 3 ? 2 : 3, k = p >= 0 ? 'u' : 'd';
+  return { bg: `var(--h${k}${L})`, fg: `var(--h${k}f${L})` };
 };
 
 /** The page scrolls the window; a block lands 92 px under the top (clear of the 64 px header). */
