@@ -5,15 +5,16 @@
 //  Share average (handoff 2026-11-18, round 157a; Nik's rule of 15 Nov 2026): one card per name holding shares, on the
 //  weekend Home (section "Share average" after Your book, cards 341 wide that snap sideways, only the names whose
 //  average moved this week, biggest move first, the rest in one quiet line) and in Search. Never on Positions.
-//  New average = (shares × average paid − premium kept) ÷ shares; premium kept = every close of a call or put sold on
-//  the ticker since the book started (Nik, 24 Nov 2026: premium kept only). On this card down is good: a lower average
-//  is a win. Data: sunny-home `share_avg` (index.ts), s2 = [calls sold, puts sold] a share.
+//  New average = (shares × average paid − options result) ÷ shares; options result = every close of a call or put on
+//  the ticker since the book started, sold or bought (Nik, 1 Dec 2026: count bought calls and puts too; replaces the
+//  24 Nov premium-kept-only rule). On this card down is good: a lower average is a win. Data: sunny-home `share_avg`
+//  (index.ts), s2 = [calls sold, puts sold, calls bought, puts bought] a share.
 //    Header: logo, ticker, N shares; "Down $8.13" or "Up" in ink, "Held" grey.
-//    Summary: "Ahead of the price by $X a share." then "Sold calls and puts took $Y off the $Z you paid."
+//    Summary: "Ahead of the price by $X a share." then "Calls and puts took $Y off the $Z you paid."
 //    Chart: the week's closes, the average from last Friday to now, the gap shaded (grey under or over the price),
 //    Paid dashed, tags Avg · Price · Paid on the right.
-//    What moved it · a share · since Sep 1: two tiles, Calls sold and Puts sold, in the Performance legend colours
-//    (up is a loss, +).
+//    What moved it · a share · since Sep 1: four tiles, two a row (Calls sold, Puts sold, Calls bought, Puts bought),
+//    in the design's legend colours (up is a loss, +).
 //  No em dashes in any words here.
 //  Focus (25 Nov): the words carry no colour ("Down $8.13", the summary's figures and the tiles are ink; Down, Up,
 //  Ahead, took and added say which way, and a tile that pushed the average up starts with +); the gap's shading is
@@ -51,8 +52,8 @@ struct ShareAvgCard: View {
     let a: JSONValue
     let privacy: Bool
 
-    static let labels = ["Calls sold", "Puts sold"]
-    static let colors: [Color] = [S.dyn(0x1C7840, 0x1C7840), S.dyn(0x3E6AE1, 0x3E6AE1)]
+    static let labels = ["Calls sold", "Puts sold", "Calls bought", "Puts bought"]
+    static let colors: [Color] = [S.dyn(0x1C7840, 0x1C7840), S.dyn(0x3E6AE1, 0x3E6AE1), S.dyn(0x4CBB6C, 0x4CBB6C), S.dyn(0x3E6AE1, 0x3E6AE1)]
     private let H: CGFloat = 140
 
     private func m2(_ v: Double) -> String { String(format: "$%.2f", abs(v)) }
@@ -91,8 +92,8 @@ struct ShareAvgCard: View {
         let first: Text = at ? Text("At the price.").fontWeight(.semibold)
             : Text("\(ahead ? "Ahead of" : "Behind") the price by ").fontWeight(.semibold) + Text(m2(gap)).fontWeight(.semibold)
                 + Text(" a share.").fontWeight(.semibold)
-        let rest: Text = even ? Text(" Sold calls and puts left the \(m2(paid)) you paid where it was.")
-            : Text(" Sold calls and puts \(pd0 > 0 ? "added " : "took ")") + Text(m2(pd0))
+        let rest: Text = even ? Text(" Calls and puts left the \(m2(paid)) you paid where it was.")
+            : Text(" Calls and puts \(pd0 > 0 ? "added " : "took ")") + Text(m2(pd0))
                 + Text("\(pd0 > 0 ? " to" : " off") the \(m2(paid)) you paid.")
         return (first + rest).sType(SType(size: 15, weight: 400, line: 21, tracking: 0)).foregroundStyle(S.ink)
             .fixedSize(horizontal: false, vertical: true)
@@ -175,12 +176,12 @@ struct ShareAvgCard: View {
         .accessibilityLabel("Share average by Friday, \(String(format: "%.2f", avg0)) to \(String(format: "%.2f", avg1)); paid \(String(format: "%.2f", paid)), price \(String(format: "%.2f", px)). The average is \(avg1 < px ? "under" : "over") the price.")
     }
 
-    /// What moved it · a share · since the book started: Calls sold and Puts sold, the Performance legend colours; up is
-    /// a loss.
+    /// What moved it · a share · since the book started: Calls sold, Puts sold, Calls bought, Puts bought, two a row, in
+    /// the design's legend colours; up is a loss.
     private func tiles(_ s2: [Double]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What moved it · a share · since Sep 1").sType(SType(size: 12, weight: 600, line: 16, tracking: 0), tabular: false).foregroundStyle(S.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: Self.labels.count), alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: 2), alignment: .leading, spacing: 10) {
                 ForEach(Array(Self.labels.enumerated()), id: \.offset) { j, l in
                     let v = s2.indices.contains(j) ? s2[j] : 0, z = v == 0, tz = !z && abs(v) < 0.005
                     VStack(alignment: .leading, spacing: 2) {

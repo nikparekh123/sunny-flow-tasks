@@ -31,7 +31,7 @@ import { buildTogether, type Side, type SideEvent, type SideLeg } from './togeth
 import { buildIncome, chainKey, rollTargets, type Chain, type IncLeg, type IncReal } from './income.ts';
 import { type ActEvent, type ActName, activityEvents, levelsOf } from './activity.ts';
 import { bsDelta, bsValue, fK, NameBook } from '../_shared/book-engine.ts';
-const BUILD = '2026-11-27.1';
+const BUILD = '2026-12-01.1';
 import { BOOKS, partsOf } from '../_shared/books.ts';
 /* A book's heartbeat feed: book S keeps the old names, others add theirs (sunny-home-N). */
 const feedOf = (feed: string, book: string) => (book === 'S' ? feed : `${feed}-${book}`);
@@ -983,19 +983,21 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
   }
   const names = [...new Set([...book, ...sharesNow.keys()])].sort();
   /* ── SHARE AVERAGE (handoff 2026-11-18, round 157a; Nik's rule of 15 Nov 2026, docs/SHARE_AVERAGE_CARD_DESIGN_BRIEF.md)
-     Per name holding shares: new average = (shares × average paid − premium kept) ÷ shares, premium kept = every close
-     of a sold call or sold put on the ticker after the book's start, a profit lowering it. Two steps a share (calls
-     sold, puts sold) at the Friday before this week (s1) and now (s2): up is a loss. The week's closes for the chart.
+     Per name holding shares: new average = (shares × average paid − options result) ÷ shares, options result = every
+     close of a call or put on the ticker after the book's start, sold or bought, a profit lowering it. Four steps a
+     share (calls sold, puts sold, calls bought, puts bought) at the Friday before this week (s1) and now (s2): up is a
+     loss. The week's closes for the chart.
      On the weekend Home (doc.ts) and in Search; never on Positions. ── */
   const shareAvg: Row[] = [];
   {
     const wdT = new Date(today + 'T12:00:00Z').getUTCDay();
     const mon = addDays(today, wdT === 0 ? -6 : wdT === 6 ? -5 : 1 - wdT);   // this week's Monday (the week just ended on a weekend)
     const F0 = addDays(mon, -3);
-    /* ⚠ PREMIUM KEPT ONLY (Nik, 24 Nov 2026, picked over "every closed leg"): the average moves with what sold calls
-       and sold puts kept, nothing else. A LEAP or hedge sold at a loss, or shares sold, no longer move it (FIS read
-       $38.98 against $29.30 paid from its LEAP sale). The same number as the Income tab's "avg $". */
-    const KIND = ['calls sold', 'puts sold'];
+    /* ⚠ EVERY CALL AND PUT, SOLD OR BOUGHT (Nik, 1 Dec 2026: "yes count bought calls and puts too"; his goal is that
+       every option lowers the NVDA and SpaceX average). Replaces the 24 Nov "premium kept only" rule. Closed legs only,
+       as before: a bought call or put counts when it is sold, expires or is exercised, a sold one when it closes. Shares
+       sold still do not move it. The same number as the Income tab's "avg $" (income.ts, `bought`). */
+    const KIND = ['calls sold', 'puts sold', 'calls bought', 'puts bought'];
     const r4 = (v: number) => Math.round(v * 10000) / 10000;
     for (const [t, sh] of [...sharesNow].sort((a, b) => a[0].localeCompare(b[0]))) {
       if (!(sh > 0)) continue;
@@ -3457,6 +3459,7 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
       bookName: Object.fromEntries(Object.entries(BOOKS).map(([k, v]) => [k, v.name])), z0, expiries, chains, flips,
       realized: realized.filter((e) => e.kind === 'calls sold' || e.kind === 'puts sold')
         .map((e) => ({ d: e.d, t: e.ticker, kind: e.kind as IncReal['kind'], amt: e.amt, book: e.book ?? bookId })),
+      bought: realized.filter((e) => e.kind === 'calls bought' || e.kind === 'puts bought').map((e) => ({ d: e.d, t: e.ticker, amt: e.amt })),
       shares: sh });
   } catch (e) { income = { v: 1, error: String((e as Error)?.message ?? e) }; }
   step('income');

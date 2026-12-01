@@ -43,6 +43,8 @@ export interface IncIn {
   chains: Map<string, Chain>;                      // `${t}|${ex}` → chain
   flips: Map<string, { price: number; now: boolean } | null>;
   realized: IncReal[];
+  /** Closed bought calls and puts (Nik, 1 Dec 2026): they move each name's share average too, never the income bars. */
+  bought?: { d: string; t: string; amt: number }[];
   shares: Map<string, { sh: number; cost: number }>;
 }
 
@@ -201,10 +203,12 @@ export function buildIncome(x: IncIn): Row {
   const rd = (o: Row) => ({ ...o, c: r2(o.c), p: r2(o.p),
     by: Object.fromEntries(Object.entries(o.by as Record<string, P>).map(([k, v]) => [k, [r2(v.c), r2(v.p)]])),
     bk: Object.fromEntries(Object.entries(o.bk as Record<string, P>).map(([k, v]) => [x.bookName[k] ?? k, [r2(v.c), r2(v.p)]])) });
-  // What the shares cost, and each name's share average after every premium kept on it since the start.
+  // What the shares cost, and each name's share average after every closed call and put on it since the start, sold or
+  // bought (Nik, 1 Dec 2026). The bought ones move only the average, never the income bars above.
   const capital = [...x.shares.values()].reduce((a, s) => a + (s.sh > 0 ? s.cost : 0), 0);
   const allBy = new Map<string, number>();
   for (const e of ev) allBy.set(e.t, (allBy.get(e.t) ?? 0) + e.amt);
+  for (const e of (x.bought ?? []).filter((b) => b.d >= x.start && b.d <= today)) allBy.set(e.t, (allBy.get(e.t) ?? 0) + e.amt);
   const shares: Row = {};
   for (const t of new Set([...allBy.keys(), ...tickers])) {
     const s = x.shares.get(t);

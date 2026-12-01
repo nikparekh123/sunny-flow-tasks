@@ -5,12 +5,14 @@
 // Each box: the header (logo, ticker, shares, "Down $8.13", "Up" or "Held" grey, this week), the summary
 // (ahead of or behind the price, then what sold calls and puts did to what was paid), the Average and price chart (the
 // price through the week's closes, the average straight from last Friday to now, the gap shaded grey, Paid dashed,
-// Avg · Price · Paid tags), and What moved it · a share · since Sep 1 (two tiles, Calls sold and Puts sold, in the
-// Performance legend colours; each figure signed, + pushed the average up). The focus look (handoff
+// Avg · Price · Paid tags), and What moved it · a share · since Sep 1 (four tiles since 1 Dec 2026, Nik: every call and
+// put counts, sold or bought: Calls sold, Puts sold, Calls bought, Puts bought, in the design's legend colours; each
+// figure signed, + pushed the average up). The focus look (handoff
 // 2026-11-25-focus §2): no colour on the words, the shading a large fill so neutral grey.
 // Data: the brief doc's card {type: 'shareAvg', names, note} (sunny-home doc.ts shareAvgSection, index.ts shareAvg):
 // sh, paid, px, days and cl (the week's closes), s1 and s2 (the two steps a share at last Friday and now: calls sold,
-// puts sold), w (the average last Friday and now: paid less the premium kept), wk (this week's change).
+// puts sold, calls bought, puts bought), w (the average last Friday and now: paid less every closed call and put),
+// wk (this week's change).
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { J } from '../../lib/data';
 import { monthDay } from '../../lib/clock';
@@ -20,8 +22,8 @@ import { BOX, BOX_PAD } from './Card';
 
 /** The gap's shading and its legend: a large fill, so neutral grey at its own opacity (focus §2.4). */
 const INK = C.ink, SUB = C.ink2, LINE = 'var(--rule)', PXL = 'rgba(var(--ink-rgb), .5)';
-const LG = ['Calls sold', 'Puts sold'];
-const LC = ['#1C7840', '#3E6AE1'];
+const LG = ['Calls sold', 'Puts sold', 'Calls bought', 'Puts bought'];
+const LC = ['#1C7840', '#3E6AE1', '#4CBB6C', '#3E6AE1'];
 const HH = 160;
 
 interface SA { t: string; name: string; sh: number; paid: number; px: number; days: string[]; cl: number[]; s2: number[]; w: [number, number]; wk: number }
@@ -101,8 +103,8 @@ function Box({ b }: { b: SA }) {
       <p style={{ margin: 0, fontSize: 17, lineHeight: '24px', textWrap: 'pretty' } as CSSProperties}>
         {at ? <span style={{ fontWeight: 500 }}>At the price.</span>
           : <span style={{ fontWeight: 500 }}>{ahead ? 'Ahead of' : 'Behind'} the price by <span>{price(gap)}</span> a share.</span>}
-        {even ? <span> Sold calls and puts left the {price(b.paid)} you paid where it was.</span>
-          : <span> Sold calls and puts {pd0 > 0 ? 'added ' : 'took '}<span>{price(pd0)}</span>{pd0 > 0 ? ' to' : ' off'} the {price(b.paid)} you paid.</span>}
+        {even ? <span> Calls and puts left the {price(b.paid)} you paid where it was.</span>
+          : <span> Calls and puts {pd0 > 0 ? 'added ' : 'took '}<span>{price(pd0)}</span>{pd0 > 0 ? ' to' : ' off'} the {price(b.paid)} you paid.</span>}
       </p>
       {b.cl.length > 0 && <Chart b={b} />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 14, borderTop: `1px solid ${LINE}` }}>
