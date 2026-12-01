@@ -167,5 +167,61 @@ export function room(S0: number, shares: number, legs: Leg[], K: number, ex: str
   return { n, test };
 }
 
+// ── The fix (Nik, 1 Dec 2026: "I am dependant on Sundial to sell and buy calls the math needs to be precise whatever
+// it takes") ──
+// The +20% test used to run only when a sale was sized. Once sold, a book could drift past it as the price climbed, or
+// lose shares to an assignment (SpaceX, 30 Nov: 1,000 of 2,100 shares called away under 29 open calls), and nothing
+// said so. Now the whole book is tested every minute of the session; when it loses more than FIX.tol at some rise,
+// Sundial shows a Fix card and pushes the two ways back inside the test, worked out with the test itself:
+//   back  buy back sold calls one contract at a time, the nearest strike first, then the soonest expiry, until it passes
+//   buy   buy calls on the monthly expiry 3 months out, at the first listed strike 10% or more above the price (Nik, 1 Dec
+//         2026: bought calls 3 months out, 10% above), the fewest that pass
+// Nik picks; Sundial places nothing. While a name fails, its room for new calls is 0 (room() above).
+export const FIX = { tol: 100, buyDays: 90, buyOtm: 0.10, max: 400 };
+export interface FixLeg { K: number; ex: string; n: number; price: number }
+export interface FixOut {
+  worst: number; at: number; day: string;
+  back: { n: number; legs: FixLeg[]; cost: number; passes: boolean };
+  buy: { n: number | null; K: number; ex: string; price: number; cost: number | null } | null;
+}
+/** The ways back inside the test, or null when the book passes (within FIX.tol). `priceOf` prices a sold call to buy
+    back; `buy` is the 3-month call (strike, expiry, its own IV and price), or null when there is no chain. */
+export function fixPlan(S0: number, shares: number, legs: Leg[], today: string, closed: Set<string>, minsLeft: number, up: number,
+  priceOf: (l: Leg) => number, buy: { K: number; ex: string; iv: number; price: number } | null): FixOut | null {
+  const t0 = test20(S0, shares, legs, today, closed, minsLeft, up);
+  if (t0.worst >= -FIX.tol) return null;
+  // back: one contract at a time, nearest strike first, then the soonest expiry
+  const cur = legs.map((l) => ({ ...l }));
+  const order = cur.filter((l) => l.side < 0 && l.type === 'call' && l.ex > today)
+    .sort((a, b) => a.K - b.K || (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : 0));
+  const took = new Map<string, FixLeg>();
+  const passing = () => test20(S0, shares, cur.filter((l) => l.n > 0), today, closed, minsLeft, up).ok;
+  let passes = passing();
+  for (const l of order) {
+    while (!passes && l.n > 0) {
+      l.n -= 1;
+      const k = `${l.K}|${l.ex}`, e = took.get(k);
+      if (e) e.n += 1; else took.set(k, { K: l.K, ex: l.ex, n: 1, price: Math.round(priceOf(l) * 100) / 100 });
+      passes = passing();
+    }
+    if (passes) break;
+  }
+  const backLegs = [...took.values()];
+  const back = { n: backLegs.reduce((a, x) => a + x.n, 0), legs: backLegs, cost: Math.round(backLegs.reduce((a, x) => a + x.n * x.price * 100, 0)), passes };
+  // buy: the fewest 3-month calls that pass (the test only gets better with more of them)
+  let out: FixOut['buy'] = null;
+  if (buy) {
+    const ok = (n: number) => test20(S0, shares, [...legs, { type: 'call', K: buy.K, ex: buy.ex, n, side: 1, iv: buy.iv }], today, closed, minsLeft, up).ok;
+    let n: number | null = null;
+    if (ok(FIX.max)) {
+      let lo = 0, hi = FIX.max;   // ok(lo) false, ok(hi) true
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ok(m)) hi = m; else lo = m; }
+      n = hi;
+    }
+    out = { n, K: buy.K, ex: buy.ex, price: Math.round(buy.price * 100) / 100, cost: n == null ? null : Math.round(n * buy.price * 100) };
+  }
+  return { worst: Math.round(t0.worst), at: Math.round(up * t0.at / 20 * 1000) / 10, day: t0.day, back, buy: out };
+}
+
 /** The big-drop line: yesterday's close less 2 daily SD (daily SD = yesterday's 30-day IV / square root of 252). */
 export const dropLine = (prevClose: number, ivPrev: number) => prevClose * (1 - RULES.dropSd * ivPrev / Math.sqrt(252));

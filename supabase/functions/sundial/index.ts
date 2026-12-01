@@ -30,11 +30,11 @@
  * it, or a signed-in user who owns the book. Anyone else gets a 401.
  * No em dashes in any words written here (Nik).
  */
-import { addDays, bs, callSd, dropLine, isWeekday, ivFrom, putSd, room, RULES, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
+import { addDays, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, putSd, room, RULES, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
 import { daysBetween, delta as dlt, gate, isStayCall, lines as stayLines, monthlyAfter, planNow, sharesFor, STAY } from '../_shared/staylong.ts';
 import { scoreNow } from '../_shared/stayscore.ts';
 
-const BUILD = '2026-12-01.1';
+const BUILD = '2026-12-01.2';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'mwf' sells Mon, Wed and Fri a week out (3 expiries open, each capped at half the empty room);
 //            'weekly' sells each Friday for next Friday (one expiry, no cap)
@@ -538,6 +538,23 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const reason = [wk, tr, sig.rich ? 'options rich' : sig.cheap ? 'options cheap' : 'options fair', earn && er ? `earnings ${md(er.d)}` : null].filter(Boolean).join(' · ');
   const bankedTot = banked.reduce((a, b) => a + b.kept, 0);
   const bookTest = test20(S, shares, legs, day, c.closed, minsLeft, nm.up);
+  // ⚠ THE FIX (Nik, 1 Dec 2026, _shared/sundial.ts fixPlan): the whole book against its test, every time it is worked
+  // out; when it loses more than FIX.tol at some rise, the two ways back inside: buy back the nearest calls, or buy
+  // 3-month calls 10% above. Priced at today's marks and the 3-month chain.
+  let fix: Row | null = null;
+  if (bookTest.worst < -FIX.tol) {
+    const ex3 = monthlyAfter(exps, day, FIX.buyDays);
+    let buy: { K: number; ex: string; iv: number; price: number } | null = null;
+    if (ex3) {
+      const ch = await quotes(t, ex3), T3 = yrs(day, ex3, c.closed, minsLeft);
+      const ks = [...new Set(ch.filter((q) => !q.put && q.mid).map((q) => q.K))].sort((a, b) => a - b);
+      const K3 = ks.find((k) => k >= S * (1 + FIX.buyOtm)) ?? Math.ceil(S * (1 + FIX.buyOtm));
+      const q3 = ch.find((q) => !q.put && q.K === K3 && q.mid);
+      const iv3 = (q3 ? ivFrom(q3.mid!, S, K3, T3, false) : null) ?? iv30;
+      buy = { K: K3, ex: ex3, iv: iv3, price: q3?.mid ?? bs(S, K3, T3, iv3, false) };
+    }
+    fix = fixPlan(S, shares, legs, day, c.closed, minsLeft, nm.up, (l) => valueNow({ ...l, px: 0, day } as Lot), buy);
+  }
   // The chip's move (handoff 2026-12-01 §1.1, Nik: the arrow is today's move): in the session the live price against
   // yesterday's close; before the open, on a weekend or a holiday, the last session's own move.
   const lastC = closes.at(-1)!, prevC = closes.at(-2) ?? lastC;
@@ -554,6 +571,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     monthKept, reason, todays, closeMins: c.closeMins,
     holds: { shares, avg: avg && r2(avg), callsBought: live.filter((l) => l.side > 0 && l.type === 'call').reduce((a, l) => a + l.n, 0), putsBought: live.filter((l) => l.side > 0 && l.type === 'put').reduce((a, l) => a + l.n, 0), soldPutsOpen, putCap: capPuts },
     test: { ok: bookTest.ok, worst: Math.round(bookTest.worst), at: bookTest.at, day: bookTest.day },
+    fix,
     stay,
   };
 }
@@ -566,6 +584,43 @@ const kind = (n: number, type: string) => (type === 'call' ? (n === 1 ? 'call' :
 const lineOf = (x: Row, label: string) => `${label} ${x.n} $${kfmt(x.K)} ${kind(x.n, x.kind)} · ${md(x.ex)}`;
 const k1 = (x: number) => (Math.abs(x) >= 1000 ? `$${String(Number((Math.abs(x) / 1000).toFixed(1)))}K` : `$${Math.round(Math.abs(x)).toLocaleString('en-US')}`);
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** The Fix push: how far short, and the two ways back inside the test (fixPlan). */
+function fixMsg(label: string, f: Row) {
+  const back = f.back as Row, buy = f.buy as Row | null;
+  const legs = (back.legs as Row[]).map((x) => `${x.n} ${md(x.ex)} $${kfmt(x.K)}`).join(', ');
+  const ways = [
+    back.n > 0 ? `${back.passes ? '' : 'not enough alone: '}buy back ${back.n} ${kind(back.n, 'call')} (${legs}), about ${k1(back.cost)}` : null,
+    buy && buy.n ? `buy ${buy.n} ${md(buy.ex)} $${kfmt(buy.K)} ${kind(buy.n, 'call')}, about ${k1(buy.cost)}` : null,
+  ].filter(Boolean);
+  const up = String(+(Number(f.up ?? RULES.up) * 100).toFixed(1));
+  return { title: `${label}: short of the +${up}% test`, body: `Loses ${k1(-f.worst)} at +${f.at}%. Back inside: ${ways.join('. Or ') || 'nothing found'}.` };
+}
+/** The book straight from IBKR's trades, netted per contract (the cheap read the minute watch uses before working a
+    name out in full): the live price, the shares, every leg expiring after today with its latest IV. Null when no sold
+    call is open (a rise cannot hurt that book). */
+async function rawBook(nm: Name, c: Ctx): Promise<{ S: number; shares: number; legs: Leg[] } | null> {
+  const [tr, sh, q, ivR] = await Promise.all([
+    dbPage(`option_trades?book_id=eq.${nm.book}&ticker=eq.${nm.t}&voided_at=is.null&expiry=gt.${c.day}&select=id,action,direction,option_type,strike,expiry,contracts`),
+    db(`share_lots?book_id=eq.${nm.book}&ticker=eq.${nm.t}&voided_at=is.null&qty_remaining=gt.0&select=qty_remaining`),
+    db(`ticker_quotes_live?ticker=eq.${nm.t}&select=spot`),
+    db(`ticker_iv_daily?ticker=eq.${nm.t}&atm_iv=gt.0&order=snapshot_date.desc&limit=1&select=atm_iv`),
+  ]);
+  const S = Number(q[0]?.spot), iv0 = Number(ivR[0]?.atm_iv) || 0.4;
+  if (!(S > 0)) return null;
+  const net = new Map<string, Leg & { ids: string[] }>();
+  for (const x of tr) {
+    const side = (x.direction === 'long' ? 1 : -1) as 1 | -1, type = x.option_type === 'put' ? 'put' : 'call';
+    const k = `${type}|${side}|${Number(x.strike)}|${x.expiry}`, e = net.get(k) ?? { type, K: Number(x.strike), ex: String(x.expiry), n: 0, side, iv: iv0, ids: [] };
+    e.n += (x.action === 'open' ? 1 : -1) * Number(x.contracts); e.ids.push(String(x.id)); net.set(k, e);
+  }
+  const open = [...net.values()].filter((l) => l.n > 0);
+  if (!open.some((l) => l.side < 0 && l.type === 'call')) return null;
+  const ids = open.flatMap((l) => l.ids);
+  const gk = ids.length ? await dbPage(`option_greeks_live?option_trade_id=in.(${ids.join(',')})&select=option_trade_id,iv,captured_at&order=captured_at.desc`) : [];
+  const ivOf = new Map<string, number>(); for (const g of gk) if (!ivOf.has(g.option_trade_id) && Number(g.iv) > 0.05) ivOf.set(g.option_trade_id, Number(g.iv));
+  const legs: Leg[] = open.map((l) => ({ type: l.type, K: l.K, ex: l.ex, n: l.n, side: l.side, iv: l.ids.map((i) => ivOf.get(i)).find((v) => v != null) ?? iv0 }));
+  return { S, shares: sh.reduce((a, r) => a + Number(r.qty_remaining), 0), legs };
+}
 
 // ── The Sundial board (handoff 2026-11-27 README §4): one call per account and name, every number worked out here ──
 // Account a (Sunny) is empty: Sundial 1.0 covers Nicolay's NVDA and SpaceX only (Nik, 27 Nov); his names come later.
@@ -593,8 +648,10 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
     const legOf = (x: Row, n: number) => ({ qty: n, expiry: x.ex, strike: x.K, type: x.kind, sd: x.sd, price: x.mid, credit: Math.round(n * x.mid * 100), ...(x.stay ? { stay: true } : {}) });
 
     const sellCards: Row[] = [], drops: Row[] = [], closeCards: Row[] = [], expCards: Row[] = [], workGroups: Row[] = [], bankGroups: Row[] = [];
-    const buyCards: Row[] = [], stayRows: Row[] = [], outCards: Row[] = [];
+    const buyCards: Row[] = [], stayRows: Row[] = [], outCards: Row[] = [], fixCards: Row[] = [];
     for (const w of pick) {
+      // Fix (Nik, 1 Dec 2026): the book as it stands fails its test; the two ways back inside, worked out by the test
+      if (w.fix) fixCards.push({ t: w.t, price: w.S, up: w.up, ...(w.fix as Row) });
       // To buy (the stay-long buys): the day's card from the saved run (or live in the minute before it is saved), less
       // what has arrived from IBKR today; a progress line every day; calls due out with 45 days left
       if (w.stay) {
@@ -668,6 +725,7 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
       month: { label: `${mon} so far`, amount: sum(pick, (w) => w.monthKept) },
       // each chip carries the name's latest price (Nik 29 Nov: "show the latest stock prices in the chips")
       names: ws.map((w) => ({ t: w.t, name: w.label, price: w.S, chg: w.chg })),
+      fix: { cards: fixCards },
       toBuy: { total: sum(buyCards.filter((x) => !x.done), (x) => x.cost), cards: buyCards, progress: stayRows, out: outCards },
       toSell: { total: sum(sellCards, (x) => x.credit) + sum(drops, (x) => x.credit), done: sum(sellCards, (x) => x.doneCredit), cards: sellCards },
       drop: drops[0] ?? null, drops,
@@ -1001,7 +1059,7 @@ Deno.serve(async (req) => {
       const b = await board(acct, NAMES.some((n) => n.t === nm) ? nm : 'all', ctx, who.books);
       if (who.full) return json(200, b);
       // results only: the month, Working, Expiring today and Banked stay; the orders go (actions: false)
-      const strip = (v: Row) => ({ ...v, actions: false, toBuy: null, toSell: { total: 0, done: 0, cards: [] }, drop: null, drops: [], close: { total: 0, cards: [] } });
+      const strip = (v: Row) => ({ ...v, actions: false, fix: { cards: [] }, toBuy: null, toSell: { total: 0, done: 0, cards: [] }, drop: null, drops: [], close: { total: 0, cards: [] } });
       return json(200, { ...strip(b), views: Object.fromEntries(Object.entries(b.views ?? {}).map(([k, v]) => [k, strip(v as Row)])) });
     }
     if (mode === 'audit') {
@@ -1077,6 +1135,26 @@ Deno.serve(async (req) => {
           out.push({ t: n.t, warn: st, K: x.K, slot, sent, ...(dry ? msg : {}) });
         }
       }
+    }
+    // ⚠ THE FIX WATCH (Nik, 1 Dec 2026: "the math needs to be precise whatever it takes"): every minute of the session,
+    // each name's whole book against its test. A cheap read first (rawBook); a name that loses anything is worked out in
+    // full, so the push carries the board's own numbers. One push when it first fails by more than FIX.tol, and again
+    // each time the shortfall passes another $10K.
+    for (const n of NAMES) {
+      try {
+        const rb = await rawBook(n, ctx);
+        if (!rb) continue;
+        const t0 = test20(rb.S, rb.shares, rb.legs, day, cal.closed, Math.max(0, cal.closeMins - mins), n.up);
+        if (t0.worst >= 0) continue;
+        const keyOf = (worst: number) => `sundial:${n.t}:fix:${day}:${Math.floor(-worst / 10000)}`;
+        if (!dry && (await db(`alert_dispatch?dedup_key=eq.${encodeURIComponent(keyOf(t0.worst))}&select=id&limit=1`)).length) { out.push({ t: n.t, fix: 'sent' }); continue; }
+        const w = await work(n, ctx);
+        const f = w.fix as Row | null;
+        if (!f) continue;
+        const msg = fixMsg(n.label, { ...f, up: n.up });
+        const sent = dry ? false : await push(keyOf(f.worst), msg.title, msg.body, n.t);
+        out.push({ t: n.t, fix: f.worst, sent, ...(dry ? msg : {}) });
+      } catch (e) { out.push({ t: n.t, fixError: String((e as Error)?.message ?? e) }); }
     }
     if (dry) return json(200, { build: BUILD, day, mins, dry: true, out });
     for (const n of NAMES) {
