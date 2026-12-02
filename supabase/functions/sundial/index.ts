@@ -35,7 +35,7 @@
 import { addDays, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, putSd, room, RULES, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-02.1';
+const BUILD = '2026-12-02.2';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
 //            a day of the week but a slot (slotOf, Nik 1 Dec 2026: "You have to time the expiry, not the notification")
@@ -48,11 +48,11 @@ const BUILD = '2026-12-02.1';
 //   dropPuts  [at 2 daily SD, at 3 daily SD]: the extra puts a big drop sells in all that day (none: up to the put cap)
 //   stay      the stay-long buys (NVDA only, Nik 29 Nov 2026; _shared/staylong.ts)
 //   exp       Expiries open (Controls): the slots, how many expiries carry sales at once. Daily names 3, Friday names 1.
-//   limit     Loss limit (Controls, daily names, Nik 2 Dec 2026): the most he is willing to lose; the Floor card
-//             suggests 2029 puts only when the worst case goes over it. null: not set, the card shows the worst case only.
+//   (Loss limit: removed 2 Dec 2026, Nik: "Remove the loss limit in controls find it not useful". The Floor card shows
+//   the worst case only; the sundial_controls.loss_limit column is no longer read or written.)
 // The four Controls values (up, puts, putCap or target, exp) are read from sundial_controls on every run
 // (loadControls); the values below are the defaults when the table cannot be read.
-interface Name { book: string; t: string; label: string; cad: 'daily' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number; limit?: number | null }
+interface Name { book: string; t: string; label: string; cad: 'daily' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number }
 const W6 = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false, putCap: 1000 } as const;
 const BASE: Name[] = [
   { ...W6, t: 'NFLX', label: 'NFLX', up: 0.15, puts: 10 },
@@ -69,7 +69,7 @@ const NO_CAP = 1000;   // "No limit" on Most puts open (Sunny's Friday names)
 const defExp = (n: { cad: string }) => (n.cad === 'daily' ? 3 : 1);
 /** The saved Controls over the code's defaults (Nik, 1 Dec 2026). A missing row or an unreadable table keeps the default. */
 async function loadControls() {
-  const rows = await db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries,loss_limit');
+  const rows = await db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries');
   const by = new Map(rows.map((r) => [String(r.ticker), r]));
   NAMES = BASE.map((n) => {
     const r = by.get(n.t);
@@ -82,7 +82,6 @@ async function loadControls() {
       puts: Number.isInteger(puts) && puts >= 0 ? puts : n.puts,
       ...(n.putCap === 'target' ? { target: target != null && target >= 0 ? target : n.target } : { putCap: cap != null && cap >= 0 ? cap : NO_CAP }),
       exp: Number.isInteger(exp) && exp >= 1 ? exp : defExp(n),
-      limit: n.cad === 'daily' && r.loss_limit != null && Number(r.loss_limit) >= 0 ? Number(r.loss_limit) : null,
     };
   });
 }
@@ -531,8 +530,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   // Every share buy gets puts on the far expiry near the buy price (2029); some shares stay naked by choice. The worst
   // case: shares the year-plus puts cover, down to the put strike, plus what those puts are worth now (spent by then);
   // the naked shares at -50%; the calls bought at -50%. Sold legs are left out (they are days out; the +20% test and the
-  // put cap watch them). Over Nik's loss limit (Controls): how many puts on the furthest expiry, at the highest listed
-  // strike under the price, bring it back under; never more than the naked shares take.
+  // put cap watch them). No loss limit and no puts suggested (Nik, 2 Dec 2026: the limit removed from Controls).
   let floor: Row | null = null;
   if (nm.cad === 'daily' && shares > 0) {
     const yearOut = (ex: string) => Date.parse(ex) - Date.parse(day) >= 365 * 864e5;
@@ -549,21 +547,10 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     const covered = shares - left, naked = left, nakedLoss = naked * 0.5 * S;
     const bc = live.filter((l) => l.side > 0 && l.type === 'call');
     const callsLoss = bc.reduce((a, l) => a + l.n * 100 * Math.max(0, valueNow(l) - bs(0.5 * S, l.K, yrs(day, l.ex, c.closed, minsLeft), ivLeg(l), false)), 0);
-    const worst = covLoss + nakedLoss + callsLoss, limit = nm.limit ?? null, over = limit != null && worst > limit;
-    let buy: Row | null = null;
-    if (over && naked >= 100) {
-      const far = exps.filter(yearOut).sort().at(-1);
-      const q = far ? (await quotes(t, far)).filter((x) => x.put && x.mid && x.K <= S).sort((a, b) => b.K - a.K)[0] : undefined;
-      // each put moves 100 shares from -50% to the floor: it saves 100 x (strike - half the price - its price)
-      const per = q ? 100 * (q.K - 0.5 * S - q.mid!) : 0;
-      if (q && far && per > 0) {
-        const n = Math.min(Math.floor(naked / 100), Math.ceil((worst - limit!) / per)), after = worst - n * per;
-        buy = { n, K: q.K, ex: far, price: r2(q.mid!), cost: Math.round(n * 100 * q.mid!), per: Math.round(per), after: Math.round(after), still: after > limit! };
-      }
-    }
+    const worst = covLoss + nakedLoss + callsLoss;
     floor = {
       shares, covered, naked, pct: Math.round((covered / shares) * 100), puts: [...fpMap.values()], calls: bc.reduce((a, l) => a + l.n, 0),
-      covLoss: Math.round(covLoss), nakedLoss: Math.round(nakedLoss), callsLoss: Math.round(callsLoss), worst: Math.round(worst), limit, over, buy,
+      covLoss: Math.round(covLoss), nakedLoss: Math.round(nakedLoss), callsLoss: Math.round(callsLoss), worst: Math.round(worst),
     };
   }
   // The chip's move (handoff 2026-12-01 §1.1, Nik: the arrow is today's move): in the session the live price against
@@ -666,7 +653,7 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
     for (const w of pick) {
       // Fix (Nik, 1 Dec 2026): the book as it stands fails its test; the two ways back inside, worked out by the test
       if (w.fix) fixCards.push({ t: w.t, price: w.S, up: w.up, ...(w.fix as Row) });
-      // The Floor card (Nik, 2 Dec 2026): how much of the stock the 2029 puts cover, the worst case and the loss limit
+      // The Floor card (Nik, 2 Dec 2026): how much of the stock the 2029 puts cover, and the worst case
       if (w.floor) floorCards.push({ t: w.t, ...(w.floor as Row) });
       // To buy (timing only since 2 Dec 2026): the day's dip or rally card from the saved run (or live in the minute
       // before it is saved). No counts, no amount: a good moment to add, shares or 6-month calls, Nik's size. Bought
@@ -853,9 +840,9 @@ const SOON: Name[] = [
 ];
 // Nicolay's names first, then Sunny's (README §1.4); in each, Sundial's own order, then the names not set up
 const CTL_ORDER = ['NVDA', 'SPCX', 'TLT', 'BABA', 'LULU', 'NFLX', 'NKE', 'UBER', 'AMZN', 'MSFT'];
-type Vals = { safe: number; puts: number; maxp: number | null; target: number | null; exp: number; limit: number | null };
+type Vals = { safe: number; puts: number; maxp: number | null; target: number | null; exp: number };
 interface Opt { v: number | null; s: string; sub?: string }
-interface Ctl { k: 'safe' | 'puts' | 'maxp' | 'target' | 'exp' | 'limit'; label: string; why: string; value: number | null; opts: Opt[]; limits: string }
+interface Ctl { k: 'safe' | 'puts' | 'maxp' | 'target' | 'exp'; label: string; why: string; value: number | null; opts: Opt[]; limits: string }
 const ampm = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m >= 720 ? 'PM' : 'AM'}`;
 const n0 = (x: number) => x.toLocaleString('en-US');
 const pl = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -863,15 +850,13 @@ const pct = (v: number) => `+${String(+v.toFixed(1))}%`;
 const valsOf = (n: Name): Vals => ({
   safe: Math.round(n.up * 1000) / 10, puts: n.puts, exp: n.exp ?? defExp(n),
   maxp: n.putCap === 'target' ? null : n.putCap >= NO_CAP ? null : n.putCap, target: n.putCap === 'target' ? n.target ?? 0 : null,
-  limit: n.cad === 'daily' ? n.limit ?? null : null,
 });
 const withVals = (n: Name, v: Vals): Name => ({
-  ...n, up: v.safe / 100, puts: v.puts, exp: v.exp, limit: n.cad === 'daily' ? v.limit ?? null : null,
+  ...n, up: v.safe / 100, puts: v.puts, exp: v.exp,
   ...(n.putCap === 'target' ? { target: v.target ?? n.target } : { putCap: v.maxp == null ? NO_CAP : v.maxp }),
 });
 const lineOfVals = (n: Name, v: Vals) => [pct(v.safe), pl(v.puts, 'put', 'puts'),
-  n.putCap === 'target' ? `${n0(v.target ?? 0)} shares` : v.maxp == null ? 'no max' : `${v.maxp} max`, pl(v.exp, 'expiry', 'expiries'),
-  ...(n.cad === 'daily' ? [v.limit == null ? 'no loss limit' : `${k1(v.limit)} loss limit`] : [])].join(' · ');
+  n.putCap === 'target' ? `${n0(v.target ?? 0)} shares` : v.maxp == null ? 'no max' : `${v.maxp} max`, pl(v.exp, 'expiry', 'expiries')].join(' · ');
 /** The next sale by the slots (slotOf): now when one is free, else when the first held expiry lets go (3:45 PM on its day,
     out of the money), or sooner once bought back. A light read: the open sold legs netted per contract and the price. */
 async function nextSale(n: Name, c: Ctx): Promise<{ day: string; mins: number; now: boolean } | null> {
@@ -913,12 +898,8 @@ function ctlsOf(n: Name, base: Name, v: Vals, window: (exp: number) => string | 
   }
   out.push({ k: 'exp', label: 'Expiries open', why: 'How many expiries carry sales at once. When one closes (bought back or expired), the next sale shows; with all open, more goes on the last one.', value: v.exp,
     opts: range(1, 5, 1).map((x) => ({ v: x, s: String(x), ...(window(x) ? { sub: window(x)! } : {}) })), limits: '1 to 5' });
-  // Loss limit (Nik, 2 Dec 2026, daily names): the Floor card's line. Not set: the card shows the worst case only.
-  if (base.cad === 'daily') out.push({ k: 'limit', label: 'Loss limit', why: 'The most you are willing to lose in a crash: shares the 2029 puts cover down to the put strike, the other shares at −50%, and the calls bought. Over it, the Floor card suggests 2029 puts.', value: v.limit,
-    opts: [{ v: null, s: 'Not set', sub: 'Worst case shown, no puts suggested' }, ...range(25000, 250000, 25000).map((x) => ({ v: x, s: k1(x) })), ...range(300000, 500000, 50000).map((x) => ({ v: x, s: k1(x) }))],
-    limits: '$25K to $250K in steps of $25K, then to $500K in steps of $50K, or not set' });
   // a saved value off the steps (set before a range changed) stays pickable
-  for (const c of out) if (!c.opts.some((o) => o.v === c.value)) { c.opts.push({ v: c.value, s: c.value == null ? 'No limit' : c.k === 'safe' ? pct(c.value) : c.k === 'limit' ? k1(c.value) : n0(c.value) }); c.opts.sort((a, b) => (a.v ?? Infinity) - (b.v ?? Infinity)); }
+  for (const c of out) if (!c.opts.some((o) => o.v === c.value)) { c.opts.push({ v: c.value, s: c.value == null ? 'No limit' : c.k === 'safe' ? pct(c.value) : n0(c.value) }); c.opts.sort((a, b) => (a.v ?? Infinity) - (b.v ?? Infinity)); }
   return out;
 }
 const sOf = (c: Ctl, v: number | null) => c.opts.find((o) => o.v === v)?.s ?? (v == null ? 'No limit' : String(v));
@@ -927,7 +908,7 @@ async function controlsRead(who: { books: string[]; editor: boolean; cron: boole
   const all = [...BASE, ...SOON].filter((n) => (who.cron || who.books.includes(n.book)) && (who.editor || BASE.includes(n)) && (!only || n.t === only));
   const ts = all.map((n) => n.t);
   const [rows, log] = await Promise.all([
-    db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries,loss_limit'),
+    db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries'),
     ts.length ? db(`sundial_control_log?ticker=in.(${ts.join(',')})&order=at.desc,id.asc&limit=300&select=ticker,control,was,now_is,at,by_name`) : Promise.resolve([] as Row[]),
   ]);
   const names = await Promise.all(all.map(async (n0_) => {
@@ -936,7 +917,6 @@ async function controlsRead(who: { books: string[]; editor: boolean; cron: boole
     // the saved values (NAMES has them for Sundial's own names; a name not set up reads its row here)
     const cur = setUp ? NAMES.find((x) => x.t === n0_.t)! : !r ? n0_ : withVals(n0_, {
       safe: Number(r.up) * 100, puts: Number(r.puts), exp: Number(r.expiries), maxp: r.put_cap == null ? null : Number(r.put_cap), target: null,
-      limit: r.loss_limit == null ? null : Number(r.loss_limit),
     });
     const v = valsOf(cur), sale = setUp ? await nextSale(cur, c) : null;
     const window = (_x: number) => null;   // Expiries open is the slot count now: no expiry window under each step
@@ -964,7 +944,7 @@ async function controlsPreview(t: string, want: Partial<Vals>, c: Ctx) {
   if (!sale) return { build: BUILD, t, setUp: true, lines: [] };
   const live = sale.now || sale.day === c.day && sale.mins <= c.mins;
   const cs: Ctx = live ? c : { day: sale.day, mins: sale.mins, closed: c.closed, closeMins: c.early?.get(sale.day) ?? 16 * 60, open: true, early: c.early };
-  const keys = (['safe', 'puts', 'maxp', 'target', 'exp', 'limit'] as const).filter((k) => k in want && want[k] !== cur[k]);
+  const keys = (['safe', 'puts', 'maxp', 'target', 'exp'] as const).filter((k) => k in want && want[k] !== cur[k]);
   if (!keys.length) return { build: BUILD, t, setUp: true, lines: [] };
   MEMO = new Map();
   try {
@@ -987,16 +967,6 @@ async function controlsPreview(t: string, want: Partial<Vals>, c: Ctx) {
         if (w.plan.calls?.earnings && n.earn === 'nothing') return { k, text: `${lab}: no puts on ${ex}${er}` };
         if (d) return { k, text: `${lab}: ${pl(Math.abs(d), 'put', 'puts').replace(/ (puts?)$/, d > 0 ? ' more $1' : ' fewer $1')} on ${ex}` };
         return { k, text: `${lab}: still ${wp} on ${ex}${wp < (nv ?? 0) ? ', the put cap leaves no more room' : ''}` };
-      }
-      if (k === 'limit') {
-        // the Floor card at the new limit (worked out again: the suggestion reads the furthest expiry's puts)
-        const f = w.floor as Row | null, lab = nv == null ? 'Not set' : `${k1(nv)} loss limit`;
-        if (!f) return { k, text: `${lab}: no shares to cover` };
-        if (nv == null) return { k, text: `${lab}: worst case ${k1(f.worst)}, no puts suggested` };
-        if (!f.over) return { k, text: `${lab}: worst case ${k1(f.worst)}, under it, no puts suggested` };
-        const by = f.buy as Row | null;
-        if (!by || !by.n) return { k, text: `${lab}: worst case ${k1(f.worst)}, over it with every share covered` };
-        return { k, text: `${lab}: buy ${by.n} ${my(String(by.ex))} $${kfmt(by.K)} ${by.n === 1 ? 'put' : 'puts'}, worst case ${k1(f.worst)} to ${k1(by.after)}${by.still ? ', still over' : ''}` };
       }
       const open = Number(b.holds.soldPutsOpen ?? 0), at = live ? 'open now' : 'open at the next sale';
       if (k === 'maxp') {
@@ -1037,7 +1007,6 @@ async function controlsSave(who: { books: string[]; editor: boolean; cron: boole
     const ok = await send('POST', 'sundial_controls?on_conflict=ticker', [{
       ticker: t, book_id: base.book, up: next.safe / 100, puts: next.puts, expiries: next.exp,
       put_cap: base.putCap === 'target' ? null : next.maxp, target: base.putCap === 'target' ? next.target : null,
-      loss_limit: base.cad === 'daily' ? next.limit ?? null : null,
       updated_at: new Date().toISOString(), updated_by: who.uid,
     }], 'resolution=merge-duplicates,return=minimal');
     if (!ok) return { status: 500, body: { error: 'the save did not go through' } };

@@ -10,8 +10,8 @@ on the Sundial tab and the Home card, app and web. **Change it in the same commi
 money (flagged) and the delta lines; sunny-home never sends a 'roll' status.
 
 **Nik decides what to buy** (shares, calls, puts) and how much. **Sundial decides what to sell**: how many calls and
-puts, on which expiry, at which strike. On the buy side it only says when (rally or dip) and shows the Floor against
-his loss limit (rules 14 to 19).
+puts, on which expiry, at which strike. On the buy side it only says when (rally or dip) and shows the Floor's worst
+case (rules 14 to 19).
 
 ---
 
@@ -72,8 +72,8 @@ his loss limit (rules 14 to 19).
 Nik: "buying puts random dates and buying calls at random strikes and dates, it just doesn't work". Settled:
 
 14. **The floor.** Every share buy (NVDA, SpaceX) gets puts on the far expiry (Jan 2029) near the buy price: buy at
-    $155, the $150 puts. Once bought, done. Some shares stay naked by choice. Sundial no longer suggests puts to buy
-    except through the loss limit below, and no longer sells "stay-long" puts against buys.
+    $155, the $150 puts. Once bought, done. Some shares stay naked by choice. Sundial no longer suggests puts to buy,
+    and no longer sells "stay-long" puts against buys.
 15. **Buys are his: a mix of shares and calls ~6 months out, ~10% above, rolled every 3 months.** Shares when cheap or
     sideways, calls after a big fall. He sizes every buy.
 16. **Buy alerts, timing only** (`_shared/staylong.ts` keeps only the lines): a rally (1 daily SD over yesterday's close,
@@ -82,12 +82,11 @@ Nik: "buying puts random dates and buying calls at random strikes and dates, it 
     rally card clears once the book is no longer short. Gone: the 15,000-share plan, 500 a month, the pace, gap and call
     limits, the score line, stay-long calls by delta, calls out at 45 days, and the one-week fence (buys count in the
     call sizing the same minute: "read it every minute and suggest what more we can sell").
-17. **The Floor card and the loss limit** (`floor` in each daily name's answer; Controls "Loss limit", column
-    `sundial_controls.loss_limit`, migration 20261202150000). Worst case = shares covered by year-plus puts, down to the
+17. **The Floor card** (`floor` in each daily name's answer). Worst case = shares covered by year-plus puts, down to the
     put strike, plus what those puts are worth now; naked shares at -50%; calls bought at -50% (their value now less
-    their value at half the price). Sold legs left out. Over the limit: puts on the furthest expiry at the highest
-    listed strike under the price, n = (worst - limit) / (100 x (strike - half the price - put price)), rounded up, at
-    most the naked shares / 100; the card shows the worst case before and after.
+    their value at half the price). Sold legs left out. The worst case only: **no loss limit** (removed from Controls
+    the same day, Nik 2 Dec 2026: "Remove the loss limit in controls find it not useful"), so no puts suggestion. The
+    column `sundial_controls.loss_limit` (migration 20261202150000) stays but is no longer read or written.
 18. **The room push** (cron `sundial-tick`, `sundial_runs` kind `room`): every minute of the session for NVDA and
     SpaceX, when the slots and the test fit 2 or more new calls, one push with the sale. Again only once the room has
     grown by 2 over its lowest since the last push, and not within 30 minutes of it.

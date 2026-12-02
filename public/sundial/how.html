@@ -89,7 +89,7 @@
 <main>
 
 <h1>How Sundial works</h1>
-<p class="lede">Sundial decides what to sell: which calls and puts, how many, on which expiry and at which strike. You decide what to buy and how much: on NVDA it tells you when it is <b>a good moment to add</b>, and for NVDA and SPCX the <b>Floor</b> card shows the worst case against your loss limit. Sundial never places an order; it shows the plan and you trade it.</p>
+<p class="lede">Sundial decides what to sell: which calls and puts, how many, on which expiry and at which strike. You decide what to buy and how much: on NVDA it tells you when it is <b>a good moment to add</b>, and for NVDA and SPCX the <b>Floor</b> card shows the worst case in a crash. Sundial never places an order; it shows the plan and you trade it.</p>
 <p class="sub">Rules agreed with Nik from 25 Nov to 2 Dec 2026. Every rule here was tested on real or model prices first.</p>
 
 <h2>A day with Sundial</h2>
@@ -217,11 +217,8 @@
 <div class="box time">
   <div class="when">Worst case</div>
   <div>Shares the puts cover, down to the put strike, plus what the puts cost now; the naked shares at <b>−50%</b>; the calls bought at −50%. Sold calls and puts are left out: they are days out, and the test and the put cap watch them.</div>
-  <div class="when">Loss limit</div>
-  <div>You set the most you are willing to lose in <b>Controls</b> ($25K to $500K, or not set). Not set: the card shows the worst case only.</div>
-  <div class="when">Over it</div>
-  <div>The card suggests how many January 2029 puts, at the highest listed strike under the price, bring it back under, with the worst case before and after. Never more than the naked shares take.</div>
 </div>
+<p class="note">The card shows the worst case only. It suggests no puts: how many to buy, and when, is your call.</p>
 
 <h2>The words on the board</h2>
 <div class="box cols">

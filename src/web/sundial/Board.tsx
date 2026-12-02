@@ -149,7 +149,7 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
   // shown (Nik, 1 Dec 2026: remove "NVDA · 0 of 15,000 · ready for a rally or dip ...").
   const tb: J | null = data?.actions !== false ? data?.toBuy ?? null : null;
   const buyCards: J[] = tb?.cards ?? [], buyOut: J[] = tb?.out ?? [], buyLive = buyCards.filter((c) => !c.done);
-  // the Floor (Nik, 2 Dec 2026): one card a name on top of To buy/sell, the worst case against his loss limit
+  // the Floor (Nik, 2 Dec 2026): one card a name on top of To buy/sell, the worst case (no loss limit since 2 Dec)
   const floorCards: J[] = data?.actions !== false ? data?.floor?.cards ?? [] : [];
   const sellN = toSell.cards.length + drops.length;
   // What is still to sell (New), apart from what was already sold today (Done)
@@ -536,10 +536,10 @@ function BuyCard({ c, nm, mask }: { c: J; nm: string; mask: (s: string) => strin
 
 /* ── The Floor (Nik, 2 Dec 2026; NVDA and SpaceX): every share buy gets 2029 puts near the buy price, some shares stay
    naked by choice. The worst case in a crash: shares the puts cover, down to the put strike (and the puts' value, spent by
-   then); naked shares at −50%; calls bought at −50%. Against his loss limit (Controls); over it, how many 2029 puts bring
-   it back under. Every number comes from the server. ── */
+   then); naked shares at −50%; calls bought at −50%. The worst case only: the loss limit and its puts suggestion were
+   removed the same day (Nik: "find it not useful"). Every number comes from the server. ── */
 function FloorCard({ f, nm, mask }: { f: J; nm: string; mask: (s: string) => string }) {
-  const puts: J[] = f.puts ?? [], by = f.buy as J | null, n0 = (x: number) => Math.round(x).toLocaleString('en-US');
+  const puts: J[] = f.puts ?? [], n0 = (x: number) => Math.round(x).toLocaleString('en-US');
   const putsW = puts.map((p) => `${p.n} ${my(p.ex)} $${kfmt(p.K)} ${p.n === 1 ? 'put' : 'puts'}`).join(', ');
   const row = (label: string, meta: string, v: number) => (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '2px 10px', alignItems: 'baseline' }}>
@@ -548,12 +548,8 @@ function FloorCard({ f, nm, mask }: { f: J; nm: string; mask: (s: string) => str
       {meta && <span style={{ gridColumn: '1 / -1', ...T13 }}>{meta}</span>}
     </div>
   );
-  const lim = f.limit == null ? null : Number(f.limit), gap = lim == null ? 0 : Number(f.worst) - lim;
-  const foot = lim == null ? 'No loss limit set · Controls'
-    : gap > 0 ? `Your limit ${kC(lim)} · over by ${mask(kC(gap))}${by && by.n ? '' : ', every share covered'}`
-      : `Your limit ${kC(lim)} · ${mask(kC(-gap))} under it`;
   return (
-    <div data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: f.over ? SELL : BOX, boxShadow: f.over ? SRING : RING, display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: BOX, boxShadow: RING, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <span style={{ fontSize: 13, lineHeight: '16px', fontWeight: 500, color: GREY }}>Floor · worst case</span>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px' }}>
         <Logo t={f.t} size={32} />
@@ -569,13 +565,6 @@ function FloorCard({ f, nm, mask }: { f: J; nm: string; mask: (s: string) => str
         {f.naked > 0 && row(`${n0(f.naked)} naked shares at −50%`, '', Number(f.nakedLoss))}
         {f.calls > 0 && row(`${n0(f.calls)} calls bought at −50%`, '', Number(f.callsLoss))}
       </div>
-      {by && by.n > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 16, lineHeight: '21px', fontWeight: 500 }}>Buy {by.n} {my(String(by.ex))} ${kfmt(Number(by.K))} {by.n === 1 ? 'put' : 'puts'}</span>
-          <span style={T13}>{[`$${(+by.price).toFixed(2)} each`, `about ${mask(kC(Number(by.cost)))}`, `worst case ${mask(sC(-Number(f.worst)))} → ${mask(sC(-Number(by.after)))}`, by.still ? 'still over your limit' : ''].filter(Boolean).join(' · ')}</span>
-        </div>
-      )}
-      <div style={{ paddingTop: 12, borderTop: `1px solid ${L8}` }}><span style={T13}>{foot}</span></div>
     </div>
   );
 }

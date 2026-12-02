@@ -12,8 +12,8 @@
 //
 //  2 Dec 2026 (Nik: "I'll control the how many calls I buy or how many shares I add"): the card is timing only (timing:
 //  true): what crossed, the line, "A good moment to add" and "Shares or 6-month calls, your size"; Done once shares or
-//  calls are bought that day. The Floor card sits first: how much of the stock the 2029 puts cover, the worst case in a
-//  crash against his loss limit (Controls), and over it the 2029 puts to buy.
+//  calls are bought that day. The Floor card sits first: how much of the stock the 2029 puts cover and the worst case in a
+//  crash (the loss limit and its puts suggestion were removed the same day, Nik: "find it not useful").
 //
 
 import SwiftUI
@@ -28,10 +28,9 @@ struct SDToBuy: View {
             let live = cards.filter { $0.done != true }
             let prog = progress.map { "\($0.t) · \($0.line)" }
             let today = progress.compactMap(\.today).first
-            let over = floors.contains { $0.over == true }
             VStack(alignment: .leading, spacing: 12) {
                 SDHead(title: "To buy",
-                       sum: !live.isEmpty ? ((b?.total ?? 0) > 0 ? SDF.kC(b?.total ?? 0) : "Time to add") : over ? "Over your loss limit" : (prog.first ?? "None"),
+                       sum: !live.isEmpty ? ((b?.total ?? 0) > 0 ? SDF.kC(b?.total ?? 0) : "Time to add") : (prog.first ?? "None"),
                        note: live.isEmpty ? today : prog.first)
                 ForEach(Array(floors.enumerated()), id: \.element.t) { i, f in
                     SDFloorCard(card: f, name: board.label(f.t)).sdEnter(0, i)
@@ -247,23 +246,14 @@ private struct SDBuyOut: View {
 
 /// The Floor (Nik, 2 Dec 2026; NVDA and SpaceX): every share buy gets 2029 puts near the buy price, some shares stay
 /// naked by choice. The worst case in a crash (the hero, a loss with its sign): covered shares down to the put strike
-/// with what the puts cost now, naked shares at -50%, calls bought at -50%. The foot: the loss limit and how far under or
-/// over; over it, the 2029 puts that bring it back under. A calm box, the To sell card's look once over the limit.
+/// with what the puts cost now, naked shares at -50%, calls bought at -50%. A calm box. No loss limit (removed 2 Dec 2026).
 struct SDFloorCard: View {
     let card: SDBoard.FloorCard
     let name: String
-    @Environment(\.colorScheme) private var scheme
-
     private static func my(_ iso: String) -> String { "\(SDF.md(iso).prefix(3)) \(iso.prefix(4))" }
     private var putsLine: String {
         card.puts.isEmpty ? "No 2029 puts yet"
             : card.puts.map { "\($0.n) \(Self.my($0.ex)) $\(SDF.strike($0.K)) \($0.n == 1 ? "put" : "puts")" }.joined(separator: ", ")
-    }
-    private var foot: String {
-        guard let lim = card.limit else { return "No loss limit set · Controls" }
-        let gap = card.worst - lim
-        if gap > 0 { return "Your limit \(SDF.kC(lim)) · over by \(SDF.kC(gap))" + ((card.buy?.n ?? 0) > 0 ? "" : ", every share covered") }
-        return "Your limit \(SDF.kC(lim)) · \(SDF.kC(-gap)) under it"
     }
     private func row(_ label: String, _ meta: String?, _ v: Double) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -278,7 +268,6 @@ struct SDFloorCard: View {
     }
 
     var body: some View {
-        let over = card.over == true
         VStack(alignment: .leading, spacing: 14) {
             Text("Floor · worst case").sType(IncT.t(13, 16, 500), tabular: false).foregroundStyle(SDC.mu)
             HStack(spacing: 10) {
@@ -298,32 +287,9 @@ struct SDFloorCard: View {
                 if card.naked > 0 { row("\(card.naked.formatted()) naked shares at \u{2212}50%", nil, card.nakedLoss) }
                 if card.calls > 0 { row("\(card.calls.formatted()) calls bought at \u{2212}50%", nil, card.callsLoss) }
             }
-            if let by = card.buy, by.n > 0 {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Buy \(by.n) \(Self.my(by.ex)) $\(SDF.strike(by.K)) \(by.n == 1 ? "put" : "puts")").sType(IncT.t(15, 20, 500)).foregroundStyle(SDC.ink)
-                    Text(["\(SDF.money2(by.price)) each", "about \(SDF.kC(by.cost))", "worst case \(SDF.signedC(-card.worst)) \u{2192} \(SDF.signedC(-by.after))", by.still == true ? "still over your limit" : nil]
-                        .compactMap { $0 }.joined(separator: " · ")).sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            Text(foot).sType(IncT.t(13, 17), tabular: false).foregroundStyle(SDC.mu)
-                .padding(.top, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .top) { Rectangle().fill(SDC.l8).frame(height: 1) }
         }
         .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 18)
-        .background {
-            if over {
-                RoundedRectangle(cornerRadius: 18).fill(SDC.sell)
-                    .shadow(color: .black.opacity(scheme == .light ? 0.16 : 0), radius: 14, y: 12)
-                    .shadow(color: .black.opacity(scheme == .light ? 0.04 : 0), radius: 2, y: 2)
-            } else {
-                RoundedRectangle(cornerRadius: 18).fill(SDC.box)
-            }
-        }
-        .overlay {
-            if over { if scheme == .dark { RoundedRectangle(cornerRadius: 18).strokeBorder(SDC.sellRing, lineWidth: 1) } }
-            else { RoundedRectangle(cornerRadius: 18).strokeBorder(SDC.ring, lineWidth: 1) }
-        }
+        .background { RoundedRectangle(cornerRadius: 18).fill(SDC.box) }
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(SDC.ring, lineWidth: 1) }
     }
 }

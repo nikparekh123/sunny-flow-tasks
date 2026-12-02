@@ -37,7 +37,7 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
     /// The stay-long buys (NVDA, server 2026-11-29): the day's buy card, a progress line, calls due out at 45 days.
     /// Since 2 Dec 2026 the card is timing only (timing: true): the moment, no counts, no amount.
     let toBuy: Buy?
-    /// The Floor (server 2026-12-02.1, Nik 2 Dec 2026): one card a daily name, the worst case against his loss limit.
+    /// The Floor (server 2026-12-02.1, Nik 2 Dec 2026): one card a daily name, the worst case (no loss limit since 2026-12-02.2).
     let floor: Floor?
     /// false for a results-only login (Nicolay, 29 Nov 2026): no To buy, To sell or Close sections.
     let actions: Bool?
@@ -102,7 +102,7 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
     struct BuyOut: Decodable, Equatable, Sendable { let t: String; let qty: Int; let strike: Double; let expiry: String; let daysLeft: Int?; let price: Double?; let value: Double? }
     struct Buy: Decodable, Equatable, Sendable { let total: Double; let cards: [BuyCard]; let progress: [BuyProgress]; let out: [BuyOut] }
     /// The Floor: shares the year-plus puts cover (down to the put strike, with what the puts cost now), naked shares at
-    /// -50%, calls bought at -50%; the worst case against the loss limit (nil: not set); over it, the 2029 puts to buy.
+    /// -50%, calls bought at -50%; the worst case. (limit, over, buy: the loss limit, removed 2 Dec 2026; the server no longer sends them.)
     struct FloorPut: Decodable, Equatable, Sendable { let n: Int; let K: Double; let ex: String }
     struct FloorBuy: Decodable, Equatable, Sendable { let n: Int; let K: Double; let ex: String; let price: Double; let cost: Double; let after: Double; let still: Bool? }
     struct FloorCard: Decodable, Equatable, Sendable {
