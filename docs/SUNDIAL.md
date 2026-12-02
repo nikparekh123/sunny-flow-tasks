@@ -9,16 +9,24 @@ on the Sundial tab and the Home card, app and web. **Change it in the same commi
 **No rolls anywhere** (Nik, 27 Nov 2026: "I thought we agreed not to roll"): Home's Sundial card shows only legs in the
 money (flagged) and the delta lines; sunny-home never sends a 'roll' status.
 
-**Nik decides what to buy** (shares, calls, puts). **Sundial decides what to sell**: how many calls and puts,
-on which expiry, at which strike. It can also show what a purchase would unlock ("5 Jan calls bought = 8 more
-calls you can sell"), but buying stays his call.
+**Nik decides what to buy** (shares, calls, puts) and how much. **Sundial decides what to sell**: how many calls and
+puts, on which expiry, at which strike. On the buy side it only says when (rally or dip) and shows the Floor against
+his loss limit (rules 14 to 19).
 
 ---
 
 ## Calls
 
-1. **When and which expiry.** At 3:45 PM ET every trading day, sell on the expiry a week out (Mon, Wed and Fri until 1 Dec 2026; Nik: "We dont need to wait for Mon Wed and Friday"). NVDA and SpaceX list no Tuesday or Thursday expiries, so a Tuesday sale lands on the next Wednesday and a Thursday sale on the next Friday, sharing that expiry's cap and its 2 puts.
-   Three expiries are always open.
+1. **When and which expiry: the slots** (Nik, 1 Dec 2026: "You have to time the expiry, not the notification").
+   Each name keeps up to Expiries open expiries with sales on them: 3 for NVDA and SpaceX, 1 for the Friday names.
+   An expiry holds its slot while any sold leg on it is open; one expiring today lets go at 3:45 PM if out of the
+   money (in the money it is in Close from midnight and lets go once bought back). A buy-back, early or not, frees
+   the slot at once. With a slot free, any day and hour, To sell shows the sale on the first expiry at least a week
+   out with no calls sold on it, sized by the +20% test against the book as it stands and worked out again every
+   minute. All slots held: NVDA and SpaceX are offered more on their last expiry when the test has room for 2 or
+   more, never a 4th expiry ("ask to add to the third day vs adding a 4th day"); the Friday names wait. No plan
+   stage and no push for the sale; the 3:45 PM run is kept as a record and still pushes the early buy-backs.
+   (Until 1 Dec 2026: 3:45 PM on Mon, Wed and Fri, on the expiry a week out, three expiries open.)
 2. **Strike.** The 11 Nov tables: the week's move in weekly SD (against the close 5 sessions back), the trend
    (50-day and 200-day), then IV rich (0.25 SD closer) or cheap (0.25 SD wider). **Cheap wins whenever NVDA's
    20-day real moves are bigger than its IV.** Calls stay between 0.25 and 1.25 SD; at the money only on a
@@ -27,7 +35,9 @@ calls you can sell"), but buying stays his call.
    from 0 to +20%, at any close in the next 5 trading days. "The whole book" is shares, calls bought, puts
    bought and everything sold. Sold legs count in full (their premium is the cushion). Bought legs count only
    what the move does to them, not their slow daily decay (that is the cost of protection, not of the rally).
-   Applied every week ("20% in a week is normal for NVDA"). Past +20% a loss is accepted.
+   Applied every week ("20% in a week is normal for NVDA"). Past +20% a loss is accepted. Legs expiring today
+   count until 3:45 PM (Nik, 1 Dec 2026: yes), since the sale can now start at the open; from 3:45 PM they settle
+   at the close and Close carries any in the money.
    **Cap: no expiry takes more than half** the calls the test allows a book with no calls sold (25 Nov, from data:
    uncapped, the room piles onto one expiry after an early close).
 4. **Early profit.** If a call is worth half or less of its sale price at 3:45 PM on its first or second
@@ -36,6 +46,9 @@ calls you can sell"), but buying stays his call.
    very little risk, and holding never delays the next sale, since calls expiring that day take no room).
 5. **In the money before expiry: hold.** No early roll or close.
 6. **In the money at expiry:** buy back and sell again. Shares are let go only from lots held over a year.
+   From midnight on the expiry day (Nik, 1 Dec 2026, not at 3:30 PM), a sold leg in the money whose way out is a
+   buy-back (a call not covered by year-old shares, a put over the share average) shows in Close, worked out again
+   on every refresh (each minute). Calls within 1% of the strike still join it from 30 minutes before the close.
 7. **Earnings weeks: no calls** on any expiry that spans an NVDA report.
 
 ## Puts
@@ -53,6 +66,32 @@ calls you can sell"), but buying stays his call.
 ## Calendar
 
 13. Quiet months (August, late December) and holiday or half-day weeks: **sell as normal.**
+
+## Buys, the Floor and the room push (Nik, 2 Dec 2026)
+
+Nik: "buying puts random dates and buying calls at random strikes and dates, it just doesn't work". Settled:
+
+14. **The floor.** Every share buy (NVDA, SpaceX) gets puts on the far expiry (Jan 2029) near the buy price: buy at
+    $155, the $150 puts. Once bought, done. Some shares stay naked by choice. Sundial no longer suggests puts to buy
+    except through the loss limit below, and no longer sells "stay-long" puts against buys.
+15. **Buys are his: a mix of shares and calls ~6 months out, ~10% above, rolled every 3 months.** Shares when cheap or
+    sideways, calls after a big fall. He sizes every buy.
+16. **Buy alerts, timing only** (`_shared/staylong.ts` keeps only the lines): a rally (1 daily SD over yesterday's close,
+    the book short at +1 weekly SD, not after a month up 30%) or a dip (1 daily SD under, 10%+ under the 3-month high)
+    pushes "a good moment to add" once a day, no counts. The card is Done once shares or calls are bought that day; a
+    rally card clears once the book is no longer short. Gone: the 15,000-share plan, 500 a month, the pace, gap and call
+    limits, the score line, stay-long calls by delta, calls out at 45 days, and the one-week fence (buys count in the
+    call sizing the same minute: "read it every minute and suggest what more we can sell").
+17. **The Floor card and the loss limit** (`floor` in each daily name's answer; Controls "Loss limit", column
+    `sundial_controls.loss_limit`, migration 20261202150000). Worst case = shares covered by year-plus puts, down to the
+    put strike, plus what those puts are worth now; naked shares at -50%; calls bought at -50% (their value now less
+    their value at half the price). Sold legs left out. Over the limit: puts on the furthest expiry at the highest
+    listed strike under the price, n = (worst - limit) / (100 x (strike - half the price - put price)), rounded up, at
+    most the naked shares / 100; the card shows the worst case before and after.
+18. **The room push** (cron `sundial-tick`, `sundial_runs` kind `room`): every minute of the session for NVDA and
+    SpaceX, when the slots and the test fit 2 or more new calls, one push with the sale. Again only once the room has
+    grown by 2 over its lowest since the last push, and not within 30 minutes of it.
+19. **The Fix card's buy option** is now calls ~6 months out (the monthly 182 days on), 10% above (was 3 months).
 
 ---
 

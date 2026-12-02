@@ -31,7 +31,8 @@ final class SundialBuyToday {
                 guard let b = r.buy else { return nil }
                 let sh = b.shares ?? 0, c = (b.calls ?? []).reduce(0) { $0 + $1.n }
                 let what = [sh > 0 ? "\(sh.formatted()) shares" : nil, c > 0 ? "\(c) \(c == 1 ? "call" : "calls")" : nil].compactMap { $0 }.joined(separator: " and ")
-                return "\(r.ticker) \(b.kind == "dip" ? "dip" : "rally") · buy \(what)"
+                // timing only since 2 Dec 2026: no counts, the moment
+                return "\(r.ticker) \(b.kind == "dip" ? "dip" : "rally") · " + (what.isEmpty ? "a good moment to add" : "buy \(what)")
             }.first
         } catch {
             print("[SundialBuyToday] read failed: \(error)")

@@ -35,7 +35,10 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
     let expiring: Expiring?
     let banked: Banked?
     /// The stay-long buys (NVDA, server 2026-11-29): the day's buy card, a progress line, calls due out at 45 days.
+    /// Since 2 Dec 2026 the card is timing only (timing: true): the moment, no counts, no amount.
     let toBuy: Buy?
+    /// The Floor (server 2026-12-02.1, Nik 2 Dec 2026): one card a daily name, the worst case against his loss limit.
+    let floor: Floor?
     /// false for a results-only login (Nicolay, 29 Nov 2026): no To buy, To sell or Close sections.
     let actions: Bool?
     /// Every chip's view in the same reply (server 2026-11-27.4), so a chip switches without asking again.
@@ -92,10 +95,21 @@ nonisolated struct SDBoard: Decodable, Equatable, Sendable {
         let t: String; let kind: String; let at: String?; let price: Double?; let line: Double?; let reason: String?
         let shares: BuyShares?; let calls: [BuyCall]; let puts: BuyPut?; let putsPlanned: Int?; let cost: Double?
         let score: Score?; let done: Bool?
+        /// Timing only (2 Dec 2026): "A good moment to add", then "Shares or 6-month calls, your size" (or what was bought today).
+        let timing: Bool?; let title: String?; let sub: String?
     }
     struct BuyProgress: Decodable, Equatable, Sendable { let t: String; let line: String; let today: String?; let bought: Int?; let of: Int?; let next: String? }
     struct BuyOut: Decodable, Equatable, Sendable { let t: String; let qty: Int; let strike: Double; let expiry: String; let daysLeft: Int?; let price: Double?; let value: Double? }
     struct Buy: Decodable, Equatable, Sendable { let total: Double; let cards: [BuyCard]; let progress: [BuyProgress]; let out: [BuyOut] }
+    /// The Floor: shares the year-plus puts cover (down to the put strike, with what the puts cost now), naked shares at
+    /// -50%, calls bought at -50%; the worst case against the loss limit (nil: not set); over it, the 2029 puts to buy.
+    struct FloorPut: Decodable, Equatable, Sendable { let n: Int; let K: Double; let ex: String }
+    struct FloorBuy: Decodable, Equatable, Sendable { let n: Int; let K: Double; let ex: String; let price: Double; let cost: Double; let after: Double; let still: Bool? }
+    struct FloorCard: Decodable, Equatable, Sendable {
+        let t: String; let shares: Int; let covered: Int; let naked: Int; let puts: [FloorPut]; let calls: Int
+        let covLoss: Double; let nakedLoss: Double; let callsLoss: Double; let worst: Double; let limit: Double?; let over: Bool?; let buy: FloorBuy?
+    }
+    struct Floor: Decodable, Equatable, Sendable { let cards: [FloorCard] }
 
     /// A ticker's name as the server writes it (names[].name; the ticker itself since 27 Nov, Nik).
     func label(_ t: String) -> String { names?.first { $0.t == t }?.name ?? t }

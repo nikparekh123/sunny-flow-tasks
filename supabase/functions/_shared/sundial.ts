@@ -175,10 +175,10 @@ export function room(S0: number, shares: number, legs: Leg[], K: number, ex: str
 // said so. Now the whole book is tested every minute of the session; when it loses more than FIX.tol at some rise,
 // Sundial shows a Fix card and pushes the two ways back inside the test, worked out with the test itself:
 //   back  buy back sold calls one contract at a time, the nearest strike first, then the soonest expiry, until it passes
-//   buy   buy calls on the monthly expiry 3 months out, at the first listed strike 10% or more above the price (Nik, 1 Dec
-//         2026: bought calls 3 months out, 10% above), the fewest that pass
+//   buy   buy calls on the monthly expiry 6 months out, at the first listed strike 10% or more above the price (Nik, 1 Dec
+//         2026: 3 months out, 10% above; 2 Dec 2026: his bought calls are 6 months out, rolled every 3), the fewest that pass
 // Nik picks; Sundial places nothing. While a name fails, its room for new calls is 0 (room() above).
-export const FIX = { tol: 100, buyDays: 90, buyOtm: 0.10, max: 400 };
+export const FIX = { tol: 100, buyDays: 182, buyOtm: 0.10, max: 400 };
 export interface FixLeg { K: number; ex: string; n: number; price: number }
 export interface FixOut {
   worst: number; at: number; day: string;
@@ -186,7 +186,7 @@ export interface FixOut {
   buy: { n: number | null; K: number; ex: string; price: number; cost: number | null } | null;
 }
 /** The ways back inside the test, or null when the book passes (within FIX.tol). `priceOf` prices a sold call to buy
-    back; `buy` is the 3-month call (strike, expiry, its own IV and price), or null when there is no chain. */
+    back; `buy` is the 6-month call (strike, expiry, its own IV and price), or null when there is no chain. */
 export function fixPlan(S0: number, shares: number, legs: Leg[], today: string, closed: Set<string>, minsLeft: number, up: number,
   priceOf: (l: Leg) => number, buy: { K: number; ex: string; iv: number; price: number } | null): FixOut | null {
   const t0 = test20(S0, shares, legs, today, closed, minsLeft, up);
@@ -209,7 +209,7 @@ export function fixPlan(S0: number, shares: number, legs: Leg[], today: string, 
   }
   const backLegs = [...took.values()];
   const back = { n: backLegs.reduce((a, x) => a + x.n, 0), legs: backLegs, cost: Math.round(backLegs.reduce((a, x) => a + x.n * x.price * 100, 0)), passes };
-  // buy: the fewest 3-month calls that pass (the test only gets better with more of them)
+  // buy: the fewest 6-month calls that pass (the test only gets better with more of them)
   let out: FixOut['buy'] = null;
   if (buy) {
     const ok = (n: number) => test20(S0, shares, [...legs, { type: 'call', K: buy.K, ex: buy.ex, n, side: 1, iv: buy.iv }], today, closed, minsLeft, up).ok;

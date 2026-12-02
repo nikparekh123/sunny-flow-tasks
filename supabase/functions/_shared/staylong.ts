@@ -1,35 +1,24 @@
 /**
- * Stay-long buys: the one place Sundial suggests a BUY (Nik, 28-29 Nov 2026, agreed one rule at a time; the tests are in
- * docs/SUNDIAL.md §Stay long). NVDA in book N. Pure (no I/O), so the function, the inspection and a test share them.
+ * Stay-long alerts: when Sundial says it is a good moment for Nik to ADD to NVDA (Nik, 28-29 Nov 2026; timing only since
+ * 2 Dec 2026). NVDA in book N. Pure (no I/O), so the function and a test share them.
  *
  *   Rally   the live price reaches yesterday's close + 1 daily SD (yesterday's 30-day IV / root 252), the whole book's
  *           delta at +1 weekly SD would be under zero, and NVDA is not up 30%+ on 21 sessions ago.
  *   Dip     the live price reaches yesterday's close - 1 daily SD while 10%+ under the highest close of the last 63 sessions.
- *   Size    flat (Nik: "yes keep flat, show score as context"): each buy catches up to a plan of 500 shares a month
- *           (15,000 over 30 months from the start); a rally buys at least 35% of the delta it needs in shares. At most
- *           1,000 shares in any 30 days, 14 days between buys, stop at 15,000 extra shares.
- *   What    rally: the shares, then ATM calls for the rest of the delta to zero at +1 weekly SD, half on the monthly ~6
- *           months out, half on the monthly ~12 months out; a held stay-long call on that monthly (6+ months left, at
- *           most 10% out of the money) is added to instead. Open interest at least 100, an order at most 10% of it.
- *           The stay-long calls never pass 3,000 delta. Dip: shares only.
- *   After   shares stay; they join Sundial's call selling from the next week (the fence: no calls against a buy in its
- *           own week). Calls go out with 45 days left.
- *   Puts    1 per 100 delta (the stay-long calls, and a rally buy's shares in its week; dip shares get none), 1.25 weekly
- *           SD below, on the expiry a week out: on the buy day and the first session of each week. Inside NVDA's 30-put
- *           cap, sold first; Sundial's own puts fill what is left.
- *   Which   by shape from STAY.from: NVDA shares bought (not put assignments), and bought calls 5+ months out within 10%
- *           of the price on the day bought. Older legs and deep in-the-money LEAPs stay out.
- *   Watch   every minute in the session; the first crossing of the day decides; at most one push a day.
- * The score (8 pieces) is context only: it never changes a size (29 Nov test: a high score came before weaker returns).
+ *   What    TIMING ONLY (Nik, 2 Dec 2026: "Timing only, I size it"): the card says it is a good moment to add, shares or
+ *           6-month calls about 10% out, with no count and no amount. Nik picks the mix (shares when cheap or sideways,
+ *           calls after a big drop) and the size. Gone the same day: the 500-a-month plan and its limits (gap, pace,
+ *           15,000 total), the calls by delta (6 and 12 months), calls out at 45 days, the puts sold against the buys, the
+ *           one-week fence (anything bought counts in Sundial's call sizing the same minute) and the score line.
+ *   Watch   every minute in the session; the first crossing of the day decides; at most one push a day. A rally card
+ *           clears once the trades since leave the book no longer short at +1 weekly SD; either card reads Bought once
+ *           NVDA shares or calls are bought that day.
+ * The score functions below are kept for research (stayscore.ts); the card no longer shows them.
  * No em dashes in any words written here (Nik).
  */
 import { N, RULES } from './sundial.ts';
 
-export const STAY = {
-  from: '2026-11-30', total: 15000, months: 30, pace: 1000, paceDays: 30, gapDays: 14, brake: 0.30,
-  dipOff: 0.10, dipLook: 63, minShare: 0.35, callCap: 3000, oiMin: 100, oiMax: 0.10, outDays: 45,
-  putsPer: 100, putSd: 1.25, tagDays: 150, tagOtm: 0.10, addDays: 182, addOtm: 0.10, e6: 182, e12: 365,
-};
+export const STAY = { from: '2026-11-30', brake: 0.30, dipOff: 0.10, dipLook: 63 };
 
 /** Black-Scholes delta (per share): a call 0..1, a put -1..0. */
 export function delta(S: number, K: number, T: number, v: number, put: boolean, r = RULES.r): number {
@@ -50,34 +39,6 @@ export function isMonthly(e: string): boolean {
 }
 /** The first listed monthly at least `days` calendar days after `day`. */
 export const monthlyAfter = (exps: string[], day: string, days: number) => exps.filter(isMonthly).find((e) => daysBetween(day, e) >= days) ?? null;
-
-/** Is a bought NVDA call a stay-long call? 5+ months to its expiry and within 10% of the price on the day it was bought. */
-export const isStayCall = (K: number, ex: string, bought: string, pxThen: number) =>
-  bought >= STAY.from && daysBetween(bought, ex) >= STAY.tagDays && pxThen > 0 && Math.abs(K / pxThen - 1) <= STAY.tagOtm;
-
-/** Where the plan says the extra shares should be by `day` (500 a month from the start, the current month counted). */
-export const planNow = (day: string) => Math.round(STAY.total * Math.min(1, (Math.max(0, daysBetween(STAY.from, day)) / 30.44 + 1) / STAY.months));
-
-export interface Gate { ok: boolean; why: string | null; next: string | null; roomShares: number; want: number }
-/** The limits on a buy today: the gap, the pace, the total, and how far behind the plan the shares are. */
-export function gate(day: string, buys: { day: string; shares: number }[], lastBuy: string | null): Gate {
-  const total = buys.reduce((a, b) => a + b.shares, 0);
-  const last30 = buys.filter((b) => daysBetween(b.day, day) < STAY.paceDays).reduce((a, b) => a + b.shares, 0);
-  const roomShares = Math.max(0, Math.min(STAY.pace - last30, STAY.total - total));
-  const next = lastBuy ? addDaysIso(lastBuy, STAY.gapDays) : null;
-  const want = planNow(day) - total;
-  if (total >= STAY.total - 10) return { ok: false, why: 'total', next: null, roomShares: 0, want };
-  if (next && day < next) return { ok: false, why: 'gap', next, roomShares, want };
-  if (roomShares < 10) return { ok: false, why: 'pace', next, roomShares, want };
-  return { ok: true, why: null, next, roomShares, want };
-}
-const addDaysIso = (d: string, n: number) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-
-/** The shares a buy takes: a rally at least 35% of the delta it needs, both catching up to the plan, inside the room. */
-export function sharesFor(kind: 'rally' | 'dip', need: number, g: Gate): number {
-  const fromNeed = kind === 'rally' ? Math.round(STAY.minShare * Math.min(need, g.roomShares / STAY.minShare) / 10) * 10 : 0;
-  return Math.floor(Math.max(0, Math.min(Math.max(fromNeed, g.want), g.roomShares)) / 10) * 10;
-}
 
 // ── The score: context only (8 pieces, each -1, 0 or +1) ──
 export interface Piece { key: string; label: string; v: -1 | 0 | 1; read: string }

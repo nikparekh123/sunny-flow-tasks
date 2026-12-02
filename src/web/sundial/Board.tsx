@@ -27,6 +27,7 @@ const FILLC = 'var(--grey)';
 /* ── words and numbers (README §2.2) ── */
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const md = (d: string) => `${MO[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
+const my = (d: string) => `${MO[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 const kfmt = (K: number) => (Number.isInteger(K) ? String(K) : K.toFixed(2));
 const A = Math.abs;
 /** Totals in whole K: $3K, $970. */
@@ -148,6 +149,8 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
   // shown (Nik, 1 Dec 2026: remove "NVDA · 0 of 15,000 · ready for a rally or dip ...").
   const tb: J | null = data?.actions !== false ? data?.toBuy ?? null : null;
   const buyCards: J[] = tb?.cards ?? [], buyOut: J[] = tb?.out ?? [], buyLive = buyCards.filter((c) => !c.done);
+  // the Floor (Nik, 2 Dec 2026): one card a name on top of To buy/sell, the worst case against his loss limit
+  const floorCards: J[] = data?.actions !== false ? data?.floor?.cards ?? [] : [];
   const sellN = toSell.cards.length + drops.length;
   // What is still to sell (New), apart from what was already sold today (Done)
   const newN = toSell.cards.reduce((a: number, c: J) => a + c.legs.length, 0) + drops.length;
@@ -210,8 +213,9 @@ export function Board({ data, narrow, tk, setTk, mask, onCtl }: { data: J; narro
             {/* To buy/sell (Nik, 1 Dec 2026: "Dont add a new row just change to Sell to be To Buy/Sell"): the stay-long
                 buy card and the calls going out sit on top of the column, then the big drop and the sales */}
             <section aria-label="To buy or sell" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-              <Head title="To buy/sell" ct={S.ct} sum={[buyLive.length ? `${mask(kC(tb?.total ?? 0))} to buy` : null, newN ? mask(sT(toSell.total)) : sellN ? 'All sold' : null].filter(Boolean).join(' · ') || 'None'}
+              <Head title="To buy/sell" ct={S.ct} sum={[buyLive.length ? (tb?.total ? `${mask(kC(tb.total))} to buy` : 'Time to add') : null, newN ? mask(sT(toSell.total)) : sellN ? 'All sold' : null].filter(Boolean).join(' · ') || 'None'}
                 sub={!final && newN ? `Plan · final at ${hm12(finalAt)}` : undefined} />
+              {floorCards.map((f) => <FloorCard key={'floor' + f.t} f={f} nm={nameOf(f.t)} mask={mask} />)}
               {tb ? <BuyItems tb={tb} nameOf={nameOf} mask={mask} /> : null}
               {drops.map((d) => (
                 <div key={'drop' + d.t} data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: SELL, boxShadow: DRING, display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -453,6 +457,31 @@ function BuyCard({ c, nm, mask }: { c: J; nm: string; mask: (s: string) => strin
       <span style={T13}>{tag && <Tag k={tag} />}{meta}</span>
     </div>
   );
+  const lineRow = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      {!done && (
+        <span style={{ position: 'relative', flex: 'none', width: 8, height: 8 }}>
+          <span data-ib-pulse="1" style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: GREEN }} />
+          <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: GREEN }} />
+        </span>
+      )}
+      <span style={{ fontSize: 20, lineHeight: '24px', fontWeight: 700 }}>{c.line != null ? `${c.kind === 'dip' ? 'Under' : 'Over'} $${(+c.line).toFixed(2)}` : ''}</span>
+    </div>
+  );
+  // ⚠ TIMING ONLY (Nik, 2 Dec 2026: "I'll control the how many calls I buy or how many shares I add"): the moment, no
+  // counts and no amount. Bought once shares or calls are bought that day.
+  if (c.timing) return (
+    <div data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: SELL, boxShadow: SRING, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <span style={{ fontSize: 13, lineHeight: '16px', fontWeight: 500, color: GREY }}>{kicker}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Logo t={c.t} size={32} />
+        <span style={{ flex: 1, minWidth: 0, fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>{nm}</span>
+      </div>
+      {lineRow}
+      {leg(String(c.title ?? 'A good moment to add'), String(c.sub ?? ''), done ? 'Done' : undefined, done)}
+      {why && <div style={{ paddingTop: 12, borderTop: `1px solid ${L8}` }}><span style={T13}>{why}</span></div>}
+    </div>
+  );
   return (
     <div data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: SELL, boxShadow: SRING, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <span style={{ fontSize: 13, lineHeight: '16px', fontWeight: 500, color: GREY }}>{kicker}</span>
@@ -501,6 +530,52 @@ function BuyCard({ c, nm, mask }: { c: J; nm: string; mask: (s: string) => strin
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/* ── The Floor (Nik, 2 Dec 2026; NVDA and SpaceX): every share buy gets 2029 puts near the buy price, some shares stay
+   naked by choice. The worst case in a crash: shares the puts cover, down to the put strike (and the puts' value, spent by
+   then); naked shares at −50%; calls bought at −50%. Against his loss limit (Controls); over it, how many 2029 puts bring
+   it back under. Every number comes from the server. ── */
+function FloorCard({ f, nm, mask }: { f: J; nm: string; mask: (s: string) => string }) {
+  const puts: J[] = f.puts ?? [], by = f.buy as J | null, n0 = (x: number) => Math.round(x).toLocaleString('en-US');
+  const putsW = puts.map((p) => `${p.n} ${my(p.ex)} $${kfmt(p.K)} ${p.n === 1 ? 'put' : 'puts'}`).join(', ');
+  const row = (label: string, meta: string, v: number) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '2px 10px', alignItems: 'baseline' }}>
+      <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 400 }}>{label}</span>
+      <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500, textAlign: 'right' }}>{mask(sC(-v))}</span>
+      {meta && <span style={{ gridColumn: '1 / -1', ...T13 }}>{meta}</span>}
+    </div>
+  );
+  const lim = f.limit == null ? null : Number(f.limit), gap = lim == null ? 0 : Number(f.worst) - lim;
+  const foot = lim == null ? 'No loss limit set · Controls'
+    : gap > 0 ? `Your limit ${kC(lim)} · over by ${mask(kC(gap))}${by && by.n ? '' : ', every share covered'}`
+      : `Your limit ${kC(lim)} · ${mask(kC(-gap))} under it`;
+  return (
+    <div data-ib="0" style={{ padding: '16px 18px 18px', borderRadius: 18, background: f.over ? SELL : BOX, boxShadow: f.over ? SRING : RING, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <span style={{ fontSize: 13, lineHeight: '16px', fontWeight: 500, color: GREY }}>Floor · worst case</span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px' }}>
+        <Logo t={f.t} size={32} />
+        <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>{nm}</span>
+        <span style={{ flex: 'none', fontSize: 32, lineHeight: '36px', fontWeight: 700, letterSpacing: '-.02em' }}>{mask(sC(-Number(f.worst)))}</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ fontSize: 20, lineHeight: '24px', fontWeight: 700 }}>{n0(f.covered)} of {n0(f.shares)} shares covered</span>
+        <span style={T13}>{putsW || 'No 2029 puts yet'}</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {f.covered > 0 && row('Covered, down to the put strike', 'With what the puts cost now', Number(f.covLoss))}
+        {f.naked > 0 && row(`${n0(f.naked)} naked shares at −50%`, '', Number(f.nakedLoss))}
+        {f.calls > 0 && row(`${n0(f.calls)} calls bought at −50%`, '', Number(f.callsLoss))}
+      </div>
+      {by && by.n > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ fontSize: 16, lineHeight: '21px', fontWeight: 500 }}>Buy {by.n} {my(String(by.ex))} ${kfmt(Number(by.K))} {by.n === 1 ? 'put' : 'puts'}</span>
+          <span style={T13}>{[`$${(+by.price).toFixed(2)} each`, `about ${mask(kC(Number(by.cost)))}`, `worst case ${mask(sC(-Number(f.worst)))} → ${mask(sC(-Number(by.after)))}`, by.still ? 'still over your limit' : ''].filter(Boolean).join(' · ')}</span>
+        </div>
+      )}
+      <div style={{ paddingTop: 12, borderTop: `1px solid ${L8}` }}><span style={T13}>{foot}</span></div>
     </div>
   );
 }
