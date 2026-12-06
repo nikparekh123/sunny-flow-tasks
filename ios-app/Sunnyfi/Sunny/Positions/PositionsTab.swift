@@ -334,7 +334,9 @@ struct PositionsTab: View {
         PosStrikesView(t: n.t, m: st, failed: reply == nil && sd.hasFailed(b, n.t), loaded: reply != nil,
                        sel: Binding(get: { strikeSel[k] ?? PosStrikeSel() }, set: { strikeSel[k] = $0 }),
                        trade: Binding(get: { trade }, set: { trades[k] = $0 }),
-                       tried: !sig(trade).isEmpty && sig(trade) == sig(seed)) { list in
+                       tried: !sig(trade).isEmpty && sig(trade) == sig(seed),
+                       need: { sd.loadEx(book: b, t: n.t, ex: $0) },
+                       exFailed: { sd.hasFailedEx(b, n.t, $0) }) { list in
             tries.set(book: b, t: n.t, list)
             trades[k] = trade
             if !list.isEmpty {

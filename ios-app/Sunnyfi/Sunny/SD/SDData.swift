@@ -104,7 +104,13 @@ nonisolated struct SDReply: Decodable, Sendable {
     let cfg: Cfg
     let counts: Counts
     let sold: [Sold]
-    let exps: [Exp]
+    /// The six expiries worked out (the first five and the next monthly), plus any other one read on a tap and laid in
+    /// by SDStore (6 Dec 2026), by date.
+    var exps: [Exp]
+    /// Every listed expiry still trading, for the chips (sunny-sd 6 Dec 2026: Nik, "Can we show all expiries ... why
+    /// do we stop at dec 18"). Older replies have none.
+    let all: [All]?
+    nonisolated struct All: Decodable, Sendable { let ex: String; let label: String; let long: String?; let cd: Double? }
     let cover: Cover?
     let tech: Tech?
     /// When the chains were read (sunny-sd 18 Nov 2026): the SD and IV lane's "updated" line. Older replies have none.
@@ -112,16 +118,17 @@ nonisolated struct SDReply: Decodable, Sendable {
     let day: Day?
     let closes: [Close]?
     let events: Events?
-    enum CodingKeys: String, CodingKey { case ok, t, name, strategy, price = "S", prev, today, cfg, counts, sold, exps, cover, tech, day, closes, events, chainAt = "chain_at" }
+    enum CodingKeys: String, CodingKey { case ok, t, name, strategy, price = "S", prev, today, cfg, counts, sold, exps, all, cover, tech, day, closes, events, chainAt = "chain_at" }
 }
 
 enum SDClient {
-    static func fetch(t: String, book: String) async throws -> SDReply {
+    /// `ex`: one more expiry worked out (sunny-sd { ex }); the reply's exps then holds only that one.
+    static func fetch(t: String, book: String, ex: String? = nil) async throws -> SDReply {
         #if DEBUG && targetEnvironment(simulator)
-        // Screens checked without signing in: `-sdDir <dir>` reads <dir>/<book>-<t>.json, saved replies.
+        // Screens checked without signing in: `-sdDir <dir>` reads <dir>/<book>-<t>.json (or <book>-<t>-<ex>.json), saved replies.
         let a = ProcessInfo.processInfo.arguments
         if let i = a.firstIndex(of: "-sdDir"), i + 1 < a.count {
-            let data = try Data(contentsOf: URL(fileURLWithPath: a[i + 1]).appendingPathComponent("\(book)-\(t).json"))
+            let data = try Data(contentsOf: URL(fileURLWithPath: a[i + 1]).appendingPathComponent("\(book)-\(t)\(ex.map { "-" + $0 } ?? "").json"))
             return try await decode(data)
         }
         #endif
@@ -131,7 +138,7 @@ enum SDClient {
         r.setValue(Secrets.supabasePublishableKey, forHTTPHeaderField: "apikey")
         let token = try await SupabaseService.client.auth.session.accessToken
         r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        r.httpBody = try JSONSerialization.data(withJSONObject: ["t": t, "book": book])
+        r.httpBody = try JSONSerialization.data(withJSONObject: ex.map { ["t": t, "book": book, "ex": $0] } ?? ["t": t, "book": book])
         let (d, resp) = try await URLSession.shared.data(for: r)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try await decode(d)
@@ -147,8 +154,13 @@ enum SDClient {
 final class SDStore {
     static let shared = SDStore()
 
+    /// Each name's reply with the expiries read on a tap laid in (merge).
     private(set) var replies: [String: SDReply] = [:]
     private(set) var failed: Set<String> = []
+    /// "book|t|ex" for an expiry past the six that could not be read.
+    private(set) var failedEx: Set<String> = []
+    @ObservationIgnored private var base: [String: SDReply] = [:]
+    @ObservationIgnored private var extra: [String: [String: SDReply.Exp]] = [:]
     /// Bumped on each reply: the Positions tab's memo knows a fresh reply from the one it was worked out on.
     private(set) var version = 0
     @ObservationIgnored private var fetchedAt: [String: Date] = [:]
@@ -157,6 +169,41 @@ final class SDStore {
     static func key(_ book: String, _ t: String) -> String { "\(book)|\(t)" }
     func reply(_ book: String, _ t: String) -> SDReply? { replies[Self.key(book, t)] }
     func hasFailed(_ book: String, _ t: String) -> Bool { failed.contains(Self.key(book, t)) }
+    func hasFailedEx(_ book: String, _ t: String, _ ex: String) -> Bool { failedEx.contains(Self.key(book, t) + "|" + ex) }
+
+    /// The name's reply, with every expiry read on a tap laid in among the six, by date.
+    private func merge(_ key: String) {
+        guard var r = base[key] else { return }
+        if let xs = extra[key], !xs.isEmpty {
+            let have = Set(r.exps.map(\.ex))
+            r.exps = (r.exps + xs.values.filter { !have.contains($0.ex) }).sorted { $0.ex < $1.ex }
+        }
+        replies[key] = r
+    }
+
+    /// One expiry past the six (a chip tap, 6 Dec 2026), unless it was read under a minute ago.
+    func loadEx(book: String, t: String, ex: String, maxAge: TimeInterval = 60) {
+        let key = Self.key(book, t), k = key + "|" + ex
+        if base[key]?.exps.contains(where: { $0.ex == ex }) == true { return }
+        if let at = fetchedAt[k], Date().timeIntervalSince(at) < maxAge, extra[key]?[ex] != nil { return }
+        if inFlight.contains(k) { return }
+        inFlight.insert(k)
+        if failedEx.remove(k) != nil { version += 1 }
+        Task {
+            defer { inFlight.remove(k) }
+            do {
+                let r = try await SDClient.fetch(t: t, book: book, ex: ex)
+                guard let e = r.exps.first(where: { $0.ex == ex }) else { throw URLError(.cannotParseResponse) }
+                extra[key, default: [:]][ex] = e
+                fetchedAt[k] = Date()
+                merge(key)
+                version += 1
+            } catch {
+                failedEx.insert(k)
+                version += 1
+            }
+        }
+    }
 
     /// Asks sunny-sd for a name unless a reply under a minute old is in (about a second on the server).
     func load(book: String, t: String, maxAge: TimeInterval = 60) {
@@ -169,7 +216,8 @@ final class SDStore {
             defer { inFlight.remove(key) }
             do {
                 let r = try await SDClient.fetch(t: t, book: book)
-                replies[key] = r
+                base[key] = r
+                merge(key)
                 fetchedAt[key] = Date()
                 failed.remove(key)
                 version += 1

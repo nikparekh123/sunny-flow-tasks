@@ -328,6 +328,21 @@ export function useSd(book: BookId | null | undefined, t: string | null | undefi
   });
 }
 
+/** One more expiry worked out (sunny-sd { ex }, 6 Dec 2026: Nik wants every listed expiry, not only the first six).
+    Asked for only when a chip past the six is picked (`ex` null otherwise); read again every 60 s while the market is
+    open, like useSd. Its exps holds that one expiry; the rest of the reply matches useSd's. */
+export function useSdEx(book: BookId | null | undefined, t: string | null | undefined, ex: string | null | undefined) {
+  return useQuery({
+    queryKey: ['sw', 'sdx', book, t, ex],
+    enabled: !!book && !!t && !!ex,
+    staleTime: 60_000,
+    gcTime: 30 * 60_000,
+    retry: 1,
+    refetchInterval: (q) => ((q.state.data as J)?.open ? 60_000 : false),
+    queryFn: () => (FX ? fx(`sd/${book}-${t}-${ex}.json`) : callFn('sunny-sd', { book, t, ex })),
+  });
+}
+
 /** One expiry's listed strikes (sunny-sd { ks }, 20 Nov 2026), for an expiry the name's sunny-sd reply does not carry
     (a LEAP, the monthly): Try a trade offers only strikes the chain lists. */
 export function useStrikes(book: BookId | null | undefined, t: string | null | undefined, ex: string | null | undefined, on: boolean) {

@@ -3,8 +3,9 @@
 //  Sunny
 //
 //  Phone Intelligence is SunnyStrikes, look card (handoff 2026-11-24-final-2 §2.3; reference/SunnyStrikes.dc.html):
-//  the title alone (no explainer under it), every expiry sunny-sd sends as chips, Calls | Puts, the strikes from 0.25 to
-//  2 SD as tiles in one row you swipe (140 × 172, snapping to each tile, the next one peeking), then the picked strike's
+//  the title alone (no explainer under it), every listed expiry as chips (6 Dec 2026, out to the last LEAP: sunny-sd works
+//  out the first five and the next monthly, any other one when its chip is picked), Calls | Puts, the strikes from 0.25 to
+//  2 SD (3 SD on a monthly) as tiles in one row you swipe (140 × 172, snapping to each tile, the next one peeking), then the picked strike's
 //  card, then Your trade with Try in Payoff.
 //    A tile, left aligned: the SD, the strike, the win rate, OI, and the level at its foot.
 //    Win rate = the chance it finishes out of the money = 1 − the row's itm (the chain, this expiry).
@@ -25,7 +26,8 @@
 import SwiftUI
 
 struct PosStrikes {
-    struct Exp: Identifiable { let id: String; let i: Int; let l1: String; let l2: String; let label: String }
+    /// A chip: every listed expiry (6 Dec 2026); `loaded` once its chain is worked out (the six, or read on a tap).
+    struct Exp: Identifiable { let id: String; let i: Int; let l1: String; let l2: String; let label: String; var loaded = true }
     enum LvKind { case at, way, past }
     /// A level as a row: its name ("Ceiling", "20-day average"), where it sits ("on the strike", "in the way",
     /// "past the strike"), its price and how far it is from today in SD.
@@ -63,7 +65,9 @@ struct PosStrikes {
 
     func tiles(_ ei: Int, _ side: String) -> [Strike] { strikes["\(ei):\(side)"] ?? [] }
 
-    static let LVS: [Double] = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+    /// The SD steps a tile can sit at: to 2 SD, and to 3 SD on a monthly (sunny-sd sends those rows only for the third
+    /// Friday, LEAPs too; Nik, 6 Dec 2026: "we need it till 3 SD on monthlies").
+    static let LVS: [Double] = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3]
 
     static func build(_ d: SDReply, friday: String, today: String, homeWalls: JSONValue?) -> PosStrikes? {
         guard d.ok != false, !d.exps.isEmpty, d.price > 0 else { return nil }
@@ -91,10 +95,18 @@ struct PosStrikes {
         let soldC = d.sold.filter { !$0.put }.map { (K: $0.K, n: $0.n, ex: $0.ex) }
 
         var exps: [Exp] = [], strikes: [String: [Strike]] = [:], free: [Int: Int] = [:], soldAt: [Int: Int] = [:]
-        for (ei, e) in d.exps.enumerated() {
-            let cd = Int(e.cd.rounded()), days = (PE.dayNum(e.ex) ?? t0) - t0
-            let year = String(e.ex.prefix(4))
-            exps.append(Exp(id: e.ex, i: ei, l1: PosFmt.md(e.ex), l2: days < 60 ? "\(max(0, days)) \(days == 1 ? "day" : "days")" : year, label: e.label))
+        // Every listed expiry as a chip (Nik, 6 Dec 2026); the ones not worked out yet are read when picked.
+        let byEx = Dictionary(d.exps.map { ($0.ex, $0) }, uniquingKeysWith: { a, _ in a })
+        let list: [(ex: String, label: String)] = (d.all ?? []).isEmpty ? d.exps.map { ($0.ex, $0.label) } : d.all!.map { ($0.ex, $0.label) }
+        for (ei, x) in list.enumerated() {
+            let days = (PE.dayNum(x.ex) ?? t0) - t0
+            let l2 = days < 60 ? "\(max(0, days)) \(days == 1 ? "day" : "days")" : String(x.ex.prefix(4))
+            guard let e = byEx[x.ex] else {
+                exps.append(Exp(id: x.ex, i: ei, l1: PosFmt.md(x.ex), l2: l2, label: x.label, loaded: false))
+                continue
+            }
+            let cd = Int(e.cd.rounded())
+            exps.append(Exp(id: e.ex, i: ei, l1: PosFmt.md(e.ex), l2: l2, label: e.label))
             soldAt[ei] = Int(d.sold.filter { !$0.put && $0.ex == e.ex }.reduce(0) { $0 + $1.n })
             if let c = d.cover {
                 let otm = c.otm.map { (n: $0.n, ex: $0.ex) }
@@ -166,7 +178,7 @@ struct PosStrikes {
             }
         }
         let openIso = PE.openExpiry(d.exps.map(\.ex), friday: friday, today: today)
-        return PosStrikes(t: d.t, S: S, exps: exps, strikes: strikes, open: d.exps.firstIndex { $0.ex == openIso } ?? 0, free: free, soldAt: soldAt)
+        return PosStrikes(t: d.t, S: S, exps: exps, strikes: strikes, open: exps.firstIndex { $0.id == openIso } ?? 0, free: free, soldAt: soldAt)
     }
 }
 
@@ -185,6 +197,9 @@ struct PosStrikesView: View {
     @Binding var trade: [String: Int]
     /// The trade here is the one in Payoff (the button undoes it).
     let tried: Bool
+    /// Reads an expiry past the six (its ISO day), and whether that failed.
+    var need: (String) -> Void = { _ in }
+    var exFailed: (String) -> Bool = { _ in false }
     let onTry: ([(ty: String, K: Double, ex: String, n: Int)]) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduce
 
@@ -213,9 +228,21 @@ struct PosStrikesView: View {
 
     @ViewBuilder private func content(_ m: PosStrikes) -> some View {
         let ei = min(max(0, sel.ex ?? m.open), m.exps.count - 1), e = m.exps[ei]
+        // A chip past the six is read on the pick (about a second), and read again on a later pick once a minute old.
+        expiryChips(m, ei).task(id: e.id) { need(e.id) }
+        if !e.loaded {
+            Text(exFailed(e.id) ? "Could not read \(t)’s \(e.label) chain just now." : "Reading \(t)’s \(e.label) chain…")
+                .sType(PT.t(14, 20), tabular: false).foregroundStyle(PC.mu)
+        } else {
+            loadedBody(m, e, ei)
+        }
+        // Your trade shows once a contract is added (no empty-state how-to line).
+        if trade.values.contains(where: { $0 > 0 }) { yourTrade(m) }
+    }
+
+    @ViewBuilder private func loadedBody(_ m: PosStrikes, _ e: PosStrikes.Exp, _ ei: Int) -> some View {
         let tiles = m.tiles(ei, sel.side)
         let pick = tiles.first { $0.i == sel.lv } ?? tiles.min { abs($0.i - sel.lv) < abs($1.i - sel.lv) }
-        expiryChips(m, ei)
         Picker("Calls or puts", selection: Binding(get: { sel.side }, set: { sel.side = $0 })) {
             Text("Calls").tag("c")
             Text("Puts").tag("p")
@@ -229,8 +256,6 @@ struct PosStrikesView: View {
             tileRow(tiles, pick?.id, page: "\(ei):\(sel.side)")
             if let s = pick { card(m, e, ei, s) }
         }
-        // Your trade shows once a contract is added (no empty-state how-to line).
-        if trade.values.contains(where: { $0 > 0 }) { yourTrade(m) }
     }
 
     private func expiryChips(_ m: PosStrikes, _ ei: Int) -> some View {

@@ -45,6 +45,9 @@ export interface SdReply {
   cfg: { cLo: number; cHi: number; pLo: number; pHi: number };
   counts: { calls: number; puts: number };
   sold: SdSold[]; exps: SdExp[];
+  /** Every listed expiry still trading (sunny-sd 6 Dec 2026), for the chips; exps holds the six worked out, any other
+      one comes on a tap (useSdEx). Older replies have none. */
+  all?: { ex: string; label: string; long: string; cd: number }[];
   cover?: { shares: number; otm: { ex: string; n: number }[] };
   r?: number; q?: number;
   tech?: Tech; day?: Day; closes?: Close[];
@@ -79,11 +82,20 @@ export const useIntelScroll = () => useSyncExternalStore((f) => { openSubs.add(f
 
 /* ── The pieces ── */
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
-/** The engine's ladder for one side (D8): cfg's range in 0.25 SD steps; the rule's row carries the strike it moved to. */
+/** The engine's ladder for one side (D8): cfg's range in 0.25 SD steps; the rule's row carries the strike it moved to.
+    A monthly (the third Friday, LEAPs too) runs on to 3 SD (Nik, 6 Dec 2026: "we need it till 3 SD on monthlies");
+    past the rule's range a step that lands on the strike before it is left out. */
 export const ladder = (d: SdReply, e: SdExp, put: boolean): number[] => {
-  const lo = put ? d.cfg.pLo : d.cfg.cLo, hi = put ? d.cfg.pHi : d.cfg.cHi, o: number[] = [];
+  const lo = put ? d.cfg.pLo : d.cfg.cLo, rule = put ? d.cfg.pHi : d.cfg.cHi, o: number[] = [];
+  const hi = expiryKind(e.ex, false) === 'monthly' ? Math.max(rule, 3) : rule;
   for (let k = lo; k <= hi + 1e-9; k += 0.25) o.push(Math.round(k * 4) / 4);
-  return o.filter((k) => !!rowAt(e, k, put));
+  let lastK = NaN;
+  return o.filter((k) => {
+    const r = rowAt(e, k, put);
+    if (!r || (k > rule + 1e-9 && (same(r.K, lastK) || (put ? r.K >= d.S : r.K <= d.S)))) return false;
+    lastK = r.K;
+    return true;
+  });
 };
 export const rowAt = (e: SdExp, k: number, put: boolean): SdRow | undefined => {
   if (same(k, put ? e.sug.kp : e.sug.kc)) return put ? e.sug.P : e.sug.C;

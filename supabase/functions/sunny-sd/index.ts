@@ -3,8 +3,9 @@
  * on the Positions chart) and the web's card (SD layer under the Positions chart) draw what this sends; every number
  * is worked out here, in _shared/sd-engine.ts, so both read the same.
  *
- * POST { t: 'NKE', book?: 'S' | 'N' }. For each of the next expiries (the first five, then the next monthly after
- * them): the 1 SD move on that expiry's own IV, the Every SD rows (ATM to 2 SD a side, snapped to the chain's listed
+ * POST { t: 'NKE', book?: 'S' | 'N' }. all: every listed expiry still trading (6 Dec 2026, the chips list them all);
+ * POST { t, book, ex } works out one more of them on a tap and sends only it in exps. For each of the next expiries
+ * (the first five, then the next monthly after them): the 1 SD move on that expiry's own IV, the Every SD rows (ATM to 2 SD a side, snapped to the chain's listed
  * strikes, the mid or a Black-Scholes estimate marked est, thin markets marked liq, the 5-year won rate), the suggested
  * call and put with the signals that moved them, and the ±1 SD band. Plus the name: price, today's move, the default
  * counts (Nik D1: calls one per 100 shares plus one per OTM hedge call; puts the ones sold, else 5) and the sold
@@ -44,7 +45,7 @@
 import { bookQ } from '../_shared/books.ts';
 import { calc, cover, CFG, dir, f1, f2, fk, heldPair, ITM, KS, netDelta, pc, row, won, bs as bsQ, type Expiry, type Fx, type Leg, type Name, type Quote, type Row } from '../_shared/sd-engine.ts';
 
-const BUILD = '2026-11-25.1';
+const BUILD = '2026-12-06.2';
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -288,6 +289,24 @@ Deno.serve(async (req) => {
     const nm = live.slice(5).find(monthly);
     if (nm) pick.push(nm);
     if (!pick.length) return json(200, { ok: false, build: BUILD, t, error: 'no expiries' });
+    // Every listed expiry (Nik, 6 Dec 2026: "Can we show all expiries ... for all tickers why do we stop at dec 18"):
+    // `all` lists them for the chips; the six above come worked out here, any other one on a tap with
+    // POST { t, book, ex: 'YYYY-MM-DD' }, which works out the same six plus that one (so the price and the name's
+    // numbers match the first reply) and sends only that expiry in exps. The first expiry after the earnings rides
+    // along too when the six miss it: the Earnings line's implied move is that expiry's straddle, never a LEAP's.
+    const one = typeof body.ex === 'string' && live.includes(body.ex) ? body.ex as string : null;
+    if (typeof body.ex === 'string' && !one) return json(200, { ok: false, build: BUILD, t, ex: body.ex, error: 'not a listed expiry' });
+    if (one && !pick.includes(one)) {
+      const e0 = earn[0] ? String(earn[0].report_date) : null, amc = earn[0]?.report_time === 'amc';
+      const erEx = e0 ? live.find((e) => e0 < e || (e0 === e && !amc)) : undefined;
+      if (erEx && erEx < one && !pick.includes(erEx)) pick.push(erEx);
+      pick.push(one);
+    }
+    const ksOf = (ex: string) => (monthly(ex) ? [...KS, 2.25, 2.5, 2.75, 3] : KS);
+    // "Jan 21 ’28" and "Fri Jan 21, 2028" for an expiry more than 330 days out, so two Januaries never read the same.
+    const far = (ex: string) => Date.parse(ex + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z') > 330 * 86_400_000;
+    const lab = (ex: string) => md(ex) + (far(ex) ? ` ’${ex.slice(2, 4)}` : '');
+    const lng = (ex: string) => wmd(ex) + (far(ex) ? `, ${ex.slice(0, 4)}` : '');
     const tradingDays = (ex: string) => { let n = 0; for (let d = addDays(today, 1); d <= ex; d = addDays(d, 1)) { const w = new Date(d + 'T12:00:00Z').getUTCDay(); if (w !== 0 && w !== 6 && !closed.has(d)) n++; } return n; };
     const calDays = (ex: string) => Math.round((Date.parse(ex + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 86_400_000);
     const yrs = (ex: string) => { const td = tradingDays(ex); return td > 0 ? td / 252 : Math.max(0.25, (16 * 60 - mins) / 60) / (6.5 * 252); };
@@ -405,7 +424,7 @@ Deno.serve(async (req) => {
         if (x?.bid && x?.ask) { const mid = (x.bid + x.ask) / 2; return { mid, bid: x.bid, ask: x.ask, oi: x.oi, est: false, liq: (x.ask - x.bid) / mid > CFG.spr || (x.oi != null && x.oi < CFG.oi) }; }
         return { mid: bsQ(S, K, T, r, q, x?.iv ?? iv, put), bid: x?.bid ?? null, ask: x?.ask ?? null, oi: x?.oi ?? null, est: true, liq: x?.oi != null && x.oi < CFG.oi };
       };
-      const e: Expiry = { ex, label: md(ex), long: wmd(ex), td: tradingDays(ex), cd: calDays(ex), T, iv, strikes, quote: quoteK, earnB: before(ex) };
+      const e: Expiry = { ex, label: lab(ex), long: lng(ex), td: tradingDays(ex), cd: calDays(ex), T, iv, strikes, quote: quoteK, earnB: before(ex) };
       const R = calc(name, e, { atm: true }), m = R.m, H = won(closes, ivDay, Math.max(1, e.td));
       const out = (rw: Row, put: boolean) => ({ k: rw.k, K: rw.K, pct: rw.x, kA: +rw.kA.toFixed(4), pr: +rw.pr.toFixed(4), be: +rw.be.toFixed(4), itm: +rw.itm.toFixed(4),
         est: rw.est, liq: rw.liq, won: H.n ? +(put ? H.put(rw.kA) : H.call(rw.kA)).toFixed(4) : null,
@@ -449,7 +468,8 @@ Deno.serve(async (req) => {
         ks: e.strikes.filter((K) => K >= S * 0.5 && K <= S * 1.5),
         band: [+(S * Math.exp(-m)).toFixed(4), +(S * Math.exp(m)).toFixed(4)],
         sug: { kc: R.kc, kp: R.kp, mvC: R.mvC, mvP: R.mvP, capC: R.capC, capP: R.capP, C: out(R.C, false), P: out(R.P, true) },
-        rows: { c: KS.map((k) => out(row(name, e, k, false), false)), p: KS.map((k) => out(row(name, e, k, true), true)) },
+        // Monthlies (the third Friday, LEAPs too) run to 3 SD (Nik, 6 Dec 2026: "we need it till 3 SD on monthlies").
+        rows: { c: ksOf(ex).map((k) => out(row(name, e, k, false), false)), p: ksOf(ex).map((k) => out(row(name, e, k, true), true)) },
         // q: the 5-year moves as 401 quantiles, for the sale's chance of profit (handoff sd-whatif-totals 1.9).
         sig, hist: { n: H.n, est: histEst, q: H.q } } };
     });
@@ -568,7 +588,9 @@ Deno.serve(async (req) => {
       r: +r.toFixed(4), q: +q.toFixed(4),
       // Positions page (2026-11-13): see the header.
       tech, day, closes: closes30, events,
-      exps: exps.map((x) => x.data),
+      exps: exps.filter((x) => !one || x.data.ex === one).map((x) => x.data),
+      // Every listed expiry still trading (the chips), the six worked out above first among them by date.
+      all: live.map((ex) => ({ ex, label: lab(ex), long: lng(ex), cd: calDays(ex) })),
       // What you hold (Nik 11 Nov): each expiry where you have sold calls AND sold puts, as one pair, at the sale prices.
       held: [...new Set(name.soldCalls.map((l) => l.ex))].filter((ex) => name.soldPuts.some((l) => l.ex === ex)).sort().flatMap((ex) => {
         const cs = name.soldCalls.filter((l) => l.ex === ex), ps = name.soldPuts.filter((l) => l.ex === ex);

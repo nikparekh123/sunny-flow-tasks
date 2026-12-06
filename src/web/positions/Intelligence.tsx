@@ -6,8 +6,9 @@
 // Escape closes it. No em dashes in any words here.
 // The focus look (handoff 2026-11-25-focus §2): no coloured words (ink at 15 px and up, grey under), the cash carries
 // its +, bold only at 20 px and up; the touched-today yellow stays on its pill's tint, ring and dot.
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { sdColour, stepOf } from '../../../supabase/functions/_shared/positions-engine.ts';
+import { useSdEx, type BookId } from '../lib/data';
 import { count, money, price } from '../lib/format';
 import { intelModel, ivAtStrike, ladder, rowAt, sdl, useIntelScroll, usePick, type IntelModel, type SdReply } from './intel';
 import { Lanes } from './Lanes';
@@ -22,9 +23,16 @@ export interface IntelProps {
 }
 
 export function Intelligence(props: IntelProps) {
-  const { book, t, d, busy, failed, friday, chains, open, setOpen } = props;
+  const { book, t, d: d0, busy, failed, friday, chains, open, setOpen } = props;
   const { p, set } = usePick(book, t);
-  const ok = !!d?.ok && d.t === t;
+  const ok = !!d0?.ok && d0.t === t;
+  // Every listed expiry (Nik, 6 Dec 2026): a chip past the six the reply works out is read on its own (useSdEx) and
+  // put in with them; until it comes the chip stays picked and the calculator says it is reading.
+  const want = ok && p.ex && !d0!.exps.some((x) => x.ex === p.ex) && (d0!.all ?? []).some((x) => x.ex === p.ex) ? p.ex : null;
+  const xq = useSdEx(book as BookId, t, want);
+  const xe = want && (xq.data as SdReply | undefined)?.ok ? (xq.data as SdReply).exps.find((x) => x.ex === want) : undefined;
+  const d = useMemo(() => (ok && xe ? { ...d0!, exps: [...d0!.exps, xe].sort((a, b) => a.ex.localeCompare(b.ex)) } : d0), [ok, d0, xe]);
+  const pending = want && !xe ? { ex: want, failed: xq.isError || (!!xq.data && !xe) } : null;
   const M = useMemo(() => (ok ? intelModel(d!, p, friday, chains) : null), [ok, d, p, friday, chains]);
   useEffect(() => {
     if (!open) return;
@@ -70,7 +78,7 @@ export function Intelligence(props: IntelProps) {
             <button type="button" className="bare" onClick={() => setOpen(false)} aria-label="Close Intelligence"
               style={{ width: 32, height: 32, borderRadius: '50%', background: 'rgba(128,128,128,.24)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: MT, flex: 'none' }}>✕</button>
           </div>
-          {M && d ? <Body {...props} d={d} M={M} pick={p} setPick={set} /> : (
+          {M && d ? <Body {...props} d={d} M={M} pick={p} setPick={set} pending={pending} /> : (
             <span style={{ fontSize: 14, color: MU, padding: '12px 0' }} aria-busy={busy}>
               {failed ? `Could not read ${t}’s option chain just now.` : `Reading ${t}’s option chain…`}
             </span>
@@ -81,9 +89,10 @@ export function Intelligence(props: IntelProps) {
   );
 }
 
-function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: IntelProps & { d: SdReply; M: IntelModel; pick: ReturnType<typeof usePick>['p']; setPick: ReturnType<typeof usePick>['set'] }) {
+function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask, pending }: IntelProps & { d: SdReply; M: IntelModel; pick: ReturnType<typeof usePick>['p']; setPick: ReturnType<typeof usePick>['set']; pending: { ex: string; failed: boolean } | null }) {
   const { e } = M, S = M.S;
-  const exItems = d.exps.map((x) => [x.ex, x.label] as [string, string]);
+  const exItems = (d.all?.length ? d.all : d.exps).map((x) => [x.ex, x.label] as [string, string]);
+  const pa = pending ? d.all?.find((x) => x.ex === pending.ex) : undefined;
   const put = M.side === 'p';
   const k = put ? M.kp : M.kc, rule = put ? M.ruleP : M.ruleC, sel = put ? pick.selP : pick.selC;
   const n = put ? M.nP : M.nC;
@@ -106,11 +115,21 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
   const desc = legs.map((l) => `${l.n} × ${+l.K.toFixed(2)} ${l.put ? 'puts' : 'calls'}`).join(' and ');
   const cv = M.cov;
   const tiles = ladder(d, e, put);
-  return <>
+  const days = (cd: number) => (cd <= 0 ? 'ends today' : cd === 1 ? '1 day' : `${cd} days`);
+  const chips = (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-      <Segmented label="Expiry" items={exItems} value={e.ex} onPick={(x) => setPick({ ex: x, selC: null, selP: null })} wrapStyle={{ width: 600, maxWidth: '100%' }} />
-      <span style={{ fontSize: 13, color: MU }}>{e.long} · {e.cd <= 0 ? 'ends today' : e.cd === 1 ? '1 day' : `${e.cd} days`} · {M.kind}</span>
+      <ExpiryChips items={exItems} value={pending?.ex ?? e.ex} onPick={(x) => setPick({ ex: x, selC: null, selP: null })} />
+      <span style={{ fontSize: 13, color: MU, flex: 'none' }}>{pa ? `${pa.long} · ${days(pa.cd)}` : `${e.long} · ${days(e.cd)} · ${M.kind}`}</span>
     </div>
+  );
+  if (pending) return <>
+    {chips}
+    <span role="status" style={{ fontSize: 14, color: MU, padding: '12px 0' }} aria-busy={!pending.failed}>
+      {pending.failed ? `Could not read ${t}’s ${pa?.label ?? pending.ex} chain just now.` : `Reading ${t}’s ${pa?.label ?? pending.ex} chain…`}
+    </span>
+  </>;
+  return <>
+    {chips}
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '16px 18px', borderRadius: 18, background: 'rgba(var(--l), .04)', boxShadow: 'inset 0 0 0 1px var(--ring)', ...tnum }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
@@ -241,6 +260,29 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask }: In
     </div>
     <Lanes d={d} M={M} t={t} mask={mask} />
   </>;
+}
+/** The expiry chips (Nik, 6 Dec 2026: every listed expiry, out to the last LEAP): the segmented look at 100 px a chip,
+    the row scrolling sideways, the picked chip kept in view and the edges fading where there are more. */
+function ExpiryChips({ items, value, onPick }: { items: [string, string][]; value: string; onPick: (v: string) => void }) {
+  const box = useRef<HTMLDivElement>(null), rm = useReducedMotion();
+  const [edge, setEdge] = useState({ l: false, r: false });
+  const look = () => { const b = box.current; if (b) setEdge({ l: b.scrollLeft > 2, r: b.scrollLeft + b.clientWidth < b.scrollWidth - 2 }); };
+  useEffect(() => {
+    const b = box.current, el = b?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (b && el) {
+      const l = el.offsetLeft, r = l + el.offsetWidth;
+      if (l < b.scrollLeft + 24 || r > b.scrollLeft + b.clientWidth - 24) b.scrollTo({ left: Math.max(0, l - (b.clientWidth - el.offsetWidth) / 2), behavior: rm ? 'auto' : 'smooth' });
+    }
+    look();
+  }, [value, items.length, rm]);
+  useEffect(() => { window.addEventListener('resize', look); return () => window.removeEventListener('resize', look); }, []);
+  const fade = `linear-gradient(to right, ${edge.l ? 'transparent, #000 40px' : '#000'}, ${edge.r ? '#000 calc(100% - 40px), transparent' : '#000'})`;
+  return (
+    <div ref={box} className="swp-scroll" onScroll={look}
+      style={{ flex: '1 1 0', minWidth: 0, maxWidth: items.length * 100 + 4, overflowX: 'auto', WebkitMaskImage: fade, maskImage: fade }}>
+      <Segmented label="Expiry" items={items} value={value} onPick={onPick} wrapStyle={{ width: items.length * 100 + 4 }} />
+    </div>
+  );
 }
 const fmtK = (K: number) => String(+K.toFixed(2));
 /** "OI 5.5K", "OI 840"; nothing when the chain sends none. */
