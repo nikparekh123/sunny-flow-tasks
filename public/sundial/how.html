@@ -109,8 +109,8 @@
 <table class="names">
   <thead><tr><th>Name</th><th>Sells</th><th class="n">Test</th><th>Puts</th></tr></thead>
   <tbody>
-    <tr><td>NVDA</td><td>Any day there is room, a week out or more</td><td class="n">+20%</td><td>2 an expiry, at most 30 open</td></tr>
-    <tr><td>SPCX</td><td>Any day there is room, a week out or more</td><td class="n">+20%</td><td>2 an expiry, at most 30 open</td></tr>
+    <tr><td>NVDA</td><td>Any day there is room, on the next 3 expiries in a row</td><td class="n">+20%</td><td>Big drops only for now, at most 30 open</td></tr>
+    <tr><td>SPCX</td><td>Any day there is room, on the next 3 expiries in a row</td><td class="n">+20%</td><td>Big drops only for now, at most 30 open</td></tr>
     <tr><td>NFLX</td><td>Fridays, for next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
     <tr><td>UBER</td><td>Fridays, for next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
     <tr><td>BABA</td><td>Fridays, for next Friday</td><td class="n">+20%</td><td>4 a week</td></tr>
@@ -121,7 +121,7 @@
   </tbody>
 </table>
 </div>
-<p class="sub">When a Friday is a holiday, the Friday names sell on Thursday. NVDA and SPCX carry sales on at most <b>3 expiries</b>, never a 4th: a new sale goes on the first expiry a week out or more with no calls sold on it; with all 3 taken, more goes on the last one (2 calls or more). The numbers in this table are the defaults: Controls changes them.</p>
+<p class="sub">When a Friday is a holiday, the Friday names sell on Thursday. NVDA and SPCX keep calls on <b>3 expiries in a row</b>, never a 4th, counted from the nearest one still carrying calls. Bought back early, a sale goes back on the same expiry, lower if the price fell; only the nearest one moves, to the expiry after the last (say Mon, Wed and Fri are open: close Wednesday, sell Wednesday again; close Monday, sell the Monday after). With all 3 taken, more goes on the last one (2 calls or more). NVDA and SPCX sell no puts on a normal day for now (Controls: 0 an expiry since 5 Dec 2026). The numbers in this table are the defaults: Controls changes them.</p>
 
 <h2>Calls</h2>
 
@@ -191,7 +191,7 @@
 <p class="sub">Below the price. Then rich 0.25 SD closer, cheap 0.25 SD wider, never wider than 1 SD. An NVDA or SPCX earnings week: 1 SD. *Closer the nearer the stock is to its 52-week low.</p>
 
 <h3>Big drop</h3>
-<p>When a name falls <b>2 daily SD</b> below yesterday’s close (about 9% for NVDA, about 1.5% for TLT), checked every minute, Sundial sells extra puts a week out at the put table’s strike, and you get a push.</p>
+<p>When a name falls <b>2 daily SD</b> below yesterday’s close (about 9% for NVDA, about 1.5% for TLT), checked every minute, Sundial sells extra puts on the sale’s expiry at the put table’s strike, and you get a push.</p>
 <ul>
   <li><b>NVDA and SPCX:</b> up to the cap of 30 open.</li>
   <li><b>TLT:</b> 10 extra at 2 daily SD, 20 in all that day at 3 daily SD (about 2.3%), never more than the shares still wanted (5,000 less what is held, in contracts).</li>

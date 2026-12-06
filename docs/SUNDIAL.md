@@ -21,9 +21,15 @@ case (rules 14 to 19).
    Each name keeps up to Expiries open expiries with sales on them: 3 for NVDA and SpaceX, 1 for the Friday names.
    An expiry holds its slot while any sold leg on it is open; one expiring today lets go at 3:45 PM if out of the
    money (in the money it is in Close from midnight and lets go once bought back). A buy-back, early or not, frees
-   the slot at once. With a slot free, any day and hour, To sell shows the sale on the first expiry at least a week
-   out with no calls sold on it, sized by the +20% test against the book as it stands and worked out again every
-   minute. All slots held: NVDA and SpaceX are offered more on their last expiry when the test has room for 2 or
+   the slot at once. With a slot free, any day and hour, To sell shows the sale, sized by the +20% test against the
+   book as it stands and worked out again every minute. The Friday names: on the first Friday at least a week out
+   with no calls sold on it. **NVDA and SpaceX: the next three** (Nik, 5 Dec 2026: "it should be the next three
+   consecutive, and we just can't keep increasing that because that means a week of no activity"): calls sit on 3
+   listed expiries in a row, counted from the nearest one still carrying calls; an empty nearest one is skipped.
+   On a Friday with next week's Mon, Wed and Fri sold: close Wednesday, sell Wednesday again; close Friday, sell
+   Friday again; close Monday, sell the Monday after; close Monday and Wednesday, sell "Wednesday and Next Monday".
+   Only calls hold a place (puts are held to expiry). Lowest gap first; a sale part sold today keeps its expiry.
+   (1 to 5 Dec 2026: the first empty expiry a week out, which pushed early re-sales a week further each time.) All slots held: NVDA and SpaceX are offered more on their last expiry when the test has room for 2 or
    more, never a 4th expiry ("ask to add to the third day vs adding a 4th day"); the Friday names wait. No plan
    stage and no push for the sale; the 3:45 PM run is kept as a record and still pushes the early buy-backs.
    (Until 1 Dec 2026: 3:45 PM on Mon, Wed and Fri, on the expiry a week out, three expiries open.)
@@ -54,9 +60,11 @@ case (rules 14 to 19).
 ## Puts
 
 8. **Normal.** 2 puts on each new expiry (a week out) at 3:45 PM on every trading day, strike from
-   the 11 Nov put table. Earnings weeks: 1 SD.
+   the 11 Nov put table. Earnings weeks: 1 SD. **Off for NVDA and SpaceX since 5 Dec 2026** (Nik: "Put sold will
+   only be on extreme scenarios ... Market is too volatile to keep selling puts"): Controls Puts per expiry = 0 in
+   sundial_controls; the code default stays 2. The big drop (9) still sells.
 9. **Big drop.** When NVDA falls 2 daily SD below yesterday's close (daily SD = IV / square root of 252; about
-   9% at 71% IV), checked **live every minute**, sell puts up to the cap on the expiry a week out, strike from
+   9% at 71% IV), checked **live every minute**, sell puts up to the cap on the sale's expiry (slotOf), strike from
    the put table at that price. Nik gets a push.
 10. **Cap.** Never more than **30 sold puts open** (3,000 shares), counting every open sold put.
 11. **In the money before expiry: hold.** At expiry: take the shares if the strike is under the average cost,

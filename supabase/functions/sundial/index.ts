@@ -3,8 +3,9 @@
  * covers (NVDA and SpaceX in book N, Nik 25 Nov 2026) it reads the book as it stands, the price, the closes, the saved
  * IV and the next expiry's live chain, and answers in the Income board's five columns (Nik, 25 Nov 2026):
  *   toSell   what to sell: every trading day (NVDA, SpaceX; Fridays for the weekly names) the calls (count by the +20%
- *            test) and 2 puts on the expiry a week out, live all day; once a name has no sale left today, its next sale
- *            (Nik, 1 Dec 2026); on a big drop the puts up to the cap
+ *            test) and the puts per expiry (none for NVDA and SpaceX since 5 Dec 2026, Controls) on the slot's expiry
+ *            (slotOf: the next three in a row for NVDA and SpaceX, a week out for the weekly names), live all day; once
+ *            a name has no sale left today, its next sale (Nik, 1 Dec 2026); on a big drop the puts up to the cap
  *   close    calls worth half or less of their sale price on trading day 1 or 2 after the sale: buy back
  *   working  every other open sold leg, with the share of its premium kept so far (in the money ones flagged; hold)
  *   expiring legs that expire today and what happens to each at the close
@@ -35,7 +36,7 @@
 import { addDays, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, putSd, room, RULES, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-02.2';
+const BUILD = '2026-12-05.1';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
 //            a day of the week but a slot (slotOf, Nik 1 Dec 2026: "You have to time the expiry, not the notification")
@@ -273,23 +274,45 @@ const cadList = (nm: Name, exps: string[], day: string, closed: Set<string>) => 
 // its slot while any sold leg on it is open; one expiring today lets go at 3:45 PM if out of the money (in the money it
 // is in Close from midnight and lets go once bought back), and at the close in any case. A buy-back (early or not)
 // frees the slot at once. With a slot free, any day and hour: a new sale on the first expiry at least a week out with
-// no sold calls on it ('new'). Today's sale part sold keeps its expiry until it is done. All slots held: a daily name
+// no sold calls on it ('new'; the Friday names: the daily names keep THE NEXT THREE below). Today's sale part sold keeps its expiry until it is done. All slots held: a daily name
 // is offered more on its last (furthest) expiry when the test has room for 2 or more ('add'), never a new expiry; a
-// Friday name waits ('null'). ──
+// Friday name waits ('null').
+// ⚠ THE NEXT THREE (NVDA and SpaceX, Nik 5 Dec 2026: "it should be the next three consecutive, and we just can't keep
+// increasing that because that means a week of no activity"). The daily names no longer look for the first empty
+// expiry a week out: after an early buy-back on a Friday that pushed a Wednesday re-sale to the Monday after, and so on,
+// a week with nothing expiring. Their calls sit on Expiries open listed expiries IN A ROW, counted from the nearest one
+// still carrying calls; an empty nearest one is skipped (it rolls to the end). His cases, a Friday with next week's
+// Mon, Wed and Fri sold: close Wednesday, sell Wednesday again; close Friday, sell Friday again ("it can't go to next
+// Monday because it will still be on Friday"); close Monday, sell the Monday after; close Monday AND Wednesday, sell
+// "Wednesday and Next Monday". The strike comes from that expiry's own time and the price now, so a re-sale after a
+// fall is lower. Only calls hold a place in the row (puts are held to expiry and never re-sold); never a new expiry
+// while Expiries open already carry calls. Lowest gap first; a sale part sold today keeps its expiry until done. ──
 type Slot = { mode: 'new' | 'add' | null; target: string | null; held: string[]; exp: number };
-function slotOf(nm: Name, sold: { type: string; K: number; ex: string; n: number }[], soldToday: string[], exps: string[], S: number, c: { day: string; mins: number; closeMins: number; open: boolean; closed: Set<string> }): Slot {
+function slotOf(nm: Name, sold: { type: string; K: number; ex: string; n: number; day?: string }[], soldToday: string[], exps: string[], S: number, c: { day: string; mins: number; closeMins: number; open: boolean; closed: Set<string> }): Slot {
   const exp = nm.exp ?? defExp(nm), day = c.day, weekOut = addDays(day, 7);
   const itm = (l: { type: string; K: number }) => (l.type === 'call' ? S > l.K : S < l.K);
   const holds = (l: { type: string; K: number; ex: string; n: number }) => l.n > 0 && (l.ex > day || (l.ex === day && c.open && c.mins < c.closeMins && (c.mins < c.closeMins - 15 || itm(l))));
   const heldBut = (x: string | null) => [...new Set(sold.filter(holds).map((l) => l.ex))].filter((e) => e !== x).sort();
   const callsOn = (e: string) => sold.some((l) => l.n > 0 && l.type === 'call' && l.ex === e);
+  if (nm.cad === 'daily') {
+    const heldC = [...new Set(sold.filter((l) => l.type === 'call' && holds(l)).map((l) => l.ex))].sort();
+    const on = (e: string) => heldC.includes(e);
+    const list = [...(on(day) ? [day] : []), ...cadList(nm, exps, day, c.closed)];
+    const row = list.slice(list.length && on(list[0]) ? 0 : 1).slice(0, exp);
+    const gap = row.find((e) => !on(e));
+    if (gap && heldC.length < exp) return { mode: 'new', target: gap, held: heldBut(gap), exp };
+    // today's sale part sold: all the calls on that expiry were sold today
+    const fresh = (e: string) => soldToday.includes(e) && sold.filter((l) => l.type === 'call' && l.ex === e && l.n > 0).every((l) => !l.day || l.day === day);
+    const going = row.find((e) => on(e) && fresh(e));
+    if (going) return { mode: 'new', target: going, held: heldBut(going), exp };
+    const last = heldC.at(-1);
+    return last ? { mode: 'add', target: last, held: heldBut(null), exp } : { mode: null, target: gap ?? null, held: heldBut(null), exp };
+  }
   const going = soldToday.filter((e) => e >= weekOut).sort()[0] ?? null;
   if (going && heldBut(going).length < exp) return { mode: 'new', target: going, held: heldBut(going), exp };
   const fresh = cadList(nm, exps, day, c.closed).find((e) => e >= weekOut && !callsOn(e)) ?? null;
   if (fresh && heldBut(fresh).length < exp) return { mode: 'new', target: fresh, held: heldBut(fresh), exp };
-  const all = heldBut(null);
-  if (nm.cad === 'daily' && all.length) return { mode: 'add', target: all[all.length - 1], held: all, exp };
-  return { mode: null, target: fresh, held: all, exp };
+  return { mode: null, target: fresh, held: heldBut(null), exp };
 }
 
 // ── Which legs the +20% test counts (Nik, 1 Dec 2026: "Want the test to count same-day calls until 3:45 PM? yes"):
@@ -366,7 +389,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const legs = [...legMap.values()];
   const soldPutsOpen = live.filter((l) => l.side < 0 && l.type === 'put' && !(l.ex === day && c.mins >= c.closeMins)).reduce((a, l) => a + l.n, 0);
 
-  // The expiry a week out, its live chain and its own IV
+  // The sale's expiry (slotOf), its live chain and its own IV
   const fri = (e: string) => wd(e) === 5 || (wd(e) === 4 && c.closed.has(addDays(e, 1)));
   const slot = slotOf(nm, live.filter((l) => l.side < 0), todays.filter((x) => x.action === 'open' && x.side < 0 && x.type === 'call').map((x) => x.ex), exps, S, c);
   const target = slot.target;
@@ -864,10 +887,12 @@ async function nextSale(n: Name, c: Ctx): Promise<{ day: string; mins: number; n
     dbPage(`option_trades?book_id=eq.${n.book}&ticker=eq.${n.t}&voided_at=is.null&direction=eq.short&expiry=gte.${c.day}&select=action,option_type,strike,expiry,contracts,trade_date`),
     db(`ticker_quotes_live?ticker=eq.${n.t}&select=spot`), expiries(n.t).catch(() => [] as string[]),
   ]);
-  const net = new Map<string, { type: string; K: number; ex: string; n: number }>();
+  const net = new Map<string, { type: string; K: number; ex: string; n: number; day?: string }>();
   for (const x of tr) {
     const k = `${x.option_type}|${x.strike}|${x.expiry}`, e = net.get(k) ?? { type: x.option_type === 'put' ? 'put' : 'call', K: Number(x.strike), ex: String(x.expiry), n: 0 };
-    e.n += (x.action === 'open' ? 1 : -1) * Number(x.contracts); net.set(k, e);
+    e.n += (x.action === 'open' ? 1 : -1) * Number(x.contracts);
+    if (x.action === 'open' && (!e.day || String(x.trade_date) < e.day)) e.day = String(x.trade_date);   // the first sale (slotOf: sold today?)
+    net.set(k, e);
   }
   const today = tr.filter((x) => x.action === 'open' && x.option_type === 'call' && String(x.trade_date) === c.day).map((x) => String(x.expiry));
   const sl = slotOf(n, [...net.values()], today, exps, Number(q[0]?.spot) || 0, c);
