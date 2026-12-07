@@ -71,15 +71,12 @@
   --thumb-g: linear-gradient(160deg, rgba(255, 255, 255, .30) 0%, rgba(255, 255, 255, .14) 50%, rgba(255, 255, 255, .22) 100%);
   --thumb-gsh: inset 0 0 0 .5px rgba(255, 255, 255, .35), inset 1px 1px 0 -.5px rgba(255, 255, 255, .5), 0 2px 8px rgba(0, 0, 0, .35);
   --thumb-sh: inset 0 0 0 .5px rgba(255, 255, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .3), 0 2px 8px rgba(0, 0, 0, .35);
-  /* the Sundial board's own light design (the app's SunnyIncomeBoard T) */
-  --sd-box: #121212;
-  --sd-sell: #121212;
-  --sd-sell-sh: 0 0 0 0 transparent;
-  --sd-plan: #161616;
-  --sd-e1: #0B0B0B;
-  --sd-e2: #060606;
-  --sd-sring: rgba(255, 255, 255, .14);
-  --sd-dring: rgba(255, 255, 255, .42);
+  /* the Dec 7 Sundial board (handoff 2026-12-07 §2.1, SunnySundial T): top band + its name cards, bottom band + its
+     cards, the picked tile (light: #212121 fill, #FAFAFA words, §6), tints inside a card, hairlines, the Buy now red */
+  --s2-band-a: #121212; --s2-card-a: #1E1E1E; --s2-band-b: #000000; --s2-card-b: #121212;
+  --s2-on: #424242; --s2-on-ink: #F2F2F2; --s2-tint: rgba(255, 255, 255, .06); --s2-hl: rgba(255, 255, 255, .07);
+  --s2-trk: rgba(255, 255, 255, .14); --s2-dash: rgba(255, 255, 255, .10); --s2-dng: #C41E24; --s2-wk: #4A4A4A;
+  --s2-lock: rgba(255, 255, 255, .26); --s2-ring: inset 0 0 0 1px rgba(255, 255, 255, .04); --s2-scrim: rgba(0, 0, 0, .55);
   /* heat-map tiles (Your names, the sector maps): the app's heatTile/heatInk (STokens), four steps by the size of the
      move (under 0.5%, 1.5%, 3%, then more); the word in the tile's own colour, every pair 4.5:1 or better */
   --hu0: #1D3521; --hu1: #22492A; --hu2: #2A6232; --hu3: #2E7034;
@@ -147,14 +144,10 @@
   --thumb-g: #FFFFFF;
   --thumb-gsh: inset 0 0 0 .5px rgba(33, 33, 33, .12), 0 1px 3px rgba(0, 0, 0, .12);
   --thumb-sh: inset 0 0 0 .5px rgba(33, 33, 33, .1), 0 1px 3px rgba(0, 0, 0, .12);
-  --sd-box: #FAFAFA;
-  --sd-sell: #FFFFFF;
-  --sd-sell-sh: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px -8px rgba(0, 0, 0, .12);
-  --sd-plan: #F7F7F7;
-  --sd-e1: #F4F4F4;
-  --sd-e2: #EEEEEE;
-  --sd-sring: rgba(33, 33, 33, .10);
-  --sd-dring: #212121;
+  --s2-band-a: #FFFFFF; --s2-card-a: #F2F2F2; --s2-band-b: #F2F2F2; --s2-card-b: #FFFFFF;
+  --s2-on: #212121; --s2-on-ink: #FAFAFA; --s2-tint: rgba(33, 33, 33, .05); --s2-hl: rgba(33, 33, 33, .08);
+  --s2-trk: rgba(33, 33, 33, .10); --s2-dash: rgba(33, 33, 33, .28); --s2-dng: #C41E24; --s2-wk: #B4B4B4;
+  --s2-lock: rgba(33, 33, 33, .32); --s2-ring: 0 0 0 1px rgba(33, 33, 33, .08); --s2-scrim: rgba(0, 0, 0, .18);
   /* light tints, the word a dark shade of the tile's own colour (README §2; the deepest step keeps a pale word) */
   --hu0: #E2F2E0; --hu1: #C2E4BE; --hu2: #8FCF89; --hu3: #2B7330;
   --huf0: #1F5A23; --huf1: #1A5220; --huf2: #123F16; --huf3: #E4F4E1;

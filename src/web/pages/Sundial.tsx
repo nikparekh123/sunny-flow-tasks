@@ -1,63 +1,48 @@
-// The Sundial tab (handoff 2026-11-27 README §1-§2): Income is called Sundial; the tab is the five-column board
-// (sundial/Board.tsx), web 207a, and under 960 px of content the phone layout (207c). The realized banner and the
-// calendar left the tab (README §5). The board follows the account menu: Nicolay = Sundial's book (NVDA, SpaceX),
-// Together = both books, Sunny = his names once Sundial covers them (empty until then; Nik 27 Nov: NVDA and SpaceX only).
-// Controls (handoff 2026-12-01 §1.3): the sliders button after the chips opens the 380 px panel on the right; from a
-// 1280 px window the page narrows beside it on the panel's own curve, so the board stays in full view.
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useBoard } from '../lib/data';
+// The Sundial tab, Dec 7 (handoff 2026-12-07 §2.1, §3, §5): the two-band board (sundial/Board2.tsx) on the board2
+// reply, the only full-width page (WebLayout gives it .sw-full). The board follows the account menu: Sunny = a,
+// Nicolay = b, Together = both. Under 960 px the bottom band is one column. Controls open from a name card's sliders
+// button (that ticker) or the All card's (the list), as a panel over a scrim; the page does not narrow beside it.
+import { useCallback, useEffect, useState } from 'react';
+import { boardAccount, useBoard2 } from '../lib/data';
 import { useWeb } from '../lib/state';
-import { Board } from '../sundial/Board';
-import { ControlsPanel } from '../sundial/Controls';
+import { Board2 } from '../sundial/Board2';
+import { Controls2 } from '../sundial/Controls2';
 
 const NARROW_UNDER = 960;
-const PANEL = 380, NARROW_PAGE_FROM = 1280, CURVE = 'cubic-bezier(.32,.72,0,1)';
 
-/** Every login sees the board; the server leaves the orders out of Nicolay's (29 Nov 2026: results only). */
 export default function Sundial() {
   const { book, mask } = useWeb();
   const [tk, setTk] = useState('all');
   useEffect(() => setTk('all'), [book]);
-  // One reply carries every chip's view (sundial build 2026-11-27.4), so a chip switches at once (Nik 27 Nov: slow).
-  const q = useBoard(book, 'all');
-  const view = q.data?.views?.[tk] ?? (tk === 'all' ? q.data : undefined);
-  const box = useRef<HTMLDivElement>(null);
-  const [narrow, setNarrow] = useState(false);
+  const q = useBoard2(book);
+  const account = boardAccount(book);
+  const [narrow, setNarrow] = useState(() => window.innerWidth < NARROW_UNDER);
   useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < NARROW_UNDER));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // Controls: with All picked it opens the list, with a name picked that name's page
-  const [ctl, setCtl] = useState<{ open: boolean; tk: string | null; n: number }>({ open: false, tk: null, n: 0 });
-  const openCtl = useCallback(() => setCtl((c) => ({ open: true, tk: tk === 'all' ? null : tk, n: c.n + 1 })), [tk]);
-  const closeCtl = useCallback(() => setCtl((c) => ({ ...c, open: false })), []);
-  useEffect(() => setCtl((c) => ({ ...c, open: false })), [book]);
-  // The room the page gives up: the panel's width (and a 24 px gap) less what already lies right of the page
-  const [give, setGive] = useState(0);
-  useEffect(() => {
-    const fit = () => {
-      const el = box.current;
-      if (!el || window.innerWidth < NARROW_PAGE_FROM) { setGive(0); return; }
-      const now = parseFloat(el.style.marginRight) || 0;
-      const right = window.innerWidth - (el.getBoundingClientRect().right + now);
-      setGive(Math.max(0, PANEL + 24 - right));
-    };
-    fit();
+    const fit = () => setNarrow(window.innerWidth < NARROW_UNDER);
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, [ctl.open]);
+  }, []);
+  // a picked name that left the account goes back to All
+  useEffect(() => {
+    if (tk !== 'all' && q.data && !(q.data.names ?? []).some((n: { k: string }) => n.k === tk)) setTk('all');
+  }, [q.data, tk]);
+
+  const [ctl, setCtl] = useState<{ open: boolean; tk: string | null; n: number }>({ open: false, tk: null, n: 0 });
+  const openCtl = useCallback((t: string | null) => setCtl((c) => ({ open: true, tk: t, n: c.n + 1 })), []);
+  const closeCtl = useCallback(() => setCtl((c) => ({ ...c, open: false })), []);
+  useEffect(() => setCtl((c) => ({ ...c, open: false })), [book]);
 
   return (
     <>
-      <div ref={box} aria-busy={!q.data} style={{ maxWidth: 1440, marginRight: ctl.open ? give : 0, transition: `margin-right .45s ${CURVE}` }}>
-        <Board data={view ?? q.data} narrow={narrow} tk={tk} setTk={setTk} mask={mask} onCtl={openCtl} />
-        {q.isError && !q.data && <p style={{ marginTop: 24, fontSize: 15, color: 'var(--grey)' }}>Sundial is not answering. It tries again in a minute.</p>}
+      <div aria-busy={!q.data}>
+        {q.data
+          ? <Board2 data={q.data} at={q.dataUpdatedAt} narrow={narrow} tk={tk} setTk={setTk} mask={mask} onCtl={openCtl} />
+          : <div style={{ padding: narrow ? '92px 20px' : '128px max(48px, calc((100% - 1440px) / 2 + 48px))', background: 'var(--s2-band-a)', minHeight: 320 }}>
+              <h1 style={{ margin: 0, fontSize: narrow ? 34 : 48, lineHeight: narrow ? '40px' : '52px', fontWeight: 700, letterSpacing: '-.03em' }}>Sundial</h1>
+              <p style={{ margin: '12px 0 0', fontSize: 15, lineHeight: '20px', color: 'var(--grey)' }}>{q.isError ? 'Sundial is not answering. It tries again in a minute.' : 'Loading'}</p>
+            </div>}
       </div>
-      <ControlsPanel open={ctl.open} tk={ctl.tk} nonce={ctl.n} onClose={closeCtl} />
+      <Controls2 open={ctl.open} tk={ctl.tk} nonce={ctl.n} board={q.data} account={account} onClose={closeCtl} />
     </>
   );
 }

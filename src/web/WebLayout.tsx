@@ -55,6 +55,7 @@ function Sheet() {
 
 export default function WebLayout() {
   useScrollKeeper();
+  const loc = useLocation();
   useEffect(() => {
     const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const go = () => (w.requestIdleCallback ? w.requestIdleCallback(preloadPages, { timeout: 3000 }) : preloadPages());
@@ -75,7 +76,7 @@ export default function WebLayout() {
           </defs>
         </svg>
         <Header />
-        <div className="sw-page">
+        <div className={loc.pathname.startsWith('/sundial') ? 'sw-page sw-full' : 'sw-page'}>
           <Outlet />
         </div>
         <Sheet />

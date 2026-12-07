@@ -157,44 +157,31 @@ async function callFn(name: string, body: Record<string, unknown>): Promise<J> {
   return r.json();
 }
 
-/** The Sundial board (handoff 2026-11-27 README §4): one call per account and name; every number, total and order is
-    the server's (sundial mode 'board'). S is Sunny (a), N Nicolay (b), T Together (ab). Refreshed every minute on a
-    trading day; the clock on Expiring today ticks on the page. */
+/** The board's account: S is Sunny (a), N Nicolay (b), T Together (ab). */
 export const boardAccount = (book: BookId | null | undefined) => (book === 'S' ? 'a' : book === 'N' ? 'b' : 'ab');
-export function useBoard(book: BookId | null | undefined, name: string) {
+/** The Dec 7 board (handoff 2026-12-07 §2, sundial mode 'board2'): one reply per account with the name cards, To buy,
+    To sell (every date of the window), To close, Working, Banked and each ticker's controls. Every 10 s while the
+    market is open and the page is on screen (react-query stops in a hidden tab), every minute otherwise (§2.8). */
+export const BOARD2_EVERY = (open: boolean) => (open ? 10_000 : 60_000);
+export function useBoard2(book: BookId | null | undefined) {
   const account = boardAccount(book);
   return useQuery({
-    queryKey: ['sw', 'board', account, name],
+    queryKey: ['sw', 'board2', account],
     enabled: !!book,
-    staleTime: 30_000,
+    staleTime: 5_000,
     gcTime: 30 * 60_000,
-    refetchInterval: (q) => ((q.state.data as J)?.open ? 60_000 : false),
+    refetchInterval: (q) => BOARD2_EVERY(!!(q.state.data as J)?.open),
     placeholderData: (prev) => prev,
-    queryFn: () => (FX ? fx(`board/${account}-${name}.json`) : callFn('sundial', { mode: 'board', account, name })),
+    queryFn: () => (FX ? fx(`board/board2-${account}.json`) : callFn('sundial', { mode: 'board2', account })),
   });
 }
-
-/** Sundial Controls (handoff 2026-12-01 §1.6; Nik 1 Dec 2026): every name the login may see by account, each with its
-    four values, their steps and words, the next sale and the last five changes; the effect lines for proposed values;
-    and the save (Nik's logins only, the server checks). The panel does no maths. */
-export type CtValues = Record<string, number | null>;
-export function useControls(on: boolean) {
-  return useQuery({
-    queryKey: ['sw', 'controls'],
-    enabled: on,
-    staleTime: 10_000,
-    gcTime: 30 * 60_000,
-    queryFn: () => (FX ? fx('board/controls.json') : callFn('sundial', { mode: 'controls' })),
-  });
-}
-export const controlsPreview = (t: string, values: CtValues): Promise<J> =>
-  FX ? fx(`board/preview-${t}.json`).catch(() => ({ lines: [] })) : callFn('sundial', { mode: 'controls_preview', t, values });
-export async function controlsSave(t: string, values: CtValues): Promise<J> {
-  if (!FX) return callFn('sundial', { mode: 'controls_save', t, values });
-  // fixture mode: a save waits 1.1 s and answers with the name as it was (the server's own save is checked there)
-  await new Promise((r) => setTimeout(r, 1100));
-  const all = await fx('board/controls.json');
-  return { saved: 1, name: all.groups.flatMap((g: J) => g.names).find((n: J) => n.t === t) ?? null };
+/** A ticker's Size and Expiries (handoff 2026-12-07 §3): saved on the server at once (Nik's logins only, the server
+    checks), which answers with the board already re-sized for this account. */
+export async function settingsSave(t: string, size: string, expiries: number, account: string): Promise<J> {
+  if (!FX) return callFn('sundial', { mode: 'settings_save', t, size, expiries, account });
+  await new Promise((r) => setTimeout(r, 600));
+  const board = await fx(`board/board2-${account}.json`);
+  return { saved: 1, board: { ...board, controls: board.controls.map((c: J) => (c.k === t ? { ...c, size, expiries, at: new Date().toISOString() } : c)) } };
 }
 
 /** Research (handoff 2026-11-29-research §4): one idea's document from sunny-research, every figure the server's
