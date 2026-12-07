@@ -26,7 +26,7 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-12-07.1';
+const BUILD = '2026-12-07.3';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -46,7 +46,8 @@ const AGREED: Record<string, Agreed> = {
   SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, atm: true, size: 1 / 3 },
   // TLT on the next three since 6 Dec 2026 (Nik: "It should follow the same cadence as SpaceX and Nvidia"; "10 puts across
   // 3 expiries"; "keep TLT without the early buy-back"): puts is a week's count, split over the week's expiries
-  TLT: { book: 'N', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
+  // and a third at the money since 7 Dec 2026 (Nik: "keep same as NVDA and SPCX 1/3 and ATM")
+  TLT: { book: 'N', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20], atm: true, size: 1 / 3 },
 };
 const OFF = ['FIS'];
 // ⚠ CONTROLS (Nik, 1 Dec 2026): he now sets four values a name himself (sundial_controls): the test size, puts an expiry,
@@ -312,19 +313,21 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   const soldToday = trades.filter((x) => x.action === 'open' && x.direction !== 'long' && x.option_type === 'call' && String(x.trade_date) === day).map((x) => String(x.expiry)).filter((e) => e >= weekOut).sort()[0] ?? null;
   const fresh = onCad.find((e) => e >= weekOut && !all.some((l) => l.side < 0 && !l.put && l.ex === e)) ?? null;
   const heldAll = heldBut(null);
-  // ⚠ THE NEXT THREE (the daily names, Nik 5 Dec 2026; TLT too since 6 Dec), written out again: their calls sit on
-  // Expiries open listed expiries IN A ROW, counted from the nearest one still carrying calls (an empty nearest one is
-  // skipped: it goes to the end). A new sale fills the first gap in that row while fewer than Expiries open carry calls;
-  // a sale started today (every call on that expiry first sold today) keeps its expiry; with all taken, more goes on the
-  // last one (2 calls or more). Only calls hold a place in the row. The Friday names keep the rule above.
+  // ⚠ THE NEXT THREE (NVDA, SpaceX and TLT; Nik 7 Dec 2026: "think about it as the next three expiries always"), written
+  // out again: their calls sit on the next Expiries open listed expiries at least 2 trading days away (an expiry tomorrow
+  // or today is skipped; Monday: Wed, Fri, Mon; Tuesday: Fri, Mon, Wed; Wednesday: Fri, Mon, Wed; Thursday: Mon, Wed,
+  // Fri; Friday and the weekend: Wed, Fri, Mon). The first of them with no calls gets a new sale, whatever else is open
+  // (calls that dropped out of the row are held to expiry); a sale started today (every call on that expiry first sold
+  // today) keeps its expiry; with all taken, more goes on the last one (2 calls or more). Only calls hold a place.
+  // The Friday names keep the rule above.
   let slot: { mode: 'new' | 'add' | null; target: string | null };
   if (a.cad === 'daily') {
     const callEx = [...new Set(all.filter((l) => !l.put && holdsL(l)).map((l) => l.ex))].sort(), has = (e: string) => callEx.includes(e);
-    const seq = [...(has(day) ? [day] : []), ...onCad], row = seq.slice(seq.length && has(seq[0]) ? 0 : 1).slice(0, nExp);
+    const row = onCad.filter((e) => sessions(day, e) >= 2).slice(0, nExp);
     const gap = row.find((e) => !has(e)) ?? null;
     const startedToday = (e: string) => { const on = all.filter((l) => !l.put && l.side < 0 && l.ex === e); return on.length > 0 && on.every((l) => l.first === day); };
     const going = row.find((e) => has(e) && startedToday(e)) ?? null;
-    slot = gap && callEx.length < nExp ? { mode: 'new', target: gap } : going ? { mode: 'new', target: going } : callEx.length ? { mode: 'add', target: callEx[callEx.length - 1] } : { mode: null, target: gap };
+    slot = gap ? { mode: 'new', target: gap } : going ? { mode: 'new', target: going } : row.length ? { mode: 'add', target: row[row.length - 1] } : { mode: null, target: null };
   } else {
     slot = soldToday && heldBut(soldToday).length < nExp ? { mode: 'new', target: soldToday }
       : fresh && heldBut(fresh).length < nExp ? { mode: 'new', target: fresh }
@@ -358,7 +361,8 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   const listed = (put: boolean) => [...new Set(chain.filter((q) => q.put === put).map((q) => q.K))].sort((p, q) => p - q);
   const snap = (K: number, put: boolean) => { const ks = listed(put); return ks.length ? ks.reduce((p, q) => (Math.abs(q - K) < Math.abs(p - K) ? q : p)) : Math.round(K * 2) / 2; };
   const step = (put: boolean) => { const ks = listed(put); let s = Infinity; for (let i = 1; i < ks.length; i++) s = Math.min(s, ks[i] - ks[i - 1]); return Number.isFinite(s) ? s : 1; };
-  const Kc = kc == null ? null : snap(S * Math.exp(kc * ivEx * Math.sqrt(Math.max(T, 1 / 252))), false);
+  // at the money: the first listed call strike at least $0.50 over the price, never in the money (Nik, 7 Dec 2026)
+  const Kc = kc == null ? null : a.atm && kc === 0 ? (listed(false).find((k) => k >= S + 0.5 - 1e-9) ?? Math.ceil(S + 0.5)) : snap(S * Math.exp(kc * ivEx * Math.sqrt(Math.max(T, 1 / 252))), false);
   const Kp = kp < 0 ? (listed(true).find((k) => k > S) ?? Math.ceil(S)) : snap(S * Math.exp(-kp * ivEx * Math.sqrt(Math.max(T, 1 / 252))), true);
   checks.strikes = { call: Kc, put: Kp, iv: Math.round(ivEx * 1000) / 1000 };
   if (Kc != null && eng.plan?.calls?.K != null && Math.abs(Number(eng.plan.calls.K) - Kc) > step(false) + 1e-9) problems.push(`strike: engine's call $${eng.plan.calls.K}, inspector $${Kc}`);

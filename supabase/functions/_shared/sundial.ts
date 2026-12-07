@@ -20,7 +20,7 @@
 /** expiryCap (25 Nov 2026, from data, Nik: "it needs to be with risk and data, not a personal choice"): no expiry takes
     more than half the calls the +20% test allows a book with no calls sold. NVDA since 2010, 1,500 shares: no cap
     +$284K with a worst week of -$88K; half +$328K, -$61K; a third +$272K, -$55K; a quarter +$229K, -$46K. */
-export const RULES = { up: 0.2, horizons: 5, putsNormal: 2, putCap: 30, earlyKept: 0.5, earlyDays: 2, dropSd: 2, expiryCap: 0.5, r: 0.04 };
+export const RULES = { up: 0.2, horizons: 5, putsNormal: 2, putCap: 30, earlyKept: 0.5, earlyDays: 2, dropSd: 2, expiryCap: 0.5, r: 0.04, atmGap: 0.5 };
 
 // ── Black-Scholes (no dividends) ──
 export const N = (x: number): number => {
@@ -125,6 +125,14 @@ export function strikeAt(S: number, k: number, iv: number, T: number, put: boole
   if (put && k < 0) { const up = listed.filter((x) => x > S).sort((a, b) => a - b)[0]; return up ?? Math.ceil(S); }
   const K = S * Math.exp((put ? -k : k) * iv * Math.sqrt(Math.max(T, 1 / 252)));
   return listed.length ? listed.reduce((a, b) => (Math.abs(b - K) < Math.abs(a - K) ? b : a)) : Math.round(K * 2) / 2;
+}
+
+/** The at-the-money call (NVDA, SPCX, TLT): never in the money, never just out of it. The first listed strike at least
+    RULES.atmGap ($0.50) above the price (Nik, 7 Dec 2026: "if the strike price for Nvidia is 129.12, it should suggest
+    130, or if it's 129.85, then it should suggest 131. We don't want to be going just in the money"). */
+export function atmCall(S: number, listed: number[] = []): number {
+  const min = S + RULES.atmGap, up = listed.filter((x) => x >= min - 1e-9).sort((a, b) => a - b)[0];
+  return up ?? Math.ceil(min);
 }
 
 // ── The +20% test ──

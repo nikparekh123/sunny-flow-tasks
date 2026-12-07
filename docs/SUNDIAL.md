@@ -23,27 +23,46 @@ case (rules 14 to 19).
    money (in the money it is in Close from midnight and lets go once bought back). A buy-back, early or not, frees
    the slot at once. With a slot free, any day and hour, To sell shows the sale, sized by the +20% test against the
    book as it stands and worked out again every minute. The Friday names: on the first Friday at least a week out
-   with no calls sold on it. **NVDA, SpaceX and TLT: the next three** (Nik, 5 Dec 2026: "it should be the next three
-   consecutive, and we just can't keep increasing that because that means a week of no activity"): calls sit on 3
-   listed expiries in a row, counted from the nearest one still carrying calls; an empty nearest one is skipped.
-   On a Friday with next week's Mon, Wed and Fri sold: close Wednesday, sell Wednesday again; close Friday, sell
-   Friday again; close Monday, sell the Monday after; close Monday and Wednesday, sell "Wednesday and Next Monday".
-   Only calls hold a place (puts are held to expiry). Lowest gap first; a sale part sold today keeps its expiry.
-   (1 to 5 Dec 2026: the first empty expiry a week out, which pushed early re-sales a week further each time.)
+   with no calls sold on it. **NVDA, SpaceX and TLT: the next three** (Nik, 7 Dec 2026: "think about it as the next
+   three expiries always"; "If it's on Monday, then it should be Wednesday. If it's on Tuesday, it should be Friday.
+   And then if it's on Wednesday, it should still be Friday. And if it's on Thursday, it should be Monday"; "yes to
+   TLT, SPCX and NVDA"): calls sit on the next 3 listed expiries at least 2 trading days away. An expiry tomorrow (or
+   today) is skipped.
+
+   | Today | The three |
+   |---|---|
+   | Monday | Wed, Fri, Mon |
+   | Tuesday | Fri, Mon, Wed |
+   | Wednesday | Fri, Mon, Wed |
+   | Thursday | Mon, Wed, Fri |
+   | Friday and the weekend | Wed, Fri, Mon |
+
+   The first of the three with no calls on it gets a new sale, whatever else is open: calls on an expiry that has
+   dropped out of the three are held to expiry, so for a day calls can sit on 4 expiries. Bought back early, an
+   expiry is sold again while it is still one of the three. Only calls hold a place (puts are held to expiry).
+   Lowest gap first; a sale part sold today keeps its expiry.
+   (5 to 7 Dec 2026: 3 in a row counted from the nearest one still carrying calls, an empty nearest one rolling to
+   the end, so 9 Dec stayed empty after an early buy-back and 16 Dec was offered on 7 Dec. 1 to 5 Dec 2026: the first
+   empty expiry a week out, which pushed early re-sales a week further each time.)
    **TLT joined the next three on 6 Dec 2026** (Nik: "It should follow the same cadence as SpaceX and Nvidia"; "selling
    calls like NVDA structure"): every trading day, on its Mon, Wed and Fri expiries, the expiry cap (half the empty
    room) included, its own +6.5% test, and still no 50% early close ("keep TLT without the early buy-back").
-   All slots held: NVDA, SpaceX and TLT are offered more on their last expiry when the test has room for 2 or
-   more, never a 4th expiry ("ask to add to the third day vs adding a 4th day"); the Friday names wait. No plan
+   All three taken: NVDA, SpaceX and TLT are offered more on the last of the three when the test has room for 2 or
+   more ("ask to add to the third day vs adding a 4th day"); the Friday names wait. No plan
    stage and no push for the sale; the 3:45 PM run is kept as a record and still pushes the early buy-backs.
    (Until 1 Dec 2026: 3:45 PM on Mon, Wed and Fri, on the expiry a week out, three expiries open.)
 2. **Strike.** The 11 Nov tables: the week's move in weekly SD (against the close 5 sessions back), the trend
    (50-day and 200-day), then IV rich (0.25 SD closer) or cheap (0.25 SD wider). **Cheap wins whenever NVDA's
    20-day real moves are bigger than its IV.** Calls stay between 0.25 and 1.25 SD; at the money only on a
    20% up day.
-   **NVDA and SpaceX: at the money, a third, since 7 Dec 2026** (Nik: "We can do third on both"; "yes to both").
+   **NVDA and SpaceX: at the money, a third, since 7 Dec 2026** (Nik: "We can do third on both"; "yes to both"; then
+   "At the money, next 3 expiries, 1/3 size lets go with that ... keep 20% upside"). **TLT too, the same day** (Nik:
+   "keep same as NVDA and SPCX 1/3 and ATM"; its +6.5% test, its puts and no early close stay; never tested on TLT).
    Calls at 0 SD on every sale, and each expiry takes a third of its cap (rule 3: half the empty room, so a sixth of
-   the room), rounded. The tables above no longer move their strike; the card leads with "At the money, a third",
+   the room), rounded. **At the money is never in the money** (Nik, 7 Dec 2026: "if the strike price for Nvidia is
+   129.12, it should suggest 130, or if it's 129.85, then it should suggest 131. We don't want to be going just in the
+   money because that's dangerous"): the first listed strike at least $0.50 above the price (`atmCall`,
+   `RULES.atmGap`). The tables above no longer move their strike; the card leads with "At the money, a third",
    then the reads. Never across earnings (rule 7). Close and re-sale rules unchanged (Nik 7 Dec: keep them). The
    evidence, 6 Dec 2026 (research/sizing-ideas, nvda-sd-levels, spcx-sd-levels): real NVDA 2 Feb to 4 Dec 2026, sold
    calls on 1,600 shares: full ATM -$10.8K, a third ATM -$14.5K, 0.75 SD full -$43.5K (and every size-changing rule
@@ -192,7 +211,8 @@ TLT; Together shows all. A signed-in user sees only the books they own.
 Losing weeks 15 to 21% against 24 to 35%. Sundial sells about 13 calls about 0.75 SD out, so its worst week is a little
 bigger; today's rule won only BABA's 2021-23 fall.
 
-**TLT in Nicolay's book (book N), replacing IWM.** 1,000 shares building to about 5,000. **Weekly at +6.5% (the next
+**TLT in Nicolay's book (book N), replacing IWM.** 1,000 shares building to about 5,000. **Since 7 Dec 2026 a third at
+the money like NVDA and SpaceX (rule 2).** **Weekly at +6.5% (the next
 three Mon/Wed/Fri expiries since 6 Dec 2026, above), no richness
 gate** (Nik, 27 Nov). TLT's 1-in-100 week is +5.3% since 2003. Real prices: weekly calls -$1.7K in 2016-20 (rising),
 +$25.3K in 2021-23 (falling, shares -$30.6K), +$8.1K in 2024-26; weekly beat Mon/Wed/Fri since 2024 (+$8.1K against
