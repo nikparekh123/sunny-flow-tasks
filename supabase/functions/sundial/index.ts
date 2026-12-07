@@ -2,9 +2,10 @@
  * sundial: Sundial 1.0, the selling engine (docs/SUNDIAL.md; the rules live in _shared/sundial.ts). For each name it
  * covers (NVDA and SpaceX in book N, Nik 25 Nov 2026) it reads the book as it stands, the price, the closes, the saved
  * IV and the next expiry's live chain, and answers in the Income board's five columns (Nik, 25 Nov 2026):
- *   toSell   what to sell: every trading day (NVDA, SpaceX; Fridays for the weekly names) the calls (count by the +20%
- *            test) and the puts per expiry (none for NVDA and SpaceX since 5 Dec 2026, Controls) on the slot's expiry
- *            (slotOf: the next three in a row for NVDA and SpaceX, a week out for the weekly names), live all day; once
+ *   toSell   what to sell: every trading day (NVDA, SpaceX, TLT; Fridays for the weekly names) the calls (count by the
+ *            +20% test) and the puts per expiry (none for NVDA and SpaceX since 5 Dec 2026, Controls; TLT 10 a week over
+ *            its three expiries) on the slot's expiry (slotOf: the next three in a row for NVDA, SpaceX and TLT, a week out
+ *            for the weekly names), live all day; once
  *            a name has no sale left today, its next sale (Nik, 1 Dec 2026); on a big drop the puts up to the cap
  *   close    calls worth half or less of their sale price on trading day 1 or 2 after the sale: buy back
  *   working  every other open sold leg, with the share of its premium kept so far (in the money ones flagged; hold)
@@ -36,24 +37,30 @@
 import { addDays, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, putSd, room, RULES, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-05.1';
+const BUILD = '2026-12-06.1';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
-//   cad      'daily' sells on any listed expiry (NVDA, SpaceX); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
+//   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
+//            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
 //            a day of the week but a slot (slotOf, Nik 1 Dec 2026: "You have to time the expiry, not the notification")
 //   up       the test size: no loss on any rise up to it at any close in the next 5 sessions
 //   puts     puts sold on each new expiry; putCap the most open sold puts ('target': the shares still wanted, in puts)
+//   putsWeek puts is a WEEK's count, split over the week's expiries (TLT, Nik 6 Dec 2026: "10 puts across 3 expiries"):
+//            a third (rounded down) on Monday's and on Wednesday's, the rest on Friday's (or the Thursday before a Friday
+//            holiday): 3, 3 and 4 for 10. A week whose Monday is a holiday sells 7.
 //   earn     an expiry spanning a report: 'puts1sd' no calls, puts at 1 SD (NVDA, SPCX); 'nothing' (the weekly names)
-//   early    the 50% close in the first 2 days (NVDA, SPCX only: it lost on the weekly names, 27 Nov test)
+//   early    the 50% close in the first 2 days (NVDA, SPCX only: it lost on the weekly names and TLT, 27 Nov test; TLT
+//            kept without it on the next three, Nik 6 Dec 2026)
 //   drop     extra puts on a big down day (2 daily SD), up to the put cap
 // FIS is off (Nik 27 Nov: hold the shares, sell nothing), so it is not listed. Sunny's names first (Together's order).
 //   dropPuts  [at 2 daily SD, at 3 daily SD]: the extra puts a big drop sells in all that day (none: up to the put cap)
 //   stay      the stay-long buys (NVDA only, Nik 29 Nov 2026; _shared/staylong.ts)
+//   floor     the Floor card (NVDA, SPCX: shares with 2029 puts, Nik 2 Dec 2026); not TLT
 //   exp       Expiries open (Controls): the slots, how many expiries carry sales at once. Daily names 3, Friday names 1.
 //   (Loss limit: removed 2 Dec 2026, Nik: "Remove the loss limit in controls find it not useful". The Floor card shows
 //   the worst case only; the sundial_controls.loss_limit column is no longer read or written.)
 // The four Controls values (up, puts, putCap or target, exp) are read from sundial_controls on every run
 // (loadControls); the values below are the defaults when the table cannot be read.
-interface Name { book: string; t: string; label: string; cad: 'daily' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number }
+interface Name { book: string; t: string; label: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; floor?: boolean; exp?: number }
 const W6 = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false, putCap: 1000 } as const;
 const BASE: Name[] = [
   { ...W6, t: 'NFLX', label: 'NFLX', up: 0.15, puts: 10 },
@@ -61,9 +68,9 @@ const BASE: Name[] = [
   { ...W6, t: 'BABA', label: 'BABA', up: 0.20, puts: 4 },
   { ...W6, t: 'LULU', label: 'LULU', up: 0.17, puts: 6 },
   { ...W6, t: 'NKE', label: 'NKE', up: 0.11, puts: 5 },
-  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true },
-  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
-  { book: 'N', t: 'TLT', label: 'TLT', cad: 'weekly', up: 0.065, puts: 10, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
+  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true, floor: true },
+  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, floor: true },
+  { book: 'N', t: 'TLT', label: 'TLT', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 ];
 let NAMES: Name[] = BASE;
 const NO_CAP = 1000;   // "No limit" on Most puts open (Sunny's Friday names)
@@ -267,6 +274,9 @@ function lotsOf(trades: Row[], since: string) {
 // ── The name's expiries: daily names any listed expiry, Friday names a Friday (or the Thursday before a Friday holiday) ──
 const isFriEx = (e: string, closed: Set<string>) => wd(e) === 5 || (wd(e) === 4 && closed.has(addDays(e, 1)));
 const cadList = (nm: Name, exps: string[], day: string, closed: Set<string>) => exps.filter((e) => e > day && (nm.cad === 'daily' || isFriEx(e, closed)));
+/** The puts an expiry gets: nm.puts, or for a putsWeek name (TLT) its share of the week's count: a third on Monday's and
+    Wednesday's, the rest on Friday's (Nik, 6 Dec 2026: "10 puts across 3 expiries"; 3, 3 and 4). */
+const putsOn = (nm: Name, ex: string, closed: Set<string>) => (!nm.putsWeek || !ex ? nm.puts : isFriEx(ex, closed) ? nm.puts - 2 * Math.floor(nm.puts / 3) : Math.floor(nm.puts / 3));
 
 // ── THE SLOTS (Nik, 1 Dec 2026: "You have to time the expiry, not the notification"; "yes build it"; "this should even
 // apply when I close the calls early"; "not add more than 3 ... ask to add to the third day vs adding a 4th day").
@@ -483,7 +493,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     // (the stay-long puts, 1 per 100 delta of the stay-long buys, went with the timing-only cards on 2 Dec 2026: Sundial's
     // own 2 an expiry and the big-drop puts are the only puts sold)
     const room0 = Math.max(0, capPuts - soldPutsOpen);
-    const nP = quiet ? 0 : Math.min(Math.max(0, nm.puts - putsOnTarget), room0);
+    const nP = quiet ? 0 : Math.min(Math.max(0, putsOn(nm, target, c.closed) - putsOnTarget), room0);
     const Kp = strikeAt(S, kp, ivEx, T, true, listed(true));
     puts = { kind: 'put', n: nP, K: Kp, ex: target, sd: kp, mid: r2(priceAt(Kp, true, T)), earnings: earn };
     const legsP: Leg[] = [...legsAfter, ...(saleDay && nP > 0 ? [{ type: 'put' as const, K: Kp, ex: target, n: nP, side: -1 as const, iv: ivEx }] : [])];
@@ -549,13 +559,13 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     }
     fix = fixPlan(S, shares, legs, day, c.closed, minsLeft, nm.up, (l) => valueNow({ ...l, px: 0, day } as Lot), buy);
   }
-  // ── The Floor (Nik, 2 Dec 2026; daily names) ──
+  // ── The Floor (Nik, 2 Dec 2026; NVDA and SPCX, not TLT) ──
   // Every share buy gets puts on the far expiry near the buy price (2029); some shares stay naked by choice. The worst
   // case: shares the year-plus puts cover, down to the put strike, plus what those puts are worth now (spent by then);
   // the naked shares at -50%; the calls bought at -50%. Sold legs are left out (they are days out; the +20% test and the
   // put cap watch them). No loss limit and no puts suggested (Nik, 2 Dec 2026: the limit removed from Controls).
   let floor: Row | null = null;
-  if (nm.cad === 'daily' && shares > 0) {
+  if (nm.floor && shares > 0) {
     const yearOut = (ex: string) => Date.parse(ex) - Date.parse(day) >= 365 * 864e5;
     const fp = live.filter((l) => l.side > 0 && l.type === 'put' && yearOut(l.ex)).sort((a, b) => b.K - a.K);
     const fpMap = new Map<string, { n: number; K: number; ex: string }>();
@@ -582,7 +592,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const liveNow = c.open && c.mins >= 9 * 60 + 30, stale = Math.abs(S / lastC - 1) < 0.0005;
   const chg = Math.round(((liveNow || !stale ? S / lastC : lastC / prevC) - 1) * 10000) / 100;
   return {
-    t, label: nm.label, book, up: nm.up, cad: nm.cad, exp: nm.exp ?? defExp(nm), cfg: { puts: nm.puts, putCap: nm.putCap, target: nm.target ?? null, earn: nm.earn, early: nm.early, drop: nm.drop, dropPuts: nm.dropPuts ?? null, stay: nm.stay ? STAY : null }, S: r2(S), prevClose: r2(prevClose), chg, est,
+    t, label: nm.label, book, up: nm.up, cad: nm.cad, exp: nm.exp ?? defExp(nm), cfg: { puts: nm.puts, putsWeek: !!nm.putsWeek, putCap: nm.putCap, target: nm.target ?? null, earn: nm.earn, early: nm.early, drop: nm.drop, dropPuts: nm.dropPuts ?? null, stay: nm.stay ? STAY : null }, S: r2(S), prevClose: r2(prevClose), chg, est,
     signals: { z: r2(sig.z), trend: sig.trend, iv30: r2(sig.iv30), hv20: sig.hv20 && r2(sig.hv20), rank: Math.round(sig.rank), rich: sig.rich, cheap: sig.cheap, freak: sig.freak, ivEx: r2(ivEx) },
     earnings: er, target, saleDay, slot,
     plan: { calls, puts },
@@ -815,12 +825,13 @@ async function audit(c: Ctx) {
       const openPuts = all.filter((l) => l.side < 0 && l.type === 'put').reduce((a, l) => a + l.n, 0);
       const capPuts = nm.putCap === 'target' ? Math.max(0, Math.floor(((nm.target ?? 0) - shares) / 100)) : nm.putCap;
       const sale = !!w.saleDay;
-      if (wPuts && onTarget + wPuts > nm.puts) res.problems.push(`puts: ${wPuts} suggested with ${onTarget} already on ${md(target)}, the rule is ${nm.puts} an expiry`);
+      const perEx = putsOn(nm, target, c.closed);
+      if (wPuts && onTarget + wPuts > perEx) res.problems.push(`puts: ${wPuts} suggested with ${onTarget} already on ${md(target)}, the rule is ${perEx} an expiry`);
       if (sPuts && openPuts + sPuts > capPuts) res.problems.push(`puts: ${sPuts} suggested with ${openPuts} open, over the cap of ${capPuts}`);
       const quiet = earn && nm.earn === 'nothing';
       // under: only while the plan is live (after the final time the plan is locked by design)
       if (sale && beforeFinal && !quiet) {
-        const wantPuts = Math.max(0, Math.min(nm.puts - onTarget, capPuts - openPuts));
+        const wantPuts = Math.max(0, Math.min(perEx - onTarget, capPuts - openPuts));
         if (wPuts < wantPuts) res.problems.push(`under: ${wPuts} puts suggested, the rule allows ${wantPuts}`);
         const Kc = Number(w.plan?.calls?.K);
         if (Kc && !earn) {
@@ -878,7 +889,7 @@ const withVals = (n: Name, v: Vals): Name => ({
   ...n, up: v.safe / 100, puts: v.puts, exp: v.exp,
   ...(n.putCap === 'target' ? { target: v.target ?? n.target } : { putCap: v.maxp == null ? NO_CAP : v.maxp }),
 });
-const lineOfVals = (n: Name, v: Vals) => [pct(v.safe), pl(v.puts, 'put', 'puts'),
+const lineOfVals = (n: Name, v: Vals) => [pct(v.safe), pl(v.puts, 'put', 'puts') + (n.putsWeek ? ' a week' : ''),
   n.putCap === 'target' ? `${n0(v.target ?? 0)} shares` : v.maxp == null ? 'no max' : `${v.maxp} max`, pl(v.exp, 'expiry', 'expiries')].join(' · ');
 /** The next sale by the slots (slotOf): now when one is free, else when the first held expiry lets go (3:45 PM on its day,
     out of the money), or sooner once bought back. A light read: the open sold legs netted per contract and the price. */
@@ -910,7 +921,7 @@ function ctlsOf(n: Name, base: Name, v: Vals, window: (exp: number) => string | 
   const out: Ctl[] = [
     { k: 'safe', label: 'Safe up to', why: 'The whole book must not lose money if the stock rises this much in a week. Lower sells more calls.', value: v.safe,
       opts: safeV.map((x) => ({ v: x, s: pct(x) })), limits: low ? '+2% to +15%, steps of 0.5%' : '+10% to +30%, steps of 1%' },
-    { k: 'puts', label: 'Puts per expiry', why: 'Puts sold on each new expiry.', value: v.puts,
+    { k: 'puts', label: n.putsWeek ? 'Puts a week' : 'Puts per expiry', why: n.putsWeek ? "Puts sold each week, split over its three expiries, the most on Friday's (3, 3 and 4 for 10)." : 'Puts sold on each new expiry.', value: v.puts,
       opts: range(0, putMax, 1).map((x) => ({ v: x, s: String(x) })), limits: `0 to ${putMax}` },
   ];
   if (base.putCap === 'target') out.push({ k: 'target', label: 'Shares wanted', why: 'The shares you want to own. New puts stop once the shares held and the puts open reach it.', value: v.target,
@@ -988,10 +999,11 @@ async function controlsPreview(t: string, want: Partial<Vals>, c: Ctx) {
         return { k, text: `${lab}: no change, ${pl(wc, 'call', 'calls')} on ${ex}${capped ? ' (the expiry cap)' : ''}` };
       }
       if (k === 'puts') {
-        const lab = nv ? `${pl(nv, 'put', 'puts')} an expiry` : 'No puts', bp = Number(b.plan.puts?.n ?? 0), wp = Number(w.plan.puts?.n ?? 0), d = wp - bp;
+        const lab = nv ? `${pl(nv, 'put', 'puts')} ${n.putsWeek ? 'a week' : 'an expiry'}` : 'No puts', bp = Number(b.plan.puts?.n ?? 0), wp = Number(w.plan.puts?.n ?? 0), d = wp - bp;
+        const per = putsOn({ ...n, puts: nv ?? 0 }, String(w.target ?? ''), c.closed);
         if (w.plan.calls?.earnings && n.earn === 'nothing') return { k, text: `${lab}: no puts on ${ex}${er}` };
         if (d) return { k, text: `${lab}: ${pl(Math.abs(d), 'put', 'puts').replace(/ (puts?)$/, d > 0 ? ' more $1' : ' fewer $1')} on ${ex}` };
-        return { k, text: `${lab}: still ${wp} on ${ex}${wp < (nv ?? 0) ? ', the put cap leaves no more room' : ''}` };
+        return { k, text: `${lab}: still ${wp} on ${ex}${wp < per ? ', the put cap leaves no more room' : ''}` };
       }
       const open = Number(b.holds.soldPutsOpen ?? 0), at = live ? 'open now' : 'open at the next sale';
       if (k === 'maxp') {

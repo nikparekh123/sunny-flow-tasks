@@ -18,18 +18,22 @@ case (rules 14 to 19).
 ## Calls
 
 1. **When and which expiry: the slots** (Nik, 1 Dec 2026: "You have to time the expiry, not the notification").
-   Each name keeps up to Expiries open expiries with sales on them: 3 for NVDA and SpaceX, 1 for the Friday names.
+   Each name keeps up to Expiries open expiries with sales on them: 3 for NVDA, SpaceX and TLT, 1 for the Friday names.
    An expiry holds its slot while any sold leg on it is open; one expiring today lets go at 3:45 PM if out of the
    money (in the money it is in Close from midnight and lets go once bought back). A buy-back, early or not, frees
    the slot at once. With a slot free, any day and hour, To sell shows the sale, sized by the +20% test against the
    book as it stands and worked out again every minute. The Friday names: on the first Friday at least a week out
-   with no calls sold on it. **NVDA and SpaceX: the next three** (Nik, 5 Dec 2026: "it should be the next three
+   with no calls sold on it. **NVDA, SpaceX and TLT: the next three** (Nik, 5 Dec 2026: "it should be the next three
    consecutive, and we just can't keep increasing that because that means a week of no activity"): calls sit on 3
    listed expiries in a row, counted from the nearest one still carrying calls; an empty nearest one is skipped.
    On a Friday with next week's Mon, Wed and Fri sold: close Wednesday, sell Wednesday again; close Friday, sell
    Friday again; close Monday, sell the Monday after; close Monday and Wednesday, sell "Wednesday and Next Monday".
    Only calls hold a place (puts are held to expiry). Lowest gap first; a sale part sold today keeps its expiry.
-   (1 to 5 Dec 2026: the first empty expiry a week out, which pushed early re-sales a week further each time.) All slots held: NVDA and SpaceX are offered more on their last expiry when the test has room for 2 or
+   (1 to 5 Dec 2026: the first empty expiry a week out, which pushed early re-sales a week further each time.)
+   **TLT joined the next three on 6 Dec 2026** (Nik: "It should follow the same cadence as SpaceX and Nvidia"; "selling
+   calls like NVDA structure"): every trading day, on its Mon, Wed and Fri expiries, the expiry cap (half the empty
+   room) included, its own +6.5% test, and still no 50% early close ("keep TLT without the early buy-back").
+   All slots held: NVDA, SpaceX and TLT are offered more on their last expiry when the test has room for 2 or
    more, never a 4th expiry ("ask to add to the third day vs adding a 4th day"); the Friday names wait. No plan
    stage and no push for the sale; the 3:45 PM run is kept as a record and still pushes the early buy-backs.
    (Until 1 Dec 2026: 3:45 PM on Mon, Wed and Fri, on the expiry a week out, three expiries open.)
@@ -178,12 +182,15 @@ TLT; Together shows all. A signed-in user sees only the books they own.
 Losing weeks 15 to 21% against 24 to 35%. Sundial sells about 13 calls about 0.75 SD out, so its worst week is a little
 bigger; today's rule won only BABA's 2021-23 fall.
 
-**TLT in Nicolay's book (book N), replacing IWM.** 1,000 shares building to about 5,000. **Weekly at +6.5%, no richness
+**TLT in Nicolay's book (book N), replacing IWM.** 1,000 shares building to about 5,000. **Weekly at +6.5% (the next
+three Mon/Wed/Fri expiries since 6 Dec 2026, above), no richness
 gate** (Nik, 27 Nov). TLT's 1-in-100 week is +5.3% since 2003. Real prices: weekly calls -$1.7K in 2016-20 (rising),
 +$25.3K in 2021-23 (falling, shares -$30.6K), +$8.1K in 2024-26; weekly beat Mon/Wed/Fri since 2024 (+$8.1K against
 +$6.3K); the gate lowered every period. Forward 3 years at real option prices (IV about real moves): Nik's view (72, then
 110) calls +$0.5K middle path, flat +$7.9K, early rally +$3.4K, keeps falling +$10.8K (per 1,000 shares).
-**Puts (Nik, 27 Nov): 10 a week** at the put table's strike, plus extra on a big down day: **10 when TLT falls 2 daily
+**Puts (Nik, 27 Nov): 10 a week** at the put table's strike (since 6 Dec 2026, on the next three: "10 puts across 3
+expiries", split 3 on Monday's, 3 on Wednesday's and 4 on Friday's, or the Thursday before a Friday holiday; a week
+whose Monday is a holiday sells 7; Controls calls it Puts a week), plus extra on a big down day: **10 when TLT falls 2 daily
 SD (about 1.5%), 20 in all when it falls 3 daily SD (about 2.3%)**, inside the cap; assignment is how the position grows. **Cap: open puts never exceed the shares still wanted** (5,000 less held;
 40 puts at 1,000 shares). History: weekly TLT puts about break-even (+$0.3K per 10 over 530 weeks, shares in at $119.47
 against a $117.85 average); drop puts +$1.5K over 37, shares in at $113.10.

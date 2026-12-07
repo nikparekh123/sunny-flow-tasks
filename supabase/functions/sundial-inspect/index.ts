@@ -26,13 +26,13 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-12-02.1';
+const BUILD = '2026-12-06.1';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 
 // ── What Nik agreed, written out again from docs/SUNDIAL.md (not read from the engine) ──
-type Agreed = { book: string; cad: 'daily' | 'weekly'; up: number; puts: number; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number };
+type Agreed = { book: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number };
 const SIX = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false } as const;
 const AGREED: Record<string, Agreed> = {
   NFLX: { ...SIX, up: 0.15, puts: 10, putCap: 1000 },
@@ -42,7 +42,9 @@ const AGREED: Record<string, Agreed> = {
   NKE: { ...SIX, up: 0.11, puts: 5, putCap: 1000 },
   NVDA: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true },
   SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
-  TLT: { book: 'N', cad: 'weekly', up: 0.065, puts: 10, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
+  // TLT on the next three since 6 Dec 2026 (Nik: "It should follow the same cadence as SpaceX and Nvidia"; "10 puts across
+  // 3 expiries"; "keep TLT without the early buy-back"): puts is a week's count, split over the week's expiries
+  TLT: { book: 'N', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 };
 const OFF = ['FIS'];
 // ⚠ CONTROLS (Nik, 1 Dec 2026): he now sets four values a name himself (sundial_controls): the test size, puts an expiry,
@@ -88,7 +90,7 @@ async function theta(path: string): Promise<Row[]> {
 }
 async function engine(body: Row): Promise<Row> {
   const r = await fetch(`${URL_}/functions/v1/sundial`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-key': Deno.env.get('CRON_SECRET') ?? '' }, body: JSON.stringify(body) });
-  return r.ok ? await r.json() : { error: `sundial ${r.status}` };
+  return r.ok ? await r.json() : { error: `sundial ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}` };
 }
 
 // ── Its own option maths: Abramowitz and Stegun 26.2.17 for the normal curve (the engine uses an erf), bisection for IV ──
@@ -174,6 +176,7 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   if (Math.abs(Number(eng.up) - a.up) > 1e-9) diff.push(`test +${Number(eng.up) * 100}% (agreed +${a.up * 100}%)`);
   if (eng.cad !== a.cad) diff.push(`cadence ${eng.cad} (agreed ${a.cad})`);
   if (Number(cfg.puts) !== a.puts) diff.push(`${cfg.puts} puts (agreed ${a.puts})`);
+  if (!!cfg.putsWeek !== !!a.putsWeek) diff.push(`puts ${cfg.putsWeek ? 'a week' : 'an expiry'} (agreed ${a.putsWeek ? 'a week' : 'an expiry'})`);
   if (String(cfg.putCap) !== String(a.putCap)) diff.push(`put cap ${cfg.putCap} (agreed ${a.putCap})`);
   if (a.putCap === 'target' && Number(cfg.target) !== a.target) diff.push(`share target ${cfg.target} (agreed ${a.target})`);
   if (Number(eng.exp ?? expDef(a)) !== (a.exp ?? expDef(a))) diff.push(`${eng.exp} expiries open (agreed ${a.exp})`);
@@ -242,14 +245,16 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   const ivById = new Map<string, number>(); for (const g of gk) if (!ivById.has(g.option_trade_id) && Number(g.iv) > 0.05) ivById.set(g.option_trade_id, Number(g.iv));
   const ivs = ivR.map((r) => ({ d: String(r.snapshot_date), v: Number(r.atm_iv) }));
   const ivToday = [...ivs].reverse().find((x) => x.d <= day)?.v ?? 0.4, ivYday = [...ivs].reverse().find((x) => x.d < day)?.v ?? ivToday;
-  const net = new Map<string, Leg & { ivs: number[] }>();
+  const net = new Map<string, Leg & { ivs: number[]; first?: string }>();
   for (const x of trades) {
     const put = x.option_type === 'put', side = (x.direction === 'long' ? 1 : -1) as 1 | -1, k = `${put}|${side}|${Number(x.strike)}|${x.expiry}`;
     const e = net.get(k) ?? { put, K: Number(x.strike), ex: String(x.expiry), n: 0, side, iv: 0, ivs: [] };
-    e.n += (x.action === 'open' ? 1 : -1) * Number(x.contracts); const v = ivById.get(x.id); if (v) e.ivs.push(v); net.set(k, e);
+    e.n += (x.action === 'open' ? 1 : -1) * Number(x.contracts); const v = ivById.get(x.id); if (v) e.ivs.push(v);
+    if (x.action === 'open' && (!e.first || String(x.trade_date) < e.first)) e.first = String(x.trade_date);   // its first sale
+    net.set(k, e);
   }
   const afterClose = !open || mins >= closeMins;
-  const all: Leg[] = [...net.values()].filter((l) => l.n > 0 && !(l.ex === day && afterClose)).map((l) => ({ ...l, iv: l.ivs[0] ?? ivToday }));
+  const all: (Leg & { first?: string })[] = [...net.values()].filter((l) => l.n > 0 && !(l.ex === day && afterClose)).map((l) => ({ ...l, iv: l.ivs[0] ?? ivToday }));
   // the test counts today's legs until 15 minutes before the close (Nik, 1 Dec 2026: "Want the test to count same-day
   // calls until 3:45 PM? yes"): a rise today can still reach them; from 3:45 PM they settle at the close
   const legs = all.filter((l) => l.ex > day || (l.ex === day && open && mins < closeMins - 15));
@@ -290,8 +295,8 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   // the sale: target expiry, earnings, distances, strikes and counts
   const exps = (await theta(`/v3/option/list/expirations?symbol=${t}`)).map((x) => String(x.expiration ?? x.date ?? '')).filter(Boolean).map((e) => (e.includes('-') ? e : `${e.slice(0, 4)}-${e.slice(4, 6)}-${e.slice(6, 8)}`)).sort();
   const fri = (e: string) => dow(e) === 5 || (dow(e) === 4 && closed.has(plusDays(e, 1)));
-  // ⚠ THE SLOTS (Nik, 1 Dec 2026), written out again: a name keeps sales on at most Expiries open expiries (3 for NVDA
-  // and SpaceX, 1 for the Friday names). An expiry holds while a sold leg on it is open: after today, or today until
+  // ⚠ THE SLOTS (Nik, 1 Dec 2026), written out again, for the Friday names (the daily names: THE NEXT THREE, below): a name
+  // keeps sales on at most Expiries open expiries (1 for the Friday names). An expiry holds while a sold leg on it is open: after today, or today until
   // 3:45 PM (to the close when in the money). A new sale goes on the first expiry on the cadence a week out or more with
   // no calls sold on it, when fewer than Expiries open others hold; an expiry sold today keeps the sale. When all are
   // held, a daily name adds to its last held expiry (2 calls or more only); a Friday name waits.
@@ -303,11 +308,24 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   const soldToday = trades.filter((x) => x.action === 'open' && x.direction !== 'long' && x.option_type === 'call' && String(x.trade_date) === day).map((x) => String(x.expiry)).filter((e) => e >= weekOut).sort()[0] ?? null;
   const fresh = onCad.find((e) => e >= weekOut && !all.some((l) => l.side < 0 && !l.put && l.ex === e)) ?? null;
   const heldAll = heldBut(null);
-  const slot: { mode: 'new' | 'add' | null; target: string | null } =
-    soldToday && heldBut(soldToday).length < nExp ? { mode: 'new', target: soldToday }
-    : fresh && heldBut(fresh).length < nExp ? { mode: 'new', target: fresh }
-    : a.cad === 'daily' && heldAll.length ? { mode: 'add', target: heldAll[heldAll.length - 1] }
-    : { mode: null, target: fresh };
+  // ⚠ THE NEXT THREE (the daily names, Nik 5 Dec 2026; TLT too since 6 Dec), written out again: their calls sit on
+  // Expiries open listed expiries IN A ROW, counted from the nearest one still carrying calls (an empty nearest one is
+  // skipped: it goes to the end). A new sale fills the first gap in that row while fewer than Expiries open carry calls;
+  // a sale started today (every call on that expiry first sold today) keeps its expiry; with all taken, more goes on the
+  // last one (2 calls or more). Only calls hold a place in the row. The Friday names keep the rule above.
+  let slot: { mode: 'new' | 'add' | null; target: string | null };
+  if (a.cad === 'daily') {
+    const callEx = [...new Set(all.filter((l) => !l.put && holdsL(l)).map((l) => l.ex))].sort(), has = (e: string) => callEx.includes(e);
+    const seq = [...(has(day) ? [day] : []), ...onCad], row = seq.slice(seq.length && has(seq[0]) ? 0 : 1).slice(0, nExp);
+    const gap = row.find((e) => !has(e)) ?? null;
+    const startedToday = (e: string) => { const on = all.filter((l) => !l.put && l.side < 0 && l.ex === e); return on.length > 0 && on.every((l) => l.first === day); };
+    const going = row.find((e) => has(e) && startedToday(e)) ?? null;
+    slot = gap && callEx.length < nExp ? { mode: 'new', target: gap } : going ? { mode: 'new', target: going } : callEx.length ? { mode: 'add', target: callEx[callEx.length - 1] } : { mode: null, target: gap };
+  } else {
+    slot = soldToday && heldBut(soldToday).length < nExp ? { mode: 'new', target: soldToday }
+      : fresh && heldBut(fresh).length < nExp ? { mode: 'new', target: fresh }
+      : { mode: null, target: fresh };
+  }
   const target = slot.target, saleDay = open && slot.mode !== null;
   checks.target = target;
   checks.slot = { mode: slot.mode, held: heldAll };
@@ -384,7 +402,11 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   }
   // the puts: Puts per expiry on the target (those already sold on it count), inside the cap; then the calls with them on
   const shC = shares;
-  const nP = saleDay && !quiet ? Math.max(0, Math.min(a.puts - onTarget, capPuts - openPuts)) : 0;
+  // TLT: a week's puts split over the week's expiries, a third (rounded down) on Monday's and Wednesday's, the rest on
+  // Friday's or the Thursday before a Friday holiday (3, 3 and 4 for 10)
+  const perEx = !a.putsWeek ? a.puts : fri(target) ? a.puts - 2 * Math.floor(a.puts / 3) : Math.floor(a.puts / 3);
+  checks.putsPerExpiry = perEx;
+  const nP = saleDay && !quiet ? Math.max(0, Math.min(perEx - onTarget, capPuts - openPuts)) : 0;
   const withPuts: Leg[] = [...legs, ...(nP ? [{ put: true, K: Kp, ex: target, n: nP, side: -1 as const, iv: ivEx }] : [])];
   const fits = (n: number) => worst([...withPuts, { put: false, K: Kc!, ex: target, n, side: -1, iv: ivEx }], shC) >= 0;
   let roomN = 0;
@@ -441,9 +463,12 @@ Deno.serve(async (req) => {
     db(`ibkr_sync_runs?finished_at=not.is.null&order=finished_at.desc&limit=40&select=book_id,finished_at`)]);
   const syncAt: Record<string, string> = {}; for (const s of syncs) if (!syncAt[s.book_id]) syncAt[s.book_id] = String(s.finished_at);
   const engNames: Row[] = view.names ?? [];
+
   const ctx = { day, mins, open, closeMins, closed, syncAt };
   const agreed = await agreedNow();
-  const results = await Promise.all(Object.entries(agreed).map(([t, a]) => inspect(t, a, engNames.find((n) => n.t === t) ?? null, board.views?.[t] ?? null, ctx)
+  // the engine did not answer: one problem saying why, not 'does not cover this name' on every name (3-4 Dec 2026)
+  const down = view.error || board.error ? `engine: the view said ${view.error ?? 'ok'}; the board said ${board.error ?? 'ok'}` : null;
+  const results = down ? [{ t: 'engine', problems: [down], notes: [], checks: {} }] : await Promise.all(Object.entries(agreed).map(([t, a]) => inspect(t, a, engNames.find((n) => n.t === t) ?? null, board.views?.[t] ?? null, ctx)
     .catch((e) => ({ t, problems: [`error: ${String((e as Error)?.message ?? e)}`], notes: [], checks: {} }))));
   for (const t of OFF) if (engNames.some((n) => n.t === t)) results.push({ t, problems: [`settings: ${t} is off but the engine covers it`], notes: [], checks: {} });
   for (const n of engNames) if (!AGREED[n.t] && !OFF.includes(n.t)) results.push({ t: n.t, problems: [`settings: the engine covers ${n.t}, which nobody agreed`], notes: [], checks: {} });
