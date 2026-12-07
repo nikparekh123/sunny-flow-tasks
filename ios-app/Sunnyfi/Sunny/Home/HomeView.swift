@@ -227,6 +227,7 @@ struct HomeView: View {
             brief.est = home.pricesEst.map { ($0.session, SXClient.parseDate($0.at ?? "")) }
             brief.activity = home.activity
             brief.setIncome(home.income, key: "\(store.bookIDNow ?? "")|\(home.builtAt)")
+            brief.setYT(home.yt, key: "\(store.bookIDNow ?? "")|\(home.builtAt)")
             brief.today = home.today
             brief.ingest(home.brief, key: home.builtAt, book: store.bookIDNow, books: store.books, inputs: home.briefInputs, split: home.split)
             brief.calendar = home.calendar   // early closes move the moments (Audit 7)

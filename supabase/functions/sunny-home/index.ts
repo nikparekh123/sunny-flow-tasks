@@ -31,7 +31,7 @@ import { buildTogether, type Side, type SideEvent, type SideLeg } from './togeth
 import { buildIncome, chainKey, rollTargets, type Chain, type IncLeg, type IncReal } from './income.ts';
 import { type ActEvent, type ActName, activityEvents, levelsOf } from './activity.ts';
 import { bsDelta, bsValue, fK, NameBook } from '../_shared/book-engine.ts';
-const BUILD = '2026-12-01.1';
+const BUILD = '2026-12-07.3';
 import { BOOKS, partsOf } from '../_shared/books.ts';
 /* A book's heartbeat feed: book S keeps the old names, others add theirs (sunny-home-N). */
 const feedOf = (feed: string, book: string) => (book === 'S' ? feed : `${feed}-${book}`);
@@ -1126,9 +1126,12 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
   };
   type Point = { d: string; thS: number; thL: number; dS: number; dL: number; dH: number; dSC: number; dSP: number; sh: number;
                  longMV: number; shortMV: number;
-                 thLongBy: Record<string, number> };
+                 thLongBy: Record<string, number>;
+                 /** Home's Theta card (handoff 2026-12-07 §1.2): the decay a day from this close on, legs that outlive the
+                     day only (an expiring leg's last theta is noise), each leg's day at most what it is worth. */
+                 thSf: number; thLf: number };
   const pointOf = (d: string, live: boolean): Point => {
-    const p: Point = { d, thS: 0, thL: 0, dS: 0, dL: 0, dH: 0, dSC: 0, dSP: 0, sh: 0, longMV: 0, shortMV: 0, thLongBy: {} };
+    const p: Point = { d, thS: 0, thL: 0, dS: 0, dL: 0, dH: 0, dSC: 0, dSP: 0, sh: 0, longMV: 0, shortMV: 0, thLongBy: {}, thSf: 0, thLf: 0 };
     const ls = live
       ? legs.map((l) => ({ ticker: l.ticker, type: l.type, short: l.side === 'sold', n: l.n, expiry: l.expiry,
           g: { theta: l.theta, delta: l.delta, mark: l.mark } as Row, key: `${l.ticker}|${l.type}|${l.strike}|${l.expiry}` }))
@@ -1139,6 +1142,10 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
       const mv = Number(l.g.mark ?? 0) * l.n * 100;
       if (l.short) { p.thS += th; p.shortMV += mv; } else {
         p.thL += th; p.longMV += mv; p.thLongBy[l.key] = (p.thLongBy[l.key] ?? 0) + th;
+      }
+      if (l.expiry > d) {
+        const mk = Number(l.g.mark ?? NaN), thf = Number.isFinite(mk) && mk >= 0 ? Math.min(th, mk * l.n * 100) : th;
+        if (l.short) p.thSf += thf; else p.thLf += thf;
       }
       if (!l.short && l.type === 'call' && !upKeys.has(l.key)) p.sh += l.n * 100;
       if (l.g.delta != null && l.expiry > d) {     // same split and basis as the live card above
@@ -1403,6 +1410,83 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
              puts_sold_tv: Math.round(e.pst), puts_back_tv: Math.round(e.pbt),
              calls_open: Math.round(e.co), puts_open: Math.round(e.po) };
   });
+
+  /* ── HOME'S YIELD AND THETA CARDS (handoff 2026-12-07 §1; they replace the Sundial today card). Numbers only: each
+     app words and draws them (the privacy mask stays the apps'). Never breaks the build.
+     A week runs Saturday to Friday and goes by its Monday; on a weekend "this week" is the one ahead.
+     Yield: premium kept (sold less bought back, by expiry week, the yield rule above) ÷ what the shares cost at that
+       week's end, plus the cash behind sold IWM puts. A finished week counts closed contracts only (nothing is open);
+       this week is what is kept so far and `pot`, what it comes to if every leg expiring this week expires.
+     Theta: the handoff's stand-ins (kept × 1.06 to 1.20, Black-Scholes burn) are replaced by the real thing: each
+       close's theta (leg_marks_daily, the same feed as the history above) carried over the calendar days to the next
+       close, sold legs earned, bought legs burned. This week is the days gone by plus, from today to Friday, each open
+       leg's Black-Scholes value now less at Friday's close (or at expiry) at today's price and IV. ── */
+  let yt: Row | null = null;
+  try {
+    const wdOf = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
+    const wkOf = (d: string) => { const w = wdOf(d); return w === 6 ? addDays(d, 2) : w === 0 ? addDays(d, 1) : addDays(d, 1 - w); };
+    const days9 = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+    const curMon = wkOf(today), curFri = addDays(curMon, 4);
+    /* What the shares cost at a day's close: each account's last IBKR statement on or before it. */
+    const stk = new Map<string, [string, number][]>();
+    for (const r of posAll) {
+      if (r.asset_category !== 'STK') continue;
+      const a = String(r.account_id), d = String(r.report_date), xs = stk.get(a) ?? stk.set(a, []).get(a)!;
+      if (xs.at(-1)?.[0] !== d) xs.push([d, 0]);
+      if (Number(r.position) > 0) xs.at(-1)![1] += Number(r.cost_basis_money ?? 0);
+    }
+    const sharesAt = (d: string) => [...stk.values()].reduce((a, xs) => a + (xs.filter((x) => x[0] <= d).at(-1)?.[1] ?? 0), 0);
+    const iwmAt = (d: string) => (d >= today ? legs.map((l) => ({ ticker: l.ticker, short: l.side === 'sold', type: String(l.type), strike: l.strike, n: l.n }))
+      : legsAt(d)).filter((l) => l.ticker === 'IWM' && l.short && l.type === 'put').reduce((a, l) => a + l.strike * 100 * l.n, 0);
+    const soldBack = (w: Row) => Number(w.calls_sold) - Number(w.calls_back) + Number(w.puts_sold) - Number(w.puts_back);
+    /* A week with no shares under it yet (book N's first sales, 13 Nov) has no yield: left out. */
+    const yDone = (yieldOut as Row[]).filter((w) => w.week < curMon && Number(w.calls_sold) + Number(w.puts_sold) > 0)
+      .map((w) => ({ mon: w.week, fri: w.fri, kept: Math.round(soldBack(w) - Number(w.calls_open) - Number(w.puts_open)),
+        base: Math.round(sharesAt(w.fri) + iwmAt(w.fri)) })).filter((w) => w.base > 0).slice(-5);
+    const yCur = (yieldOut as Row[]).find((w) => w.week === curMon);
+    const iwmNow = iwmAt(today), baseNow9 = Math.round(sharesAt(today) + iwmNow);
+    /* Theta: each close's decay a day over the calendar days to the next close (Friday's covers Sat, Sun, Mon). */
+    const E = new Map<string, { e: number; b: number; n: number }>();
+    for (let i = 0; i < series.length; i++) {
+      const p = series[i], nx = i + 1 < series.length ? series[i + 1].d : nextTrading(p.d);
+      for (let c = addDays(p.d, 1); c <= nx && c <= today; c = addDays(c, 1)) {
+        const w = wkOf(c), x = E.get(w) ?? E.set(w, { e: 0, b: 0, n: 0 }).get(w)!;
+        x.e += p.thSf; x.b += p.thLf; x.n++;
+      }
+    }
+    /* A whole week (7 days carried) with both sides, so its multiple means something; a book that holds nothing
+       bought shows its earned weeks alone. */
+    const holdsLong = legs.some((l) => l.side === 'bought') || [...E.values()].some((x) => x.b > 0);
+    const tDone = [...E].filter(([w, x]) => w < curMon && x.n === 7 && x.e > 0 && (x.b > 0 || !holdsLong)).sort((a, b) => a[0].localeCompare(b[0])).slice(-5)
+      .map(([w, x]) => ({ mon: w, fri: addDays(w, 4), e: Math.round(x.e), b: Math.round(x.b) }));
+    /* From today to Friday: value now less value then, same price and IV (an expiry's value is what is in the money). */
+    const valAt = (l: Leg, T: number): number | null => {
+      const S = l.underlying, v = l.iv;
+      if (!(S && S > 0)) return null;
+      if (T <= 0) return Math.max(0, l.type === 'call' ? S - l.strike : l.strike - S);
+      if (!(v && v > 0)) return null;
+      const c = bsCall(S, l.strike, T, v).price;
+      return Math.max(0, l.type === 'call' ? c : c - S + l.strike * Math.exp(-RATE * T));
+    };
+    let eAhead = 0, bAhead = 0;
+    for (const l of legs) {
+      const d0 = days9(today, l.expiry), d1 = Math.max(0, days9(curFri, l.expiry));
+      if (d0 <= 0 || d0 === d1) continue;
+      const v0 = valAt(l, d0 / 365), v1 = valAt(l, d1 / 365);
+      const per = v0 != null && v1 != null ? v0 - v1 : Math.min(Math.abs(l.theta ?? 0) * (d0 - d1), l.mark ?? Infinity);
+      const dec = Math.max(0, per) * l.n * 100;
+      if (l.side === 'sold') eAhead += dec; else bAhead += dec;
+    }
+    const tSoFar = E.get(curMon) ?? { e: 0, b: 0, n: 0 };
+    yt = {
+      week: { mon: curMon, fri: curFri },
+      yield: { base: baseNow9, iwm: iwmNow > 0, weeks: yDone,
+        cur: { kept: yCur ? Math.round(soldBack(yCur) - Number(yCur.calls_open) - Number(yCur.puts_open)) : 0,
+               pot: yCur ? Math.round(soldBack(yCur)) : 0, base: baseNow9 } },
+      theta: { longs: legs.some((l) => isLeap(l)) ? 'leaps' : legs.some((l) => l.side === 'bought') ? 'hedges' : 'none', weeks: tDone,
+        cur: { e: Math.round(tSoFar.e + eAhead), b: Math.round(tSoFar.b + bAhead), e_so_far: Math.round(tSoFar.e), b_so_far: Math.round(tSoFar.b) } },
+    };
+  } catch (e) { console.warn('sunny-home yt', String((e as Error)?.message ?? e)); }
 
   // ── Inventory (block 14): the shelf, now and per week covered ──
   const invNow = new Map<string, { cH: number; cS: number; pH: number; pS: number; credit: number }>();
@@ -3695,7 +3779,8 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
          percent. Together's headlines add a muted "Sunny $13.7K · Nicolay $4.2K" from these (handoff 2026-11-24 §2.2). */
       const keyFig = (spans: Row[] | undefined) => {
         const all = (spans ?? []).map((x) => String(x?.t ?? '')).join('');
-        const money = all.match(/\$[\d,.]+[KM]?|[\d.]+%/);
+        /* Never the sentence's comma or full stop: "$892, most of it Alibaba" is $892, not "$892,". */
+        const money = all.match(/\$\d+(?:,\d{3})*(?:\.\d+)?[KM]?|\d+(?:\.\d+)?%/);
         if (money) return money[0];
         /* A plain count ("Friday 4 sales expire", the design's "Sunny 4 · Nicolay 1"), never a date's day ("Nov 27"). */
         const cnt = all.match(/(?<!(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s)\b\d{1,4}\b(?!\s*(?:AM|PM|:))/);
@@ -3734,6 +3819,8 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
       events: ((activity.events ?? []) as Row[]).map((e) => ({ key: e.key, day: e.day, at: e.at, kind: e.kind, t: e.t, title: e.title })) } : null,
     indices, overnight, futures, watchlist, portfolio, hours, risk,
     legs: legs.map((l) => (upside.has(l) ? { ...l, up: true } : l)),
+    /* Home's Yield and Theta cards (handoff 2026-12-07 §1). */
+    yt,
     chart, history, payback, yield: yieldOut, inventory, sold_vs_bought: soldVsBought, performance, allocation,
     deck: { earnings, season: seasonOut, reports: reportsOut, theta_checks: thetaChecks.filter((c) => c.card_today) },
     /* A name with no chain cached for that Friday is listed apart, so one

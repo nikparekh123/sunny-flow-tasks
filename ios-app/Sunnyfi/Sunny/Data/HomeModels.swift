@@ -26,6 +26,8 @@ nonisolated struct HomePayload: Decodable {
     /// Income (sunny-home income.ts, 24 Nov 2026): rungs, names (calendar, delta line), totals and the realized-income
     /// banner. Older servers send none.
     let income: JSONValue?
+    /// Home's Yield and Theta cards (sunny-home yt, handoff 2026-12-07 §1): {week, yield, theta}. Older servers send none.
+    let yt: JSONValue?
     /// Each name's share average (sunny-home share_avg, round 157a): Search draws it from here.
     let shareAvg: JSONValue?
     /// Activity (sunny-home activity.ts, round 161a): {sync: {at, stopped}, events, levels}. Older servers send none.

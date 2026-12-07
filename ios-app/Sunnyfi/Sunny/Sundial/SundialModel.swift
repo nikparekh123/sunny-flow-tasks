@@ -144,24 +144,3 @@ enum SDC {
     static let e1 = S.dyn(0xF4F4F4, 0x0B0B0B)
     static let e2 = S.dyn(0xEEEEEE, 0x060606)
 }
-
-/// The ready-to-act dot (8 pt green) that sends out a soft ring every 2.2 s (scale to 2.8×, fading out). The Income card.
-struct SDPulseDot: View {
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var on = false
-    var body: some View {
-        ZStack {
-            if !reduce {
-                Circle().fill(SDC.green).frame(width: 8, height: 8)
-                    .scaleEffect(on ? 2.8 : 1).opacity(on ? 0 : 0.55)
-            }
-            Circle().fill(SDC.green).frame(width: 8, height: 8)
-        }
-        .frame(width: 8, height: 8)
-        .onAppear {
-            guard !reduce else { return }
-            withAnimation(.easeOut(duration: 2.2).repeatForever(autoreverses: false)) { on = true }
-        }
-        .accessibilityHidden(true)
-    }
-}

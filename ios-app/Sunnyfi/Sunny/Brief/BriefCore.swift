@@ -176,6 +176,15 @@ final class BriefState {
         income = j
         incomeModel = IncModel.build(j)
     }
+    /// payload.yt (handoff 2026-12-07 §1): Home's Yield and Theta cards, built once per build (never in a body).
+    private(set) var ytModel: YTModel?
+    private var ytKey: String?
+    func setYT(_ j: JSONValue?, key: String) {
+        guard key != ytKey else { return }
+        ytKey = key
+        let m = YTModel.build(j)
+        if m != ytModel { ytModel = m }
+    }
 
     // MARK: Pinned (the debug menu, Pass 3)
     /// A moment pinned from the debug menu: its page replaces the live one until Back to live.

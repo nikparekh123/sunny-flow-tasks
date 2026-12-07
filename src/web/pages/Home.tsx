@@ -1,7 +1,7 @@
 // Home (handoff 2026-11-08-web, README 1; handoff 2026-11-24 §3): the main column (flex 1 1 480px) and, from 960 px of
-// content width, the right rail (flex 0 0 340px, sticky at 92 px, its own scroll), 48 apart. The rail is Income today
-// only (§3: it replaces the Positions block; Positions stays a tab). Under 960 px Income today leaves the side and
-// sits in the main column after the index strip, wide, before the alert and the sections (padding-top 40).
+// content width, the right rail (flex 0 0 340px, sticky at 92 px, its own scroll), 48 apart. The rail is Yield then
+// Theta, 16 apart (handoff 2026-12-07 §1: they replace the Sundial today card). Under 960 px they leave the side and
+// sit in the main column after the index strip, wide, before the alert and the sections (padding-top 40).
 // The moment tabs pick which brief the page reads: the live one, or the last saved brief of another moment.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccountMenu } from '../components/AccountMenu';
@@ -9,7 +9,7 @@ import { useContentWidth } from '../home/blocks/width';
 import Sections from '../home/Sections';
 import Top from '../home/Top';
 import { tabStates } from '../home/top/tabs';
-import { IncomeToday } from '../income/IncomeToday';
+import { YieldTheta } from '../home/YieldTheta';
 import { TAB_OF, useBriefLog, useHome, usePrefetchFromHome, type J, type Tab } from '../lib/data';
 import { useWeb } from '../lib/state';
 
@@ -53,7 +53,7 @@ export default function Home() {
 
   const inMain = side ? null : (
     <div style={{ display: 'flex', flexDirection: 'column', paddingTop: 40 }}>
-      <IncomeToday payload={payload} narrow={false} />
+      <YieldTheta payload={payload} narrow={false} />
     </div>
   );
 
@@ -67,9 +67,9 @@ export default function Home() {
         </div>
       </main>
       {side && (
-        <aside aria-label="Sundial" className="noscroll"
+        <aside aria-label="Yield and theta" className="noscroll"
           style={{ flex: '0 0 340px', position: 'sticky', top: 92, maxHeight: 'calc(100vh - 112px)', overflowY: 'auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 28 }}>
-          <IncomeToday payload={payload} narrow />
+          <YieldTheta payload={payload} narrow />
         </aside>
       )}
     </div>

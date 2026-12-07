@@ -278,10 +278,10 @@ struct BriefSectionView: View {
             .accessibilityLabel("\(section.kicker), \(HomeSpeech.say(headline, privacy: privacy))" + (parts.map { ". \(BriefMask.spoken($0))" } ?? ""))
             .accessibilityAddTraits(.isHeader)
             VStack(spacing: 20) {
-                // Income today (handoff 2026-11-24 §1.3): the first card in Your book, on every moment.
-                // every login keeps this card (29 Nov 2026: Nicolay loses only the tab; its link hides with it)
+                // Yield then Theta (handoff 2026-12-07 §1): the first cards in Your book, on every moment, for every
+                // login. They replace the Sundial today card ("All quiet").
                 if section.kicker.caseInsensitiveCompare("Your book") == .orderedSame {
-                    IncTodayCard()
+                    YieldThetaCards(privacy: privacy)
                 }
                 ForEach(Array(section.cards.enumerated()), id: \.offset) { _, card in
                     if !BriefHomeScreen.perfHide.contains("card-\(card["type"].string ?? "")") {

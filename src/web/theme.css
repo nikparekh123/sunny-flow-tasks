@@ -76,6 +76,7 @@
   --s2-band-a: #121212; --s2-card-a: #1E1E1E; --s2-band-b: #000000; --s2-card-b: #121212;
   --s2-on: #424242; --s2-on-ink: #F2F2F2; --s2-tint: rgba(255, 255, 255, .06); --s2-hl: rgba(255, 255, 255, .07);
   --s2-trk: rgba(255, 255, 255, .14); --s2-dash: rgba(255, 255, 255, .10); --s2-dng: #C41E24; --s2-wk: #4A4A4A;
+  --yt-bar: #4A4A4A;            /* Home's Yield and Theta: the finished weeks before the last (handoff 2026-12-07 §1) */
   --s2-lock: rgba(255, 255, 255, .26); --s2-ring: inset 0 0 0 1px rgba(255, 255, 255, .04); --s2-scrim: rgba(0, 0, 0, .55);
   /* heat-map tiles (Your names, the sector maps): the app's heatTile/heatInk (STokens), four steps by the size of the
      move (under 0.5%, 1.5%, 3%, then more); the word in the tile's own colour, every pair 4.5:1 or better */
@@ -144,6 +145,7 @@
   --thumb-g: #FFFFFF;
   --thumb-gsh: inset 0 0 0 .5px rgba(33, 33, 33, .12), 0 1px 3px rgba(0, 0, 0, .12);
   --thumb-sh: inset 0 0 0 .5px rgba(33, 33, 33, .1), 0 1px 3px rgba(0, 0, 0, .12);
+  --yt-bar: #CFCFCF;
   --s2-band-a: #FFFFFF; --s2-card-a: #F2F2F2; --s2-band-b: #F2F2F2; --s2-card-b: #FFFFFF;
   --s2-on: #212121; --s2-on-ink: #FAFAFA; --s2-tint: rgba(33, 33, 33, .05); --s2-hl: rgba(33, 33, 33, .08);
   --s2-trk: rgba(33, 33, 33, .10); --s2-dash: rgba(33, 33, 33, .28); --s2-dng: #C41E24; --s2-wk: #B4B4B4;
