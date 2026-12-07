@@ -43,6 +43,17 @@ case (rules 14 to 19).
    dropped out of the three are held to expiry, so for a day calls can sit on 4 expiries. Bought back early, an
    expiry is sold again while it is still one of the three. Only calls hold a place (puts are held to expiry).
    Lowest gap first; a sale part sold today keeps its expiry.
+   **Every date sized at once** (handoff 2026-12-07 §4; Nik 7 Dec 2026, "Sell what fits, offer buy"): NVDA, SpaceX
+   and TLT size each date in the row on its own, the nearest first. M = the most calls at that date's strike the book
+   carries with no calls sold; the cap is half of M; NVDA and SpaceX sell Size x the cap (a third by default,
+   rounded), TLT the full cap; less the calls already on the date (the Close list counts as bought back). A top-up
+   on a date first sold before today needs 2 or more. What still fits the whole book, with the earlier dates' sales
+   on it, is sold now; the rest waits on a buy: To buy shows the shares (rounded up to 100) or about 6-month at the
+   money calls that would free it, both checked by the same test. **Size** (1/3, 1/2, 3/4, Full, 0.75 SD: a third
+   at 0.75 SD out) and **Expiries** (2, 3, 4) are set per ticker and act at once for NVDA and SpaceX (Expiries also
+   for TLT); the other names save them. Safe to is the biggest rise the whole book takes after the sale with no
+   loss, in the test's own steps; it turns red, with a Buy now card, only when it is under the name's line by more
+   than $100.
    (5 to 7 Dec 2026: 3 in a row counted from the nearest one still carrying calls, an empty nearest one rolling to
    the end, so 9 Dec stayed empty after an early buy-back and 16 Dec was offered on 7 Dec. 1 to 5 Dec 2026: the first
    empty expiry a week out, which pushed early re-sales a week further each time.)

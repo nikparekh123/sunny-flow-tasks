@@ -138,42 +138,123 @@ export function atmCall(S: number, listed: number[] = []): number {
 // ── The +20% test ──
 export interface Leg { type: 'call' | 'put'; K: number; ex: string; n: number; side: 1 | -1; iv: number }
 export interface TestOut { ok: boolean; worst: number; at: number; day: string }
+/** The legs (no shares) at every point of the test: the next 5 closes x 21 steps from 0 to +up, as test20 counts them.
+    v[h * 21 + p] is the legs' result, dS the move in the price there. Each point is linear in a leg's count and in the
+    shares, so the counts that pass are solved in one pass (room, needShares, needCalls) instead of searched for. */
+interface Grid { hs: string[]; v: Float64Array; dS: Float64Array }
+function gridOf(S0: number, legs: Leg[], today: string, closed: Set<string>, minsLeft: number, up: number): Grid {
+  const hs = nextTdays(today, RULES.horizons, closed), v = new Float64Array(hs.length * 21), dS = new Float64Array(hs.length * 21);
+  const now = legs.map((l) => (l.side < 0 ? bs(S0, l.K, yrs(today, l.ex, closed, minsLeft), l.iv, l.type === 'put') : 0));
+  hs.forEach((h, hi) => {
+    const T = legs.map((l) => (l.ex < h ? 0 : yrs(h, l.ex, closed)));
+    const base = legs.map((l, i) => (l.side > 0 ? bs(S0, l.K, T[i], l.iv, l.type === 'put') : 0));
+    // 21 steps from 0 to the test size (RULES.up: +20% for NVDA and SPCX; a name's own size elsewhere)
+    for (let p = 0; p <= 20; p++) {
+      const S = S0 * (1 + up * p / 20);
+      let x = 0;
+      legs.forEach((l, i) => {
+        const b = bs(S, l.K, T[i], l.iv, l.type === 'put');
+        x += l.side < 0 ? l.n * 100 * (now[i] - b) : l.n * 100 * (b - base[i]);
+      });
+      v[hi * 21 + p] = x; dS[hi * 21 + p] = S - S0;
+    }
+  });
+  return { hs, v, dS };
+}
+/** The worst point of a grid with `shares` and `k` x a one-contract grid added (first worst point, as test20 always read). */
+function worstOf(g: Grid, shares: number, one: Grid | null = null, k = 0): TestOut {
+  let worst = Infinity, at = 0, day = g.hs[0] ?? '';
+  for (let i = 0; i < g.v.length; i++) {
+    const x = shares * g.dS[i] + g.v[i] + (one ? k * one.v[i] : 0);
+    if (x < worst) { worst = x; at = i % 21; day = g.hs[Math.floor(i / 21)]; }
+  }
+  return { ok: worst >= 0, worst, at, day };
+}
 /** The whole book (shares + every leg) at every rise from 0 to +20% at the close of each of the next 5 trading days,
     against now. Sold legs count in full (from today's value: their premium is the cushion); bought legs only what the
     move does to them (their value at the risen price less their value at today's price, both on that day). */
 export function test20(S0: number, shares: number, legs: Leg[], today: string, closed: Set<string>, minsLeft: number, up = RULES.up): TestOut {
-  let worst = Infinity, at = 0, day = today;
-  const hs = nextTdays(today, RULES.horizons, closed);
+  return worstOf(gridOf(S0, legs, today, closed, minsLeft, up), shares);
+}
+/** The most calls at K on `ex` that still pass. Each point of the test is linear in the count, so the answer is the
+    smallest (book's result / one call's loss) over the points where a call loses (7 Dec 2026: was a doubling search of
+    10 to 16 tests, over the edge server's 2 s compute limit on the Together board; the same count). */
+export function room(S0: number, shares: number, legs: Leg[], K: number, ex: string, iv: number, today: string, closed: Set<string>, minsLeft: number, max = 150, up = RULES.up): { n: number; test: TestOut } {
+  const g = gridOf(S0, legs, today, closed, minsLeft, up), t0 = worstOf(g, shares);
+  if (!t0.ok) return { n: 0, test: t0 };
+  const one = gridOf(S0, [{ type: 'call', K, ex, n: 1, side: -1, iv }], today, closed, minsLeft, up);
+  let n = max;
+  for (let i = 0; i < g.v.length; i++) {
+    if (!(one.v[i] < 0)) continue;
+    const b = shares * g.dS[i] + g.v[i], k = Math.floor(b / -one.v[i]);
+    if (k < n) n = k;
+  }
+  n = Math.max(0, n);
+  // the boundary in floating point: step back until the summed test agrees
+  while (n > 0 && !worstOf(g, shares, one, n).ok) n--;
+  return { n, test: worstOf(g, shares, one, n) };
+}
+/** The fewest shares (in hundreds, rounded up) that let the book pass, or null past `max`. */
+export function needShares(S0: number, shares: number, legs: Leg[], today: string, closed: Set<string>, minsLeft: number, up = RULES.up, max = 51200): number | null {
+  const g = gridOf(S0, legs, today, closed, minsLeft, up);
+  let need = 0;
+  for (let i = 0; i < g.v.length; i++) {
+    const b = shares * g.dS[i] + g.v[i];
+    if (b >= 0) continue;
+    if (!(g.dS[i] > 0)) return null;   // a loss with no move: shares cannot fix it
+    need = Math.max(need, -b / g.dS[i]);
+  }
+  let x = Math.max(100, Math.ceil(need / 100 - 1e-9) * 100);
+  while (x <= max && !worstOf(g, shares + x).ok) x += 100;
+  return x <= max ? x : null;
+}
+/** The fewest bought calls at K on `ex` that let the book pass, or null past `max`. */
+export function needCalls(S0: number, shares: number, legs: Leg[], K: number, ex: string, iv: number, today: string, closed: Set<string>, minsLeft: number, up = RULES.up, max = 2000): number | null {
+  const g = gridOf(S0, legs, today, closed, minsLeft, up), one = gridOf(S0, [{ type: 'call', K, ex, n: 1, side: 1, iv }], today, closed, minsLeft, up);
+  let need = 0;
+  for (let i = 0; i < g.v.length; i++) {
+    const b = shares * g.dS[i] + g.v[i];
+    if (b >= 0) continue;
+    if (!(one.v[i] > 0)) return null;
+    need = Math.max(need, -b / one.v[i]);
+  }
+  let n = Math.max(1, Math.ceil(need - 1e-9));
+  while (n <= max && !worstOf(g, shares, one, n).ok) n++;
+  return n <= max ? n : null;
+}
+/** The whole book at one move from now (+0.2 a rise of 20%, -0.1 a fall of 10%), counted as test20 counts it (sold legs
+    from today's value, bought legs only what the move does to them), the worst of the next 5 closes. The board's ladder
+    (handoff 2026-12-07 §2.5, "If NVDA moves") and Safe to. */
+export function bookAt(S0: number, shares: number, legs: Leg[], move: number, today: string, closed: Set<string>, minsLeft: number): number {
+  const hs = nextTdays(today, RULES.horizons, closed), S = S0 * (1 + move);
   const now = legs.map((l) => (l.side < 0 ? bs(S0, l.K, yrs(today, l.ex, closed, minsLeft), l.iv, l.type === 'put') : 0));
+  let worst = Infinity;
   for (const h of hs) {
-    const T = legs.map((l) => (l.ex < h ? 0 : yrs(h, l.ex, closed)));
-    const base = legs.map((l, i) => (l.side > 0 ? bs(S0, l.K, T[i], l.iv, l.type === 'put') : 0));
-    // 21 steps from 0 to the test size (RULES.up: +20% for NVDA and SPCX; a name's own size elsewhere). At +20% these are
-    // the same 1% steps as before, so NVDA and SPCX answer exactly as they did.
-    for (let p = 0; p <= 20; p++) {
-      const S = S0 * (1 + up * p / 20);
+    let v = shares * (S - S0);
+    legs.forEach((l, i) => {
+      const T = l.ex < h ? 0 : yrs(h, l.ex, closed), put = l.type === 'put', x = bs(S, l.K, T, l.iv, put);
+      v += l.side < 0 ? l.n * 100 * (now[i] - x) : l.n * 100 * (x - bs(S0, l.K, T, l.iv, put));
+    });
+    if (v < worst) worst = v;
+  }
+  return worst;
+}
+/** Safe to (handoff 2026-12-07 §2.3): the biggest rise the whole book takes with no loss over `tol` at any step up to it,
+    in the test's own steps (up/20: 1% for a +20% name), looked at up to twice the test. `capped`: no loss that far. */
+export function safeTo(S0: number, shares: number, legs: Leg[], up: number, today: string, closed: Set<string>, minsLeft: number, tol = 100): { pct: number; capped: boolean } {
+  const step = up / 20, hs = nextTdays(today, RULES.horizons, closed);
+  const now = legs.map((l) => (l.side < 0 ? bs(S0, l.K, yrs(today, l.ex, closed, minsLeft), l.iv, l.type === 'put') : 0));
+  const Ts = hs.map((h) => legs.map((l) => (l.ex < h ? 0 : yrs(h, l.ex, closed))));
+  const bases = Ts.map((T) => legs.map((l, i) => (l.side > 0 ? bs(S0, l.K, T[i], l.iv, l.type === 'put') : 0)));
+  for (let p = 1; p <= 40; p++) {
+    const S = S0 * (1 + step * p);
+    for (let hi = 0; hi < hs.length; hi++) {
       let v = shares * (S - S0);
-      legs.forEach((l, i) => {
-        const x = bs(S, l.K, T[i], l.iv, l.type === 'put');
-        v += l.side < 0 ? l.n * 100 * (now[i] - x) : l.n * 100 * (x - base[i]);
-      });
-      if (v < worst) { worst = v; at = p; day = h; }
+      legs.forEach((l, i) => { const x = bs(S, l.K, Ts[hi][i], l.iv, l.type === 'put'); v += l.side < 0 ? l.n * 100 * (now[i] - x) : l.n * 100 * (x - bases[hi][i]); });
+      if (v < -tol) return { pct: step * (p - 1), capped: false };
     }
   }
-  return { ok: worst >= 0, worst, at, day };
-}
-/** The most calls at K on `ex` that still pass. */
-export function room(S0: number, shares: number, legs: Leg[], K: number, ex: string, iv: number, today: string, closed: Set<string>, minsLeft: number, max = 150, up = RULES.up): { n: number; test: TestOut } {
-  let n = 0, test = test20(S0, shares, legs, today, closed, minsLeft, up);
-  if (!test.ok) return { n: 0, test };
-  // Grow by doubling, then halve back: the test is monotone in the count.
-  let lo = 0, hi = 1;
-  const pass = (k: number) => test20(S0, shares, [...legs, { type: 'call', K, ex, n: k, side: -1, iv }], today, closed, minsLeft, up);
-  while (hi <= max && pass(hi).ok) { lo = hi; hi *= 2; }
-  hi = Math.min(hi, max + 1);
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pass(m).ok) lo = m; else hi = m; }
-  n = lo; test = pass(n);
-  return { n, test };
+  return { pct: step * 40, capped: true };
 }
 
 // ── The fix (Nik, 1 Dec 2026: "I am dependant on Sundial to sell and buy calls the math needs to be precise whatever

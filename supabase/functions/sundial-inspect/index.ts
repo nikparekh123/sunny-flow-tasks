@@ -26,7 +26,7 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-12-07.5';
+const BUILD = '2026-12-07.7';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -352,10 +352,11 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   if (card?.reason && card.reason !== want) notes.push(`reads: the card says "${card.reason}", the inspector "${want}"`);
 
   // the chain and its own IV
-  const chain = (await theta(`/v3/option/snapshot/quote?symbol=${t}&expiration=${target.replaceAll('-', '')}`)).filter((r) => r.data?.[0]).map((r) => {
+  const chainOf = async (ex: string) => (await theta(`/v3/option/snapshot/quote?symbol=${t}&expiration=${ex.replaceAll('-', '')}`)).filter((r) => r.data?.[0]).map((r) => {
     const b = Number(r.data[0].bid), x = Number(r.data[0].ask);
     return { K: Number(r.contract.strike), put: String(r.contract.right).toLowerCase() !== 'call', bid: b, ask: x, mid: b > 0 && x > 0 ? (b + x) / 2 : null };
   });
+  const chain = await chainOf(target);
   const T = years(target);
   const near = (put: boolean) => chain.filter((q) => q.put === put && q.mid).sort((p, q) => Math.abs(p.K - S) - Math.abs(q.K - S))[0];
   const ivList = [near(false), near(true)].map((q) => (q ? impliedVol(q.mid!, S, q.K, T, q.put) : null)).filter((x): x is number => !!x);
@@ -441,8 +442,12 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   if (worst(legs) < -100) notes.push(`book: as it stands it loses ${k$(-worst(legs))} before +${a.up * 100}% (the price moved after the sales)`);
 
   // the credit on the board's legs: quantity x the real mid
+  // each leg on its own expiry's chain (the daily names sell on three dates at once since 7 Dec 2026)
+  const chains = new Map<string, typeof chain>([[target, chain]]);
   for (const l of card?.legs ?? []) {
-    const q = chain.find((x) => x.put === (l.type === 'put') && x.K === Number(l.strike));
+    const ex = String(l.expiry ?? target);
+    if (!chains.has(ex)) chains.set(ex, await chainOf(ex));
+    const q = chains.get(ex)!.find((x) => x.put === (l.type === 'put') && x.K === Number(l.strike));
     if (!q?.mid) { problems.push(`credit: no live quote for ${l.qty} $${l.strike} ${l.type}s`); continue; }
     if (!(q.bid > 0)) problems.push(`credit: $${l.strike} ${l.type}s have no bid`);
     const exp = Math.round(Number(l.qty) * q.mid * 100);
