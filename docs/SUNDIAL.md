@@ -41,6 +41,16 @@ case (rules 14 to 19).
    (50-day and 200-day), then IV rich (0.25 SD closer) or cheap (0.25 SD wider). **Cheap wins whenever NVDA's
    20-day real moves are bigger than its IV.** Calls stay between 0.25 and 1.25 SD; at the money only on a
    20% up day.
+   **NVDA and SpaceX: at the money, a third, since 7 Dec 2026** (Nik: "We can do third on both"; "yes to both").
+   Calls at 0 SD on every sale, and each expiry takes a third of its cap (rule 3: half the empty room, so a sixth of
+   the room), rounded. The tables above no longer move their strike; the card leads with "At the money, a third",
+   then the reads. Never across earnings (rule 7). Close and re-sale rules unchanged (Nik 7 Dec: keep them). The
+   evidence, 6 Dec 2026 (research/sizing-ideas, nvda-sd-levels, spcx-sd-levels): real NVDA 2 Feb to 4 Dec 2026, sold
+   calls on 1,600 shares: full ATM -$10.8K, a third ATM -$14.5K, 0.75 SD full -$43.5K (and every size-changing rule
+   tried, -$24K to -$38K). 3-month forward paths, whole book, average of falling, flat and rising: NVDA moving as
+   priced full +$42.3K, a third +$40.0K, 0.75 SD +$38.0K; NVDA moving more a third +$42.6K, full +$27.3K, 0.75 SD
+   +$14.3K; SpaceX a third +$16.6K, full +$4.8K, 0.75 SD -$9.9K. With calls at the money about 4 in 10 finish in the
+   money (71 of 180 in the NVDA replay, 35 of 207 at 0.75 SD), so more buy-backs on expiry days, each a third the size.
 3. **How many: the +20% test.** The most calls that keep the whole NVDA book from losing money at any rise
    from 0 to +20%, at any close in the next 5 trading days. "The whole book" is shares, calls bought, puts
    bought and everything sold. Sold legs count in full (their premium is the cushion). Bought legs count only

@@ -37,7 +37,7 @@
 import { addDays, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, putSd, room, RULES, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-06.1';
+const BUILD = '2026-12-07.1';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
 //            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
@@ -55,12 +55,18 @@ const BUILD = '2026-12-06.1';
 //   dropPuts  [at 2 daily SD, at 3 daily SD]: the extra puts a big drop sells in all that day (none: up to the put cap)
 //   stay      the stay-long buys (NVDA only, Nik 29 Nov 2026; _shared/staylong.ts)
 //   floor     the Floor card (NVDA, SPCX: shares with 2029 puts, Nik 2 Dec 2026); not TLT
+//   atm, size calls at the money, and size x the expiry cap (NVDA, SPCX since 7 Dec 2026, Nik: "We can do third on both";
+//            "yes to both"): a third of the cap (half the empty room) on each expiry, rounded. The 11 Nov strike tables
+//            (week, trend, rich/cheap) no longer move their strike. Tested 6 Dec: a third at the money against full and
+//            0.75 SD full, real NVDA Feb-Dec 2026 and 3-month forward paths on both names (research/sizing-ideas,
+//            nvda-sd-levels, spcx-sd-levels); 0.75 SD full was last or near last in every test. Close and re-sale rules
+//            unchanged (Nik 7 Dec: yes, keep them).
 //   exp       Expiries open (Controls): the slots, how many expiries carry sales at once. Daily names 3, Friday names 1.
 //   (Loss limit: removed 2 Dec 2026, Nik: "Remove the loss limit in controls find it not useful". The Floor card shows
 //   the worst case only; the sundial_controls.loss_limit column is no longer read or written.)
 // The four Controls values (up, puts, putCap or target, exp) are read from sundial_controls on every run
 // (loadControls); the values below are the defaults when the table cannot be read.
-interface Name { book: string; t: string; label: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; floor?: boolean; exp?: number }
+interface Name { book: string; t: string; label: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; floor?: boolean; atm?: boolean; size?: number; exp?: number }
 const W6 = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false, putCap: 1000 } as const;
 const BASE: Name[] = [
   { ...W6, t: 'NFLX', label: 'NFLX', up: 0.15, puts: 10 },
@@ -68,8 +74,8 @@ const BASE: Name[] = [
   { ...W6, t: 'BABA', label: 'BABA', up: 0.20, puts: 4 },
   { ...W6, t: 'LULU', label: 'LULU', up: 0.17, puts: 6 },
   { ...W6, t: 'NKE', label: 'NKE', up: 0.11, puts: 5 },
-  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true, floor: true },
-  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, floor: true },
+  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true, floor: true, atm: true, size: 1 / 3 },
+  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, floor: true, atm: true, size: 1 / 3 },
   { book: 'N', t: 'TLT', label: 'TLT', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 ];
 let NAMES: Name[] = BASE;
@@ -482,7 +488,8 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const capPuts = nm.putCap === 'target' ? Math.max(0, Math.floor(((nm.target ?? 0) - shares) / 100)) : nm.putCap;
   let calls: Row | null = null, puts: Row | null = null, putsDrop: Row | null = null;
   const T = target ? yrs(day, target, c.closed, minsLeft) : 0;
-  const kc = quiet ? null : callSd(sig, earn), kp = putSd(sig, earn);
+  // at the money for the atm names (NVDA, SPCX since 7 Dec 2026); never across earnings (callSd's null)
+  const kc = quiet ? null : nm.atm ? (earn ? null : 0) : callSd(sig, earn), kp = putSd(sig, earn);
   // The sale is sized as if the Close list is bought back first.
   const legsAfter: Leg[] = legs.map((l) => ({ ...l, n: l.n - (l.side < 0 && l.type === 'call' ? closeLots.filter((x) => x.K === l.K && x.ex === l.ex).reduce((a, x) => a + x.n, 0) : 0) })).filter((l) => l.n > 0);
   if (target) {
@@ -505,7 +512,8 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       const empty = room(S, shares, legsPC.filter((l) => !(l.side < 0 && l.type === 'call')), Kc, target, ivEx, day, c.closed, minsLeft, 150, nm.up);
       // The cap is for the whole expiry: calls already sold on it (and staying on) count toward it.
       const onEx = legsAfter.filter((l) => l.side < 0 && l.type === 'call' && l.ex === target).reduce((a, l) => a + l.n, 0);
-      const cap = nm.cad === 'daily' ? Math.floor(empty.n * RULES.expiryCap) : Infinity, nAll = Math.min(r.n, Math.max(0, cap - onEx));
+      // a third (size) of it for NVDA and SPCX since 7 Dec 2026, rounded
+      const cap0 = Math.floor(empty.n * RULES.expiryCap), cap = nm.cad === 'daily' ? (nm.size != null && nm.size < 1 ? Math.round(cap0 * nm.size) : cap0) : Infinity, nAll = Math.min(r.n, Math.max(0, cap - onEx));
       const n = slot.mode === 'add' && nAll < 2 ? 0 : nAll;   // more on the last expiry only when it is 2 or more
       const tst = n === r.n ? r.test : test20(S, shares, [...legsPC, { type: 'call', K: Kc, ex: target, n, side: -1, iv: ivEx }], day, c.closed, minsLeft, nm.up);
       calls = { kind: 'call', n, room: r.n, cap, onEx, K: Kc, ex: target, sd: kc, mid: r2(priceAt(Kc, false, T)), test: { worst: Math.round(tst.worst), at: tst.at, day: tst.day } };
@@ -539,7 +547,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   close = [...close.filter((x) => x.n > 0), ...expWarn.map((x) => ({ ...x, action: 'buy back before the close', warn: true }))];
   const wk = sig.freak ? 'Up 20% today' : sig.z >= 2 ? 'Big up week' : sig.z >= 1 ? 'Up week' : sig.z <= -2 ? 'Big down week' : sig.z <= -1 ? 'Down week' : 'Flat week';
   const tr = sig.trend === 'down' ? 'under the 50-day' : sig.trend === 'up' ? 'over the 200-day' : sig.ma50 ? 'over the 50-day' : null;
-  const reason = [wk, tr, sig.rich ? 'options rich' : sig.cheap ? 'options cheap' : 'options fair', earn && er ? `earnings ${md(er.d)}` : null].filter(Boolean).join(' · ');
+  const reason = [nm.atm ? `At the money, ${nm.size != null && Math.abs(nm.size - 1 / 3) < 1e-9 ? 'a third' : `${Math.round((nm.size ?? 1) * 100)}%`}` : null, wk, tr, sig.rich ? 'options rich' : sig.cheap ? 'options cheap' : 'options fair', earn && er ? `earnings ${md(er.d)}` : null].filter(Boolean).join(' · ');
   const bankedTot = banked.reduce((a, b) => a + b.kept, 0);
   const bookTest = test20(S, shares, legs, day, c.closed, minsLeft, nm.up);
   // ⚠ THE FIX (Nik, 1 Dec 2026, _shared/sundial.ts fixPlan): the whole book against its test, every time it is worked
@@ -592,7 +600,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const liveNow = c.open && c.mins >= 9 * 60 + 30, stale = Math.abs(S / lastC - 1) < 0.0005;
   const chg = Math.round(((liveNow || !stale ? S / lastC : lastC / prevC) - 1) * 10000) / 100;
   return {
-    t, label: nm.label, book, up: nm.up, cad: nm.cad, exp: nm.exp ?? defExp(nm), cfg: { puts: nm.puts, putsWeek: !!nm.putsWeek, putCap: nm.putCap, target: nm.target ?? null, earn: nm.earn, early: nm.early, drop: nm.drop, dropPuts: nm.dropPuts ?? null, stay: nm.stay ? STAY : null }, S: r2(S), prevClose: r2(prevClose), chg, est,
+    t, label: nm.label, book, up: nm.up, cad: nm.cad, exp: nm.exp ?? defExp(nm), cfg: { puts: nm.puts, putsWeek: !!nm.putsWeek, atm: !!nm.atm, size: nm.size ?? 1, putCap: nm.putCap, target: nm.target ?? null, earn: nm.earn, early: nm.early, drop: nm.drop, dropPuts: nm.dropPuts ?? null, stay: nm.stay ? STAY : null }, S: r2(S), prevClose: r2(prevClose), chg, est,
     signals: { z: r2(sig.z), trend: sig.trend, iv30: r2(sig.iv30), hv20: sig.hv20 && r2(sig.hv20), rank: Math.round(sig.rank), rich: sig.rich, cheap: sig.cheap, freak: sig.freak, ivEx: r2(ivEx) },
     earnings: er, target, saleDay, slot,
     plan: { calls, puts },

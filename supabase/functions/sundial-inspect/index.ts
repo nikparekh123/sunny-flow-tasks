@@ -26,13 +26,13 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-12-06.1';
+const BUILD = '2026-12-07.1';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 
 // ── What Nik agreed, written out again from docs/SUNDIAL.md (not read from the engine) ──
-type Agreed = { book: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; exp?: number };
+type Agreed = { book: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; atm?: boolean; size?: number; exp?: number };
 const SIX = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false } as const;
 const AGREED: Record<string, Agreed> = {
   NFLX: { ...SIX, up: 0.15, puts: 10, putCap: 1000 },
@@ -40,8 +40,10 @@ const AGREED: Record<string, Agreed> = {
   BABA: { ...SIX, up: 0.20, puts: 4, putCap: 1000 },
   LULU: { ...SIX, up: 0.17, puts: 6, putCap: 1000 },
   NKE: { ...SIX, up: 0.11, puts: 5, putCap: 1000 },
-  NVDA: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true },
-  SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
+  // a third at the money since 7 Dec 2026 (Nik: "We can do third on both"; "yes to both"): calls at 0 SD, a third of the
+  // expiry cap (half the empty room), rounded; never across earnings
+  NVDA: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true, atm: true, size: 1 / 3 },
+  SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, atm: true, size: 1 / 3 },
   // TLT on the next three since 6 Dec 2026 (Nik: "It should follow the same cadence as SpaceX and Nvidia"; "10 puts across
   // 3 expiries"; "keep TLT without the early buy-back"): puts is a week's count, split over the week's expiries
   TLT: { book: 'N', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
@@ -181,6 +183,8 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   if (a.putCap === 'target' && Number(cfg.target) !== a.target) diff.push(`share target ${cfg.target} (agreed ${a.target})`);
   if (Number(eng.exp ?? expDef(a)) !== (a.exp ?? expDef(a))) diff.push(`${eng.exp} expiries open (agreed ${a.exp})`);
   if (cfg.earn !== a.earn) diff.push(`earnings ${cfg.earn} (agreed ${a.earn})`);
+  if (!!cfg.atm !== !!a.atm) diff.push(`calls ${cfg.atm ? 'at the money' : 'by the strike tables'} (agreed ${a.atm ? 'at the money' : 'by the strike tables'})`);
+  if (Math.abs(Number(cfg.size ?? 1) - (a.size ?? 1)) > 1e-6) diff.push(`size ${Number(cfg.size ?? 1).toFixed(2)} of the cap (agreed ${(a.size ?? 1).toFixed(2)})`);
   if (!!cfg.early !== a.early) diff.push(`early close ${cfg.early ? 'on' : 'off'} (agreed ${a.early ? 'on' : 'off'})`);
   if (!!cfg.drop !== a.drop) diff.push(`big drop ${cfg.drop ? 'on' : 'off'} (agreed ${a.drop ? 'on' : 'off'})`);
   if (JSON.stringify(cfg.dropPuts ?? null) !== JSON.stringify(a.dropPuts ?? null)) diff.push(`drop puts ${JSON.stringify(cfg.dropPuts)} (agreed ${JSON.stringify(a.dropPuts ?? null)})`);
@@ -334,11 +338,11 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   const er = earnR[0] ? { d: String(earnR[0].report_date), when: String(earnR[0].report_time ?? 'amc') } : null;
   const earnings = !!er && ((er.d > day && er.d < target) || (er.d === day && er.when !== 'bmo') || (er.d === target && er.when === 'bmo'));
   const quiet = earnings && a.earn === 'nothing';
-  const kc = quiet ? null : callDistance(reads, earnings), kp = putDistance(reads, earnings);
+  const kc = quiet ? null : a.atm ? (earnings ? null : 0) : callDistance(reads, earnings), kp = putDistance(reads, earnings);
   checks.distance = { call: kc, put: kp, earnings };
   if ((eng.plan?.calls?.sd ?? null) !== kc && !(kc == null && eng.plan?.calls?.n === 0)) problems.push(`strike: engine's calls ${eng.plan?.calls?.sd} SD, inspector ${kc} SD`);
   if (Number(eng.plan?.puts?.sd) !== kp) problems.push(`strike: engine's puts ${eng.plan?.puts?.sd} SD, inspector ${kp} SD`);
-  const want = readWords(reads, !!ma50, earnings && er ? `earnings ${md(er.d)}` : null);
+  const want = [a.atm ? `At the money, ${a.size != null && Math.abs(a.size - 1 / 3) < 1e-9 ? 'a third' : `${Math.round((a.size ?? 1) * 100)}%`}` : null, readWords(reads, !!ma50, earnings && er ? `earnings ${md(er.d)}` : null)].filter(Boolean).join(' · ');
   const card = (shown?.toSell?.cards ?? []).find((c: Row) => c.t === t);
   if (card?.reason && card.reason !== want) notes.push(`reads: the card says "${card.reason}", the inspector "${want}"`);
 
@@ -416,7 +420,8 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
     const bare = withPuts.filter((l) => !(l.side < 0 && !l.put));
     let empty = 0; while (empty < 200 && worst([...bare, { put: false, K: Kc, ex: target, n: empty + 1, side: -1, iv: ivEx }], shC) >= 0) empty++;
     const onEx = legs.filter((l) => l.side < 0 && !l.put && l.ex === target).reduce((s, l) => s + l.n, 0);
-    nC = Math.min(roomN, Math.max(0, Math.floor(empty * 0.5) - onEx));
+    const cap0 = Math.floor(empty * 0.5), cap = a.size != null && a.size < 1 ? Math.round(cap0 * a.size) : cap0;
+    nC = Math.min(roomN, Math.max(0, cap - onEx));
     if (slot.mode === 'add' && nC < 2) nC = 0;   // more on the last held expiry only when it is 2 or more
   }
   checks.count = { calls: saleDay ? nC : 0, puts: nP, bookNow: Math.round(worst(legs)) };
