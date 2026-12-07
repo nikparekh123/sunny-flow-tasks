@@ -175,7 +175,7 @@ function Body({ t, d, M, pick, setPick, pr, base, off, trades, setSd, mask, pend
           <div className="swp-scroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', margin: -2, padding: 2 }}>
             {tiles.map((kk) => {
               const r = rowAt(e, kk, put)!, on = sel != null && Math.abs(sel - kk) < 1e-9, isRule = Math.abs(kk - rule) < 1e-9, pk = r.K / S - 1;
-              const fc = on ? 'var(--page)' : K, sc = on ? 'var(--raised-3)' : MT, wr = Math.round((1 - r.itm) * 100), lv = levelAt(M, r.K, put), oi = oiText(r.oi);
+              const fc = on ? 'var(--on-ink)' : K, sc = on ? 'var(--raised-3)' : MT, wr = Math.round((1 - r.itm) * 100), lv = levelAt(M, r.K, put), oi = oiText(r.oi);
               return (
                 <button key={kk} type="button" className="bare" aria-pressed={on} onClick={() => setPick(put ? { selP: on ? null : kk } : { selC: on ? null : kk })}
                   aria-label={`${sdl(kk)}, strike ${fmtK(r.K)}, ${(Math.abs(pk) * 100).toFixed(1)}% ${pk >= 0 ? 'above' : 'below'} today, ${wr}% chance it finishes out of the money${oi ? ', open interest ' + oi.replace('OI ', '') : ''}${lv ? ', ' + lv : ''}${isRule ? ', the rule' : ''}`}

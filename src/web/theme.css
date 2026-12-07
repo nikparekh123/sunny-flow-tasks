@@ -20,6 +20,7 @@
   --chip-on: #424242;
   --ink: #F2F2F2;
   --ink-rgb: 242, 242, 242;
+  --on-ink: #000000;            /* words on a picked tile's ink fill (handoff 2026-12-07 §6: light #FAFAFA) */
   --ink2: #AAAAAA;              /* secondary */
   --ink-soft: #D2D2D2;
   --grey: #8C8C8C;
@@ -101,6 +102,7 @@
   --hover-2: #EAEAEA;
   --chip-on: #D6D6D6;
   --ink: #212121;
+  --on-ink: #FAFAFA;
   --ink-rgb: 33, 33, 33;
   --ink2: #555555;
   --ink-soft: #3A3A3A;

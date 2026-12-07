@@ -58,7 +58,7 @@ html.sw-turning .sw, html.sw-turning .sw * { transition: background-color .4s ea
 /* Sundial Controls (handoff 2026-12-01 §1.3): the app's sheet colours, from the theme tokens (dark and light). */
 .sw {
   --ct-sheet: var(--raised); --ct-ink: var(--ink); --ct-ink2: var(--ink2); --ct-mu: var(--grey); --ct-ln: var(--rule);
-  --ct-btn: var(--raised-2); --ct-ring: rgba(var(--l), .14); --ct-wb: var(--ink); --ct-wbt: var(--page); --ct-off: var(--raised-2);
+  --ct-btn: var(--raised-2); --ct-ring: rgba(var(--l), .14); --ct-wb: var(--ink); --ct-wbt: var(--on-ink); --ct-off: var(--raised-2);
   --ct-offt: var(--grey3); --ct-nbg: var(--raised-2);
 }
 .ct-panel { position: fixed; top: 64px; right: 0; bottom: 0; width: 380px; max-width: 100vw; z-index: 9; display: flex; flex-direction: column;

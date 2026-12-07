@@ -73,7 +73,7 @@ export function ConeSwitch({ on, toggle }: { on: boolean; toggle: () => void }) 
   return (
     <button type="button" role="switch" aria-checked={on} className="bare" onClick={toggle} aria-label="1 SD cone, when the price could reach your strikes" title="1 SD cone: when the price could reach your strikes"
       style={{ display: 'flex', alignItems: 'center', gap: 6, height: 30, padding: '0 12px', borderRadius: 999, fontSize: 13, lineHeight: '18px', fontWeight: 500, whiteSpace: 'nowrap',
-        color: on ? 'var(--page)' : K, background: on ? K : 'linear-gradient(160deg,rgba(var(--l), .20) 0%,rgba(var(--l), .09) 50%,rgba(var(--l), .15) 100%)',
+        color: on ? 'var(--on-ink)' : K, background: on ? K : 'linear-gradient(160deg,rgba(var(--l), .20) 0%,rgba(var(--l), .09) 50%,rgba(var(--l), .15) 100%)',
         boxShadow: on ? '0 2px 8px rgba(0, 0, 0, calc(.35 * var(--sh)))' : 'inset 0 0 0 .5px rgba(var(--l), .32),inset 1px 1px 0 -.5px rgba(255,255,255,.45),0 2px 8px rgba(0, 0, 0, calc(.35 * var(--sh)))',
         transition: rm ? 'none' : 'background .3s ease, color .3s ease' }}>
       <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true" style={{ flex: 'none' }}>

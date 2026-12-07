@@ -37,7 +37,7 @@ function Segs({ label, opts, value, cols, off, pick }: { label: string; opts: { 
         return (
           <button key={o.v} type="button" role="radio" aria-checked={on} aria-label={`${label} ${o.l}`} aria-disabled={off || undefined} onClick={() => !off && pick(o.v)} className="bare ct-btn"
             style={{ cursor: off ? 'default' : 'pointer', boxSizing: 'border-box', height: 44, borderRadius: 12, border: 0, padding: 0, font: 'inherit',
-              background: on ? 'var(--ink)' : 'var(--raised-2)', color: on ? 'var(--page)' : C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: on ? 'var(--ink)' : 'var(--raised-2)', color: on ? 'var(--on-ink)' : C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 15, lineHeight: '20px', fontWeight: on ? 600 : 500, whiteSpace: 'nowrap', opacity: off && !on ? 0.7 : 1 }}>{o.l}</button>
         );
       })}
