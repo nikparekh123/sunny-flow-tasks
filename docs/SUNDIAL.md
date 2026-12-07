@@ -22,8 +22,10 @@ case (rules 14 to 19).
    An expiry holds its slot while any sold leg on it is open; one expiring today lets go at 3:45 PM if out of the
    money (in the money it is in Close from midnight and lets go once bought back). A buy-back, early or not, frees
    the slot at once. With a slot free, any day and hour, To sell shows the sale, sized by the +20% test against the
-   book as it stands and worked out again every minute. The Friday names: on the first Friday at least a week out
-   with no calls sold on it. **NVDA, SpaceX and TLT: the next three** (Nik, 7 Dec 2026: "think about it as the next
+   book as it stands and worked out again every minute. **The Friday names: this Friday unless too close** (Nik,
+   7 Dec 2026, after BABA showed Dec 18 on a Monday: "This Friday unless too close"): the nearest Friday at least 2
+   trading days away with no calls sold on it. Mon, Tue and Wed sell this Friday; Thu and Fri sell next Friday. (Until
+   7 Dec 2026: the first Friday a week out or more, so a Monday with nothing open sold 11 days out.) **NVDA, SpaceX and TLT: the next three** (Nik, 7 Dec 2026: "think about it as the next
    three expiries always"; "If it's on Monday, then it should be Wednesday. If it's on Tuesday, it should be Friday.
    And then if it's on Wednesday, it should still be Friday. And if it's on Thursday, it should be Monday"; "yes to
    TLT, SPCX and NVDA"): calls sit on the next 3 listed expiries at least 2 trading days away. An expiry tomorrow (or
@@ -56,8 +58,8 @@ case (rules 14 to 19).
    20-day real moves are bigger than its IV.** Calls stay between 0.25 and 1.25 SD; at the money only on a
    20% up day.
    **NVDA and SpaceX: at the money, a third, since 7 Dec 2026** (Nik: "We can do third on both"; "yes to both"; then
-   "At the money, next 3 expiries, 1/3 size lets go with that ... keep 20% upside"). **TLT too, the same day** (Nik:
-   "keep same as NVDA and SPCX 1/3 and ATM"; its +6.5% test, its puts and no early close stay; never tested on TLT).
+   "At the money, next 3 expiries, 1/3 size lets go with that ... keep 20% upside"). (TLT was moved to the
+   same rule that morning and back the same day: "keep tlt how it was before not SPCX and NVDA style".)
    Calls at 0 SD on every sale, and each expiry takes a third of its cap (rule 3: half the empty room, so a sixth of
    the room), rounded. **At the money is never in the money** (Nik, 7 Dec 2026: "if the strike price for Nvidia is
    129.12, it should suggest 130, or if it's 129.85, then it should suggest 131. We don't want to be going just in the
@@ -211,8 +213,8 @@ TLT; Together shows all. A signed-in user sees only the books they own.
 Losing weeks 15 to 21% against 24 to 35%. Sundial sells about 13 calls about 0.75 SD out, so its worst week is a little
 bigger; today's rule won only BABA's 2021-23 fall.
 
-**TLT in Nicolay's book (book N), replacing IWM.** 1,000 shares building to about 5,000. **Since 7 Dec 2026 a third at
-the money like NVDA and SpaceX (rule 2).** **Weekly at +6.5% (the next
+**TLT in Nicolay's book (book N), replacing IWM.** 1,000 shares building to about 5,000. Full size at the SD tables' strike, not NVDA and
+SpaceX's third at the money (Nik, 7 Dec 2026). **Weekly at +6.5% (the next
 three Mon/Wed/Fri expiries since 6 Dec 2026, above), no richness
 gate** (Nik, 27 Nov). TLT's 1-in-100 week is +5.3% since 2003. Real prices: weekly calls -$1.7K in 2016-20 (rising),
 +$25.3K in 2021-23 (falling, shares -$30.6K), +$8.1K in 2024-26; weekly beat Mon/Wed/Fri since 2024 (+$8.1K against

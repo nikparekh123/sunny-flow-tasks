@@ -4,8 +4,8 @@
  * IV and the next expiry's live chain, and answers in the Income board's five columns (Nik, 25 Nov 2026):
  *   toSell   what to sell: every trading day (NVDA, SpaceX, TLT; Fridays for the weekly names) the calls (count by the
  *            +20% test) and the puts per expiry (none for NVDA and SpaceX since 5 Dec 2026, Controls; TLT 10 a week over
- *            its three expiries) on the slot's expiry (slotOf: the next three in a row for NVDA, SpaceX and TLT, a week out
- *            for the weekly names), live all day; once
+ *            its three expiries) on the slot's expiry (slotOf: the next three in a row for NVDA, SpaceX and TLT, the nearest
+ *            Friday at least 2 trading days away for the weekly names), live all day; once
  *            a name has no sale left today, its next sale (Nik, 1 Dec 2026); on a big drop the puts up to the cap
  *   close    calls worth half or less of their sale price on trading day 1 or 2 after the sale: buy back
  *   working  every other open sold leg, with the share of its premium kept so far (in the money ones flagged; hold)
@@ -37,7 +37,7 @@
 import { addDays, atmCall, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, putSd, room, RULES, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-07.3';
+const BUILD = '2026-12-07.5';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
 //            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
@@ -76,9 +76,9 @@ const BASE: Name[] = [
   { ...W6, t: 'NKE', label: 'NKE', up: 0.11, puts: 5 },
   { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true, floor: true, atm: true, size: 1 / 3 },
   { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, floor: true, atm: true, size: 1 / 3 },
-  // TLT a third at the money too since 7 Dec 2026 (Nik: "keep same as NVDA and SPCX 1/3 and ATM"); its +6.5% test, its puts
-  // and no early close stay
-  { book: 'N', t: 'TLT', label: 'TLT', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20], atm: true, size: 1 / 3 },
+  // TLT keeps the 6 Dec rule: the next three, full size, the SD tables' strike (7 Dec 2026, Nik first moved it to a third at
+  // the money, then the same day: "keep tlt how it was before not SPCX and NVDA style"; "The 6 Dec rule")
+  { book: 'N', t: 'TLT', label: 'TLT', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 ];
 let NAMES: Name[] = BASE;
 const NO_CAP = 1000;   // "No limit" on Most puts open (Sunny's Friday names)
@@ -291,8 +291,9 @@ const putsOn = (nm: Name, ex: string, closed: Set<string>) => (!nm.putsWeek || !
 // A name keeps up to Expiries open expiries with sales on them (3 NVDA and SpaceX, 1 the Friday names). An expiry holds
 // its slot while any sold leg on it is open; one expiring today lets go at 3:45 PM if out of the money (in the money it
 // is in Close from midnight and lets go once bought back), and at the close in any case. A buy-back (early or not)
-// frees the slot at once. With a slot free, any day and hour: a new sale on the first expiry at least a week out with
-// no sold calls on it ('new'; the Friday names: the daily names keep THE NEXT THREE below). Today's sale part sold keeps its expiry until it is done. All slots held: a daily name
+// frees the slot at once. With a slot free, any day and hour: a new sale on the nearest Friday at least 2 trading days
+// away with no sold calls on it ('new'; the Friday names since 7 Dec 2026, was a week out; the daily names keep THE NEXT
+// THREE below). Today's sale part sold keeps its expiry until it is done. All slots held: a daily name
 // is offered more on its last (furthest) expiry when the test has room for 2 or more ('add'), never a new expiry; a
 // Friday name waits ('null').
 // ⚠ THE NEXT THREE (NVDA, SpaceX and TLT; Nik 7 Dec 2026: "think about it as the next three expiries always"; "If it's
@@ -309,7 +310,12 @@ const putsOn = (nm: Name, ex: string, closed: Set<string>) => (!nm.putsWeek || !
 // buy-back push the row out to a week with nothing expiring. ──
 type Slot = { mode: 'new' | 'add' | null; target: string | null; held: string[]; exp: number; row?: string[] };
 function slotOf(nm: Name, sold: { type: string; K: number; ex: string; n: number; day?: string }[], soldToday: string[], exps: string[], S: number, c: { day: string; mins: number; closeMins: number; open: boolean; closed: Set<string> }): Slot {
-  const exp = nm.exp ?? defExp(nm), day = c.day, weekOut = addDays(day, 7);
+  const exp = nm.exp ?? defExp(nm), day = c.day;
+  // ⚠ THIS FRIDAY UNLESS TOO CLOSE (the Friday names; Nik 7 Dec 2026, asked why BABA showed Dec 18 on a Monday, picked
+  // "This Friday unless too close"): the nearest Friday at least 2 trading days away, the same skip as the daily names.
+  // Mon, Tue, Wed sell this Friday; Thu and Fri next Friday. Until then: the first Friday a week out or more, which on a
+  // Monday with nothing open skipped this Friday and sold 11 days out.
+  const near = (e: string) => tdays(day, e, c.closed) >= 2;
   const itm = (l: { type: string; K: number }) => (l.type === 'call' ? S > l.K : S < l.K);
   const holds = (l: { type: string; K: number; ex: string; n: number }) => l.n > 0 && (l.ex > day || (l.ex === day && c.open && c.mins < c.closeMins && (c.mins < c.closeMins - 15 || itm(l))));
   const heldBut = (x: string | null) => [...new Set(sold.filter(holds).map((l) => l.ex))].filter((e) => e !== x).sort();
@@ -327,9 +333,9 @@ function slotOf(nm: Name, sold: { type: string; K: number; ex: string; n: number
     const last = row.at(-1);
     return last ? { mode: 'add', target: last, held: heldBut(null), exp, row } : { mode: null, target: null, held: heldBut(null), exp, row };
   }
-  const going = soldToday.filter((e) => e >= weekOut).sort()[0] ?? null;
+  const going = soldToday.filter(near).sort()[0] ?? null;
   if (going && heldBut(going).length < exp) return { mode: 'new', target: going, held: heldBut(going), exp };
-  const fresh = cadList(nm, exps, day, c.closed).find((e) => e >= weekOut && !callsOn(e)) ?? null;
+  const fresh = cadList(nm, exps, day, c.closed).find((e) => near(e) && !callsOn(e)) ?? null;
   if (fresh && heldBut(fresh).length < exp) return { mode: 'new', target: fresh, held: heldBut(fresh), exp };
   return { mode: null, target: fresh, held: heldBut(null), exp };
 }
@@ -491,7 +497,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const capPuts = nm.putCap === 'target' ? Math.max(0, Math.floor(((nm.target ?? 0) - shares) / 100)) : nm.putCap;
   let calls: Row | null = null, puts: Row | null = null, putsDrop: Row | null = null;
   const T = target ? yrs(day, target, c.closed, minsLeft) : 0;
-  // at the money for the atm names (NVDA, SPCX, TLT since 7 Dec 2026); never across earnings (callSd's null)
+  // at the money for the atm names (NVDA and SPCX since 7 Dec 2026); never across earnings (callSd's null)
   const kc = quiet ? null : nm.atm ? (earn ? null : 0) : callSd(sig, earn), kp = putSd(sig, earn);
   // The sale is sized as if the Close list is bought back first.
   const legsAfter: Leg[] = legs.map((l) => ({ ...l, n: l.n - (l.side < 0 && l.type === 'call' ? closeLots.filter((x) => x.K === l.K && x.ex === l.ex).reduce((a, x) => a + x.n, 0) : 0) })).filter((l) => l.n > 0);
@@ -516,7 +522,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       const empty = room(S, shares, legsPC.filter((l) => !(l.side < 0 && l.type === 'call')), Kc, target, ivEx, day, c.closed, minsLeft, 150, nm.up);
       // The cap is for the whole expiry: calls already sold on it (and staying on) count toward it.
       const onEx = legsAfter.filter((l) => l.side < 0 && l.type === 'call' && l.ex === target).reduce((a, l) => a + l.n, 0);
-      // a third (size) of it for NVDA, SPCX and TLT since 7 Dec 2026, rounded
+      // a third (size) of it for NVDA and SPCX since 7 Dec 2026, rounded
       const cap0 = Math.floor(empty.n * RULES.expiryCap), cap = nm.cad === 'daily' ? (nm.size != null && nm.size < 1 ? Math.round(cap0 * nm.size) : cap0) : Infinity, nAll = Math.min(r.n, Math.max(0, cap - onEx));
       const n = slot.mode === 'add' && nAll < 2 ? 0 : nAll;   // more on the last expiry only when it is 2 or more
       const tst = n === r.n ? r.test : test20(S, shares, [...legsPC, { type: 'call', K: Kc, ex: target, n, side: -1, iv: ivEx }], day, c.closed, minsLeft, nm.up);

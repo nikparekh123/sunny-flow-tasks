@@ -111,17 +111,17 @@
   <tbody>
     <tr><td>NVDA</td><td>Any day there is room, on the next 3 expiries</td><td class="n">+20%</td><td>Big drops only for now, at most 30 open</td></tr>
     <tr><td>SPCX</td><td>Any day there is room, on the next 3 expiries</td><td class="n">+20%</td><td>Big drops only for now, at most 30 open</td></tr>
-    <tr><td>NFLX</td><td>Fridays, for next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
-    <tr><td>UBER</td><td>Fridays, for next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
-    <tr><td>BABA</td><td>Fridays, for next Friday</td><td class="n">+20%</td><td>4 a week</td></tr>
-    <tr><td>LULU</td><td>Fridays, for next Friday</td><td class="n">+17%</td><td>6 a week</td></tr>
-    <tr><td>NKE</td><td>Fridays, for next Friday</td><td class="n">+11%</td><td>5 a week</td></tr>
+    <tr><td>NFLX</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
+    <tr><td>UBER</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
+    <tr><td>BABA</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+20%</td><td>4 a week</td></tr>
+    <tr><td>LULU</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+17%</td><td>6 a week</td></tr>
+    <tr><td>NKE</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+11%</td><td>5 a week</td></tr>
     <tr><td>TLT</td><td>Any day there is room, on the next 3 expiries</td><td class="n">+6.5%</td><td>10 a week (3 Mon, 3 Wed, 4 Fri), more on a big drop</td></tr>
     <tr><td>FIS</td><td class="grey">Off: nothing is sold, the shares just sit</td><td class="n grey">-</td><td class="grey">-</td></tr>
   </tbody>
 </table>
 </div>
-<p class="sub">When a Friday is a holiday, the Friday names sell on Thursday. NVDA, SPCX and TLT keep calls on <b>the next 3 expiries</b>, skipping one that is tomorrow: Monday sells Wed, Fri and Mon; Tuesday and Wednesday sell Fri, Mon and Wed; Thursday sells Mon, Wed and Fri; Friday sells Wed, Fri and Mon. Calls on an expiry that drops out are held to expiry. Bought back early, an expiry is sold again while it is still one of the 3, lower if the price fell. With all 3 taken, more goes on the last one (2 calls or more). NVDA and SPCX sell no puts on a normal day for now (Controls: 0 an expiry since 5 Dec 2026). TLT's 10 puts a week are split over its three expiries, the most on Friday's. TLT has no early close. The numbers in this table are the defaults: Controls changes them.</p>
+<p class="sub">The Friday names sell on the nearest Friday at least 2 trading days away: Monday to Wednesday this Friday, Thursday and Friday next Friday. When a Friday is a holiday, they sell on Thursday. NVDA, SPCX and TLT keep calls on <b>the next 3 expiries</b>, skipping one that is tomorrow: Monday sells Wed, Fri and Mon; Tuesday and Wednesday sell Fri, Mon and Wed; Thursday sells Mon, Wed and Fri; Friday sells Wed, Fri and Mon. Calls on an expiry that drops out are held to expiry. Bought back early, an expiry is sold again while it is still one of the 3, lower if the price fell. With all 3 taken, more goes on the last one (2 calls or more). NVDA and SPCX sell no puts on a normal day for now (Controls: 0 an expiry since 5 Dec 2026). TLT's 10 puts a week are split over its three expiries, the most on Friday's. TLT has no early close. The numbers in this table are the defaults: Controls changes them.</p>
 
 <h2>Calls</h2>
 
@@ -132,12 +132,12 @@
   <li>Sold calls and puts count in full: their premium is the cushion.</li>
   <li>Bought calls and puts count only what the rise does to them, not their slow daily decay.</li>
   <li>Past the test size, a loss is accepted.</li>
-  <li>NVDA, SPCX and TLT: no single expiry takes more than half of the calls the test would allow with none sold, and since 7 Dec 2026 they sell <b>a third of that</b> (about 5 NVDA calls an expiry on 1,600 shares).</li>
+  <li>NVDA and SPCX: no single expiry takes more than half of the calls the test would allow with none sold, and since 7 Dec 2026 they sell <b>a third of that</b> (about 5 NVDA calls an expiry on 1,600 shares).</li>
 </ul>
 <p class="note">So when the price rises after a sale, a book can end up over its test. Sundial then suggests nothing more on that name until there is room again, and the <b>Fix</b> card shows the two ways back inside: buy back the nearest calls, or buy calls about 6 months out, 10% above the price.</p>
 
 <h3>Which strike</h3>
-<p><b>NVDA, SPCX and TLT sell at the money</b> since 7 Dec 2026, a third of the cap (above). <b>At the money is never in the money:</b> it is the first strike at least $0.50 above the price, so NVDA at $129.12 sells the $130 calls and at $129.85 the $131. Tested on real NVDA prices from February to December 2026 and on 3-month paths for both names: 0.75 SD at the full count came last or near last every time. The card says “At the money, a third”, then the week’s reads. The table below is for the other names.</p>
+<p><b>NVDA and SPCX sell at the money</b> since 7 Dec 2026, a third of the cap (above). <b>At the money is never in the money:</b> it is the first strike at least $0.50 above the price, so NVDA at $129.12 sells the $130 calls and at $129.85 the $131. Tested on real NVDA prices from February to December 2026 and on 3-month paths for both names: 0.75 SD at the full count came last or near last every time. The card says “At the money, a third”, then the week’s reads. The table below is for the other names.</p>
 <p>Measured in <b>SD</b>, a normal week’s move for that stock (its IV over one week). Three reads decide it, and the card shows them in words, for example “Flat week · under the 50-day · options cheap”.</p>
 <div class="wrap">
 <table>

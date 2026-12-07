@@ -26,7 +26,7 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-12-07.3';
+const BUILD = '2026-12-07.5';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -47,7 +47,7 @@ const AGREED: Record<string, Agreed> = {
   // TLT on the next three since 6 Dec 2026 (Nik: "It should follow the same cadence as SpaceX and Nvidia"; "10 puts across
   // 3 expiries"; "keep TLT without the early buy-back"): puts is a week's count, split over the week's expiries
   // and a third at the money since 7 Dec 2026 (Nik: "keep same as NVDA and SPCX 1/3 and ATM")
-  TLT: { book: 'N', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20], atm: true, size: 1 / 3 },
+  TLT: { book: 'N', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 };
 const OFF = ['FIS'];
 // ⚠ CONTROLS (Nik, 1 Dec 2026): he now sets four values a name himself (sundial_controls): the test size, puts an expiry,
@@ -302,16 +302,18 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   const fri = (e: string) => dow(e) === 5 || (dow(e) === 4 && closed.has(plusDays(e, 1)));
   // ⚠ THE SLOTS (Nik, 1 Dec 2026), written out again, for the Friday names (the daily names: THE NEXT THREE, below): a name
   // keeps sales on at most Expiries open expiries (1 for the Friday names). An expiry holds while a sold leg on it is open: after today, or today until
-  // 3:45 PM (to the close when in the money). A new sale goes on the first expiry on the cadence a week out or more with
+  // 3:45 PM (to the close when in the money). A new sale goes on the nearest Friday at least 2 trading days away with
   // no calls sold on it, when fewer than Expiries open others hold; an expiry sold today keeps the sale. When all are
   // held, a daily name adds to its last held expiry (2 calls or more only); a Friday name waits.
   const onCad = exps.filter((e) => e > day && (a.cad === 'daily' || fri(e)));
-  const weekOut = plusDays(day, 7), nExp = a.exp ?? expDef(a);
+  // the Friday names: the nearest Friday at least 2 trading days away (Nik 7 Dec 2026, "This Friday unless too close";
+  // was the first Friday a week out or more)
+  const nExp = a.exp ?? expDef(a), farEnough = (e: string) => sessions(day, e) >= 2;
   const itmL = (l: Leg) => (l.put ? S < l.K : S > l.K);
   const holdsL = (l: Leg) => l.side < 0 && (l.ex > day || (l.ex === day && open && mins < closeMins && (mins < closeMins - 15 || itmL(l))));
   const heldBut = (x: string | null) => [...new Set(all.filter(holdsL).map((l) => l.ex))].filter((e) => e !== x).sort();
-  const soldToday = trades.filter((x) => x.action === 'open' && x.direction !== 'long' && x.option_type === 'call' && String(x.trade_date) === day).map((x) => String(x.expiry)).filter((e) => e >= weekOut).sort()[0] ?? null;
-  const fresh = onCad.find((e) => e >= weekOut && !all.some((l) => l.side < 0 && !l.put && l.ex === e)) ?? null;
+  const soldToday = trades.filter((x) => x.action === 'open' && x.direction !== 'long' && x.option_type === 'call' && String(x.trade_date) === day).map((x) => String(x.expiry)).filter(farEnough).sort()[0] ?? null;
+  const fresh = onCad.find((e) => farEnough(e) && !all.some((l) => l.side < 0 && !l.put && l.ex === e)) ?? null;
   const heldAll = heldBut(null);
   // ⚠ THE NEXT THREE (NVDA, SpaceX and TLT; Nik 7 Dec 2026: "think about it as the next three expiries always"), written
   // out again: their calls sit on the next Expiries open listed expiries at least 2 trading days away (an expiry tomorrow
