@@ -515,6 +515,13 @@ function SellCard({ c, buy, mask }: { c: J; buy: J | null; mask: (s: string) => 
           <span style={{ ...hero, color: c.dim ? T.ink2 : T.ink }}>{mask(mC(c.hero))}</span>
           <span style={t15m}>{c.caption}</span>
         </div>
+        {/* the mood (Nik, 8 Dec 2026): Careful, Normal or Lean in, the size, and when */}
+        {c.mood && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{c.mood.key} · {c.mood.pct}%</span>
+            <span style={t15p}>{c.mood.why}{c.mood.tide ? ` ${c.mood.tide}` : ''}</span>
+          </div>
+        )}
         {waitsBuy && <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, lineHeight: '20px', fontWeight: 500 }}><Dot c={T.red} />Calls wait on the buy</span>}
       </div>
       {ds.length > 0 && (

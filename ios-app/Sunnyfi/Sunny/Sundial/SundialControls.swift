@@ -3,14 +3,16 @@
 //  Sunny
 //
 //  Sundial Controls on the iPhone, Dec 7 (handoff 2026-12-07 §3, SunnyControls.dc.html v1207 narrow). Each ticker has
-//  its own Size (1/3 · 1/2 · 3/4 · Full · 0.75 SD) and Expiries (2 · 3 · 4), nothing else (Nik: "That's it"). A tap
+//  its own Size (Mood · 35% · 50% · 75% · 100% since 8 Dec 2026, one row) and Expiries (2 · 3 · 4), nothing else (Nik:
+//  "That's it"). Nik, 8 Dec: "just the percentage shown ... with showing the mood text at the bottom": no 0.75 SD, and
+//  under the chips Mood shows the mood now and why. A tap
 //  saves at once on the server and the board moves with it: no Save, no Cancel, no History, no wait for the next run.
 //    The way in: the sliders button on each name card opens that ticker; on the All card, the list of names.
 //    The sheet: its top 60 pt from the top of the screen, up over 0.45 s on (.32,.72,0,1); a scrim over the board
 //    (black 50% dark, 22% light) closes it, so does the grabber. It follows the app's theme.
 //    The list: Nicolay's names, then Sunny's; a 64 pt row each (logo, name, "1/3 size · 3 expiries" in grey, ›).
-//    A ticker: ‹ Controls, the logo (44), the name 22/28 with full name · account, Size (five segments, 0.75 SD a
-//    little wider), Expiries (three), then On the board now and when it last changed.
+//    A ticker: ‹ Controls, the logo (44), the name 22/28 with full name · account, Size (five segments), the mood
+//    now, Expiries (three), then On the board now and when it last changed.
 //  Everything it shows is the board2 reply's `controls` (SundialStore2); a save answers with the re-sized board. Only
 //  Nik's logins save (C2: "Only me"); the cousin's login sees it view only, and the server checks every save too.
 //  Motion: a pushed page slides 40 pt and fades (320 ms); a picked segment fills over 0.2 s; Reduce Motion keeps
@@ -268,14 +270,19 @@ struct SundialControlsSheet: View {
 
     // MARK: A ticker
 
-    static let sizes: [(String, String)] = [("1/3", "1/3"), ("1/2", "1/2"), ("3/4", "3/4"), ("full", "Full"), ("0.75sd", "0.75 SD")]
-    static let sizeWords: [String: String] = [
-        "1/3": "At the money. A third of what the book can carry on each date.",
-        "1/2": "At the money. Half of what the book can carry on each date.",
-        "3/4": "At the money. Three quarters of what the book can carry on each date.",
-        "full": "At the money. All the book can carry on each date.",
-        "0.75sd": "0.75 SD out of the money. A third of what the book can carry on each date.",
-    ]
+    // Mood and percent since 8 Dec 2026 (Nik: "33 seems odd", and the moods); the stored keys stay ("1/3" is 35%)
+    static let sizes: [(String, String)] = [("mood", "Mood"), ("1/3", "35%"), ("1/2", "50%"), ("3/4", "75%"), ("full", "100%")]
+    static func sizeWords(_ v: String, _ k: String) -> String {
+        switch v {
+        case "mood": return "At the money. Each date follows the market: Careful 10 or 25%, Normal 35%, Lean in 50 to \(k == "SPY" ? "75" : "100")%."
+        case "1/3": return "At the money. 35% of what the book can carry on each date, whatever the market."
+        case "1/2": return "At the money. 50% of what the book can carry on each date, whatever the market."
+        case "3/4": return "At the money. 75% of what the book can carry on each date, whatever the market."
+        case "full": return "At the money. All the book can carry on each date."
+        case "0.75sd": return "0.75 SD out of the money. 35% of what the book can carry on each date."
+        default: return ""
+        }
+    }
     static func andList(_ xs: [String]) -> String {
         xs.count < 2 ? xs.joined() : xs.dropLast().joined(separator: ", ") + " and " + xs[xs.count - 1]
     }
@@ -311,8 +318,16 @@ struct SundialControlsSheet: View {
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Size").sType(IncT.t(17, 22, 500), tabular: false)
-                    Segs(label: "Size", opts: Self.sizes, value: size, wide: "0.75sd", off: !editor) { save(n, $0, exp) }
-                    Text(Self.sizeWords[size] ?? "").sType(IncT.t(13, 16), tabular: false).foregroundStyle(CTC.mu)
+                    Segs(label: "Size", opts: Self.sizes, value: size, wide: nil, off: !editor) { save(n, $0, exp) }
+                    if size == "mood", let m = n.mood {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(m.key) · \(m.pct)%").sType(IncT.t(15, 20, 500), tabular: false)
+                            Text(m.why + (m.tide.map { " " + $0 } ?? "")).sType(IncT.t(15, 20), tabular: false).foregroundStyle(CTC.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    Text(Self.sizeWords(size, n.k)).sType(IncT.t(13, 16), tabular: false).foregroundStyle(CTC.mu)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 VStack(alignment: .leading, spacing: 10) {

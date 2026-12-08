@@ -466,6 +466,14 @@ private struct SD2SellCard: View {
                     Text(SD2F.mC(c.hero)).t(34, 40, 700, c.dim == true ? SD2C.ink2 : SD2C.ink, tr: -0.02)
                     Text(c.caption ?? "").t(15, 20, 400, SD2C.mu)
                 }
+                // the mood (Nik, 8 Dec 2026): Careful, Normal or Lean in, the size, and when
+                if let m = c.mood {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(m.key) · \(m.pct)%").t(15, 20, 500)
+                        Text(m.why + (m.tide.map { " " + $0 } ?? "")).t(15, 22, 400, SD2C.mu).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
                 if c.caption == "waits on the buy" {
                     HStack(spacing: 8) { Dot(c: SD2C.red); Text("Calls wait on the buy").t(15, 20, 500) }
                 }

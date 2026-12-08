@@ -1,5 +1,7 @@
 // Sundial Controls, Dec 7 (handoff 2026-12-07 §3, SunnyControls.dc.html v1207): each ticker has its own Size
-// (1/3 · 1/2 · 3/4 · Full · 0.75 SD) and Expiries (2 · 3 · 4), nothing else. A tap saves at once on the server and the
+// (Mood · 35% · 50% · 75% · 100% since 8 Dec 2026, one row; Nik: "33 seems odd", the moods, then "just the percentage
+// shown ... with showing the mood text at the bottom", so 0.75 SD is gone and under the chips Mood shows the mood now and
+// why) and Expiries (2 · 3 · 4), nothing else. A tap saves at once on the server and the
 // board moves with it (no Save, no wait). The web panel is 380 px from the right under the bar, over a scrim; the
 // page no longer narrows beside it. Esc, ✕ and the scrim close it. Nicolay's login sees it view only (the server
 // checks every save too). Everything it shows comes from the board2 reply's `controls`.
@@ -11,14 +13,16 @@ import { Disc } from '../income/ui';
 
 const C = { ink: 'var(--ct-ink)', ink2: 'var(--ct-ink2)', mu: 'var(--ct-mu)', ln: 'var(--ct-ln)', btn: 'var(--ct-btn)' };
 const t13: CSSProperties = { fontSize: 13, lineHeight: '16px', color: C.mu };
-const SIZES: { v: string; l: string }[] = [{ v: '1/3', l: '1/3' }, { v: '1/2', l: '1/2' }, { v: '3/4', l: '3/4' }, { v: 'full', l: 'Full' }, { v: '0.75sd', l: '0.75 SD' }];
-const SIZE_WORDS: Record<string, string> = {
-  '1/3': 'At the money. A third of what the book can carry on each date.',
-  '1/2': 'At the money. Half of what the book can carry on each date.',
-  '3/4': 'At the money. Three quarters of what the book can carry on each date.',
+// the stored keys stay ('1/3' is 35%); Mood sizes each date by the market (the server's _shared/mood.ts)
+const SIZES: { v: string; l: string }[] = [{ v: 'mood', l: 'Mood' }, { v: '1/3', l: '35%' }, { v: '1/2', l: '50%' }, { v: '3/4', l: '75%' }, { v: 'full', l: '100%' }];
+const sizeWords = (v: string, k: string): string => ({
+  mood: `At the money. Each date follows the market: Careful 10 or 25%, Normal 35%, Lean in 50 to ${k === 'SPY' ? '75' : '100'}%.`,
+  '1/3': 'At the money. 35% of what the book can carry on each date, whatever the market.',
+  '1/2': 'At the money. 50% of what the book can carry on each date, whatever the market.',
+  '3/4': 'At the money. 75% of what the book can carry on each date, whatever the market.',
   full: 'At the money. All the book can carry on each date.',
-  '0.75sd': '0.75 SD out of the money. A third of what the book can carry on each date.',
-};
+  '0.75sd': '0.75 SD out of the money. 35% of what the book can carry on each date.',
+} as Record<string, string>)[v] ?? '';
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 const X = ({ onClick }: { onClick: () => void }) => (
@@ -89,7 +93,7 @@ export function Controls2({ open, tk: start, nonce, board, account, onClose }: {
   const groups = ['Nicolay', 'Sunny'].map((a) => ({ t: a, rows: ctl.filter((c) => c.account === a) })).filter((g) => g.rows.length);
   const pageCls = dir > 0 ? 'ct-in-r' : dir < 0 ? 'ct-in-l' : undefined;
   const viewOnly = <span style={t13}>View only. Owners change controls.</span>;
-  const size = pend?.size ?? n?.size ?? '1/3', exp = pend?.expiries ?? n?.expiries ?? 3;
+  const size = pend?.size ?? n?.size ?? 'mood', exp = pend?.expiries ?? n?.expiries ?? 3;
 
   return (
     <>
@@ -146,8 +150,14 @@ export function Controls2({ open, tk: start, nonce, board, account, onClose }: {
             </div>
             <div role="radiogroup" aria-label="Size" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <span style={{ fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>Size</span>
-              <Segs label="Size" opts={SIZES} value={size} cols="repeat(4,minmax(0,1fr)) minmax(0,1.5fr)" off={!editor} pick={(v) => save(v, exp)} />
-              <span style={{ ...t13, textWrap: 'pretty' } as CSSProperties}>{SIZE_WORDS[size] ?? ''}</span>
+              <Segs label="Size" opts={SIZES} value={size} cols="repeat(5,minmax(0,1fr))" off={!editor} pick={(v) => save(v, exp)} />
+              {size === 'mood' && n.mood && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 500 }}>{n.mood.key} · {n.mood.pct}%</span>
+                  <span style={{ fontSize: 15, lineHeight: '20px', color: C.ink2, textWrap: 'pretty' } as CSSProperties}>{n.mood.why}{n.mood.tide ? ` ${n.mood.tide}` : ''}</span>
+                </div>
+              )}
+              <span style={{ ...t13, textWrap: 'pretty' } as CSSProperties}>{sizeWords(size, n.k)}</span>
             </div>
             <div role="radiogroup" aria-label="Expiries" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <span style={{ fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>Expiries</span>

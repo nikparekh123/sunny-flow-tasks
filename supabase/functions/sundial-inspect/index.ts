@@ -26,13 +26,13 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-12-07.7';
+const BUILD = '2026-12-08.1';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 
 // ── What Nik agreed, written out again from docs/SUNDIAL.md (not read from the engine) ──
-type Agreed = { book: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; atm?: boolean; size?: number; exp?: number };
+type Agreed = { book: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; atm?: boolean; size?: number; mood?: boolean; exp?: number };
 const SIX = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false } as const;
 const AGREED: Record<string, Agreed> = {
   NFLX: { ...SIX, up: 0.15, puts: 10, putCap: 1000 },
@@ -40,10 +40,13 @@ const AGREED: Record<string, Agreed> = {
   BABA: { ...SIX, up: 0.20, puts: 4, putCap: 1000 },
   LULU: { ...SIX, up: 0.17, puts: 6, putCap: 1000 },
   NKE: { ...SIX, up: 0.11, puts: 5, putCap: 1000 },
-  // a third at the money since 7 Dec 2026 (Nik: "We can do third on both"; "yes to both"): calls at 0 SD, a third of the
-  // expiry cap (half the empty room), rounded; never across earnings
-  NVDA: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, stay: true, atm: true, size: 1 / 3 },
-  SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, atm: true, size: 1 / 3 },
+  // at the money since 7 Dec 2026 (Nik: "We can do third on both"; "yes to both"): calls at 0 SD; the size by the MOOD
+  // since 8 Dec 2026 (Nik: "build it"; below), 35% when a fixed size is not picked in Controls
+  NVDA: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, stay: true, atm: true, size: 0.35, mood: true },
+  SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, atm: true, size: 0.35, mood: true },
+  // SPY in book N (Nik, 8 Dec 2026: "SPY in book N", daily calls on the next 3 expiries, +10% line, no puts, the moods
+  // at most 75%)
+  SPY: { book: 'N', cad: 'daily', up: 0.10, puts: 0, putCap: 30, earn: 'puts1sd', early: true, drop: false, atm: true, size: 0.35, mood: true },
   // TLT on the next three since 6 Dec 2026 (Nik: "It should follow the same cadence as SpaceX and Nvidia"; "10 puts across
   // 3 expiries"; "keep TLT without the early buy-back"): puts is a week's count, split over the week's expiries
   // and a third at the money since 7 Dec 2026 (Nik: "keep same as NVDA and SPCX 1/3 and ATM")
@@ -54,14 +57,17 @@ const OFF = ['FIS'];
 // the put cap (TLT: the shares wanted) and Expiries open. What he saved there IS the agreement for those four, read here
 // on its own (not from the engine); the rest above stays as written.
 const expDef = (a: Agreed) => (a.cad === 'daily' ? 3 : 1);
+// Size (Controls): a fixed size Nik picks there replaces the mood (the stored keys: '1/3' is 35% since 8 Dec 2026)
+const SIZE_FRAC: Record<string, number> = { '1/3': 0.35, '1/2': 0.5, '3/4': 0.75, 'full': 1, '0.75sd': 0.35 };
 async function agreedNow(): Promise<Record<string, Agreed>> {
-  const rows = await db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries');
+  const rows = await db('sundial_controls?select=ticker,up,puts,put_cap,target,expiries,size');
   const out: Record<string, Agreed> = {};
   for (const [t, a] of Object.entries(AGREED)) {
     const r = rows.find((x) => x.ticker === t);
     out[t] = !r ? { ...a, exp: expDef(a) } : {
       ...a, up: Number(r.up), puts: Number(r.puts), exp: Number(r.expiries),
       ...(a.putCap === 'target' ? { target: Number(r.target ?? a.target) } : { putCap: r.put_cap == null ? 1000 : Number(r.put_cap) }),
+      ...(a.atm && r.size && r.size !== 'mood' && SIZE_FRAC[r.size] ? { size: SIZE_FRAC[r.size], mood: false } : {}),
     };
   }
   return out;
@@ -163,6 +169,48 @@ const readWords = (r: Reads, hasMa50: boolean, earnOn: string | null) => [
   earnOn,
 ].filter(Boolean).join(' · ');
 
+// ── THE MOODS (Nik, 8 Dec 2026), written out again from docs/SUNDIAL.md, not read from _shared/mood.ts ──
+// Each date's size is a step of 10, 25, 35, 50, 75, 100% of its cap. Earnings inside the date: 25% at the money. Else a
+// big up week (5 sessions): the name's own lines, 50 / 75 / 100% (SPY tops at 75%). Else the smallest that applies: up 2+
+// days and crossed the 100 or 200-day 10%; crossed the 20 or 50-day 25%; down past the name's line 25%; the Fed, an
+// inflation or jobs report, or (NVDA) a big chip peer's report inside the date 25%; room tight 25%; IV rank 20 or under
+// (60+ days of IV) 25%; sliding below the 50-day and under its close 20 sessions back 35%; IV high with nothing coming
+// 50%; otherwise 35%. Then the tide, one step less (not on earnings). The tide and the room are taken from the engine.
+const MOOD_AGREED: Record<string, { down: number; up: number[]; max: number }> = {
+  NVDA: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100 },
+  SPCX: { down: 0.15, up: [0.15, 0.30, 0.45], max: 100 },
+  SPY: { down: 0.03, up: [0.03, 0.06], max: 75 },
+};
+const STEPS = [10, 25, 35, 50, 75, 100];
+function moodSize(t: string, x: { closes: number[]; S: number; live: boolean; rank: number | null; rich: boolean; tide: boolean; room: number | null; earnings: boolean; events: string[] }) {
+  const L = MOOD_AGREED[t];
+  if (x.earnings) return { pct: 25, why: 'earnings' };
+  const seq = x.live ? [...x.closes, x.S] : x.closes;
+  const now = seq[seq.length - 1], wk = now / seq[Math.max(0, seq.length - 6)] - 1, ago20 = seq[Math.max(0, seq.length - 21)];
+  let up = 0; for (let i = seq.length - 1; i > 0; i--) { if (seq[i] > seq[i - 1]) up++; else break; }
+  const ma = (m: number) => (x.closes.length >= m ? x.closes.slice(-m).reduce((p, q) => p + q, 0) / m : null);
+  const from = seq[seq.length - 1 - up];
+  const crossed = up >= 2 ? [200, 100, 50, 20].find((m) => { const v = ma(m); return v != null && from <= v && now > v; }) ?? null : null;
+  let pct: number, why: string;
+  let band = 0; L.up.forEach((u, i) => { if (wk >= u) band = [50, 75, 100][i]; });
+  if (band) { pct = Math.min(band, L.max); why = `up ${(wk * 100).toFixed(1)}% this week`; }
+  else {
+    const c: [number, string][] = [];
+    if (crossed) c.push([crossed >= 100 ? 10 : 25, `crossed the ${crossed}-day`]);
+    if (wk <= -L.down) c.push([25, `down ${(-wk * 100).toFixed(1)}% this week`]);
+    for (const e of x.events) c.push([25, e]);
+    if (x.room != null) c.push([25, `room ${x.room}%`]);
+    if (x.rank != null && x.rank <= 20) c.push([25, 'IV low']);
+    const m50 = ma(50);
+    if (m50 != null && now < m50 && now < ago20 && wk > -L.down) c.push([35, 'sliding below the 50-day']);
+    if (x.rich && !x.events.length) c.push([50, 'IV high']);
+    if (!c.length) { pct = 35; why = 'normal'; }
+    else { pct = Math.min(...c.map((v) => v[0])); why = c.find((v) => v[0] === pct)![1]; }
+  }
+  if (x.tide && pct > STEPS[0]) { pct = STEPS[STEPS.indexOf(pct) - 1]; why += ', tide'; }
+  return { pct, why };
+}
+
 // ── One name, inspected ──
 type Leg = { put: boolean; K: number; ex: string; n: number; side: 1 | -1; iv: number };
 async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null, ctx: { day: string; mins: number; open: boolean; closeMins: number; closed: Set<string>; syncAt: Record<string, string> }) {
@@ -186,6 +234,7 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   if (cfg.earn !== a.earn) diff.push(`earnings ${cfg.earn} (agreed ${a.earn})`);
   if (!!cfg.atm !== !!a.atm) diff.push(`calls ${cfg.atm ? 'at the money' : 'by the strike tables'} (agreed ${a.atm ? 'at the money' : 'by the strike tables'})`);
   if (Math.abs(Number(cfg.size ?? 1) - (a.size ?? 1)) > 1e-6) diff.push(`size ${Number(cfg.size ?? 1).toFixed(2)} of the cap (agreed ${(a.size ?? 1).toFixed(2)})`);
+  if (!!a.mood !== !!eng.size?.mood) diff.push(`size ${eng.size?.mood ? 'by the mood' : 'fixed'} (agreed ${a.mood ? 'by the mood' : 'fixed'})`);
   if (!!cfg.early !== a.early) diff.push(`early close ${cfg.early ? 'on' : 'off'} (agreed ${a.early ? 'on' : 'off'})`);
   if (!!cfg.drop !== a.drop) diff.push(`big drop ${cfg.drop ? 'on' : 'off'} (agreed ${a.drop ? 'on' : 'off'})`);
   if (JSON.stringify(cfg.dropPuts ?? null) !== JSON.stringify(a.dropPuts ?? null)) diff.push(`drop puts ${JSON.stringify(cfg.dropPuts)} (agreed ${JSON.stringify(a.dropPuts ?? null)})`);
@@ -240,7 +289,7 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
       checks.closes = { compared: closeDays.filter((d) => real.has(d)).length, off: off.length, missing: gone.length };
     }
   }
-  if (t !== 'TLT' && !earnR.length) health.push('no next report date on file');
+  if (t !== 'TLT' && t !== 'SPY' && !earnR.length) health.push('no next report date on file');
   checks.health = health.length ? health : 'fresh';
   if (health.length) problems.push(`health: ${health.join(', ')}`);
 
@@ -343,13 +392,35 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   const er = earnR[0] ? { d: String(earnR[0].report_date), when: String(earnR[0].report_time ?? 'amc') } : null;
   const earnings = !!er && ((er.d > day && er.d < target) || (er.d === day && er.when !== 'bmo') || (er.d === target && er.when === 'bmo'));
   const quiet = earnings && a.earn === 'nothing';
-  const kc = quiet ? null : a.atm ? (earnings ? null : 0) : callDistance(reads, earnings), kp = putDistance(reads, earnings);
+  const kc = quiet ? null : a.atm ? (earnings && !a.mood ? null : 0) : callDistance(reads, earnings), kp = putDistance(reads, earnings);
   checks.distance = { call: kc, put: kp, earnings };
   if ((eng.plan?.calls?.sd ?? null) !== kc && !(kc == null && eng.plan?.calls?.n === 0)) problems.push(`strike: engine's calls ${eng.plan?.calls?.sd} SD, inspector ${kc} SD`);
   if (Number(eng.plan?.puts?.sd) !== kp) problems.push(`strike: engine's puts ${eng.plan?.puts?.sd} SD, inspector ${kp} SD`);
   const want = [a.atm ? `At the money, ${a.size != null && Math.abs(a.size - 1 / 3) < 1e-9 ? 'a third' : `${Math.round((a.size ?? 1) * 100)}%`}` : null, readWords(reads, !!ma50, earnings && er ? `earnings ${md(er.d)}` : null)].filter(Boolean).join(' · ');
   const card = (shown?.toSell?.cards ?? []).find((c: Row) => c.t === t);
-  if (card?.reason && card.reason !== want) notes.push(`reads: the card says "${card.reason}", the inspector "${want}"`);
+  // (the mood names' words are the mood's, checked below)
+  if (!a.mood && card?.reason && card.reason !== want) notes.push(`reads: the card says "${card.reason}", the inspector "${want}"`);
+
+  // the mood on the target date, worked out here (the tide and the room taken from the engine)
+  let moodPct: number | null = null;
+  if (a.mood) {
+    const peers = t === 'NVDA' ? ['AMD', 'AVGO', 'MU', 'TSM'] : [];
+    const [mac, per] = await Promise.all([
+      db(`macro_events?country=eq.US&importance=eq.3&category=in.(rates,inflation,jobs)&event_date=gte.${day}&event_date=lte.${target}&select=event_date,event_time,category`),
+      peers.length ? db(`earnings_events?ticker=in.(${peers.join(',')})&report_date=gte.${day}&report_date=lte.${target}&select=ticker,report_date,report_time`) : Promise.resolve([] as Row[]),
+    ]);
+    const events = [
+      ...[...new Set(mac.filter((r) => !(String(r.event_date) === day && r.event_time && mins >= Number(String(r.event_time).slice(0, 2)) * 60 + Number(String(r.event_time).slice(3, 5)))).map((r) => `${r.category} ${r.event_date}`))],
+      ...per.filter((r) => { const d = String(r.report_date), w = String(r.report_time ?? 'amc'); return (d > day && d < target) || (d === day && w !== 'bmo') || (d === target && w === 'bmo'); }).map((r) => `${r.ticker} ${r.report_date}`),
+    ];
+    const richM = !ivs.length ? false : ivs.length >= 60 ? rich : hv20 != null && hv20 <= ivToday && ivToday / hv20 >= 1.3;
+    const mr = eng.moodReads ?? {};
+    const mine = moodSize(t, { closes, S, live: open && mins >= 9 * 60 + 30, rank: ivs.length >= 60 ? Math.round(rank) : null, rich: richM, tide: !!mr.tide?.rising, room: mr.room ?? null, earnings, events });
+    moodPct = mine.pct;
+    const engPct = Number(eng.plan?.calls?.pct ?? NaN);
+    checks.mood = { pct: mine.pct, why: mine.why, engine: Number.isFinite(engPct) ? engPct : null, engineWhy: eng.plan?.calls?.mood?.why ?? null, events };
+    if (eng.plan?.calls?.n != null && Number.isFinite(engPct) && engPct !== mine.pct) problems.push(`mood: the engine sizes ${md(target)} at ${engPct}% (${eng.plan?.calls?.mood?.why ?? ''}), the inspector ${mine.pct}% (${mine.why})`);
+  }
 
   // the chain and its own IV
   const chainOf = async (ex: string) => (await theta(`/v3/option/snapshot/quote?symbol=${t}&expiration=${ex.replaceAll('-', '')}`)).filter((r) => r.data?.[0]).map((r) => {
@@ -427,7 +498,8 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
     const bare = withPuts.filter((l) => !(l.side < 0 && !l.put));
     let empty = 0; while (empty < 200 && worst([...bare, { put: false, K: Kc, ex: target, n: empty + 1, side: -1, iv: ivEx }], shC) >= 0) empty++;
     const onEx = legs.filter((l) => l.side < 0 && !l.put && l.ex === target).reduce((s, l) => s + l.n, 0);
-    const cap0 = Math.floor(empty * 0.5), cap = a.size != null && a.size < 1 ? Math.round(cap0 * a.size) : cap0;
+    const share = moodPct != null ? moodPct / 100 : a.size;
+    const cap0 = Math.floor(empty * 0.5), cap = share != null && share < 1 ? Math.round(cap0 * share) : cap0;
     nC = Math.min(roomN, Math.max(0, cap - onEx));
     if (slot.mode === 'add' && nC < 2) nC = 0;   // more on the last held expiry only when it is 2 or more
   }

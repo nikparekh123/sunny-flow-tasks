@@ -338,12 +338,16 @@ Deno.serve(async (req) => {
     // if you ever opened a leg on a ticker, you care about its IV.
     // Reference tapes (SMH, QQQ) are always included so the Today screen's
     // 5-session cards have real closes + IV even though they aren't held.
-    const REFERENCE_TICKERS = ['SMH', 'QQQ'];
+    /* SPY reads its IV too since 8 Dec 2026 (Nik: "SPY in book N"): Sundial
+       sizes its daily calls by the mood, which reads IV rank, from before the
+       first SPY trade. */
+    const REFERENCE_TICKERS = ['SMH', 'QQQ', 'SPY'];
     /* ⚠ SHARE PRICE ONLY (Nik, 28 Sep 2026: "SPY, QQQ and IWM share price
        only, no options for now... we will get options only when we enter a
        position"). Their daily closes are kept; no IV is read for them. QQQ
-       keeps the IV it already had as a Today reference tape. */
-    const PRICE_ONLY = ['SPY', 'IWM'];
+       keeps the IV it already had as a Today reference tape; SPY moved to the
+       reference list on 8 Dec 2026, when Nik entered a position. */
+    const PRICE_ONLY = ['IWM'];
     const heldTickers = Array.from(new Set([
       ...(trades ?? [])
         .filter((t) => (t as { action: string }).action === 'open')

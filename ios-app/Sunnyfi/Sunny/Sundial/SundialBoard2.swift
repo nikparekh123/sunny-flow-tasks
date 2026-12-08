@@ -80,10 +80,12 @@ nonisolated struct SD2: Decodable, Equatable, Sendable {
     }
     struct Size: Decodable, Equatable, Sendable { let key: String; let label: String?; let acts: Bool? }
     struct Rung: Decodable, Equatable, Sendable { let m: Double; let v: Double }
+    /// The mood (Nik, 8 Dec 2026): Careful, Normal or Lean in, the size in %, and the reason that set it
+    struct Mood: Decodable, Equatable, Sendable { let key: String; let pct: Int; let why: String; let tide: String? }
     struct SellCard: Decodable, Equatable, Sendable {
         let k: String; let name: String?; let hero: Double; let dim: Bool?; let caption: String?; let made: Double
         let dates: [DateX]; let open: Int?; let size: Size?; let up: Double?; let safe: Safe?; let price: Double?
-        let ladder: [Rung]?; let deltaSold: Double?; let saleAtUp: Double?; let earnings: Earn?
+        let ladder: [Rung]?; let deltaSold: Double?; let saleAtUp: Double?; let earnings: Earn?; let mood: Mood?
     }
     struct Drop: Decodable, Equatable, Sendable { let k: String; let name: String?; let at: String?; let line: String?; let n: Int; let K: Double; let ex: String; let mid: Double; let credit: Double }
     struct Sells: Decodable, Equatable, Sendable { let total: Double?; let cards: [SellCard]; let drops: [Drop]? }
@@ -113,6 +115,7 @@ nonisolated struct SD2: Decodable, Equatable, Sendable {
     struct Ctl: Decodable, Equatable, Sendable {
         let k: String; let name: String?; let full: String?; let account: String?
         let size: String; let expiries: Int; let note: String?; let dates: [String]?; let line: String?; let at: String?; let now: Now?
+        let mood: Mood?
     }
 }
 
@@ -156,7 +159,7 @@ final class SundialStore2 {
             let url = dir.appendingPathComponent("board2-\(acct).json")
             guard var o = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any],
                   var cs = o["controls"] as? [[String: Any]], let i = cs.firstIndex(where: { $0["k"] as? String == t }) else { return false }
-            let words = ["1/3": "1/3 size", "1/2": "1/2 size", "3/4": "3/4 size", "full": "Full size", "0.75sd": "0.75 SD"]
+            let words = ["mood": "Mood", "1/3": "35% size", "1/2": "50% size", "3/4": "75% size", "full": "100% size", "0.75sd": "0.75 SD size"]
             cs[i]["size"] = size; cs[i]["expiries"] = expiries; cs[i]["at"] = ISO8601DateFormatter().string(from: .now)
             cs[i]["line"] = "\(words[size] ?? size) · \(expiries) expiries"
             o["controls"] = cs

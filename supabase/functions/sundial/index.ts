@@ -41,9 +41,10 @@
  */
 import { addDays, atmCall, bookAt, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, needCalls, needShares, putSd, room, RULES, safeTo, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
 import { BOOKS } from '../_shared/books.ts';
+import { hasMood, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-07.7';
+const BUILD = '2026-12-08.3';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
 //            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
@@ -81,23 +82,31 @@ const BASE: Name[] = [
   { ...W6, t: 'LULU', label: 'LULU', up: 0.17, puts: 6 },
   { ...W6, t: 'NKE', label: 'NKE', up: 0.11, puts: 5 },
   // NVDA and SpaceX: no big-drop puts (Nik, 7 Dec 2026: "Stop the big-drop puts for NVDA and SpaceX"); calls only
-  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, stay: true, floor: true, atm: true, size: 1 / 3 },
-  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, floor: true, atm: true, size: 1 / 3 },
+  // NVDA, SpaceX and SPY: at the money, sized by the MOOD since 8 Dec 2026 (_shared/mood.ts; Nik: "build it")
+  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, stay: true, floor: true, atm: true, size: 0.35 },
+  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, floor: true, atm: true, size: 0.35 },
+  // SPY in book N (Nik, 8 Dec 2026: "SPY in book N"; "daily calls for the next 3 days"; the +10% line from his 7 Dec
+  // test, "Always be 10% positive upside"): calls only, at the money, the next three daily expiries, the moods at most 75%
+  { book: 'N', t: 'SPY', label: 'SPY', cad: 'daily', up: 0.10, puts: 0, putCap: 30, earn: 'puts1sd', early: true, drop: false, atm: true, size: 0.35 },
   // TLT keeps the 6 Dec rule: the next three, full size, the SD tables' strike (7 Dec 2026, Nik first moved it to a third at
   // the money, then the same day: "keep tlt how it was before not SPCX and NVDA style"; "The 6 Dec rule")
   { book: 'N', t: 'TLT', label: 'TLT', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
 ];
 let NAMES: Name[] = BASE;
-// ⚠ SIZE (Controls, handoff 2026-12-07 §3; Nik: "1/3, half, three-fourth, full and 0.75 SD"): NVDA and SpaceX only, at
-// once. 0.75 SD sells a third at 0.75 SD out of the money. The other names save it and keep their own rule (TLT the 6 Dec
-// rule, full at the SD tables; the Friday names one Friday at a time).
-type SizeKey = '1/3' | '1/2' | '3/4' | 'full' | '0.75sd';
+// ⚠ SIZE (Controls, handoff 2026-12-07 §3; Nik: "1/3, half, three-fourth, full and 0.75 SD"): NVDA, SpaceX and SPY only,
+// at once. The other names save it and keep their own rule (TLT the 6 Dec rule, full at the SD tables; the Friday names
+// one Friday at a time). ⚠ MOOD AND PERCENT (Nik, 8 Dec 2026: "33 seems odd ... even in the multiplication of 5"; the
+// moods, "build it"): 'mood' (the default) sizes each date by the market (_shared/mood.ts); the fixed sizes stay as
+// overrides, in percent, and the third is 35%. The stored keys are unchanged ('1/3' is 35%). 0.75 SD sells 35% at 0.75 SD
+// out of the money.
+type SizeKey = 'mood' | '1/3' | '1/2' | '3/4' | 'full' | '0.75sd';
 const SIZES: Record<SizeKey, { frac: number; label: string; words: string; of: string }> = {
-  '1/3': { frac: 1 / 3, label: '1/3', words: '1/3 size', of: 'a third is ' },
-  '1/2': { frac: 1 / 2, label: '1/2', words: 'half size', of: 'half of that is ' },
-  '3/4': { frac: 3 / 4, label: '3/4', words: '3/4 size', of: '3/4 of that is ' },
-  'full': { frac: 1, label: 'Full', words: 'full size', of: 'full size is ' },
-  '0.75sd': { frac: 1 / 3, label: '0.75 SD', words: '1/3 size', of: 'a third is ' },
+  'mood': { frac: 0.35, label: 'Mood', words: 'the mood', of: '35% is ' },
+  '1/3': { frac: 0.35, label: '35%', words: '35%', of: '35% is ' },
+  '1/2': { frac: 0.5, label: '50%', words: '50%', of: '50% is ' },
+  '3/4': { frac: 0.75, label: '75%', words: '75%', of: '75% is ' },
+  'full': { frac: 1, label: '100%', words: '100%', of: '100% is ' },
+  '0.75sd': { frac: 0.35, label: '0.75 SD', words: '35%', of: '35% is ' },
 };
 const isSize = (x: unknown): x is SizeKey => typeof x === 'string' && x in SIZES;
 const NO_CAP = 1000;   // "No limit" on Most puts open (Sunny's Friday names)
@@ -369,6 +378,74 @@ const inTest = (ex: string, c: { day: string; mins: number; closeMins: number; o
 
 // ── One name, worked out ──
 interface Ctx { day: string; mins: number; closed: Set<string>; closeMins: number; open: boolean; early?: Map<string, number> }
+// ── THE MOODS' READS (Nik, 8 Dec 2026; _shared/mood.ts) ──
+// The tide (Nik: "a tide turns all boats ... The tide is one step nudge. Yes"): NVDA reads the other big chip names (not
+// SMH, where NVDA is a big piece), SpaceX the Nasdaq (QQQ); SPY is the tide itself. Their average move over the same five
+// sessions as the name's own week; rising with it = the name up this week and the tide up at least `min`.
+const TIDE: Record<string, { words: string; peers: string[]; min: number }> = {
+  NVDA: { words: 'Chips', peers: ['AMD', 'AVGO', 'MU'], min: 0.03 },
+  SPCX: { words: 'The Nasdaq', peers: ['QQQ'], min: 0.015 },
+};
+// a big chip peer's report inside an expiry counts like a Fed day (25%)
+const PEER_REPORTS: Record<string, string[]> = { NVDA: ['AMD', 'AVGO', 'MU', 'TSM'] };
+const EV_WORD: Record<string, string> = { rates: 'Fed decision', inflation: 'Inflation report', jobs: 'Jobs report' };
+const EOD = new Map<string, Promise<Map<string, number>>>();
+/** A stock's closes from Theta, by session date, kept for the instance (past closes do not change; an empty read is not kept). */
+function eodOf(sym: string, from: string, to: string) {
+  const k = `${sym}|${from}|${to}`;
+  let p = EOD.get(k);
+  if (!p) {
+    if (EOD.size > 40) EOD.clear();
+    p = theta(`/v3/stock/history/eod?symbol=${sym}&start_date=${from.replaceAll('-', '')}&end_date=${to.replaceAll('-', '')}`)
+      .then((rows) => new Map(rows.map((r) => [String(r.created ?? r.last_trade ?? '').slice(0, 10), Number(r.close)] as [string, number]).filter(([d, v]) => !!d && v > 0)));
+    EOD.set(k, p);
+    p.then((m) => { if (!m.size) EOD.delete(k); });
+  }
+  return p;
+}
+/** The tide's move this week: each peer's price now (or its last session's close before the open) against its close on
+    the name's base day, averaged. */
+async function tideOf(t: string, baseDate: string, lastDate: string, live: boolean) {
+  const T = TIDE[t];
+  if (!T) return null;
+  const [eods, ms, tq] = await Promise.all([
+    Promise.all(T.peers.map((p) => eodOf(p, baseDate, lastDate))),
+    live ? db(`market_sectors?symbol=in.(${T.peers.join(',')})&select=symbol,price`) : Promise.resolve([] as Row[]),
+    live ? db(`ticker_quotes_live?ticker=in.(${T.peers.join(',')})&select=ticker,spot`) : Promise.resolve([] as Row[]),
+  ]);
+  const peers: Record<string, number> = {};
+  T.peers.forEach((p, i) => {
+    const base = eods[i].get(baseDate);
+    const now = live ? (Number(tq.find((r) => r.ticker === p)?.spot) || Number(ms.find((r) => r.symbol === p)?.price) || 0) : (eods[i].get(lastDate) ?? 0);
+    if (base && now > 0) peers[p] = Math.round((now / base - 1) * 10000) / 10000;
+  });
+  const v = Object.values(peers);
+  return v.length ? { words: T.words, min: T.min, wk: Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10000) / 10000, peers } : null;
+}
+/** The events the moods read, each with the test for an expiry: the Fed, inflation and jobs reports (importance 3, US)
+    still to come, at or before the expiry; NVDA's big chip peers reporting between now and the expiry's close. */
+async function eventsOf(t: string, c: Ctx) {
+  const to = addDays(c.day, 30), peers = PEER_REPORTS[t] ?? [];
+  const [mac, er] = await Promise.all([
+    db(`macro_events?country=eq.US&importance=eq.3&category=in.(rates,inflation,jobs)&event_date=gte.${c.day}&event_date=lte.${to}&order=event_date.asc&select=event_date,event_time,category`),
+    peers.length ? db(`earnings_events?ticker=in.(${peers.join(',')})&report_date=gte.${c.day}&report_date=lte.${to}&order=report_date.asc&select=ticker,report_date,report_time`) : Promise.resolve([] as Row[]),
+  ]);
+  const out: { d: string; words: string; inside: (ex: string) => boolean }[] = [], seen = new Set<string>();
+  for (const r of mac) {
+    const d = String(r.event_date), cat = String(r.category), at = r.event_time ? Number(String(r.event_time).slice(0, 2)) * 60 + Number(String(r.event_time).slice(3, 5)) : null;
+    if (seen.has(`${cat}|${d}`) || (d === c.day && at != null && c.mins >= at)) continue;   // one a day; out already
+    seen.add(`${cat}|${d}`);
+    out.push({ d, words: `${EV_WORD[cat]} ${WD[wd(d)]} ${md(d)}.`, inside: (ex) => d <= ex });
+  }
+  for (const r of er) {
+    const d = String(r.report_date), tm = String(r.report_time ?? 'amc');
+    if (seen.has(`${r.ticker}|${d}`)) continue;
+    seen.add(`${r.ticker}|${d}`);
+    out.push({ d, words: `${r.ticker} reports ${WD[wd(d)]} ${md(d)}.`, inside: (ex) => (d > c.day && d < ex) || (d === c.day && tm !== 'bmo') || (d === ex && tm === 'bmo') });
+  }
+  return out.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+}
+
 async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: string | null = null, buyRun: Row | null = null) {
   const { t, book } = nm, day = c.day, minsLeft = c.open ? Math.max(0, c.closeMins - c.mins) : 0;
   const monday = addDays(day, -((wd(day) + 6) % 7)), monthStart = day.slice(0, 8) + '01';
@@ -582,14 +659,27 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   // on the date (the Close list counts as bought back). A top-up on a date first sold before today needs 2 or more.
   // Then the whole book with the earlier dates' sales on it: what fits is sold now, the rest (short) waits on a buy
   // (Nik, 7 Dec 2026: "Sell what fits, offer buy"). The Friday names: their next three Fridays, the sale on the slot's.
-  const sizeKey: SizeKey = nm.sizeKey ?? (nm.atm ? '1/3' : 'full'), frac = nm.atm ? (nm.size ?? 1 / 3) : 1;
+  const sizeKey: SizeKey = nm.sizeKey ?? (nm.atm ? 'mood' : 'full'), frac = nm.atm ? (nm.size ?? 0.35) : 1;
+  // ── THE MOOD (Nik, 8 Dec 2026: "if the stock is running, let it run", and collect income when it is quiet;
+  // _shared/mood.ts): NVDA, SpaceX and SPY on Mood size each date by the market, a step of 10, 25, 35, 50, 75, 100% of
+  // its cap. A fixed size in Controls overrides it. The +test still caps every sale.
+  const moodOn = !!nm.atm && sizeKey === 'mood' && hasMood(t) && nm.cad === 'daily';
+  const liveM = c.open && c.mins >= 9 * 60 + 30;
+  const baseDate = String(closesD[Math.max(0, closesD.length - (liveM ? 5 : 6))]?.date ?? day), lastDate = String(closesD.at(-1)?.date ?? day);
+  const [tideW, evM] = moodOn ? await Promise.all([tideOf(t, baseDate, lastDate, liveM), eventsOf(t, c)]) : [null, [] as Awaited<ReturnType<typeof eventsOf>>];
+  // IV low needs 60 days of IV saved; with less, IV high is the 30%-over-the-real-moves read alone (SpaceX listed 12 Jun 2026)
+  const richM = ivs.length === 0 ? false : ivs.length >= 60 ? sig.rich : sig.hv20 != null && sig.hv20 <= sig.iv30 && sig.iv30 / sig.hv20 >= 1.3;
+  let moodName: Mood | null = null, moodReads: Row | null = null;
   const legsW: Leg[] = legsAfter.map((l) => ({ ...l }));
   const noCalls = (ls: Leg[]) => ls.filter((l) => !(l.side < 0 && l.type === 'call'));
   const winRow = nm.cad === 'daily' ? (slot.row ?? []) : cadList(nm, exps, day, c.closed).slice(0, 3);
-  const plans: { ex: string; calls: Row | null; puts: Row | null; iv: number }[] = [];
+  const plans: { ex: string; calls: Row | null; puts: Row | null; iv: number; mood?: Mood | null }[] = [];
   if (nm.cad === 'daily') {
     let putRoom = Math.max(0, capPuts - soldPutsOpen);
     const chains = await Promise.all(winRow.map((e) => (e === target ? Promise.resolve(chain) : quotes(t, e))));
+    // Pass 1, each date: its chain and IV, its puts, its strike, M and the cap (the calls wait for the moods)
+    type DA = { e: string; ivE: number; pxAt: (K: number, put: boolean) => number; putsE: Row; pu: number; earnE: boolean; quietE: boolean; kcE: number | null; Kc: number; M: number; cap: number };
+    const da: DA[] = [], putLegs: Leg[] = [], callLegs: Leg[] = [];
     for (const [i, e] of winRow.entries()) {
       const ch = chains[i], Te = yrs(day, e, c.closed, minsLeft);
       const nearQ = (put: boolean) => ch.filter((q) => q.put === put && q.mid).sort((a, b) => Math.abs(a.K - S) - Math.abs(b.K - S))[0];
@@ -598,32 +688,65 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       const lst = (put: boolean) => [...new Set(ch.filter((q) => q.put === put).map((q) => q.K))].sort((a, b) => a - b);
       const pxAt = (K: number, put: boolean) => { const q = ch.find((x) => x.put === put && x.K === K && x.mid); return q ? q.mid! : bs(S, K, Te, ivE, put); };
       const earnE = spans(e), quietE = earnE && nm.earn === 'nothing';
-      // puts first, so the calls are sized with them on (TLT 3, 3 and 4 a week; NVDA and SPCX none on a normal day)
+      // puts first, so the calls are sized with them on (TLT 3, 3 and 4 a week; NVDA, SpaceX and SPY none on a normal day)
       const kpE = putSd(sig, earnE), onP = live.filter((l) => l.side < 0 && l.type === 'put' && l.ex === e).reduce((a, l) => a + l.n, 0);
       const nP = quietE ? 0 : Math.min(Math.max(0, putsOn(nm, e, c.closed) - onP), putRoom);
       putRoom -= nP;
       const Kp = strikeAt(S, kpE, ivE, Te, true, lst(true));
       const putsE: Row = { kind: 'put', n: nP, K: Kp, ex: e, sd: kpE, mid: r2(pxAt(Kp, true)), earnings: earnE };
-      if (nP > 0) legsW.push({ type: 'put', K: Kp, ex: e, n: nP, side: -1, iv: ivE });
-      const kcE = quietE ? null : nm.atm ? (earnE ? null : sizeKey === '0.75sd' ? 0.75 : 0) : callSd(sig, earnE);
+      if (nP > 0) putLegs.push({ type: 'put', K: Kp, ex: e, n: nP, side: -1, iv: ivE });
+      // at the money; across earnings no calls on a fixed size, 25% at the money on Mood (Nik, 8 Dec 2026)
+      const kcE = quietE ? null : nm.atm ? (earnE && !moodOn ? null : sizeKey === '0.75sd' ? 0.75 : 0) : callSd(sig, earnE);
+      const Kc = kcE == null ? 0 : nm.atm && kcE === 0 ? atmCall(S, lst(false)) : strikeAt(S, kcE, ivE, Te, false, lst(false));
+      const M = kcE == null ? 0 : room(S, shares, noCalls([...legsW, ...putLegs]), Kc, e, ivE, day, c.closed, minsLeft, 150, nm.up).n;
+      da.push({ e, ivE, pxAt, putsE, pu: putLegs.length, earnE, quietE, kcE, Kc, M, cap: Math.floor(M * RULES.expiryCap) });
+    }
+    // The moods: the name's reads once (its week, the run of up days, the averages crossed, IV, the tide, the room), then
+    // each date's own earnings and events. Room tight: the calls the row holds plus what fits now at the first date's
+    // strike, against 35% of every date's cap; under 75% of it is the room row.
+    const moods: (Mood | null)[] = da.map(() => null);
+    if (moodOn) {
+      const need = da.reduce((a, x) => a + (x.kcE != null ? Math.round(x.cap * 0.35) : 0), 0);
+      const heldRow = legsAfter.filter((l) => l.side < 0 && l.type === 'call' && winRow.includes(l.ex)).reduce((a, l) => a + l.n, 0);
+      const f0 = da.find((x) => x.kcE != null);
+      const fitNow = f0 ? room(S, shares, [...legsW, ...putLegs], f0.Kc, f0.e, f0.ivE, day, c.closed, minsLeft, 150, nm.up).n : 0;
+      const roomPct = need >= 2 && heldRow + fitNow < 0.75 * need ? Math.round(((heldRow + fitNow) / need) * 20) * 5 : null;
+      const mi: MoodIn = { t, closes, S, live: liveM, rank: ivs.length >= 60 ? Math.round(sig.rank) : null, rich: richM, tide: null, room: roomPct };
+      const rd = nameReads(mi);
+      if (tideW && rd.wk > 0 && tideW.wk >= tideW.min) mi.tide = { words: tideW.words };
+      for (const [i, x] of da.entries()) {
+        moods[i] = moodOf(mi, { earnings: x.earnE && er ? `${FULL[t] ?? t} reports ${WD[wd(er.d)]} ${md(er.d)}` : null, events: evM.filter((v) => v.inside(x.e)).map((v) => v.words) }, rd);
+      }
+      moodName = moods[0] ?? null;
+      moodReads = {
+        week: Math.round(rd.wk * 10000) / 100, upDays: rd.upDays, crossed: rd.crossed, base: baseDate, live: liveM,
+        ma: Object.fromEntries(Object.entries(rd.ma).map(([k, v]) => [k, v == null ? null : r2(v)])),
+        rank: mi.rank, rich: richM, room: roomPct, need, held: heldRow, fit: fitNow,
+        tide: tideW ? { words: tideW.words, week: Math.round(tideW.wk * 10000) / 100, min: tideW.min * 100, peers: tideW.peers, rising: !!mi.tide } : null,
+        events: evM.map((v) => v.words),
+      };
+    }
+    // Pass 2, each date's calls: the size is the cap x the date's mood (or the fixed size), less the calls on it
+    for (const [i, x] of da.entries()) {
+      const e = x.e, mo = moods[i];
       let callsE: Row;
-      if (kcE == null) callsE = { kind: 'call', n: 0, ex: e, earnings: true, why: `No calls${quietE ? ' or puts' : ''}: ${er ? md(er.d) : ''} earnings before ${md(e)}` };
+      if (x.kcE == null) callsE = { kind: 'call', n: 0, ex: e, earnings: true, why: `No calls${x.quietE ? ' or puts' : ''}: ${er ? md(er.d) : ''} earnings before ${md(e)}` };
       else {
-        const Kc = nm.atm && kcE === 0 ? atmCall(S, lst(false)) : strikeAt(S, kcE, ivE, Te, false, lst(false));
-        const M = room(S, shares, noCalls(legsW), Kc, e, ivE, day, c.closed, minsLeft, 150, nm.up).n;
-        const cap = Math.floor(M * RULES.expiryCap), th = nm.atm ? Math.round(cap * frac) : cap;
+        const pctE = mo ? mo.pct : Math.round(frac * 100);
+        const th = nm.atm ? Math.round(x.cap * (pctE / 100)) : x.cap;
         const onE = live.filter((l) => l.side < 0 && l.type === 'call' && l.ex === e);
         const had = legsAfter.filter((l) => l.side < 0 && l.type === 'call' && l.ex === e).reduce((a, l) => a + l.n, 0);
         const fresh = onE.length > 0 && onE.every((l) => l.day === day);
         let want = Math.max(0, th - had);
         if (had > 0 && !fresh && want < 2) want = 0;   // a top-up on a date sold before today: 2 or more
-        const fit = want > 0 ? room(S, shares, legsW, Kc, e, ivE, day, c.closed, minsLeft, 150, nm.up).n : 0;
+        const fit = want > 0 ? room(S, shares, [...legsW, ...putLegs.slice(0, x.pu), ...callLegs], x.Kc, e, x.ivE, day, c.closed, minsLeft, 150, nm.up).n : 0;
         const n = Math.min(want, fit);
-        if (n > 0) legsW.push({ type: 'call', K: Kc, ex: e, n, side: -1, iv: ivE });
-        callsE = { kind: 'call', n, want, short: want - n, M, cap, th, had, fresh, room: fit, K: Kc, ex: e, sd: kcE, mid: r2(pxAt(Kc, false)) };
+        if (n > 0) callLegs.push({ type: 'call', K: x.Kc, ex: e, n, side: -1, iv: x.ivE });
+        callsE = { kind: 'call', n, want, short: want - n, M: x.M, cap: x.cap, th, pct: pctE, had, fresh, room: fit, K: x.Kc, ex: e, sd: x.kcE, mid: r2(x.pxAt(x.Kc, false)), ...(mo ? { mood: mo } : {}), ...(x.earnE ? { earnAtm: true } : {}) };
       }
-      plans.push({ ex: e, calls: callsE, puts: putsE, iv: ivE });
+      plans.push({ ex: e, calls: callsE, puts: x.putsE, iv: x.ivE, mood: mo });
     }
+    legsW.push(...putLegs, ...callLegs);
     // To sell: every date's sale. ⚠ NETTED as before: a Close row on the same contract as a date's sale stays on.
     for (const p of plans) {
       const pc = p.calls!, n0_ = Number(pc.n ?? 0);
@@ -652,7 +775,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   close = [...close.filter((x) => x.n > 0), ...expWarn.map((x) => ({ ...x, action: 'buy back before the close', warn: true }))];
   const wk = sig.freak ? 'Up 20% today' : sig.z >= 2 ? 'Big up week' : sig.z >= 1 ? 'Up week' : sig.z <= -2 ? 'Big down week' : sig.z <= -1 ? 'Down week' : 'Flat week';
   const tr = sig.trend === 'down' ? 'under the 50-day' : sig.trend === 'up' ? 'over the 200-day' : sig.ma50 ? 'over the 50-day' : null;
-  const reason = [nm.atm ? `At the money, ${nm.size != null && Math.abs(nm.size - 1 / 3) < 1e-9 ? 'a third' : `${Math.round((nm.size ?? 1) * 100)}%`}` : null, wk, tr, sig.rich ? 'options rich' : sig.cheap ? 'options cheap' : 'options fair', earn && er ? `earnings ${md(er.d)}` : null].filter(Boolean).join(' · ');
+  const reason = [nm.atm ? `At the money, ${moodName ? `${moodName.key} ${moodName.pct}%` : `${Math.round(frac * 100)}%`}` : null, wk, tr, sig.rich ? 'options rich' : sig.cheap ? 'options cheap' : 'options fair', earn && er ? `earnings ${md(er.d)}` : null].filter(Boolean).join(' · ');
   const bankedTot = banked.reduce((a, b) => a + b.kept, 0);
   const bookTest = test20(S, shares, legs, day, c.closed, minsLeft, nm.up);
   // ⚠ THE FIX (Nik, 1 Dec 2026, _shared/sundial.ts fixPlan): the whole book against its test, every time it is worked
@@ -701,8 +824,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   }
   // ── Each date as the board shows it (handoff 2026-12-07 §2.5): made so far, the To do steps, rounds, notes ──
   const bankAll = lotsOf(trades, '2000-01-01').banked, closeSet = new Set(closeLots);
-  const sz = SIZES[sizeKey];
-  const howOfSale = (x: Row) => (nm.atm ? `${sizeKey === '0.75sd' ? '0.75 SD out' : 'At the money'} · ${sz.words}` : `${x.sd} SD out${nm.cad === 'daily' ? ' · full size' : ''}`);
+  const howOfSale = (x: Row) => (nm.atm ? `${sizeKey === '0.75sd' ? '0.75 SD out' : 'At the money'} · ${x.pct ?? Math.round(frac * 100)}%` : `${x.sd} SD out${nm.cad === 'daily' ? ' · full size' : ''}`);
   const dates = plans.map((p) => {
     const e = p.ex, onE = live.filter((l) => l.side < 0 && l.ex === e);
     const working = group(onE.filter((l) => !closeSet.has(l) && l.day !== day)).map(rowOf)
@@ -724,7 +846,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     if (waits) for (const x of closing.filter((y) => y.type === 'call')) steps.push({ kind: 'buyback', type: 'call', n: x.n, K: x.K, amount: -x.buyBack, line: `Kept ${x.keptPct}% · day ${x.day} of ${RULES.earlyDays}${x.day >= RULES.earlyDays ? ` · by ${ampm(c.closeMins - 15)}` : ''}` });
     if (sC) {
       const soldK = soldToday.filter((x) => x.type === 'call' && x.K === sC.K).reduce((a, x) => a + x.n, 0);
-      const sizeLine = pc.M != null ? `Book carries ${pc.M}, half is ${pc.cap}${frac !== 1 || nm.atm ? `, ${sz.of}${pc.th}` : ''}${pc.had ? ` · ${pc.had} sold already` : ''}${pc.had > pc.th ? `, ${pc.had - pc.th} over` : ''}` : null;
+      const sizeLine = pc.M != null ? `Book carries ${pc.M}, half is ${pc.cap}${nm.atm ? `, ${pc.pct ?? Math.round(frac * 100)}% is ${pc.th}` : ''}${pc.had ? ` · ${pc.had} sold already` : ''}${pc.had > pc.th ? `, ${pc.had - pc.th} over` : ''}` : null;
       steps.push({ kind: 'sell', type: 'call', n: sC.n, K: sC.K, mid: sC.mid, credit: sC.credit, how: howOfSale(sC), wait: waits, sold: soldK, of: soldK + sC.n, sizeLine, ...(sC.of ? { keep: sC.of - sC.n } : {}) });
     }
     if (sP) steps.push({ kind: 'sell', type: 'put', n: sP.n, K: sP.K, mid: sP.mid, credit: sP.credit, how: `${sP.sd} SD out`, wait: false, sold: 0, of: sP.n, sizeLine: null });
@@ -736,11 +858,16 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     if (spans(e) && er) notes.push({ tag: 'Earnings', text: `Earnings ${WD[wd(er.d)]} ${md(er.d)} fall before this date` });
     if (wd(e) === 4 && c.closed.has(addDays(e, 1))) notes.push({ tag: 'Holiday', text: `${WD[wd(e)]} ${md(e)}, because markets are shut ${WD[wd(addDays(e, 1))]} ${md(addDays(e, 1))}` });
     if (pc.th != null && pc.th > 0 && pc.had >= pc.th && !sC) notes.push({ tag: 'Full', text: `Holds its share: ${pc.had} sold, ${pc.th} is the size` });
+    // a date whose mood differs from the name's (the first date's): its own size and why
+    const mo = p.mood ?? null;
+    // (the notes carry no closing full stop: the clients add it)
+    if (mo && moodName && (mo.pct !== moodName.pct || mo.why !== moodName.why)) notes.push({ tag: mo.key, text: `${mo.pct}%: ${mo.why}${mo.tide ? ` ${mo.tide}` : ''}`.replace(/\.$/, '') });
     return {
       ex: e, lab: `${WD[wd(e)]} ${md(e)}`, made, status, need: waits || !!sC || !!sP || short > 0, waits, short,
       steps, working, soldToday, closing, banked, notes, rounds,
       after: rounds || waits ? { made: made - buyBackCost + saleCredit, buyBack: buyBackCost, credit: saleCredit } : null,
-      plan: p.calls ? { M: pc.M ?? null, cap: pc.cap ?? null, th: pc.th ?? null, had: pc.had ?? null, want: pc.want ?? null, n: pc.n ?? 0, K: pc.K ?? null, mid: pc.mid ?? null, earnings: !!pc.earnings } : null,
+      plan: p.calls ? { M: pc.M ?? null, cap: pc.cap ?? null, th: pc.th ?? null, pct: pc.pct ?? null, had: pc.had ?? null, want: pc.want ?? null, n: pc.n ?? 0, K: pc.K ?? null, mid: pc.mid ?? null, earnings: !!pc.earnings } : null,
+      mood: mo,
     };
   });
   // the book after this sale: Safe to, the ladder, delta sold, this sale at the test's rise (the Close list bought back)
@@ -801,7 +928,9 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     stay,
     floor,
     // the board (handoff 2026-12-07): the dates, Safe to after this sale, the ladder, the buy
-    size: { key: sizeKey, label: SIZES[sizeKey].label, frac, acts: !!nm.atm }, dates, dates4, weeksIn,
+    size: { key: sizeKey, label: SIZES[sizeKey].label, frac, acts: !!nm.atm, mood: moodOn }, dates, dates4, weeksIn,
+    // the mood (Nik, 8 Dec 2026): the first date's, and the reads behind it
+    mood: moodName, moodReads,
     safe: { pct: Math.round(after.pct * 1000) / 10, capped: after.capped, price: r2(S * (1 + after.pct)), under },
     ladder, deltaSold, saleAtUp, buy2,
   };
@@ -969,7 +1098,7 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
 const BOARD_TTL = 9000;
 const del = async (path: string) => { const r = await fetch(`${URL_}/rest/v1/${path}`, { method: 'DELETE', headers: { apikey: SK, Authorization: `Bearer ${SK}`, Prefer: 'return=minimal' } }); await r.body?.cancel(); return r.ok; };
 const k1b = (x: number) => (Math.abs(x) >= 1000 ? `$${(Math.abs(x) / 1000).toFixed(1).replace(/\.0$/, '')}K` : `$${Math.round(Math.abs(x))}`);
-const defSize = (n: Name): SizeKey => (n.atm ? '1/3' : 'full');
+const defSize = (n: Name): SizeKey => (n.atm ? 'mood' : 'full');
 function nextTd(d: string, closed: Set<string>) { let x = addDays(d, 1); while (!isWeekday(x) || closed.has(x)) x = addDays(x, 1); return x; }
 async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
   const who = acct === 'a' ? 'Sunny' : acct === 'ab' ? 'Sunny and Nicolay' : 'Nicolay';
@@ -993,6 +1122,7 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
       k: w.t, name: w.label, full: FULL[w.t] ?? w.label, book: w.book, account: ACCT[w.book], price: w.S, chg: w.chg, shares: w.holds.shares,
       shareAvg: avgNow != null ? r2(avgNow) : w.holds.avg, collected: sa ? Math.round((Number(sa.paid) - avgNow!) * Number(sa.sh)) : 0, weeksIn: w.weeksIn,
       safe: w.safe, line: Math.round(w.up * 1000) / 10, under: w.safe.under, buyNow: w.buy2?.kind === 'now', earnings: earnLab(w.earnings),
+      mood: w.mood ? { key: w.mood.key, pct: w.mood.pct } : null,
     };
   });
   const nextEarn = names.filter((n) => n.earnings).sort((a, b) => (a.earnings!.d < b.earnings!.d ? -1 : 1))[0] ?? null;
@@ -1030,7 +1160,9 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
       sub: bought ? 'Bought today' : 'Shares or 6-month calls, your size' });
   }
 
-  // To sell (§2.5): one card per name, its dates as tiles
+  // To sell (§2.5): one card per name, its dates as tiles. A name with nothing to sell, nothing sold today and no sale
+  // waiting on a buy gets no card (Nik, 8 Dec 2026: "Hide cards that dont have suggestion why do we show cards like
+  // NFLX"); its Controls row and its name tile still show it.
   const sellCards = ws.map((w) => {
     const ds = w.dates as Row[];
     const sells = ds.flatMap((d) => (d.steps as Row[]).filter((s) => s.kind === 'sell'));
@@ -1045,8 +1177,10 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
       caption: anySale ? (allWait ? 'after the buy-back' : 'left to sell') : waitsBuy ? 'waits on the buy' : soldTot ? 'sold' : 'nothing to sell at this size',
       made: ds.reduce((a, d) => a + d.made, 0), dates: ds, open, size: w.size, up: Math.round(w.up * 1000) / 10, safe: w.safe, price: w.S,
       ladder: w.ladder, deltaSold: w.deltaSold, saleAtUp: w.saleAtUp, earnings: earnLab(w.earnings),
+      // the mood line (Nik, 8 Dec 2026): Careful, Normal or Lean in, the size, and when (the reason that set it)
+      mood: w.mood, moodReads: w.moodReads, idle: !anySale && !waitsBuy && !soldTot,
     };
-  });
+  }).filter((x) => !x.idle);
   // the big drop's puts (the Friday names and TLT keep their puts, Nik 7 Dec 2026)
   const drops: Row[] = [];
   for (const w of ws) {
@@ -1087,7 +1221,7 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
   // Settings (§3): each name's Size and Expiries, what the board asks for now
   const controls = ws.map((w) => {
     const n = NAMES.find((x) => x.t === w.t)!, r = ctlRows.find((x) => x.ticker === w.t);
-    const size: SizeKey = n.atm ? (n.sizeKey ?? '1/3') : isSize(r?.size) ? r!.size : defSize(n);
+    const size: SizeKey = n.atm ? (n.sizeKey ?? 'mood') : isSize(r?.size) ? r!.size : defSize(n);
     const expiries = n.cad === 'daily' ? (n.exp ?? defExp(n)) : (n.expPick ?? 3);
     const sale = (w.toSell as Row[]).filter((x) => x.kind === 'call' && !x.drop && x.n > 0), nS = sale.reduce((a, x) => a + x.n, 0);
     const byDate = sale.map((x) => `${x.n} on ${md(x.ex)}`).join(' · ');
@@ -1101,7 +1235,10 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
       acts: { size: !!n.atm, expiries: n.cad === 'daily' },
       note: n.atm ? null : n.cad === 'daily' ? `${w.label} keeps its own rule: full size at the SD tables' strike. Size saves but does not act.` : `Not on the board yet. Sundial sizes ${w.label} once it has the whole book: calls and puts bought, puts sold.`,
       dates: (w.dates4 as string[]).map((e) => `${WD[wd(e)]} ${md(e)}`),
-      line: `${SIZES[size].label === 'Full' ? 'Full' : SIZES[size].label} size · ${expiries} expiries`,
+      line: `${size === 'mood' ? `Mood${w.mood ? `, ${w.mood.key.toLowerCase()} ${w.mood.pct}%` : ''}` : `${SIZES[size].label} size`} · ${expiries} expiries`,
+      // the mood now and why, under the Size chips (Nik, 8 Dec 2026: "just the percentage shown ... with showing the
+      // mood text at the bottom"): the nearest date's mood
+      mood: size === 'mood' && w.mood ? { key: w.mood.key, pct: w.mood.pct, why: w.mood.why, tide: w.mood.tide ?? null } : null,
       at: r?.updated_at ?? null, by: r?.updated_by ? (r.updated_by === NIK ? 'Nik' : 'Nicolay') : null, now,
     };
   });
@@ -1137,7 +1274,7 @@ async function settingsSave(who: { books: string[]; editor: boolean; cron: boole
   const t = String(body.t ?? ''), base = [...BASE, ...SOON].find((x) => x.t === t);
   if (!base || (!who.cron && !who.books.includes(base.book))) return { status: 404, body: { error: 'no such name' } };
   const size: SizeKey | null = isSize(body.size) ? body.size : null, exp = body.expiries == null ? null : Number(body.expiries);
-  if (body.size != null && !size) return { status: 400, body: { error: 'Size: 1/3, 1/2, 3/4, full or 0.75sd' } };
+  if (body.size != null && !size) return { status: 400, body: { error: 'Size: mood, 1/3, 1/2, 3/4, full or 0.75sd' } };
   if (exp != null && ![2, 3, 4].includes(exp)) return { status: 400, body: { error: 'Expiries: 2, 3 or 4' } };
   const cur = (await db(`sundial_controls?ticker=eq.${t}&select=*`))[0] ?? null;
   const daily = base.cad === 'daily';
@@ -1235,7 +1372,8 @@ async function audit(c: Ctx) {
           // no fence since 2 Dec 2026: everything bought counts in the call room at once, as the engine sizes it
           const extra = room(S, shares, [...legs, ...sugg], Kc, target, ivEx, c.day, c.closed, minsLeft, 150, nm.up).n;
           const onEx = [...legs, ...sugg].filter((l) => l.side < 0 && l.type === 'call' && l.ex === target).reduce((a, l) => a + l.n, 0);
-          const capLeft = nm.cad === 'daily' ? Math.max(0, Number(w.plan?.calls?.cap ?? 0) - onEx) : Infinity;
+          // the at-the-money names: their size (the mood's or the fixed share of the cap), not the whole cap
+          const capLeft = nm.cad === 'daily' ? Math.max(0, Number((nm.atm ? w.plan?.calls?.th : null) ?? w.plan?.calls?.cap ?? 0) - onEx) : Infinity;
           const more = Math.min(extra, capLeft);
           if (more >= 2) res.problems.push(`under: room for ${more} more $${kfmt(Kc)} calls on ${md(target)} that were not suggested`);
         }
@@ -1264,13 +1402,13 @@ async function audit(c: Ctx) {
 // A save changes the live To sell at once (since 1 Dec 2026 the board no longer keeps the 3:45 PM plan).
 // Amazon and Microsoft can be saved before Sundial covers them (C5); Sundial acts only on the names in BASE.
 const ACCT: Record<string, string> = { N: 'Nicolay', S: 'Sunny' };
-const FULL: Record<string, string> = { NVDA: 'Nvidia', SPCX: 'SpaceX', TLT: '20+ Year Treasury Bond ETF', BABA: 'Alibaba', LULU: 'Lululemon', NFLX: 'Netflix', NKE: 'Nike', UBER: 'Uber', AMZN: 'Amazon', MSFT: 'Microsoft' };
+const FULL: Record<string, string> = { NVDA: 'Nvidia', SPCX: 'SpaceX', SPY: 'S&P 500 ETF', TLT: '20+ Year Treasury Bond ETF', BABA: 'Alibaba', LULU: 'Lululemon', NFLX: 'Netflix', NKE: 'Nike', UBER: 'Uber', AMZN: 'Amazon', MSFT: 'Microsoft' };
 const SOON: Name[] = [
   { book: 'S', t: 'AMZN', label: 'AMZN', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
   { book: 'S', t: 'MSFT', label: 'MSFT', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true },
 ];
 // Nicolay's names first, then Sunny's (README §1.4); in each, Sundial's own order, then the names not set up
-const CTL_ORDER = ['NVDA', 'SPCX', 'TLT', 'BABA', 'LULU', 'NFLX', 'NKE', 'UBER', 'AMZN', 'MSFT'];
+const CTL_ORDER = ['NVDA', 'SPCX', 'SPY', 'TLT', 'BABA', 'LULU', 'NFLX', 'NKE', 'UBER', 'AMZN', 'MSFT'];
 type Vals = { safe: number; puts: number; maxp: number | null; target: number | null; exp: number };
 interface Opt { v: number | null; s: string; sub?: string }
 interface Ctl { k: 'safe' | 'puts' | 'maxp' | 'target' | 'exp'; label: string; why: string; value: number | null; opts: Opt[]; limits: string }

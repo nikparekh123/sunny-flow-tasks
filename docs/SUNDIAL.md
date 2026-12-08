@@ -1,7 +1,8 @@
 # Sundial 1.0
 
 The selling engine. Agreed with Nik on 25 Nov 2026, one rule at a time. Names: **NVDA and SpaceX (SPCX), both in
-book N**, same rules for both (Nik, 25 Nov). The rest of the names come after.
+book N**, same rules for both (Nik, 25 Nov). **SPY joined book N on 8 Dec 2026** (Nik: "SPY in book N"): the NVDA
+rules at the money, a +10% test, no puts, no big drop, no earnings. The rest of the names come after.
 
 **How it works, for Nik:** `public/sundial/how.html` (sunnyfi.co/sundial/how.html), opened by the i next to "Sundial"
 on the Sundial tab and the Home card, app and web. **Change it in the same commit as any rule here.**
@@ -45,13 +46,14 @@ case (rules 14 to 19).
    Lowest gap first; a sale part sold today keeps its expiry.
    **Every date sized at once** (handoff 2026-12-07 §4; Nik 7 Dec 2026, "Sell what fits, offer buy"): NVDA, SpaceX
    and TLT size each date in the row on its own, the nearest first. M = the most calls at that date's strike the book
-   carries with no calls sold; the cap is half of M; NVDA and SpaceX sell Size x the cap (a third by default,
-   rounded), TLT the full cap; less the calls already on the date (the Close list counts as bought back). A top-up
+   carries with no calls sold; the cap is half of M; NVDA, SpaceX and SPY sell Size x the cap (the mood by
+   default, rule 2a, rounded), TLT the full cap; less the calls already on the date (the Close list counts as bought back). A top-up
    on a date first sold before today needs 2 or more. What still fits the whole book, with the earlier dates' sales
    on it, is sold now; the rest waits on a buy: To buy shows the shares (rounded up to 100) or about 6-month at the
-   money calls that would free it, both checked by the same test. **Size** (1/3, 1/2, 3/4, Full, 0.75 SD: a third
-   at 0.75 SD out) and **Expiries** (2, 3, 4) are set per ticker and act at once for NVDA and SpaceX (Expiries also
-   for TLT); the other names save them. Safe to is the biggest rise the whole book takes after the sale with no
+   money calls that would free it, both checked by the same test. **Size** (Mood, 35%, 50%, 75%, 100%; Nik, 8 Dec 2026:
+   "just the percentage shown ... with showing the mood text at the bottom", so the 0.75 SD chip is gone and Mood
+   shows the mood now and why under the chips; 1/3 saved before 8 Dec reads as 35%) and **Expiries** (2, 3, 4) are set per ticker and act at once
+   for NVDA, SpaceX and SPY (Expiries also for TLT); the other names save them. Safe to is the biggest rise the whole book takes after the sale with no
    loss, in the test's own steps; it turns red, with a Buy now card, only when it is under the name's line by more
    than $100.
    (5 to 7 Dec 2026: 3 in a row counted from the nearest one still carrying calls, an empty nearest one rolling to
@@ -83,6 +85,20 @@ case (rules 14 to 19).
    priced full +$42.3K, a third +$40.0K, 0.75 SD +$38.0K; NVDA moving more a third +$42.6K, full +$27.3K, 0.75 SD
    +$14.3K; SpaceX a third +$16.6K, full +$4.8K, 0.75 SD -$9.9K. With calls at the money about 4 in 10 finish in the
    money (71 of 180 in the NVDA replay, 35 of 207 at 0.75 SD), so more buy-backs on expiry days, each a third the size.
+2a. **The mood (NVDA, SpaceX, SPY; since 8 Dec 2026, `_shared/mood.ts`).** Nik: a fixed third is "cookie cutter";
+   "The idea isn't to sell more calls ... if the stock is running, let it run", and collect when it is quiet. Each
+   date's share of its cap is a step of 10, 25, 35, 50, 75, 100% ("33 seems odd"), with a mood and the reason on the
+   card ("write that when part also"). Careful 10%: up 2+ days crossing the 100- or 200-day. Careful 25%: earnings
+   inside the expiry (at the money, "25% at the money for earnings"), a Fed decision, inflation or jobs report
+   (macro_events, US, importance 3) at or before the expiry, for NVDA an AMD, AVGO, MU or TSM report before it, up 2+
+   days crossing the 20- or 50-day, down the week line, the next expiries can take under 75% of their usual calls,
+   IV rank 20 or under. Normal 35%: nothing unusual, or a slow slide under the 50-day. Lean in 50%: the first up line,
+   or IV rich with nothing coming; 75% the second; 100% the third. Week lines (the price now against the close 5
+   sessions back; Nik: "Yes to SpaceX lines"): NVDA down 10%, up 10/20/30%; SpaceX down 15%, up 15/30/45%; SPY down
+   3%, up 3/6%, 75% at most ("I would not go 100%"). Which wins: earnings first, then a big up week, else the smallest.
+   **Tide** (Nik: "The tide is one step nudge. Yes"): the name up this week and its sector up too (NVDA: AMD, AVGO, MU
+   averaging +3%; SpaceX: QQQ +1.5%; SPY none) = one step smaller; never on earnings. No shadow mode ("too much").
+   The +20% test still caps every size. sundial-inspect works the mood out on its own and flags a different size.
 3. **How many: the +20% test.** The most calls that keep the whole NVDA book from losing money at any rise
    from 0 to +20%, at any close in the next 5 trading days. "The whole book" is shares, calls bought, puts
    bought and everything sold. Sold legs count in full (their premium is the cushion). Bought legs count only
@@ -101,7 +117,8 @@ case (rules 14 to 19).
    From midnight on the expiry day (Nik, 1 Dec 2026, not at 3:30 PM), a sold leg in the money whose way out is a
    buy-back (a call not covered by year-old shares, a put over the share average) shows in Close, worked out again
    on every refresh (each minute). Calls within 1% of the strike still join it from 30 minutes before the close.
-7. **Earnings weeks: no calls** on any expiry that spans an NVDA report.
+7. **Earnings weeks: no calls** on any expiry that spans a report, except the mood names (NVDA, SpaceX), which sell
+   25% at the money on it since 8 Dec 2026 (rule 2a).
 
 ## Puts
 
@@ -142,8 +159,8 @@ Nik: "buying puts random dates and buying calls at random strikes and dates, it 
     their value at half the price). Sold legs left out. The worst case only: **no loss limit** (removed from Controls
     the same day, Nik 2 Dec 2026: "Remove the loss limit in controls find it not useful"), so no puts suggestion. The
     column `sundial_controls.loss_limit` (migration 20261202150000) stays but is no longer read or written.
-18. **The room push** (cron `sundial-tick`, `sundial_runs` kind `room`): every minute of the session for NVDA and
-    SpaceX, when the slots and the test fit 2 or more new calls, one push with the sale. Again only once the room has
+18. **The room push** (cron `sundial-tick`, `sundial_runs` kind `room`): every minute of the session for every
+    daily name (NVDA, SpaceX, SPY, TLT), when the slots and the test fit 2 or more new calls, one push with the sale. Again only once the room has
     grown by 2 over its lowest since the last push, and not within 30 minutes of it.
 19. **The Fix card's buy option** is now calls ~6 months out (the monthly 182 days on), 10% above (was 3 months).
 

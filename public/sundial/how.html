@@ -97,7 +97,7 @@
   <div class="when">All day</div>
   <div>The <b>To sell</b> column is the plan, worked out again every minute from the live book and price: a buy or a sale counts the same minute. The line under it says when: “Updated 2:14 PM ($150.37)”.</div>
   <div class="when">Every minute</div>
-  <div>Watches TLT for a <b>big drop</b> (see Puts), and NVDA for a <b>rally or dip</b> (see Buy alerts). For NVDA and SPCX, a push the moment the test makes room for <b>2 or more new calls</b>, and again only once that room grows by 2 more (not within 30 minutes of the last).</div>
+  <div>Watches TLT for a <b>big drop</b> (see Puts), and NVDA for a <b>rally or dip</b> (see Buy alerts). For NVDA, SPCX, SPY and TLT, a push the moment the test makes room for <b>2 or more new calls</b>, and again only once that room grows by 2 more (not within 30 minutes of the last).</div>
   <div class="when">3:45 PM</div>
   <div>15 minutes before the close (12:45 PM on a half day): one push for the early buy-backs due by their rule (see Close).</div>
   <div class="when">As you sell</div>
@@ -111,6 +111,7 @@
   <tbody>
     <tr><td>NVDA</td><td>Any day there is room, on the next 3 expiries</td><td class="n">+20%</td><td>None for now</td></tr>
     <tr><td>SPCX</td><td>Any day there is room, on the next 3 expiries</td><td class="n">+20%</td><td>None for now</td></tr>
+    <tr><td>SPY</td><td>Any day there is room, on the next 3 expiries (Nicolay’s book)</td><td class="n">+10%</td><td>None</td></tr>
     <tr><td>NFLX</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
     <tr><td>UBER</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
     <tr><td>BABA</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+20%</td><td>4 a week</td></tr>
@@ -121,7 +122,7 @@
   </tbody>
 </table>
 </div>
-<p class="sub">The Friday names sell on the nearest Friday at least 2 trading days away: Monday to Wednesday this Friday, Thursday and Friday next Friday. When a Friday is a holiday, they sell on Thursday. NVDA, SPCX and TLT keep calls on <b>the next 3 expiries</b>, skipping one that is tomorrow: Monday sells Wed, Fri and Mon; Tuesday and Wednesday sell Fri, Mon and Wed; Thursday sells Mon, Wed and Fri; Friday sells Wed, Fri and Mon. Calls on an expiry that drops out are held to expiry. Bought back early, an expiry is sold again while it is still one of the 3, lower if the price fell. With all 3 taken, more goes on the last one (2 calls or more). Every date in the 3 is sized at once: NVDA and SPCX sell a third (Size in Controls) of half of what the whole book can carry on that date, TLT the full half. What fits is sold now; if the book can't carry the rest, To buy shows the shares or 6-month calls that would free it. NVDA and SPCX sell no puts on a normal day for now (Controls: 0 an expiry since 5 Dec 2026). TLT's 10 puts a week are split over its three expiries, the most on Friday's. TLT has no early close. The numbers in this table are the defaults: Controls changes them.</p>
+<p class="sub">The Friday names sell on the nearest Friday at least 2 trading days away: Monday to Wednesday this Friday, Thursday and Friday next Friday. When a Friday is a holiday, they sell on Thursday. NVDA, SPCX, SPY and TLT keep calls on <b>the next 3 expiries</b>, skipping one that is tomorrow: Monday sells Wed, Fri and Mon; Tuesday and Wednesday sell Fri, Mon and Wed; Thursday sells Mon, Wed and Fri; Friday sells Wed, Fri and Mon. Calls on an expiry that drops out are held to expiry. Bought back early, an expiry is sold again while it is still one of the 3, lower if the price fell. With all 3 taken, more goes on the last one (2 calls or more). Every date in the 3 is sized at once: NVDA, SPCX and SPY sell the mood’s share (below; Size in Controls) of half of what the whole book can carry on that date, TLT the full half. What fits is sold now; if the book can't carry the rest, To buy shows the shares or 6-month calls that would free it. NVDA and SPCX sell no puts on a normal day for now (Controls: 0 an expiry since 5 Dec 2026). TLT's 10 puts a week are split over its three expiries, the most on Friday's. TLT has no early close. The numbers in this table are the defaults: Controls changes them.</p>
 
 <h2>Calls</h2>
 
@@ -132,12 +133,43 @@
   <li>Sold calls and puts count in full: their premium is the cushion.</li>
   <li>Bought calls and puts count only what the rise does to them, not their slow daily decay.</li>
   <li>Past the test size, a loss is accepted.</li>
-  <li>NVDA and SPCX: no single expiry takes more than half of the calls the test would allow with none sold, and since 7 Dec 2026 they sell <b>a third of that</b> (about 5 NVDA calls an expiry on 1,600 shares).</li>
+  <li>NVDA, SPCX and SPY: no single expiry takes more than half of the calls the test would allow with none sold, and since 8 Dec 2026 they sell <b>the mood’s share of that</b> (below). Normal is 35%, about 5 NVDA calls an expiry on 1,600 shares.</li>
 </ul>
 <p class="note">So when the price rises after a sale, a book can end up over its test. Sundial then suggests nothing more on that name until there is room again, and the <b>Fix</b> card shows the two ways back inside: buy back the nearest calls, or buy calls about 6 months out, 10% above the price.</p>
 
+<h3>How many: the mood (NVDA, SPCX and SPY)</h3>
+<p>Since 8 Dec 2026 the share each expiry sells follows the market, not a fixed third. If the stock is running, let it run. When it is quiet, collect. The steps are 10, 25, 35, 50, 75 and 100%. Each sell card shows the mood, the size and why, for example “Careful · 25%” and “Fed decision Wed Dec 9”.</p>
+<div class="wrap">
+<table>
+  <thead><tr><th>Mood</th><th class="n">Size</th><th>When</th></tr></thead>
+  <tbody>
+    <tr><td>Careful</td><td class="n">10%</td><td>Up 2 days or more and crossed the 100- or 200-day</td></tr>
+    <tr><td>Careful</td><td class="n">25%</td><td>Earnings inside the expiry (at the money) · a Fed decision, inflation or jobs report inside the expiry (for NVDA also an AMD, AVGO, MU or TSM report) · up 2 days or more and crossed the 20- or 50-day · down the week line · room for under 75% of the usual calls · IV low (rank 20 or under)</td></tr>
+    <tr><td>Normal</td><td class="n">35%</td><td>Nothing unusual, or a slow slide below the 50-day</td></tr>
+    <tr><td>Lean in</td><td class="n">50%</td><td>Up the first week line, or IV high with nothing coming</td></tr>
+    <tr><td>Lean in</td><td class="n">75%</td><td>Up the second week line</td></tr>
+    <tr><td>Lean in</td><td class="n">100%</td><td>Up the third week line (not SPY: 75% at most)</td></tr>
+  </tbody>
+</table>
+</div>
+<div class="wrap">
+<table>
+  <thead><tr><th>Week lines</th><th class="n">Down</th><th class="n">Up</th></tr></thead>
+  <tbody>
+    <tr><td>NVDA</td><td class="n">10%</td><td class="n">10 / 20 / 30%</td></tr>
+    <tr><td>SPCX</td><td class="n">15%</td><td class="n">15 / 30 / 45%</td></tr>
+    <tr><td>SPY</td><td class="n">3%</td><td class="n">3 / 6%</td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><b>Which wins:</b> earnings first, then a big up week, otherwise the smallest size that applies.</li>
+  <li><b>The tide:</b> when the name is up this week and its sector rises with it, one step smaller (NVDA reads AMD, AVGO and MU up 3% or more; SPCX reads QQQ up 1.5% or more; SPY has no tide). Earnings are never nudged.</li>
+  <li>The week is the price now against the close 5 sessions back. The test above still caps every size.</li>
+</ul>
+
 <h3>Which strike</h3>
-<p><b>NVDA and SPCX sell at the money</b> since 7 Dec 2026, a third of the cap (above). <b>At the money is never in the money:</b> it is the first strike at least $0.50 above the price, so NVDA at $129.12 sells the $130 calls and at $129.85 the $131. Tested on real NVDA prices from February to December 2026 and on 3-month paths for both names: 0.75 SD at the full count came last or near last every time. The card says “At the money, a third”, then the week’s reads. The table below is for the other names.</p>
+<p><b>NVDA, SPCX and SPY sell at the money</b> since 7 Dec 2026 (SPY since 8 Dec), the mood’s share of the cap (above). <b>At the money is never in the money:</b> it is the first strike at least $0.50 above the price, so NVDA at $129.12 sells the $130 calls and at $129.85 the $131. Tested on real NVDA prices from February to December 2026 and on 3-month paths for both names: 0.75 SD at the full count came last or near last every time. The card says the mood, its size and why. The table below is for the other names.</p>
 <p>Measured in <b>SD</b>, a normal week’s move for that stock (its IV over one week). Three reads decide it, and the card shows them in words, for example “Flat week · under the 50-day · options cheap”.</p>
 <div class="wrap">
 <table>
@@ -171,7 +203,7 @@
 <ul>
   <li><b>In the money before expiry:</b> hold. Home flags it so you can decide.</li>
   <li><b>In the money at expiry:</b> buy back and sell again. Shares are let go only from lots held over a year.</li>
-  <li><b>Earnings:</b> NVDA and SPCX sell no calls on an expiry that spans a report. The Friday names and TLT sell nothing that week.</li>
+  <li><b>Earnings:</b> NVDA and SPCX sell 25% at the money on an expiry that spans a report (since 8 Dec 2026). SPY has no earnings. The Friday names and TLT sell nothing that week.</li>
 </ul>
 
 <h2>Puts</h2>
@@ -223,7 +255,7 @@
 <h2>The words on the board</h2>
 <div class="box cols">
   <div><span class="t">To buy</span><br><span class="grey">The Floor card for NVDA and SPCX, then NVDA’s rally or dip card on the day it crosses: a good moment to add, your size.</span></div>
-  <div><span class="t">To sell</span><br><span class="grey">The plan. New until you sell it, then Done.</span></div>
+  <div><span class="t">To sell</span><br><span class="grey">The plan. New until you sell it, then Done. A name with nothing to sell gets no card (8 Dec 2026).</span></div>
   <div><span class="t"><span class="dot r"></span>Close</span><br><span class="grey">NVDA and SPCX calls worth half or less of their price on day 1 or 2: buy back at 3:45 PM.</span></div>
   <div><span class="t">Working</span><br><span class="grey">Everything sold and still open, with what is left to earn, and how far each strike is from the price in SD and in %, in red when it is under 0.5 SD away.</span></div>
   <div><span class="t">Expiring today</span><br><span class="grey">How far each is from its strike, and what a buy-back would cost.</span></div>
