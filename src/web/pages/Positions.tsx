@@ -246,7 +246,9 @@ function Detail({ book, t, grid, payload, mask }: { book: BookId; t: string; gri
   // Every leg starts on (Nik, 24 Nov 2026); `flip` holds the ones switched off.
   const startsOn = (_l: PLeg) => true;
   const ownOn = useCallback((l: PLeg) => (l.trade != null ? !!allTrades.find((u) => u.id === l.trade)?.on : !flip.has(l.k)), [allTrades, flip]);
-  const eff = useCallback((l: PLeg) => ownOn(l) && !chipIds(l).some((id) => cf.has(id)), [ownOn, cf]);
+  // A trade added in What if (or tried from Intelligence) counts on its own switch only: the chips filter the legs held
+  // (Nik, 8 Dec 2026: 75 SPCX Jan '28 calls added with Calls sold off in Every leg came in "switched off").
+  const eff = useCallback((l: PLeg) => ownOn(l) && (l.trade != null || !chipIds(l).some((id) => cf.has(id))), [ownOn, cf]);
   const shut = useMemo(() => new Set(base.filter((l) => startsOn(l) && !eff(l)).map((l) => l.k)), [base, eff]);
   const tradesOn = useMemo(() => pr.trades.filter(eff), [pr, eff]);
   const effIds = useMemo(() => new Set(tradesOn.map((l) => l.trade!)), [tradesOn]);
@@ -320,12 +322,13 @@ function Detail({ book, t, grid, payload, mask }: { book: BookId; t: string; gri
       const z0 = !u && opt && l.q < 0 ? sold0.find((x) => x.put === (l.ty === 'P') && Math.abs(x.K - l.K) < 1e-6 && x.ex === l.ex)?.z0 : null;
       const tg = !u ? () => wf.toggleLeg(l.k) : u.src === 'try' ? () => tries.toggle(u.tid!) : () => wf.toggleTrade(u.id);
       return { l, on: ownOn(l), eff: eff(l), added: !!u, tried: u?.src === 'try', tg, s0: z0 == null || !Number.isFinite(z0) ? null : l.ty === 'C' ? z0 : -z0,
-        sN: opt ? sdNow(l, iv) : 0, offBy: chipIds(l).filter((id) => cf.has(id)).map(chipName) };
+        sN: opt ? sdNow(l, iv) : 0, offBy: u ? [] : chipIds(l).filter((id) => cf.has(id)).map(chipName) };
     };
     return [...base.map(one), ...pr.trades.map(one)];
   }, [base, pr, S0, closed, sd, t, tradeOf, ivOf, m, legIv, wf, tries, ownOn, eff, cf, chipName]);
   const chips: BookChip[][] = useMemo(() => {
-    const ls = [...base, ...pr.trades], has = (id: string) => ls.some((l) => chipIds(l).includes(id));
+    // the chips are the held legs' (an added trade is not filtered by them)
+    const ls = base, has = (id: string) => ls.some((l) => chipIds(l).includes(id));
     const chip = (id: string): BookChip => ({ k: id, l: chipName(id), on: !cf.has(id), go: () => wf.toggleChip(id) });
     const exs = [...new Set(ls.filter((l) => l.ty !== 'S').map((l) => l.ex))].sort();
     // The expiries, then Shares, Calls sold, Puts sold, Calls bought, Puts bought (Nik, 25 Nov 2026).
@@ -344,7 +347,14 @@ function Detail({ book, t, grid, payload, mask }: { book: BookId; t: string; gri
   // chip and every leg back on.
   const nOn = items.filter((x) => x.eff).length;
   const allGo = () => {
-    if (nOn) { const exs = chips[0]?.filter((c) => c.k.startsWith('ex:')).map((c) => c.k) ?? []; wf.setChips([...new Set([...wf.cf, ...exs, 'kind:S'])]); return; }
+    if (nOn) {
+      const exs = chips[0]?.filter((c) => c.k.startsWith('ex:')).map((c) => c.k) ?? [];
+      wf.setChips([...new Set([...wf.cf, ...exs, 'kind:S'])]);
+      // the chips leave added trades alone, so their own switches go off too
+      const added = items.filter((x) => x.added && x.on);
+      if (added.length) setL(added, false);
+      return;
+    }
     wf.setChips([]);
     setL(items, true);
   };

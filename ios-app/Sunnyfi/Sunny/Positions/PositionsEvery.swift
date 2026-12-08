@@ -158,7 +158,8 @@ struct PosEvery {
         }
         var onTries: [PosTryLeg] = []
         for x in tries {
-            let role: Role = x.t.side == "s" ? .sold : .bought, own = x.t.on, eff = own && !chipOff((x.t.ty, x.t.ex, role), chips)
+            // a tried trade counts on its own switch only: the chips filter the legs held (Nik, 8 Dec 2026, the web's What if)
+            let role: Role = x.t.side == "s" ? .sold : .bought, own = x.t.on, eff = own
             if eff { onTries.append(x) }
             let g = x.greeks(m.S0, tt0), put = x.put
             let mm = PE.sdMove(x.iv, PE.tradingDays(today, x.t.ex, closed: closed, mins: Double(mins)))
@@ -174,7 +175,7 @@ struct PosEvery {
             return (on.reduce(0) { $0 + $1.sf }, on.reduce(0) { $0 + $1.th }, on.reduce(0) { $0 + $1.dl })
         }
         func own(_ ls: [Leg]) -> Own { let n = ls.filter(\.own).count; return n == ls.count ? .all : n == 0 ? .none : .some }
-        let isos = Array(Set(legs.filter { !$0.sh }.map(\.iso))).sorted()
+        let isos = Array(Set(legs.filter { !$0.sh && $0.tryID == nil }.map(\.iso))).sorted()
         // List: by what each leg needs, nearest the strike first (Roll: most kept first).
         // No line explaining what a status means (Nik, 24 Nov 2026: no how-to copy on the face of a screen).
         let SG: [(Status, String, String)] = [(.itm, "In the money", ""), (.dan, "Danger", ""), (.roll, "Roll", ""), (.wat, "Watch", ""),
@@ -194,7 +195,7 @@ struct PosEvery {
         let kinds: [(String, String, Role?, String)] = [("kind:s", "s", nil, "Shares"), ("leg:c:sold", "c", .sold, "Calls sold"),
                                                         ("leg:p:sold", "p", .sold, "Puts sold"), ("leg:c:bought", "c", .bought, "Calls bought"),
                                                         ("leg:p:bought", "p", .bought, "Puts bought")]
-        let legChips = kinds.filter { k in legs.contains { $0.ty == k.1 && (k.2 == nil || $0.role == k.2) } }
+        let legChips = kinds.filter { k in legs.contains { $0.tryID == nil && $0.ty == k.1 && (k.2 == nil || $0.role == k.2) } }
             .map { Chip(id: $0.0, label: $0.3, on: !chips.contains($0.0)) }
         let all = sums(legs)
         let soldOn = legs.filter { $0.eff && $0.sold && $0.sN != nil }

@@ -272,7 +272,8 @@ export interface PayDay { iso: string; D: DPt; cd: number; fri: boolean; ends: P
 /** The slider's days: now, then each trading day (weekends and the calendar's closed days skipped) to the day the
     LAST sold legs expire, calls or puts sold (Nik, 20 Nov 2026, option 1; and again 25 Nov 2026: "change it back to
     date when calls sold and put sold, not for all strikes"), or to the first expiry of any leg when nothing is sold;
-    at most a year out. Past an expiry the legs that ended there are worth what they were at that close and the rest keep their time
+    at most a year out, or to the last What if trade when it is further (Nik, 8 Dec 2026: 75 SpaceX calls sold for
+    Jan 2028 must show at their expiry). Past an expiry the legs that ended there are worth what they were at that close and the rest keep their time
     value: the "do nothing" path. `exp` is the end (null: no option on); `near` the nearest sold expiry (where the
     slider opens when this Friday is not on it). */
 export function payDays(m: PosModel, wi: PLeg[], closed: Set<string>): { pts: PayDay[]; exp: string | null; near: string | null } {
@@ -281,7 +282,8 @@ export function payDays(m: PosModel, wi: PLeg[], closed: Set<string>): { pts: Pa
   const ex = (a: PLeg[]) => a.map((l) => l.ex).sort();
   const sold = opts.filter((l) => l.q < 0);
   const exp = ex(sold).at(-1) ?? ex(opts)[0] ?? null, near = ex(sold)[0] ?? ex(opts)[0] ?? null;
-  const cap = isoAdd(d0, 366), end = exp ? (exp < cap ? exp : cap) : d0;
+  const tryEnd = ex(opts.filter((l) => l.trade != null)).at(-1) ?? '';
+  const cap = [isoAdd(d0, 366), tryEnd].sort().at(-1)!, end = exp ? (exp < cap ? exp : cap) : d0;
   const rowOf = new Map<string, number>();
   m.stops.forEach((s, i) => { if (s.tt > 0.01) { const iso = m.isoAt(s.tt); if (!rowOf.has(iso)) rowOf.set(iso, i); } });
   const at = (iso: string): DPt => { const r = rowOf.get(iso); return r != null ? { tt: m.stops[r].tt, row: r } : { tt: Math.max(0, m.daysTo(iso)), row: null }; };
@@ -597,7 +599,7 @@ function TargetPop({ open, S0, tg, close, set }: { open: boolean; S0: number; tg
   return (
     <div role="dialog" aria-label="Target price" aria-hidden={!open} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(true); } }}
       style={{ position: 'absolute', right: 0, bottom: 'calc(100% + 10px)', zIndex: 6, width: 300, maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box', padding: 18, borderRadius: 22,
-        display: 'flex', flexDirection: 'column', gap: 14, background: 'rgba(36,36,40,.8)', backdropFilter: 'blur(24px) saturate(1.6)', WebkitBackdropFilter: 'blur(24px) saturate(1.6)',
+        display: 'flex', flexDirection: 'column', gap: 14, background: 'var(--menu)', backdropFilter: 'blur(24px) saturate(1.6)', WebkitBackdropFilter: 'blur(24px) saturate(1.6)',
         boxShadow: 'inset 0 0 0 .5px rgba(var(--l), .28),inset 1px 1px 0 -.5px rgba(255,255,255,.4),0 18px 48px rgba(0, 0, 0, calc(.6 * var(--sh)))',
         opacity: open ? 1 : 0, transform: open || rm ? 'none' : 'translateY(6px) scale(.97)', visibility: open ? 'visible' : 'hidden', pointerEvents: open ? 'auto' : 'none', transformOrigin: '100% 100%',
         transition: rm ? `opacity .18s ease, visibility 0s linear ${open ? '0s' : '.18s'}` : `opacity .18s ease, transform .26s cubic-bezier(.34,1.36,.64,1), visibility 0s linear ${open ? '0s' : '.18s'}` }}>
@@ -775,7 +777,7 @@ function Scrub({ top, bottom, read }: { top: number; bottom: number; read: (f: n
     const right = q.x > 0.6;
     tip = (
       <span style={{ position: 'absolute', top: 0, left: `${(q.x * 100).toFixed(3)}%`, transform: right ? 'translateX(calc(-100% - 10px))' : 'translateX(10px)',
-        display: 'flex', flexDirection: 'column', gap: 1, padding: '6px 9px', borderRadius: 10, background: 'rgba(16,18,17,.94)', boxShadow: '0 0 0 1px rgba(var(--l), max(.12, var(--ring-a)))',
+        display: 'flex', flexDirection: 'column', gap: 1, padding: '6px 9px', borderRadius: 10, background: 'var(--sheet)', boxShadow: '0 0 0 1px rgba(var(--l), max(.12, var(--ring-a)))',
         whiteSpace: 'nowrap', pointerEvents: 'none', ...tnum }}>
         {q.rows.map((x, i) => <span key={i} style={{ fontSize: x.b ? 15 : 12, lineHeight: x.b ? '20px' : '16px', fontWeight: 500, color: x.c ?? K }}>{x.t}</span>)}
       </span>
