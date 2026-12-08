@@ -224,7 +224,9 @@ Book N (the cousin's account, U29584055) holds NVDA again: 1,500 shares bought 2
 bought by Nik. What to sell is decided by **Sundial 1.0**, agreed rule by rule on 25 Nov 2026:
 **read `docs/SUNDIAL.md`, do not reconstruct it.** Book S's NVDA note below is unchanged.
 SpaceX (SPCX) follows the same rules, and **SPY joined book N on 8 Dec 2026** (calls only, at the money). Since
-8 Dec 2026 all three size each expiry by **the mood** (SUNDIAL.md rule 2a), not a fixed third.
+8 Dec 2026 all three size each expiry by **the mood** (SUNDIAL.md rule 2a), not a fixed third. The same day the
+Friday names in book S (NKE, UBER, NFLX, BABA, LULU; not FIS) moved to it too: one Friday, at the money, the mood's
+share of what the book carries, 50% on an earnings week.
 
 ### NVDA (book S) — no open leg since 2026-08-17
 

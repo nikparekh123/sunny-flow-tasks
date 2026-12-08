@@ -99,6 +99,14 @@ case (rules 14 to 19).
    **Tide** (Nik: "The tide is one step nudge. Yes"): the name up this week and its sector up too (NVDA: AMD, AVGO, MU
    averaging +3%; SpaceX: QQQ +1.5%; SPY none) = one step smaller; never on earnings. No shadow mode ("too much").
    The +20% test still caps every size. sundial-inspect works the mood out on its own and flags a different size.
+   **The Friday names (NKE, UBER, NFLX, BABA, LULU; since 8 Dec 2026, sundial v55).** Nik: "apply the same logic of
+   selling 1/3, 25%, 35% to all the other stocks", FIS still sells nothing; "One Friday, as now"; "At the money";
+   earnings "50%". One Friday at a time (the slot rules unchanged), calls at the money, the size the mood's share of
+   what the book carries with no calls sold (no half: one Friday is open, so Normal 35% is about a third of the old
+   full sale). Earnings inside the Friday: 50% at the money, still no puts that week. Week lines from each one's
+   normal week (1 SD of a 5-session move over the past year): NKE 5.2%, NFLX 5.6%, BABA 6.1%, LULU 6.3% move like
+   NVDA (6.0%), so down 10%, up 10/20/30%; UBER 4.0%, so down 7%, up 7/14/21%. No tide. The Size chips in Controls
+   now act for them.
 3. **How many: the +20% test.** The most calls that keep the whole NVDA book from losing money at any rise
    from 0 to +20%, at any close in the next 5 trading days. "The whole book" is shares, calls bought, puts
    bought and everything sold. Sold legs count in full (their premium is the cushion). Bought legs count only
@@ -118,7 +126,7 @@ case (rules 14 to 19).
    buy-back (a call not covered by year-old shares, a put over the share average) shows in Close, worked out again
    on every refresh (each minute). Calls within 1% of the strike still join it from 30 minutes before the close.
 7. **Earnings weeks: no calls** on any expiry that spans a report, except the mood names (NVDA, SpaceX), which sell
-   25% at the money on it since 8 Dec 2026 (rule 2a).
+   25% at the money on it since 8 Dec 2026 (rule 2a), and the Friday names on the mood, 50% at the money (no puts).
 
 ## Puts
 

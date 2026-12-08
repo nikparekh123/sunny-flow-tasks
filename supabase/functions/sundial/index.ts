@@ -44,7 +44,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-08.3';
+const BUILD = '2026-12-08.4';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
 //            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
@@ -74,7 +74,11 @@ const BUILD = '2026-12-08.3';
 // The four Controls values (up, puts, putCap or target, exp) are read from sundial_controls on every run
 // (loadControls); the values below are the defaults when the table cannot be read.
 interface Name { book: string; t: string; label: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; floor?: boolean; atm?: boolean; size?: number; sizeKey?: SizeKey; exp?: number; expPick?: number | null }
-const W6 = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false, putCap: 1000 } as const;
+// The Friday names at the money, sized by the MOOD since 8 Dec 2026 (Nik: "apply the same logic of selling 1/3, 25%, 35%
+// to all the other stocks", FIS still off; "One Friday, as now"; earnings weeks 50% at the money; "At the money"): one
+// Friday at a time as before, its size the mood's share of what the book carries with no calls sold (Normal 35%), no
+// puts on an earnings week as before.
+const W6 = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false, putCap: 1000, atm: true, size: 0.35 } as const;
 const BASE: Name[] = [
   { ...W6, t: 'NFLX', label: 'NFLX', up: 0.15, puts: 10 },
   { ...W6, t: 'UBER', label: 'UBER', up: 0.15, puts: 10 },
@@ -588,6 +592,18 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const expiringShown = expWarn.length ? expiring.filter((x) => !expWarn.includes(x)) : expiring;
   const working: Row[] = group(sold.filter((l) => l.ex > day && !closeLots.includes(l))).map(rowOf);
 
+  const sizeKey: SizeKey = nm.sizeKey ?? (nm.atm ? 'mood' : 'full'), frac = nm.atm ? (nm.size ?? 0.35) : 1;
+  // ── THE MOOD (Nik, 8 Dec 2026: "if the stock is running, let it run", and collect income when it is quiet;
+  // _shared/mood.ts): NVDA, SpaceX, SPY and the Friday names on Mood size each date by the market, a step of 10, 25, 35,
+  // 50, 75, 100% of its cap. A fixed size in Controls overrides it. The +test still caps every sale.
+  const moodOn = !!nm.atm && sizeKey === 'mood' && hasMood(t);
+  const liveM = c.open && c.mins >= 9 * 60 + 30;
+  const baseDate = String(closesD[Math.max(0, closesD.length - (liveM ? 5 : 6))]?.date ?? day), lastDate = String(closesD.at(-1)?.date ?? day);
+  const [tideW, evM] = moodOn ? await Promise.all([tideOf(t, baseDate, lastDate, liveM), eventsOf(t, c)]) : [null, [] as Awaited<ReturnType<typeof eventsOf>>];
+  // IV low needs 60 days of IV saved; with less, IV high is the 30%-over-the-real-moves read alone (SpaceX listed 12 Jun 2026)
+  const richM = ivs.length === 0 ? false : ivs.length >= 60 ? sig.rich : sig.hv20 != null && sig.hv20 <= sig.iv30 && sig.iv30 / sig.hv20 >= 1.3;
+  let moodName: Mood | null = null, moodReads: Row | null = null;
+
   // ── To sell ──
   const toSell: Row[] = [];
   const saleDay = slot.mode !== null;   // a slot is free (or a daily name has room on its last expiry): any day, any hour
@@ -595,8 +611,9 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const capPuts = nm.putCap === 'target' ? Math.max(0, Math.floor(((nm.target ?? 0) - shares) / 100)) : nm.putCap;
   let calls: Row | null = null, puts: Row | null = null, putsDrop: Row | null = null;
   const T = target ? yrs(day, target, c.closed, minsLeft) : 0;
-  // at the money for the atm names (NVDA and SPCX since 7 Dec 2026); never across earnings (callSd's null)
-  const kc = quiet ? null : nm.atm ? (earn ? null : 0) : callSd(sig, earn), kp = putSd(sig, earn);
+  // at the money for the atm names (NVDA and SPCX since 7 Dec 2026, the Friday names since 8 Dec); across earnings only on
+  // Mood (the Friday names 50% then, no puts as before), never on a fixed size (callSd's null)
+  const kc = quiet && !moodOn ? null : nm.atm ? (earn && !moodOn ? null : 0) : callSd(sig, earn), kp = putSd(sig, earn);
   // The sale is sized as if the Close list is bought back first.
   const legsAfter: Leg[] = legs.map((l) => ({ ...l, n: l.n - (l.side < 0 && l.type === 'call' ? closeLots.filter((x) => x.K === l.K && x.ex === l.ex).reduce((a, x) => a + x.n, 0) : 0) })).filter((l) => l.n > 0);
   if (target) {
@@ -620,11 +637,32 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       const empty = room(S, shares, legsPC.filter((l) => !(l.side < 0 && l.type === 'call')), Kc, target, ivEx, day, c.closed, minsLeft, 150, nm.up);
       // The cap is for the whole expiry: calls already sold on it (and staying on) count toward it.
       const onEx = legsAfter.filter((l) => l.side < 0 && l.type === 'call' && l.ex === target).reduce((a, l) => a + l.n, 0);
-      // a third (size) of it for NVDA and SPCX since 7 Dec 2026, rounded
-      const cap0 = Math.floor(empty.n * RULES.expiryCap), cap = Infinity, nAll = Math.min(r.n, Math.max(0, cap - onEx));
+      // The Friday names at the money (8 Dec 2026): the mood's share (or the fixed size) of what the book carries with no
+      // calls sold, less the calls already on the Friday. Room tight (all that fits now under 75% of 35% of it) is the
+      // room row, as on the daily names.
+      let th: number | null = null, mo: Mood | null = null;
+      if (nm.atm) {
+        if (moodOn) {
+          const need = Math.round(empty.n * 0.35);
+          const roomPct = need >= 2 && onEx + r.n < 0.75 * need ? Math.round(((onEx + r.n) / need) * 20) * 5 : null;
+          const mi: MoodIn = { t, closes, S, live: liveM, rank: ivs.length >= 60 ? Math.round(sig.rank) : null, rich: richM, tide: null, room: roomPct };
+          const rd = nameReads(mi);
+          if (tideW && rd.wk > 0 && tideW.wk >= tideW.min) mi.tide = { words: tideW.words };
+          mo = moodOf(mi, { earnings: earn && er ? `${FULL[t] ?? t} reports ${WD[wd(er.d)]} ${md(er.d)}` : null, events: evM.filter((v) => v.inside(target)).map((v) => v.words) }, rd);
+          moodName = mo;
+          moodReads = {
+            week: Math.round(rd.wk * 10000) / 100, upDays: rd.upDays, crossed: rd.crossed, base: baseDate, live: liveM,
+            ma: Object.fromEntries(Object.entries(rd.ma).map(([k, v]) => [k, v == null ? null : r2(v)])),
+            rank: mi.rank, rich: richM, room: roomPct, need, held: onEx, fit: r.n, tide: null, events: evM.map((v) => v.words),
+          };
+        }
+        th = Math.round(empty.n * ((mo ? mo.pct : Math.round(frac * 100)) / 100));
+      }
+      const cap = th ?? Infinity, nAll = Math.min(r.n, Math.max(0, cap - onEx));
       const n = slot.mode === 'add' && nAll < 2 ? 0 : nAll;   // more on the last expiry only when it is 2 or more
       const tst = n === r.n ? r.test : test20(S, shares, [...legsPC, { type: 'call', K: Kc, ex: target, n, side: -1, iv: ivEx }], day, c.closed, minsLeft, nm.up);
-      calls = { kind: 'call', n, room: r.n, cap, onEx, K: Kc, ex: target, sd: kc, mid: r2(priceAt(Kc, false, T)), test: { worst: Math.round(tst.worst), at: tst.at, day: tst.day } };
+      calls = { kind: 'call', n, room: r.n, cap: th ?? cap, onEx, K: Kc, ex: target, sd: kc, mid: r2(priceAt(Kc, false, T)), test: { worst: Math.round(tst.worst), at: tst.at, day: tst.day },
+        ...(th != null ? { M: empty.n, th, pct: mo ? mo.pct : Math.round(frac * 100), had: onEx, want: Math.max(0, th - onEx), short: saleDay ? Math.max(0, th - onEx) - n : 0, ...(mo ? { mood: mo } : {}), ...(earn ? { earnAtm: true } : {}) } : {}) };
     } else calls = { kind: 'call', n: 0, ex: target, earnings: true, why: `No calls${quiet ? ' or puts' : ''}: ${er ? md(er.d) : ''} earnings before ${md(target)}` };
     if (saleDay && calls && nm.cad !== 'daily') {
       // ⚠ NETTED: buying back calls and selling the same contract again in one go only pays the spread twice. The overlap
@@ -659,17 +697,6 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   // on the date (the Close list counts as bought back). A top-up on a date first sold before today needs 2 or more.
   // Then the whole book with the earlier dates' sales on it: what fits is sold now, the rest (short) waits on a buy
   // (Nik, 7 Dec 2026: "Sell what fits, offer buy"). The Friday names: their next three Fridays, the sale on the slot's.
-  const sizeKey: SizeKey = nm.sizeKey ?? (nm.atm ? 'mood' : 'full'), frac = nm.atm ? (nm.size ?? 0.35) : 1;
-  // ── THE MOOD (Nik, 8 Dec 2026: "if the stock is running, let it run", and collect income when it is quiet;
-  // _shared/mood.ts): NVDA, SpaceX and SPY on Mood size each date by the market, a step of 10, 25, 35, 50, 75, 100% of
-  // its cap. A fixed size in Controls overrides it. The +test still caps every sale.
-  const moodOn = !!nm.atm && sizeKey === 'mood' && hasMood(t) && nm.cad === 'daily';
-  const liveM = c.open && c.mins >= 9 * 60 + 30;
-  const baseDate = String(closesD[Math.max(0, closesD.length - (liveM ? 5 : 6))]?.date ?? day), lastDate = String(closesD.at(-1)?.date ?? day);
-  const [tideW, evM] = moodOn ? await Promise.all([tideOf(t, baseDate, lastDate, liveM), eventsOf(t, c)]) : [null, [] as Awaited<ReturnType<typeof eventsOf>>];
-  // IV low needs 60 days of IV saved; with less, IV high is the 30%-over-the-real-moves read alone (SpaceX listed 12 Jun 2026)
-  const richM = ivs.length === 0 ? false : ivs.length >= 60 ? sig.rich : sig.hv20 != null && sig.hv20 <= sig.iv30 && sig.iv30 / sig.hv20 >= 1.3;
-  let moodName: Mood | null = null, moodReads: Row | null = null;
   const legsW: Leg[] = legsAfter.map((l) => ({ ...l }));
   const noCalls = (ls: Leg[]) => ls.filter((l) => !(l.side < 0 && l.type === 'call'));
   const winRow = nm.cad === 'daily' ? (slot.row ?? []) : cadList(nm, exps, day, c.closed).slice(0, 3);
@@ -768,7 +795,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   } else {
     for (const e of winRow) {
       const cS = toSell.find((x) => x.kind === 'call' && !x.drop && x.ex === e) ?? (e === target ? calls : null);
-      plans.push({ ex: e, calls: cS ? { ...cS } : null, puts: toSell.find((x) => x.kind === 'put' && !x.drop && x.ex === e) ?? null, iv: ivEx });
+      plans.push({ ex: e, calls: cS ? { ...cS } : null, puts: toSell.find((x) => x.kind === 'put' && !x.drop && x.ex === e) ?? null, iv: ivEx, mood: e === target ? moodName : null });
     }
     for (const x of toSell) if (!x.drop && x.n > 0) legsW.push({ type: x.kind, K: x.K, ex: x.ex, n: x.n, side: -1, iv: ivEx });
   }
@@ -846,7 +873,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     if (waits) for (const x of closing.filter((y) => y.type === 'call')) steps.push({ kind: 'buyback', type: 'call', n: x.n, K: x.K, amount: -x.buyBack, line: `Kept ${x.keptPct}% · day ${x.day} of ${RULES.earlyDays}${x.day >= RULES.earlyDays ? ` · by ${ampm(c.closeMins - 15)}` : ''}` });
     if (sC) {
       const soldK = soldToday.filter((x) => x.type === 'call' && x.K === sC.K).reduce((a, x) => a + x.n, 0);
-      const sizeLine = pc.M != null ? `Book carries ${pc.M}, half is ${pc.cap}${nm.atm ? `, ${pc.pct ?? Math.round(frac * 100)}% is ${pc.th}` : ''}${pc.had ? ` · ${pc.had} sold already` : ''}${pc.had > pc.th ? `, ${pc.had - pc.th} over` : ''}` : null;
+      const sizeLine = pc.M != null ? `Book carries ${pc.M}${nm.cad === 'daily' ? `, half is ${pc.cap}` : ''}${nm.atm ? `, ${pc.pct ?? Math.round(frac * 100)}% is ${pc.th}` : ''}${pc.had ? ` · ${pc.had} sold already` : ''}${pc.had > pc.th ? `, ${pc.had - pc.th} over` : ''}` : null;
       steps.push({ kind: 'sell', type: 'call', n: sC.n, K: sC.K, mid: sC.mid, credit: sC.credit, how: howOfSale(sC), wait: waits, sold: soldK, of: soldK + sC.n, sizeLine, ...(sC.of ? { keep: sC.of - sC.n } : {}) });
     }
     if (sP) steps.push({ kind: 'sell', type: 'put', n: sP.n, K: sP.K, mid: sP.mid, credit: sP.credit, how: `${sP.sd} SD out`, wait: false, sold: 0, of: sP.n, sizeLine: null });

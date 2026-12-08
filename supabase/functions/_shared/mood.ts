@@ -6,21 +6,32 @@
 //   Lean in  50 to 100%  a big up week (stretched), or IV high with nothing coming
 // Steps are multiples of 5 (Nik: "33 seems odd"): 10, 25, 35, 50, 75, 100. The +test (no loss up to the name's line in
 // a week) still caps every size, so no mood sells more than the book carries.
-// Which row wins: earnings first (25% at the money, Nik: "25% at the money for earnings"), then a big up week, otherwise
+// Which row wins: earnings first (25% at the money, Nik: "25% at the money for earnings"; the Friday names 50%), then a big up week, otherwise
 // the smallest size that applies. Then the tide: when the name's own sector rises with it this week, one step smaller
 // (Nik: "a tide turns all boats ... The tide is one step nudge. Yes"). Earnings are never nudged.
 // The week lines are each name's own size (Nik, 8 Dec 2026: "Yes to SpaceX lines"; SPY: "I would not go 100%"):
 //   NVDA  down 10%, up 10 / 20 / 30%
 //   SPCX  down 15%, up 15 / 30 / 45%   (SpaceX moves about 9% in a normal week, NVDA about 6%)
 //   SPY   down 3%,  up 3 / 6%, 75% at most (SPY moves about 2% in a normal week)
+// The Friday names since 8 Dec 2026 (Nik: "the same logic ... to all the other stocks"), one Friday at a time, earnings
+// weeks 50% at the money (Nik: "50%"). Lines from each one's normal week (past year, 1 SD of a 5-session move): NKE 5.2%,
+// NFLX 5.6%, BABA 6.1%, LULU 6.3% move like NVDA (6.0%), so NVDA's lines; UBER 4.0%, so two thirds of them.
+//   NKE, NFLX, BABA, LULU  down 10%, up 10 / 20 / 30%
+//   UBER                   down 7%,  up 7 / 14 / 21%
 // No em dashes in any words here (Nik).
 
 export const LADDER = [10, 25, 35, 50, 75, 100];
 export type MoodKey = 'Careful' | 'Normal' | 'Lean in';
-export const MOOD_LINES: Record<string, { down: number; up: [number, number, number | null]; max: number }> = {
+/** `earn`: the share on an earnings expiry, at the money (25% unless set). */
+export const MOOD_LINES: Record<string, { down: number; up: [number, number, number | null]; max: number; earn?: number }> = {
   NVDA: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100 },
   SPCX: { down: 0.15, up: [0.15, 0.30, 0.45], max: 100 },
   SPY: { down: 0.03, up: [0.03, 0.06, null], max: 75 },
+  NKE: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100, earn: 50 },
+  NFLX: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100, earn: 50 },
+  BABA: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100, earn: 50 },
+  LULU: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100, earn: 50 },
+  UBER: { down: 0.07, up: [0.07, 0.14, 0.21], max: 100, earn: 50 },
 };
 export const hasMood = (t: string) => t in MOOD_LINES;
 
@@ -81,7 +92,10 @@ export function nameReads(x: MoodIn) {
     rows that applied. */
 export function moodOf(x: MoodIn, d: DateIn, rd = nameReads(x)): Mood {
   const L = MOOD_LINES[x.t];
-  if (d.earnings) return { key: 'Careful', pct: 25, why: `${d.earnings}. A slice of the high premium.`, tide: null, also: [], kind: 'earnings' };
+  if (d.earnings) {
+    const ep = L?.earn ?? 25;
+    return { key: moodKey(ep), pct: ep, why: `${d.earnings}. ${ep <= 25 ? 'A slice of the high premium' : 'Half size into the high premium'}.`, tide: null, also: [], kind: 'earnings' };
+  }
   const week = rd.rows.find((r) => r.kind === 'week');
   let pick: Row;
   const also: string[] = [];
