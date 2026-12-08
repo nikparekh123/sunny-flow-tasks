@@ -444,19 +444,24 @@ function Ladder({ c, mask }: { c: J; mask: (s: string) => string }) {
   rows.push({ k: 'now', kind: 'now' });
   for (const r of lad.filter((x) => x.m < 0).sort((a, b) => b.m - a.m)) rows.push({ k: `m${r.m}`, kind: 'm', m: r.m, v: r.v });
   const steps = (c.dates as J[]).flatMap((d) => (d.steps as J[]).filter((s) => s.kind === 'sell'));
-  const facts: [string, string][] = [['Delta sold', `−${cm(Math.round(c.deltaSold / 10) * 10)}`], [`${steps.length > 1 ? 'These sales' : 'This sale'} at +${line}%`, mask(mC(c.saleAtUp))]];
+  // Nothing left to sell (SpaceX on 8 Dec 2026: every date held its share, the card shown for today's sale): no
+  // "Delta sold −0" or "This sale $0"; the ladder is the book as it stands (Nik: "Book now"). Both facts count calls
+  // only, so they show only with a call to sell.
+  const calls = steps.filter((s) => s.type === 'call');
+  const facts: [string, string][] = calls.length ? [['Delta sold', `−${cm(Math.round(c.deltaSold / 10) * 10)}`], [`${calls.length > 1 ? 'These sales' : 'This sale'} at +${line}%`, mask(mC(c.saleAtUp))]] : [];
+  const bookLab = steps.length ? 'Overall book after this sale' : 'Overall book now';
   const title = `If ${c.name} moves`;
   return (
     <div role="group" aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 20, borderTop: `1px solid ${T.hl}` }}>
       <span style={t17}>{title}</span>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 12 }}>
+      {facts.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 12 }}>
         {facts.map(([l, v]) => (
           <div key={l} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontSize: 13, lineHeight: '16px', fontWeight: 500, color: T.mu }}>{l}</span><span style={{ ...t17, whiteSpace: 'nowrap' }}>{v}</span></div>
         ))}
-      </div>
+      </div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <span style={{ fontSize: 13, lineHeight: '16px', fontWeight: 500, color: T.mu }}>Overall book after this sale</span>
-        <div role="table" aria-label={`Overall book after this sale: ${lad.map((r) => `${r.m > 0 ? 'up' : 'down'} ${A(Math.round(r.m * 100))}%, ${mC(r.v)}`).join('; ')}`} style={{ display: 'flex', flexDirection: 'column' }}>
+        <span style={{ fontSize: 13, lineHeight: '16px', fontWeight: 500, color: T.mu }}>{bookLab}</span>
+        <div role="table" aria-label={`${bookLab}: ${lad.map((r) => `${r.m > 0 ? 'up' : 'down'} ${A(Math.round(r.m * 100))}%, ${mC(r.v)}`).join('; ')}`} style={{ display: 'flex', flexDirection: 'column' }}>
           {rows.map((r) => {
             if (r.kind === 'now') return (
               <div key={r.k} style={{ display: 'grid', gridTemplateColumns: '48px minmax(0,1fr) 76px', columnGap: 12, alignItems: 'center', height: 28 }}>

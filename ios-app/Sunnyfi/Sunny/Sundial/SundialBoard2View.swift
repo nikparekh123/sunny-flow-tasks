@@ -766,15 +766,21 @@ private struct SD2Ladder: View {
         let sf = c.safe?.pct ?? 0, line = c.up ?? 20, under = c.safe?.under == true
         let rows = rowsOf(lad, sf)
         let sells = c.dates.flatMap { $0.steps.filter { $0.kind == "sell" } }
+        // Nothing left to sell (SpaceX on 8 Dec 2026: every date held its share, the card shown for today's sale): no
+        // "Delta sold −0" or "This sale $0"; the ladder is the book as it stands (Nik: "Book now"). Both facts count
+        // calls only, so they show only with a call to sell. The web's Board2.tsx does the same.
+        let calls = sells.filter { $0.type == "call" }
         let name = c.name ?? c.k
         VStack(alignment: .leading, spacing: 16) {
             Text("If \(name) moves").t(17, 22, 600).accessibilityAddTraits(.isHeader)
-            HStack(alignment: .top, spacing: 12) {
-                fact("Delta sold", "−" + SD2F.cm(((c.deltaSold ?? 0) / 10).rounded() * 10))
-                fact("\(sells.count > 1 ? "These sales" : "This sale") at +\(SD2F.num(line))%", SD2F.mC(c.saleAtUp ?? 0))
+            if !calls.isEmpty {
+                HStack(alignment: .top, spacing: 12) {
+                    fact("Delta sold", "−" + SD2F.cm(((c.deltaSold ?? 0) / 10).rounded() * 10))
+                    fact("\(calls.count > 1 ? "These sales" : "This sale") at +\(SD2F.num(line))%", SD2F.mC(c.saleAtUp ?? 0))
+                }
             }
             VStack(alignment: .leading, spacing: 12) {
-                Text("Overall book after this sale").t(13, 16, 500, SD2C.mu)
+                Text(sells.isEmpty ? "Overall book now" : "Overall book after this sale").t(13, 16, 500, SD2C.mu)
                 VStack(spacing: 0) {
                     ForEach(rows) { r in
                         switch r {
