@@ -257,28 +257,30 @@ function Detail({ book, t, grid, payload, mask }: { book: BookId; t: string; gri
   // What if and Intelligence read each trade as it counts (its switch and its chips).
   const tradesEff = useMemo(() => allTrades.map((u) => ({ ...u, on: effIds.has(u.id) })), [allTrades, effIds]);
 
-  // Try a trade: the strikes the chain lists for the expiry picked, 85% to 120% of the price (Nik, 20 Nov 2026: "show
-  // the real strikes for each ticker, not just assume 1 dollar increment"), the name's expiries, 10 (3 on Nicolay's
-  // book). An expiry sunny-sd's reply does not carry asks for its own list; the step guess stands in only when no
-  // list comes back.
+  // Try a trade: EVERY strike the chain lists for the expiry picked and EVERY listed expiry (Nik, 8 Dec 2026: "why
+  // dont we show all strikes and all expiries in what if"; before that 85% to 120% of the price and only the six
+  // worked-out expiries plus the ones held). Nik, 20 Nov 2026: "show the real strikes for each ticker, not just assume
+  // 1 dollar increment". 10 calls to start (3 on Nicolay's book). The full strike list comes from sunny-sd's ks reply
+  // (cached 6 hours); the worked-out expiry's own list (half to one and a half times the price) shows until it lands,
+  // and the step guess stands in only when no list comes back.
   const stp = stepOf(S0);
   const expiries = useMemo(() => {
     const d0 = m.isoAt(0), otm = inputs?.names.find((n) => n.t === t)?.otm?.ex;
-    const all = new Set<string>([...(sd?.t === t ? sd.exps.map((e) => e.ex) : []), ...m.walls.map((c) => c.ex), ...m.legs.filter((l) => l.ty !== 'S').map((l) => l.ex), ...(otm ? [otm] : [])]);
+    const mine = sd?.t === t ? [...sd.exps.map((e) => e.ex), ...(sd.all ?? []).map((e) => e.ex)] : [];
+    const all = new Set<string>([...mine, ...m.walls.map((c) => c.ex), ...m.legs.filter((l) => l.ty !== 'S').map((l) => l.ex), ...(otm ? [otm] : [])]);
     return [...all].filter((x) => x >= d0 && m.daysTo(x) > 0).sort();
   }, [m, inputs, t, sd]);
   const fri = segs.find((s) => s.i === m.fridayStop)?.iso ?? payload?.brief?.friday ?? '';
   const draft: Required<Draft> = { side: 's', ty: 'c', K: NaN, ex: expiries.find((x) => x > fri) ?? expiries[0] ?? fri, n: book === 'N' ? 3 : 10, ...wf.draft } as Required<Draft>;
   if (!expiries.includes(draft.ex) && expiries.length) draft.ex = expiries.find((x) => x > fri) ?? expiries[0];
   const sdKs = sd?.t === t ? sd.exps.find((e) => e.ex === draft.ex)?.ks : undefined;
-  const need = sd?.t === t && !sdKs?.length;
-  const ksQ = useStrikes(book, t, draft.ex, need);
-  const listed = sdKs?.length ? sdKs : ksQ.data?.ok ? ksQ.data.ks : null;
+  const ksQ = useStrikes(book, t, draft.ex, sd?.t === t);
+  const listed = ksQ.data?.ok && ksQ.data.ks.length ? ksQ.data.ks : sdKs?.length ? sdKs : null;
   // While an expiry's list is on its way: only the strike already picked, so no guessed strike shows.
-  const hold = need && ksQ.isPending && Number.isFinite(draft.K) ? draft.K : null;
+  const hold = !listed && ksQ.isPending && Number.isFinite(draft.K) ? draft.K : null;
   const strikes = useMemo(() => {
+    if (listed?.length) return listed;
     const lo = S0 * 0.85, hi = S0 * 1.2 + 1e-9;
-    if (listed?.length) { const o = listed.filter((k) => k >= lo && k <= hi); if (o.length) return o; }
     if (hold != null) return [hold];
     const o: number[] = [];
     for (let x = Math.ceil(lo / stp) * stp; x <= hi; x = +(x + stp).toFixed(2)) o.push(x);

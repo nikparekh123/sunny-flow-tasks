@@ -56,7 +56,8 @@ export function WhatIf({ pr, base, off, trades, effOn, draft, ivOf, strikes, exp
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
           <span style={{ fontSize: 12, lineHeight: '14px', color: MU }}>Expiry</span>
           <select value={draft.ex} onChange={(e) => setDraft({ ex: e.target.value })} style={{ ...field, cursor: 'pointer' }}>
-            {expiries.map((x) => <option key={x} value={x}>{shortDate(x)}</option>)}
+            {/* the year on any expiry past this year (Nik, 8 Dec 2026: "Fri Jan 21" read as next month, it was Jan 2028) */}
+            {expiries.map((x) => <option key={x} value={x}>{shortDate(x)}{x.slice(0, 4) > (expiries[0] ?? x).slice(0, 4) ? ` ’${x.slice(2, 4)}` : ''}</option>)}
           </select>
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
