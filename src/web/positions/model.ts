@@ -149,7 +149,7 @@ export class PosModel {
     return k;
   }
   /** The top of the turns-short search: +50%, or as far as the grid reaches. */
-  get topPct() { return Math.round(Math.min(50, (this.S[this.S.length - 1] / this.S0 - 1) * 100)); }
+  get topPct() { return Math.round((this.S[this.S.length - 1] / this.S0 - 1) * 100); }
 
   /** A value between two grid prices, on the straight line between them (held at the ends). */
   at(a: number[], x: number) {
@@ -222,15 +222,18 @@ export class Pricer {
   }
 
   private gl(l: PLeg) { return this.m.g.get(l.k); }
+  /** A price past the grid's ends (the range now runs as far as the furthest strike, Nik 8 Dec 2026): the engine
+      prices it, when the page has the book's inputs, rather than the grid holding its last value flat. */
+  private past(x: number) { const S = this.m.S; return !!this.m.local && S.length > 1 && (x < S[0] - 1e-9 || x > S[S.length - 1] + 1e-9); }
   private ll(l: PLeg) { return this.m.localLeg.get(l.k); }
   private lnb() { return this.m.local; }
 
   plL(l: PLeg, x: number, d: DPt): number {
     if (l.ty === 'S') return l.q * (x - this.m.S0);
     if (l.trade != null) { const e = this.tleg.get(l.k); return e && this.tnb ? this.tnb.lpl(e, x, d.tt) + (this.edge.get(l.k) ?? 0) : 0; }
-    const g = this.gl(l);
-    if (g && d.row != null) return this.m.at(g.pl[d.row], x);
-    if (g?.pl0 && d.tt === 0) return this.m.at(g.pl0, x);
+    const g = this.gl(l), out = this.past(x);
+    if (g && d.row != null && !out) return this.m.at(g.pl[d.row], x);
+    if (g?.pl0 && d.tt === 0 && !out) return this.m.at(g.pl0, x);
     const e = this.ll(l), nb = this.lnb();
     if (e && nb) return nb.lpl(e, x, d.tt);
     return g ? this.m.at(g.pl[0], x) : 0;
@@ -238,8 +241,8 @@ export class Pricer {
   dL(l: PLeg, x: number, d: DPt): number {
     if (l.ty === 'S') return l.q;
     if (l.trade != null) { const e = this.tleg.get(l.k); return e && this.tnb ? this.tnb.dl(e, x, d.tt) : 0; }
-    const g = this.gl(l);
-    if (g && d.row != null) return this.m.at(g.d[d.row], x);
+    const g = this.gl(l), out = this.past(x);
+    if (g && d.row != null && !out) return this.m.at(g.d[d.row], x);
     const e = this.ll(l), nb = this.lnb();
     if (e && nb) return nb.dl(e, x, d.tt);
     if (g?.pl0 && d.tt === 0) return (this.m.at(g.pl0, x * 1.002) - this.m.at(g.pl0, x * 0.998)) / (x * 0.004);
@@ -248,14 +251,14 @@ export class Pricer {
   thL(l: PLeg, x: number, d: DPt): number {
     if (l.ty === 'S') return 0;
     const e = l.trade != null ? this.tleg.get(l.k) : this.ll(l), nb = l.trade != null ? this.tnb : this.lnb();
-    if (l.trade == null) { const g = this.gl(l); if (g && d.row != null) return this.m.at(g.th[d.row], x); }
+    if (l.trade == null) { const g = this.gl(l); if (g && d.row != null && !this.past(x)) return this.m.at(g.th[d.row], x); }
     if (e && nb) return (nb.val(e, x, d.tt + 0.05) - nb.val(e, x, d.tt)) / 0.05;
     const g = this.gl(l); return g ? this.m.at(g.th[0], x) : 0;
   }
   vgL(l: PLeg, x: number, d: DPt): number {
     if (l.ty === 'S') return 0;
     const e = l.trade != null ? this.tleg.get(l.k) : this.ll(l), nb = l.trade != null ? this.tnb : this.lnb();
-    if (l.trade == null) { const g = this.gl(l); if (g && d.row != null) return this.m.at(g.vg[d.row], x); }
+    if (l.trade == null) { const g = this.gl(l); if (g && d.row != null && !this.past(x)) return this.m.at(g.vg[d.row], x); }
     if (e && nb) return nb.val(e, x, d.tt, 0.01) - nb.val(e, x, d.tt);
     const g = this.gl(l); return g ? this.m.at(g.vg[0], x) : 0;
   }
@@ -270,14 +273,14 @@ export class Pricer {
   }
   /** TURNS SHORT: the first price above today where net delta drops below zero on that date (today's price when it
       already has). The book as it is on a grid date: the server's price to the cent, the one Home says. With changes:
-      read off the grid, to the cent, as far as it reaches (at most +50%). */
+      read off the grid, to the cent, as far as it reaches. */
   shortAt(set: PLeg[], d: DPt, asIs: boolean): number | null {
     const m = this.m;
     if (asIs && d.row != null && d.row < m.turnsShort.length) {
       const v = m.turnsShort[d.row];
-      return v != null && v <= m.S0 * 1.5 + 1e-9 ? v : null;
+      return v != null && v <= m.S[m.S.length - 1] + 1e-9 ? v : null;
     }
-    const top = Math.min(m.S0 * 1.5, m.S[m.S.length - 1]);
+    const top = m.S[m.S.length - 1];
     let px = m.S0, pd = this.delta(set, px, d);
     if (pd < 0) return m.S0;
     for (const x of m.S) {

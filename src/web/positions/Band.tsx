@@ -252,9 +252,20 @@ export function rangeWords(chart: J, S0: number, closed: Set<string>, rg: PCRang
 
 /* ── Payoff (round 168a) ───────────────────────────────────────────────── */
 const NP = 121, PH = 232;
-/** The range the chart opens on, and the slider's ends (±5% to ±50%). */
-export const XR0 = 12;
+/** The range the chart opens on, and the slider's ends: ±5% to ±50%, or as far as the furthest strike needs (Nik, 8 Dec
+    2026: "Open at regular 15-20% but the slider is not capped at 50% but whatever % is required to show the full payoff
+    chart"; SpaceX's 250 calls sat 94% above the price). */
+export const XR0 = 15;
 const XMIN = 5, XMAX = 50;
+/** The slider's top for a set of legs: the furthest strike from the price plus 10 points, in steps of 5, at least ±50%. */
+export const rangeTop = (legs: PLeg[], S0: number) => {
+  let far = 0;
+  for (const l of legs) if (l.ty !== 'S' && S0 > 0) far = Math.max(far, Math.abs(l.K / S0 - 1) * 100);
+  return Math.max(XMAX, Math.ceil((far + 10) / 5) * 5);
+};
+/** The chart's two ends as fractions of the price: ±X, the low end no lower than 5% of the price (a price can't go
+    under zero), so past ±95% the chart runs further up than down and today's price sits left of the middle. */
+const ends = (X: number) => { const lo = Math.max(0.05, 1 - X), hi = 1 + X; return { lo, hi, w: hi - lo }; };
 const isoAdd = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dowOf = (iso: string) => new Date(iso + 'T12:00:00Z').getUTCDay();
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
@@ -350,19 +361,20 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
     const f = fIso ? pts.findIndex((p, i) => i > 0 && p.iso === fIso) : -1, ne = near ? pts.findIndex((p, i) => i > 0 && p.iso === near) : -1;
     ti = soldEnd >= 0 ? soldEnd : anyEnd >= 0 ? anyEnd : f >= 0 ? f : ne >= 0 ? ne : N;
   }
-  const P = pts[ti], D = P.D, X = Math.max(XMIN, Math.min(XMAX, xr)) / 100;
+  const xTop = useMemo(() => rangeTop(wi, S0), [wi, S0]);
+  const P = pts[ti], D = P.D, X = Math.max(XMIN, Math.min(xTop, xr)) / 100, E = ends(X);
   const full = fullDay(P.iso), sh8 = ti === 0 ? 'Today' : P.cd < 3 ? WD3[dowOf(P.iso)] : mdDay(P.iso), byT = ti === 0 ? 'today' : 'by ' + full;
   const pick = (i: number) => setDay(i <= 0 ? 'now' : pts[i].iso);
 
   // The scale holds across the dates (round 168): today, the middle and the end of the slider, with the date on screen.
   const hold = useMemo(() => {
     let lo = 0, hi = 0;
-    const xs = Array.from({ length: 21 }, (_, i) => S0 * (1 - X + (2 * X * i) / 20));
+    const xs = Array.from({ length: 21 }, (_, i) => S0 * (E.lo + (E.w * i) / 20));
     for (const q of [pts[0], pts[Math.round(N / 2)], pts[N]]) for (const x of xs) { const y = pr.pl(wi, x, q.D); if (y < lo) lo = y; if (y > hi) hi = y; }
     return { lo, hi };
   }, [pr, wi, S0, X, pts, N]);
   const v = useMemo(() => {
-    const xs = Array.from({ length: NP }, (_, i) => S0 * (1 - X + (2 * X * i) / (NP - 1)));
+    const xs = Array.from({ length: NP }, (_, i) => S0 * (E.lo + (E.w * i) / (NP - 1)));
     const vW = xs.map((x) => pr.pl(wi, x, D)), vB = chg ? xs.map((x) => pr.pl(base, x, D)) : [];
     let ylo = hold.lo, yhi = hold.hi;
     for (const y of [...vW, ...vB]) { if (y < ylo) ylo = y; if (y > yhi) yhi = y; }
@@ -371,7 +383,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
     const pth = (a: number[]) => a.map((y, i) => `${i ? 'L' : 'M'}${((i / (NP - 1)) * 400).toFixed(1)} ${fy(y).toFixed(2)}`).join(' ');
     return { fy, dW: pth(vW), dB: chg ? pth(vB) : '', zy: fy(0), vW, vB };
   }, [pr, base, wi, chg, S0, X, D.tt, D.row, hold]); // eslint-disable-line react-hooks/exhaustive-deps
-  const xp = (x: number) => ((x / S0 - (1 - X)) / (2 * X)) * 100;
+  const xp = (x: number) => ((x / S0 - E.lo) / E.w) * 100, x0 = xp(S0);
   const v0 = pr.pl(wi, S0, D), vb0 = pr.pl(base, S0, D);
   const sh = useMemo(() => pr.shortAt(wi, D, !chg), [pr, wi, chg, D.tt, D.row]); // eslint-disable-line react-hooks/exhaustive-deps
   const mv = iv > 0 ? iv * Math.sqrt(Math.max(D.tt, 1) / 365) : 0;
@@ -380,7 +392,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
   // delta should move when I scrub Payoff"), back to today's price on leave.
   const [hf, setHf] = useState<number | null>(null);
   useEffect(() => { if (tab !== 'chart') setHf(null); }, [tab]);
-  const xH = hf == null ? null : S0 * (1 - X + 2 * X * hf);
+  const xH = hf == null ? null : S0 * (E.lo + E.w * hf);
   const gk0 = useMemo(() => pr.greeks(wi, S0, D), [pr, wi, S0, D.tt, D.row]); // eslint-disable-line react-hooks/exhaustive-deps
   const gk = useMemo(() => (xH == null ? gk0 : pr.greeks(wi, xH, D)), [gk0, xH, pr, wi, D.tt, D.row]); // eslint-disable-line react-hooks/exhaustive-deps
   const peakPast = sh != null && sh <= S0 * 1.0005, top = m.topPct;
@@ -398,7 +410,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
   const setTarget = (x: number | null) => {
     setTg(x);
     // A target past the range widens it to fit (3 points of room).
-    if (x != null) { const nd = Math.min(XMAX, Math.ceil(Math.abs(x / S0 - 1) * 100 + 3)); if (nd > xr) setXr(nd); }
+    if (x != null) { const nd = Math.min(xTop, Math.ceil(Math.abs(x / S0 - 1) * 100 + 3)); if (nd > xr) setXr(nd); }
   };
   const zy = v.zy;
   const exD = exp ? daysBetween(P.iso, exp) : 0, atExp = !!exp && P.iso === exp && (ti > 0 || N === 0);
@@ -448,7 +460,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
                 <line x1="0" y1={zy} x2="400" y2={zy} style={{ stroke: 'rgba(var(--l), .3)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' }} />
                 {chg && <path d={v.dB} style={{ fill: 'none', stroke: 'rgba(var(--l), .55)', strokeWidth: 1.75, strokeDasharray: '6 5', vectorEffect: 'non-scaling-stroke' }} />}
               </svg>
-              <span style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, borderLeft: '1px solid rgba(var(--l), .3)' }} />
+              <span style={{ position: 'absolute', left: `${x0.toFixed(2)}%`, top: 0, bottom: 0, borderLeft: '1px solid rgba(var(--l), .3)' }} />
               {shx >= 0 && shx <= 100 && (
                 <span style={{ position: 'absolute', left: `${shx.toFixed(2)}%`, top: 0, bottom: 0, borderLeft: `1.5px dotted ${O}` }}>
                   <span style={{ position: 'absolute', left: 0, bottom: 4, transform: 'translateX(-50%)', padding: '2px 6px', borderRadius: 6, background: 'rgba(var(--page-rgb), .9)',
@@ -463,21 +475,22 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
                 <span style={{ position: 'absolute', left: `${tgx.toFixed(2)}%`, top: `${Math.max(0, Math.min(100, v.fy(tgV))).toFixed(2)}%`, width: 13, height: 13, margin: '-6.5px 0 0 -6.5px',
                   boxSizing: 'border-box', borderRadius: '50%', border: `2.5px solid ${K}`, background: 'var(--page)' }} />
               </>}
-              <span style={{ position: 'absolute', left: '50%', top: `${v.fy(v0).toFixed(2)}%`, width: 14, height: 14, margin: '-7px 0 0 -7px', borderRadius: '50%',
+              <span style={{ position: 'absolute', left: `${x0.toFixed(2)}%`, top: `${v.fy(v0).toFixed(2)}%`, width: 14, height: 14, margin: '-7px 0 0 -7px', borderRadius: '50%',
                 background: '#FAFAFA', boxShadow: '0 0 0 3px rgba(var(--page-rgb), .6),0 0 14px rgba(var(--l), .45)' }} />
             </div>
             <PayHover f={hf} setF={setHf} read={(f, full) => {
               const k = f * (NP - 1), i = Math.min(NP - 2, Math.floor(k)), w = k - i, val = v.vW[i] + (v.vW[i + 1] - v.vW[i]) * w;
-              const x = S0 * (1 - X + 2 * X * f);
+              const x = S0 * (E.lo + E.w * f);
               // The top label adds the delta at that price (r150x hv8): "$155.20 · ↑1.9% · Δ long 300".
               const dl = full ? pr.delta(wi, x, D) : 0;
               return { y: Math.max(0, Math.min(100, v.fy(val))), top: `${price(x)} · ${fromToday(x, S0)}${full ? ` · Δ ${dl < 0 ? 'short' : 'long'} ${count(dl)}` : ''}`, val: sg(val, mask(money(val))), c: K };
             }} />
           </div>
           <div className="tnum" style={{ position: 'relative', height: 18, borderTop: '1px solid var(--rule)' }}>
-            {[-1, -0.5, 0, 0.5, 1].map((r) => (
-              <span key={r} style={{ position: 'absolute', top: 4, left: `${xp(S0 * (1 + r * X)).toFixed(2)}%`, transform: `translateX(${r === -1 ? '0' : r === 1 ? '-100%' : '-50%'})`,
-                fontSize: 12, lineHeight: '14px', color: MU, whiteSpace: 'nowrap' }}>{price(S0 * (1 + r * X))}</span>
+            {/* The two ends, today's price and halfway to each end (the ±X ticks when the range is even). */}
+            {[E.lo, (E.lo + 1) / 2, 1, (1 + E.hi) / 2, E.hi].map((f, r) => (
+              <span key={r} style={{ position: 'absolute', top: 4, left: `${xp(S0 * f).toFixed(2)}%`, transform: `translateX(${r === 0 ? '0' : r === 4 ? '-100%' : '-50%'})`,
+                fontSize: 12, lineHeight: '14px', color: MU, whiteSpace: 'nowrap' }}>{price(S0 * f)}</span>
             ))}
           </div>
         </div>
@@ -498,7 +511,7 @@ export function Payoff({ t, pr, base, wi, chg, tab, mask, iv, closed, day, setDa
             <DateTicks pts={pts} ti={ti} />
           </div>
         ) : <div />}
-        <RangeBox S0={S0} xr={xr} setXr={setXr} tg={tg} setTarget={setTarget} />
+        <RangeBox S0={S0} xr={Math.min(xr, xTop)} top={xTop} setXr={setXr} tg={tg} setTarget={setTarget} />
       </div>
       <div className="tnum" aria-live="off" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', paddingTop: 10, borderTop: '1px solid var(--rule)' }}>
         {gks.map((g) => (
@@ -551,7 +564,7 @@ const GLASS_BTN: CSSProperties = {
   boxShadow: 'var(--thumb-gsh)',
 };
 /** Range ±N% with Reset once moved, the target button and its popover, the range slider. */
-function RangeBox({ S0, xr, setXr, tg, setTarget }: { S0: number; xr: number; setXr: (x: number) => void; tg: number | null; setTarget: (x: number | null) => void }) {
+function RangeBox({ S0, xr, top, setXr, tg, setTarget }: { S0: number; xr: number; top: number; setXr: (x: number) => void; tg: number | null; setTarget: (x: number | null) => void }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   return (
@@ -574,8 +587,8 @@ function RangeBox({ S0, xr, setXr, tg, setTarget }: { S0: number; xr: number; se
           </button>
         </span>
       </div>
-      <Slider label="Price range of the chart" min={XMIN} max={XMAX} value={xr} onPick={setXr} text={`Plus or minus ${xr} percent`} />
-      <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', marginTop: -6, paddingTop: 11, fontSize: 12, lineHeight: '14px', color: MU }}><span>±{XMIN}%</span><span>±{XMAX}%</span></div>
+      <Slider label="Price range of the chart" min={XMIN} max={top} value={xr} onPick={setXr} text={`Plus or minus ${xr} percent`} />
+      <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', marginTop: -6, paddingTop: 11, fontSize: 12, lineHeight: '14px', color: MU }}><span>±{XMIN}%</span><span>±{top}%</span></div>
     </div>
   );
 }

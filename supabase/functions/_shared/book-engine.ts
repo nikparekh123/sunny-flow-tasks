@@ -327,13 +327,21 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
  *  `wide` (Nov 8, the chart's pinch zoom, ±5% to ±50%): the same 101 prices inside ±12%, then every 0.5% out to
  *  ±25% and every 1% out to ±50%, and the turns-short price searched to the widest range. X0 and X1 stay ±12%, the
  *  range the chart opens on; a phone that does not ask for `wide` gets exactly the grid it always did. */
-export function positionsGrid(nb: NameBook, stops: Stop[], otm: { K: number; ex: string; days: number; label: string } | null, nPts = 101, wide = false): PositionsGrid {
+/** `far`: more strikes the wide grid must reach (the name's tried legs, payoff_tries). */
+export function positionsGrid(nb: NameBook, stops: Stop[], otm: { K: number; ex: string; days: number; label: string } | null, nPts = 101, wide = false, far: number[] = []): PositionsGrid {
   const X0 = nb.S0 * 0.88, X1 = nb.S0 * 1.12, S: number[] = [];
   for (let i = 0; i < nPts; i++) S.push(+(X0 + (X1 - X0) * i / (nPts - 1)).toFixed(4));
   if (wide) {
     const out: number[] = []; for (let p = 12.5; p <= 25 + 1e-9; p += 0.5) out.push(p); for (let p = 26; p <= 50 + 1e-9; p += 1) out.push(p);
-    S.unshift(...out.slice().reverse().map((p) => +(nb.S0 * (1 - p / 100)).toFixed(4)));
-    S.push(...out.map((p) => +(nb.S0 * (1 + p / 100)).toFixed(4)));
+    /* Past ±50% (Nik, 8 Dec 2026: the Payoff range runs "whatever % is required to show the full payoff chart"): in
+       steps of 5% (the grid is sent for every date, so few prices) to the furthest strike plus 10 points, up as far as it
+       needs, down to 95% at most. */
+    let reach = 0;
+    for (const K of [...nb.legs.filter((l) => l.ty !== 'S').map((l) => l.K), ...far]) if (K > 0) reach = Math.max(reach, Math.abs(K / nb.S0 - 1) * 100);
+    const top = Math.ceil((reach + 10) / 5) * 5, up: number[] = [], dn: number[] = [];
+    for (let p = 55; p <= top + 1e-9; p += 5) { up.push(p); if (p <= 95) dn.push(p); }
+    S.unshift(...[...out, ...dn].reverse().map((p) => +(nb.S0 * (1 - p / 100)).toFixed(4)));
+    S.push(...[...out, ...up].map((p) => +(nb.S0 * (1 + p / 100)).toFixed(4)));
   }
   const grid = (l: Leg, f: (l: Leg, s: number, tt: number) => number, rd: (x: number) => number) => stops.map((st) => S.map((s) => rd(f(l, s, st.tt))));
   const legs: GridLeg[] = nb.legs.map((l) => ({
@@ -352,7 +360,7 @@ export function positionsGrid(nb: NameBook, stops: Stop[], otm: { K: number; ex:
   }
   return {
     t: nb.t, S0: nb.S0, P0: nb.P0, iv: nb.iv, sd: nb.S0 * nb.iv * Math.sqrt(5 / 252), X0, X1, S, stops, legs, fix,
-    turnsShort: stops.map((st) => nb.turnsShort(st.tt, (wide ? nb.S0 * 1.5 : X1) * 1.05)?.price ?? null),
+    turnsShort: stops.map((st) => nb.turnsShort(st.tt, (wide ? S[S.length - 1] : X1) * 1.05)?.price ?? null),
   };
 }
 

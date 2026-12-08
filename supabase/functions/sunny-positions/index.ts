@@ -53,7 +53,15 @@ Deno.serve(async (req) => {
   const stops = n.stops.map((s) => ({ ...s, tt: s.tt === 0 ? 0 : Math.max(0, s.tt - gone) }));
   const otm = n.otm ? { ...n.otm, days: n.otm.days - gone } : null;
   const nb = new NameBook({ t, S0: n.S0, P0: n.P0, iv: n.iv, legs, divs, r: inp.r, noIv: !!n.noIv, earn: n.earn ?? null, settle: true });
-  const g = positionsGrid(nb, stops, otm, 101, body.wide === true);
+  /* The name's tried legs (payoff_tries, read as the caller like the snapshot): the wide grid reaches their strikes
+     too, so a far try draws right on the phone (Nik, 8 Dec 2026). A failed read leaves them out. */
+  let far: number[] = [];
+  if (body.wide === true) {
+    const tr = await fetch(`${URL_}/rest/v1/payoff_tries?book_id=eq.${book}&ticker=eq.${t}&select=strike`,
+      { headers: { apikey: admin ? (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ANON) : ANON, Authorization: auth } }).catch(() => null);
+    if (tr?.ok) far = ((await tr.json().catch(() => [])) as { strike: number }[]).map((x) => Number(x.strike)).filter((k) => k > 0);
+  }
+  const g = positionsGrid(nb, stops, otm, 101, body.wide === true, far);
   /* Walls by chain, the 20-day line and the month's range, and on the weekend the legs that ended Friday:
      sunny-home's reads (positions.ts), passed through as they are. */
   return json(200, { v: 1, book, ...g, fridayStop: n.fridayStop, walls: n.walls ?? [], tech: n.tech ?? null,

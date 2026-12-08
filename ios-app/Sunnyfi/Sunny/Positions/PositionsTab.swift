@@ -43,7 +43,7 @@ struct PositionsTab: View {
     @State private var scrollTo: String?
     /// The Payoff's date (an index on its slider; nil = the end, the expiry) and range in % either side (168b).
     @State private var payAt: Int?
-    @State private var payRange = 12
+    @State private var payRange = PosName.range0
     /// The Price chart's 1 SD layer, remembered (round 164; the web keeps it as sunny.cone164 too).
     @AppStorage("sunny.cone164") private var cone = false
     @State private var memo = PositionsMemo()
@@ -130,7 +130,7 @@ struct PositionsTab: View {
         }
         .onChange(of: brief.built) { _, _ in arrive() }
         .onChange(of: name) { _, t in
-            payAt = nil; payRange = 12
+            payAt = nil; payRange = PosName.range0
             if !t.isEmpty, let b = bookID { UserDefaults.standard.set(t, forKey: "positions.last.\(b)") }
             load()
         }
@@ -197,13 +197,8 @@ struct PositionsTab: View {
         let m = brief.positions.model(b, n.t)
         let built = brief.positions.models["\(b)|\(n.t)"]?.built ?? ""
         let offK = "\(b)|\(n.t)", offs = flip[offK] ?? [], cf = chips[offK] ?? []
-        let nm = m.map { mm in
-            memo.name(key: "\(b)|\(n.t)|\(built)|\(brief.built ?? "")|\(offs.sorted().joined(separator: ","))") {
-                PosName.build(mm, inputs: brief.inputs, flip: offs)
-            }
-        }
         // Home's price every 15 s (the grid now refreshes on a real move or each minute, PositionsLive).
-        let S0 = n.S0 > 0 ? n.S0 : (nm?.S0 ?? 0)
+        let S0 = n.S0 > 0 ? n.S0 : (m.map(\.S0) ?? 0)
         let reply = sd.reply(b, n.t)
         let trs = tries.list(b, n.t), tsig = trs.map { "\($0.id)\($0.on)" }.joined(separator: ",")
         let now = MarketClock.ny(SClock.now())
@@ -216,6 +211,14 @@ struct PositionsTab: View {
             memo.every(key: "\(b)|\(n.t)|\(built)|\(brief.built ?? "")|\(offs.sorted().joined(separator: ","))|\(cf.sorted().joined(separator: ","))|\(tsig)|\(tries.version)|\(sd.version)|\(now.date)") {
                 PosEvery.build(mm, inputs: brief.inputs, offs: PosName.offs(mm, flip: offs), chips: cf, sold: sold.filter { $0.l.t == n.t },
                                tries: priced, S0: S0, today: now.date, mins: now.minutes, closed: closed)
+            }
+        }
+        // The tries that count stretch the date slider to their expiry (Nik, 8 Dec 2026), as on the web.
+        let onTries = every?.onTries ?? priced.filter(\.t.on)
+        let tEnd = onTries.map { "\($0.t.id):\($0.T)" }.joined(separator: ",")
+        let nm = m.map { mm in
+            memo.name(key: "\(b)|\(n.t)|\(built)|\(brief.built ?? "")|\(offs.sorted().joined(separator: ","))|\(tEnd)") {
+                PosName.build(mm, inputs: brief.inputs, flip: offs, tries: onTries)
             }
         }
         PosHeader(n: n, S0: S0).padding(.horizontal, Self.margin)
@@ -252,13 +255,16 @@ struct PositionsTab: View {
                     let ai = min(payAt ?? nm.dateOpen, nm.dateEnd), stop = nm.dates[ai].i
                     let off = every?.offGrid ?? PosName.offs(mm, flip: offs), extra = every?.onTries ?? []
                     let xsig = extra.map { "\($0.t.id):\($0.iv)" }.joined(separator: ",")
-                    if let p = memo.payoff(key: "\(b)|\(n.t)|\(built)|\(brief.built ?? "")|\(off.sorted().joined(separator: ","))|\(xsig)|\(stop)|\(payRange)", {
-                        PosName.payoff(mm, off: off, stop: stop, range: Double(payRange) / 100, hold: nm.dates.map(\.i), extra: extra)
+                    // The range slider reaches the furthest strike that is on; a range left wider on another name is cut to it.
+                    let rTop = PosName.rangeTop(mm, off: off, extra: extra), rNow = min(payRange, rTop)
+                    if let p = memo.payoff(key: "\(b)|\(n.t)|\(built)|\(brief.built ?? "")|\(off.sorted().joined(separator: ","))|\(xsig)|\(stop)|\(rNow)", {
+                        PosName.payoff(mm, off: off, stop: stop, range: Double(rNow) / 100, hold: nm.dates.map(\.i), extra: extra)
                     }) {
                         let tt = mm.stops.indices.contains(stop) ? mm.stops[stop].tt : 0
                         PosPayoffView(t: n.t, S0: S0, p: p, privacy: privacy, changed: nm.changed || !cf.isEmpty || !extra.isEmpty, dates: nm.dates,
-                                      at: Binding(get: { ai }, set: { payAt = $0 }), rangePct: $payRange, target: targets.price(b, n.t),
-                                      gone: PosName.gone(mm, off: off, stop: stop),
+                                      at: Binding(get: { ai }, set: { payAt = $0 }), rangePct: Binding(get: { rNow }, set: { payRange = $0 }), top: rTop,
+                                      target: targets.price(b, n.t),
+                                      gone: PosName.gone(mm, off: off, stop: stop, extra: extra),
                                       greeksAt: { x in PosName.greeks(mm, x, tt, off: off, extra: extra) })
                     } else {
                         loadingBox(error: brief.positions.error(b, n.t), height: 300)

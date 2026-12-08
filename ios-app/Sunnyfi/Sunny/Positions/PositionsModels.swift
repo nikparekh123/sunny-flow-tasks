@@ -187,6 +187,12 @@ struct PosName {
         let xs: [Double]; let ys: [Double]
         /// The range either side (0.12 = ±12%) and the P&L scale, held across every date on the slider.
         let range: Double; let yLo: Double; let yHi: Double
+        /// The chart's two ends as fractions of the price: 1 ± range, the low end no lower than 0.05 (a price stays over
+        /// zero), so past ±95% the chart runs further up than down.
+        let lo: Double; let hi: Double
+        /// The price a fraction across the chart, and the fraction a price sits at.
+        func px(_ S0: Double, _ f: Double) -> Double { S0 * (lo + (hi - lo) * f) }
+        func fx(_ S0: Double, _ x: Double) -> Double { (x / S0 - lo) / (hi - lo) }
         let v0: Double
         /// "by Fri Nov 13" (or "today").
         let byT: String
@@ -237,7 +243,8 @@ struct PosName {
         Set(m.legs.filter { flip.contains($0.id) }.map(\.id))
     }
 
-    static func build(_ m: PositionsModel, inputs: JSONValue?, flip: Set<String> = []) -> PosName {
+    /// `tries`: the tried legs that count (their own switch on); the slider runs to their expiry as to a held leg's.
+    static func build(_ m: PositionsModel, inputs: JSONValue?, flip: Set<String> = [], tries: [PosTryLeg] = []) -> PosName {
         let off = offs(m, flip: flip)
         let src = inputs?["names"].array.first { $0["t"].string == m.t }
         var at: [String: Double] = [:], mark: [String: Double] = [:]
@@ -288,12 +295,28 @@ struct PosName {
                                   label: "\(name) \(PE.fk(l.K)) ×\(PosFmt.count(abs(l.q))) · \(exL)", iso: l.iso))
         }
         let live = legs.filter(\.on)
-        let dates = dateStops(m)
+        let dates = dateStops(m, tries: tries)
         let open = openStop(m, dates.count)
         return PosName(t: m.t, S0: m.S0, legs: legs, soFar: live.reduce(0) { $0 + $1.soFar }, delta: live.reduce(0) { $0 + $1.delta },
                        cashIn: live.reduce(0) { $0 + $1.cashIn }, cashOut: live.reduce(0) { $0 + $1.cashOut },
                        strikes: strikes, payoff: payoff(m, off: off, stop: dates.isEmpty ? m.fridayStop : dates[open].i, range: 0.12, hold: dates.map(\.i)),
                        changed: !flip.isEmpty, dates: dates, dateOpen: open)
+    }
+
+    /// The range the Payoff opens on, ± (Nik, 8 Dec 2026: "Open at regular 15-20%").
+    static let range0 = 15
+    /// The range slider's top: the furthest strike that is on (held or tried) from the price plus 10 points, in steps
+    /// of 5, at least ±50% (Nik, 8 Dec 2026: "whatever % is required to show the full payoff chart"), and no further
+    /// than the server's grid reaches (it reaches every held and tried strike plus 10 points, sunny-positions).
+    static func rangeTop(_ m: PositionsModel, off: Set<String>, extra: [PosTryLeg]) -> Int {
+        guard m.S0 > 0 else { return 50 }
+        var far = 0.0
+        for l in m.legs where l.ty != .shares && !off.contains(l.id) { far = max(far, abs(l.K / m.S0 - 1) * 100) }
+        for x in extra { far = max(far, abs(x.t.K / m.S0 - 1) * 100) }
+        let need: Int = Int(((far + 10) / 5).rounded(.up)) * 5
+        var reach = 50
+        if let top = m.gridTop { let pct: Double = (top / m.S0 - 1) * 100 + 1e-6; reach = Int(pct / 5) * 5 }
+        return max(50, min(need, reach))
     }
 
     /// The stop nearest `T` (calendar days on).
@@ -313,40 +336,62 @@ struct PosName {
 
     /// The slider's stops: from the first to the stop nearest the LAST sold expiry, calls or puts sold (the first of any
     /// leg's when nothing is sold). Nik, 25 Nov 2026: "change it back to date when calls sold and put sold, not for all
-    /// strikes" (build 47 had run it to the last expiry of any leg).
-    static func dateStops(_ m: PositionsModel) -> [DateStop] {
+    /// strikes" (build 47 had run it to the last expiry of any leg). Tried legs count as held ones (Nik, 8 Dec 2026: "make
+    /// the phone payoff slider reach Jan 2028 too", the web's payDays), as far as the server's stops go (they run to the
+    /// last expiry of any leg held). A stop in a later year carries it ("Fri Jan 21 '28"): the server's daily run leaves
+    /// it out.
+    static func dateStops(_ m: PositionsModel, tries: [PosTryLeg] = []) -> [DateStop] {
         guard !m.stops.isEmpty else { return [] }
-        let opts = m.legs.filter { $0.ty != .shares }
+        typealias O = (put: Bool, q: Double, T: Double)
+        let opts: [O] = m.legs.filter { $0.ty != .shares }.map { ($0.ty == .put, $0.q, $0.T) } + tries.map { ($0.put, $0.q, $0.T) }
         let sold = opts.filter { $0.q < 0 }
         let endT = sold.isEmpty ? opts.map(\.T).min() : sold.map(\.T).max()
         var end = m.fridayStop
         if let T = endT { end = stopNear(m, T) ?? m.fridayStop }
         let mins = Double(MarketClock.ny(SClock.now()).minutes)
-        let names = { (ls: [PositionsModel.Leg]) in Set(ls.map { $0.ty == .put ? "puts" : "calls" }).sorted().joined(separator: " and ") }
+        let names = { (ls: [O]) in Set(ls.map { $0.put ? "puts" : "calls" }).sorted().joined(separator: " and ") }
         return (0...end).map { i in
             let s = m.stops[i]
             let days = max(0, Int((s.tt + (mins - 960) / 1440).rounded()))
-            let full = s.tt < 0.01 && i == 0 ? "Today" : s.long.replacingOccurrences(of: " close", with: "")
+            let day = s.long.replacingOccurrences(of: " close", with: "")
+            let yy = yearTag(s)
+            let full = s.tt < 0.01 && i == 0 ? "Today" : day + yy
             let at = opts.filter { abs($0.T - s.tt) < 0.6 }
             let so = at.filter { $0.q < 0 }, bo = at.filter { $0.q > 0 }
             let ends = [so.isEmpty ? "" : "\(names(so)) sold", bo.isEmpty ? "" : "\(names(bo)) bought"]
                 .filter { !$0.isEmpty }.joined(separator: ", ")
-            let date = s.long.replacingOccurrences(of: " close", with: "")
-            return DateStop(i: i, full: full, tick: i == 0 ? "Today" : s.short, days: days, friday: s.friday,
-                            date: date, wd: String(date.prefix(3)), ends: ends.isEmpty ? "" : String(ends.prefix(1)).uppercased() + String(ends.dropFirst()) + " expire")
+            let tick = i == 0 ? "Today" : s.short + (s.short.contains(" ") && !s.short.contains("'") ? yy : "")
+            return DateStop(i: i, full: full, tick: tick, days: days, friday: s.friday,
+                            date: day + yy, wd: String(day.prefix(3)), ends: ends.isEmpty ? "" : String(ends.prefix(1)).uppercased() + String(ends.dropFirst()) + " expire")
         }
+    }
+
+    /// A stop's year when it is not this one and its label leaves it out: " '28" (the server's daily run, past the new
+    /// year, sends "Fri Jan 21 close").
+    static func yearTag(_ s: PositionsModel.Stop) -> String {
+        guard !s.long.contains("'"), s.tt > 0 else { return "" }
+        let now = MarketClock.ny(SClock.now())
+        let days = max(0, Int((s.tt + (Double(now.minutes) - 960) / 1440).rounded()))
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]; f.timeZone = TimeZone(identifier: "UTC")
+        guard let a = f.date(from: now.date) else { return "" }
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
+        let y = c.component(.year, from: a.addingTimeInterval(Double(days) * 86400))
+        return String(y) != String(now.date.prefix(4)) ? " '\(String(y).suffix(2))" : ""
     }
 
     /// What has expired by a stop (Nik, 20 Nov 2026, option 1; the web's goneWords): "Nov 20: 20 calls sold and 10 puts
     /// sold expired", "Nov 20 and Nov 27: ...", "Nov 20 to Dec 4, 3 expiries: ...". Legs switched off drop out; empty
     /// before the first expiry.
-    static func gone(_ m: PositionsModel, off: Set<String>, stop: Int) -> String {
+    static func gone(_ m: PositionsModel, off: Set<String>, stop: Int, extra: [PosTryLeg] = []) -> String {
         guard m.stops.indices.contains(stop) else { return "" }
         let tt = m.stops[stop].tt
-        let past = m.legs.filter { $0.ty != .shares && !off.contains($0.id) && !$0.iso.isEmpty && $0.T < tt - 0.5 }
+        typealias O = (iso: String, ty: SampleEngine.Ty, q: Double)
+        let past: [O] = m.legs.filter { $0.ty != .shares && !off.contains($0.id) && !$0.iso.isEmpty && $0.T < tt - 0.5 }.map { ($0.iso, $0.ty, $0.q) }
+            + extra.filter { $0.T < tt - 0.5 }.map { ($0.t.ex, $0.put ? .put : .call, $0.q) }
         let days = Array(Set(past.map(\.iso))).sorted()
         guard let first = days.first, let last = days.last else { return "" }
-        let md = { (iso: String) in PositionsModel.md(iso) }
+        let y0 = MarketClock.ny(SClock.now()).date.prefix(4)
+        let md = { (iso: String) in PositionsModel.md(iso) + (iso.prefix(4) != y0 ? " '\(iso.dropFirst(2).prefix(2))" : "") }
         let kinds: [(SampleEngine.Ty, Bool, String)] = [(.call, true, "calls sold"), (.put, true, "puts sold"), (.call, false, "calls bought"), (.put, false, "puts bought")]
         let parts = kinds.compactMap { ty, sold, w -> String? in
             let n = past.filter { $0.ty == ty && ($0.q < 0) == sold }.reduce(0) { $0 + abs($1.q) }
@@ -370,19 +415,21 @@ struct PosName {
             m.legs.reduce(0) { off.contains($1.id) ? $0 : $0 + m.legPL($1, x, t) } + extra.reduce(0) { $0 + $1.pl(x, t) }
         }
         let pl = { (x: Double) in plAt(x, tt) }
-        let xs = (0...120).map { S0 * (1 - r + 2 * r * Double($0) / 120) }
+        let lo = max(0.05, 1 - r), hi = 1 + r
+        let xs = (0...120).map { S0 * (lo + (hi - lo) * Double($0) / 120) }
         let ys = xs.map(pl)
-        var lo = min(0, ys.min() ?? 0), hi = max(0, ys.max() ?? 0)
+        var yLo = min(0, ys.min() ?? 0), yHi = max(0, ys.max() ?? 0)
         for i in hold where i != stop && m.stops.indices.contains(i) {
             let t = m.stops[i].tt
-            for x in stride(from: 0, through: 120, by: 4).map({ xs[$0] }) { let v = plAt(x, t); lo = min(lo, v); hi = max(hi, v) }
+            for x in stride(from: 0, through: 120, by: 4).map({ xs[$0] }) { let v = plAt(x, t); yLo = min(yLo, v); yHi = max(yHi, v) }
         }
         let peak = shortAt(m, stop, off: off, extra: extra)
         let g = greeks(m, S0, tt, off: off, extra: extra)
         let today = stop == 0 && tt < 0.01
-        let byT = today ? "today" : "by " + st.long.replacingOccurrences(of: " close", with: "")
-        let top = Int(PE.jsRound(min(50, ((m.gridTop ?? S0 * 1.5) / S0 - 1) * 100)))
-        return Payoff(xs: xs, ys: ys, range: r, yLo: lo, yHi: hi, v0: pl(S0), byT: byT, dateLabel: st.short == "Today" ? "today" : st.short,
+        let yy = yearTag(st)
+        let byT = today ? "today" : "by " + st.long.replacingOccurrences(of: " close", with: "") + yy
+        let top = Int(PE.jsRound(((m.gridTop ?? S0 * 1.5) / S0 - 1) * 100))
+        return Payoff(xs: xs, ys: ys, range: r, yLo: yLo, yHi: yHi, lo: lo, hi: hi, v0: pl(S0), byT: byT, dateLabel: st.short == "Today" ? "today" : st.short + (st.short.contains(" ") ? yy : ""),
                       peak: peak, peakPast: peak.map { $0 <= S0 * 1.0005 } ?? false, top: top,
                       mv: m.v > 0 ? m.v * (max(tt, 1) / 365).squareRoot() : 0, d: g.d, th: g.th, g: g.g, vg: g.vg)
     }
@@ -398,7 +445,7 @@ struct PosName {
     static func shortAt(_ m: PositionsModel, _ stop: Int, off: Set<String>, extra: [PosTryLeg]) -> Double? {
         guard !extra.isEmpty else { return m.shortAt(stop, off: off) }
         guard m.stops.indices.contains(stop), m.S0 > 0 else { return nil }
-        let tt = m.stops[stop].tt, S0 = m.S0, top = min(S0 * 1.5, m.gridTop ?? S0 * 1.5)
+        let tt = m.stops[stop].tt, S0 = m.S0, top = m.gridTop ?? S0 * 1.5
         let dAt = { (x: Double) in m.delta(x, tt, off: off) + extra.reduce(0) { $0 + $1.greeks(x, tt).d } }
         var px = S0, pd = dAt(px)
         if pd < 0 { return S0 }

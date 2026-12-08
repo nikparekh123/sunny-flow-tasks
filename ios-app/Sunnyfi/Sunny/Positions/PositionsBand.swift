@@ -272,7 +272,8 @@ private struct PosPriceScrub: View {
 /// it peaks ("Makes the most at $41.69 by Fri Nov 13"), the dot at today's price; under it a date slider (each trading
 /// day from today to the day the last sold legs expire, each expiry a taller labelled tick: Nik, 20 Nov 2026, option 1;
 /// what has expired by then is said to VoiceOver only, "No need to write the text underneath")
-/// and a range slider (±5% to ±50%, opens ±12%, Reset once moved), then the Greeks at that date. The P&L scale holds
+/// and a range slider (±5% to as far as the furthest strike needs, at least ±50%; opens ±15%, Reset once moved; Nik,
+/// 8 Dec 2026), then the Greeks at that date. The P&L scale holds
 /// across the dates so the curve is seen to change. A target set on the web shows as a dashed line, a ring and a pill.
 struct PosPayoffView: View {
     let t: String
@@ -284,6 +285,8 @@ struct PosPayoffView: View {
     let dates: [PosName.DateStop]
     @Binding var at: Int
     @Binding var rangePct: Int
+    /// The range slider's top: ±50%, or as far as the furthest strike needs (PosName.rangeTop).
+    var top = 50
     /// A target price set on the web (payoff_targets), or nil.
     var target: Double? = nil
     /// What has expired by the date on the slider ("Nov 20: 20 calls sold expired"), "" before the first expiry;
@@ -297,8 +300,7 @@ struct PosPayoffView: View {
     /// 2026: "Why is the scrub so jerky").
     @State private var scrub = PosScrubAt()
 
-    private var r: Double { p.range }
-    private func xp(_ x: Double) -> CGFloat { CGFloat((x / S0 - (1 - r)) / (2 * r)) }
+    private func xp(_ x: Double) -> CGFloat { CGFloat(p.fx(S0, x)) }
 
     var body: some View {
         let peak = p.peak
@@ -410,8 +412,8 @@ struct PosPayoffView: View {
                 (Text("Range ").foregroundStyle(PC.mu) + Text("±\(rangePct)%").fontWeight(.semibold).foregroundStyle(PC.ink))
                     .sType(PT.t(15, 20), tabular: true)
                 Spacer(minLength: 0)
-                if rangePct != 12 {
-                    Button { withAnimation(S.fade) { rangePct = 12 } } label: {
+                if rangePct != PosName.range0 {
+                    Button { withAnimation(S.fade) { rangePct = PosName.range0 } } label: {
                         // Plain glass, not .interactive() (Nik, 18 Nov 2026: with the range moved, the Payoff would not scrub on
                         // his iOS 27 phone, and it came back on Reset; the interactive glass took the touches around it).
                         Text("Reset").sType(PT.t(13, 16, 600), tabular: false).foregroundStyle(PC.ink)
@@ -419,15 +421,15 @@ struct PosPayoffView: View {
                             .glassEffect(.regular, in: .capsule)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Reset the range to plus or minus 12 percent")
+                    .accessibilityLabel("Reset the range to plus or minus \(PosName.range0) percent")
                     .transition(.opacity)
                 }
             }
             .frame(minHeight: 28)
             .padding(.top, 10)
-            PosSlider(value: $rangePct, lo: 5, hi: 50, label: "Price range of the chart", said: { "Plus or minus \($0) percent" })
+            PosSlider(value: $rangePct, lo: 5, hi: top, label: "Price range of the chart", said: { "Plus or minus \($0) percent" })
             HStack {
-                Text("±5%"); Spacer(); Text("±50%")
+                Text("±5%"); Spacer(); Text("±\(top)%")
             }
             .sType(PT.t(11, 14), tabular: false).foregroundStyle(PC.mu)
             .padding(.top, -10)
@@ -469,7 +471,9 @@ struct PosPayoffView: View {
                 }
                 .mask(Rectangle().frame(height: max(0, H - zy)).frame(maxHeight: .infinity, alignment: .bottom))
                 Path { path in path.move(to: CGPoint(x: 0, y: zy)); path.addLine(to: CGPoint(x: w, y: zy)) }.stroke(PC.ink.opacity(0.3), lineWidth: 1)
-                Path { path in path.move(to: CGPoint(x: w / 2, y: 8)); path.addLine(to: CGPoint(x: w / 2, y: H - 8)) }.stroke(PC.ink.opacity(0.3), lineWidth: 1)
+                // Today's price: the middle, or left of it once the range passes ±95% (the low end stops at 5% of the price).
+                let x0 = xp(S0) * w
+                Path { path in path.move(to: CGPoint(x: x0, y: 8)); path.addLine(to: CGPoint(x: x0, y: H - 8)) }.stroke(PC.ink.opacity(0.3), lineWidth: 1)
                 if let pk = p.peak, !p.peakPast, xp(pk) <= 1 {
                     Path { path in path.move(to: CGPoint(x: xp(pk) * w, y: 8)); path.addLine(to: CGPoint(x: xp(pk) * w, y: H - 8)) }
                         .stroke(PC.orange, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 2.5]))
@@ -486,8 +490,8 @@ struct PosPayoffView: View {
                         .position(x: min(max(tx, 46), w - 46), y: 10)
                 }
                 Circle().fill(PC.dot).frame(width: 12, height: 12).overlay(Circle().stroke(PC.dotRing, lineWidth: 3).padding(-1.5))
-                    .offset(x: w / 2 - 6, y: fy(p.v0) - 6)
-                PosPayoffScrub(scrub: scrub, w: w, H: H, fy: fy, at: { PosPayoffHead.lerp(p.ys, $0) }, S0: S0, range: r, privacy: privacy,
+                    .offset(x: x0 - 6, y: fy(p.v0) - 6)
+                PosPayoffScrub(scrub: scrub, w: w, H: H, fy: fy, at: { PosPayoffHead.lerp(p.ys, $0) }, S0: S0, p: p, privacy: privacy,
                                delta: greeksAt.map { g in { x in g(x).d } })
             }
         }
@@ -500,11 +504,12 @@ struct PosPayoffView: View {
             let w = g.size.width
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(PC.rule).frame(height: 1)
-                ForEach([-1.0, -0.5, 0, 0.5, 1.0], id: \.self) { f in
-                    let x = CGFloat(f + 1) / 2 * w
-                    Text(PosFmt.price(S0 * (1 + f * r))).sType(PT.t(11, 13)).foregroundStyle(PC.mu).fixedSize()
-                        .frame(width: 80, alignment: f == -1 ? .leading : f == 1 ? .trailing : .center)
-                        .offset(x: f == -1 ? 0 : f == 1 ? w - 80 : x - 40, y: 3)
+                // The two ends, today's price and halfway to each end (the ±r ticks when the range is even).
+                ForEach(Array([p.lo, (p.lo + 1) / 2, 1, (1 + p.hi) / 2, p.hi].enumerated()), id: \.offset) { i, f in
+                    let x = xp(S0 * f) * w
+                    Text(PosFmt.price(S0 * f)).sType(PT.t(11, 13)).foregroundStyle(PC.mu).fixedSize()
+                        .frame(width: 80, alignment: i == 0 ? .leading : i == 4 ? .trailing : .center)
+                        .offset(x: i == 0 ? 0 : i == 4 ? w - 80 : x - 40, y: 3)
                 }
             }
         }
@@ -576,7 +581,7 @@ private struct PosPayoffHead: View {
     let t: String, S0: Double, p: PosName.Payoff, privacy: Bool
     let scrub: PosScrubAt
     var body: some View {
-        let at = scrub.f.map { f in (x: S0 * (1 - p.range + 2 * p.range * f), v: Self.lerp(p.ys, f)) }
+        let at = scrub.f.map { f in (x: p.px(S0, f), v: Self.lerp(p.ys, f)) }
         let v0 = at?.v ?? p.v0, x0 = at?.x ?? S0
         let move = at.map { a -> String in
             let m = a.x / S0 - 1
@@ -593,7 +598,7 @@ private struct PosPayoffHead: View {
     }
     /// The P&L at a price on the curve (a target), read off its points; nil off the chart is clamped to its ends.
     static func plAt(_ p: PosName.Payoff, _ S0: Double, _ x: Double) -> Double {
-        lerp(p.ys, (x / S0 - (1 - p.range)) / (2 * p.range))
+        lerp(p.ys, p.fx(S0, x))
     }
     /// The P&L at a fraction across the chart's range, read on the straight line between its two points.
     static func lerp(_ ys: [Double], _ f: Double) -> Double {
@@ -612,7 +617,7 @@ private struct PosPayoffScrub: View {
     let w: CGFloat, H: CGFloat
     let fy: (Double) -> CGFloat
     let at: (Double) -> Double
-    let S0: Double, range: Double
+    let S0: Double, p: PosName.Payoff
     let privacy: Bool
     var delta: ((Double) -> Double)? = nil
     var body: some View {
@@ -627,7 +632,7 @@ private struct PosPayoffScrub: View {
 
     /// Each part sits in its own w × H frame, placed by alignment guides, so nothing can widen the chart.
     private func read(_ f: Double) -> some View {
-        let x = CGFloat(f) * w, v = at(f), px = S0 * (1 - range + 2 * range * f), ch = px / S0 - 1, y = fy(v)
+        let x = CGFloat(f) * w, v = at(f), px = p.px(S0, f), ch = px / S0 - 1, y = fy(v)
         let top = String(format: "%.2f", px) + " · " + (abs(ch) < 0.0005 ? "today" : PE.arrowPct(ch))
             + (delta.map { " · Δ " + Self.dTx($0(px)) } ?? "")
         let nb = at(max(0, min(1, f + (f > 0.6 ? -0.08 : 0.08)))), below = fy(nb) < y
@@ -670,7 +675,7 @@ private struct PosGreeksRow: View {
     let scrub: PosScrubAt
     let at: ((Double) -> (d: Double, g: Double, th: Double, vg: Double))?
     var body: some View {
-        let px = scrub.f.flatMap { f in at != nil ? S0 * (1 - p.range + 2 * p.range * f) : nil }
+        let px = scrub.f.flatMap { f in at != nil ? p.px(S0, f) : nil }
         let g = px.flatMap { x in at?(x) } ?? (d: p.d, g: p.g, th: p.th, vg: p.vg)
         let when = px.map { "at " + String(format: "%.2f", $0) } ?? p.dateLabel
         VStack(spacing: 0) {
