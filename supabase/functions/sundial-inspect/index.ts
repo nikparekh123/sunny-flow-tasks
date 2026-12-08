@@ -42,8 +42,8 @@ const AGREED: Record<string, Agreed> = {
   NKE: { ...SIX, up: 0.11, puts: 5, putCap: 1000 },
   // a third at the money since 7 Dec 2026 (Nik: "We can do third on both"; "yes to both"): calls at 0 SD, a third of the
   // expiry cap (half the empty room), rounded; never across earnings
-  NVDA: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true, atm: true, size: 1 / 3 },
-  SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, atm: true, size: 1 / 3 },
+  NVDA: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, stay: true, atm: true, size: 1 / 3 },
+  SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, atm: true, size: 1 / 3 },
   // TLT on the next three since 6 Dec 2026 (Nik: "It should follow the same cadence as SpaceX and Nvidia"; "10 puts across
   // 3 expiries"; "keep TLT without the early buy-back"): puts is a week's count, split over the week's expiries
   // and a third at the money since 7 Dec 2026 (Nik: "keep same as NVDA and SPCX 1/3 and ATM")

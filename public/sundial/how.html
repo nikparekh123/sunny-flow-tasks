@@ -90,14 +90,14 @@
 
 <h1>How Sundial works</h1>
 <p class="lede">Sundial decides what to sell: which calls and puts, how many, on which expiry and at which strike. You decide what to buy and how much: on NVDA it tells you when it is <b>a good moment to add</b>, and for NVDA and SPCX the <b>Floor</b> card shows the worst case in a crash. Sundial never places an order; it shows the plan and you trade it.</p>
-<p class="sub">Rules agreed with Nik from 25 Nov to 2 Dec 2026. Every rule here was tested on real or model prices first.</p>
+<p class="sub">Rules agreed with Nik from 25 Nov to 7 Dec 2026. Every rule here was tested on real or model prices first.</p>
 
 <h2>A day with Sundial</h2>
 <div class="box time">
   <div class="when">All day</div>
   <div>The <b>To sell</b> column is the plan, worked out again every minute from the live book and price: a buy or a sale counts the same minute. The line under it says when: “Updated 2:14 PM ($150.37)”.</div>
   <div class="when">Every minute</div>
-  <div>Watches every name for a <b>big drop</b> (see Puts), and NVDA for a <b>rally or dip</b> (see Buy alerts). For NVDA and SPCX, a push the moment the test makes room for <b>2 or more new calls</b>, and again only once that room grows by 2 more (not within 30 minutes of the last).</div>
+  <div>Watches TLT for a <b>big drop</b> (see Puts), and NVDA for a <b>rally or dip</b> (see Buy alerts). For NVDA and SPCX, a push the moment the test makes room for <b>2 or more new calls</b>, and again only once that room grows by 2 more (not within 30 minutes of the last).</div>
   <div class="when">3:45 PM</div>
   <div>15 minutes before the close (12:45 PM on a half day): one push for the early buy-backs due by their rule (see Close).</div>
   <div class="when">As you sell</div>
@@ -109,8 +109,8 @@
 <table class="names">
   <thead><tr><th>Name</th><th>Sells</th><th class="n">Test</th><th>Puts</th></tr></thead>
   <tbody>
-    <tr><td>NVDA</td><td>Any day there is room, on the next 3 expiries</td><td class="n">+20%</td><td>Big drops only for now, at most 30 open</td></tr>
-    <tr><td>SPCX</td><td>Any day there is room, on the next 3 expiries</td><td class="n">+20%</td><td>Big drops only for now, at most 30 open</td></tr>
+    <tr><td>NVDA</td><td>Any day there is room, on the next 3 expiries</td><td class="n">+20%</td><td>None for now</td></tr>
+    <tr><td>SPCX</td><td>Any day there is room, on the next 3 expiries</td><td class="n">+20%</td><td>None for now</td></tr>
     <tr><td>NFLX</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
     <tr><td>UBER</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+15%</td><td>10 a week</td></tr>
     <tr><td>BABA</td><td>This Friday; Thu and Fri sell next Friday</td><td class="n">+20%</td><td>4 a week</td></tr>
@@ -192,9 +192,8 @@
 <p class="sub">Below the price. Then rich 0.25 SD closer, cheap 0.25 SD wider, never wider than 1 SD. An NVDA or SPCX earnings week: 1 SD. *Closer the nearer the stock is to its 52-week low.</p>
 
 <h3>Big drop</h3>
-<p>When a name falls <b>2 daily SD</b> below yesterday’s close (about 9% for NVDA, about 1.5% for TLT), checked every minute, Sundial sells extra puts on the sale’s expiry at the put table’s strike, and you get a push.</p>
+<p>When TLT falls <b>2 daily SD</b> below yesterday’s close (about 1.5%), checked every minute, Sundial sells extra puts on the sale’s expiry at the put table’s strike, and you get a push. NVDA and SPCX sell no puts on a big drop since 7 Dec 2026.</p>
 <ul>
-  <li><b>NVDA and SPCX:</b> up to the cap of 30 open.</li>
   <li><b>TLT:</b> 10 extra at 2 daily SD, 20 in all that day at 3 daily SD (about 2.3%), never more than the shares still wanted (5,000 less what is held, in contracts).</li>
 </ul>
 

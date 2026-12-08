@@ -6,7 +6,8 @@
  *            +20% test) and the puts per expiry (none for NVDA and SpaceX since 5 Dec 2026, Controls; TLT 10 a week over
  *            its three expiries) on the slot's expiry (slotOf: the next three in a row for NVDA, SpaceX and TLT, the nearest
  *            Friday at least 2 trading days away for the weekly names), live all day; once
- *            a name has no sale left today, its next sale (Nik, 1 Dec 2026); on a big drop the puts up to the cap
+ *            a name has no sale left today, its next sale (Nik, 1 Dec 2026); on a big drop TLT's extra puts (NVDA and
+ *            SpaceX none since 7 Dec 2026)
  *   close    calls worth half or less of their sale price on trading day 1 or 2 after the sale: buy back
  *   working  every other open sold leg, with the share of its premium kept so far (in the money ones flagged; hold)
  *   expiring legs that expire today and what happens to each at the close
@@ -79,8 +80,9 @@ const BASE: Name[] = [
   { ...W6, t: 'BABA', label: 'BABA', up: 0.20, puts: 4 },
   { ...W6, t: 'LULU', label: 'LULU', up: 0.17, puts: 6 },
   { ...W6, t: 'NKE', label: 'NKE', up: 0.11, puts: 5 },
-  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, stay: true, floor: true, atm: true, size: 1 / 3 },
-  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: true, floor: true, atm: true, size: 1 / 3 },
+  // NVDA and SpaceX: no big-drop puts (Nik, 7 Dec 2026: "Stop the big-drop puts for NVDA and SpaceX"); calls only
+  { book: 'N', t: 'NVDA', label: 'NVDA', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, stay: true, floor: true, atm: true, size: 1 / 3 },
+  { book: 'N', t: 'SPCX', label: 'SPCX', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, floor: true, atm: true, size: 1 / 3 },
   // TLT keeps the 6 Dec rule: the next three, full size, the SD tables' strike (7 Dec 2026, Nik first moved it to a third at
   // the money, then the same day: "keep tlt how it was before not SPCX and NVDA style"; "The 6 Dec rule")
   { book: 'N', t: 'TLT', label: 'TLT', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
@@ -924,7 +926,7 @@ async function board(acct: string, name: string, c: Ctx, books: string[]) {
       if (legs.length || done.length) sellCards.push({ t: w.t, ...(add ? { add: true } : {}), credit: legs.reduce((a, l) => a + l.credit, 0), reason: add && legs.length ? `More room: add to ${md(target)} instead of a ${w.slot.exp + 1}${w.slot.exp + 1 === 2 ? 'nd' : w.slot.exp + 1 === 3 ? 'rd' : 'th'} expiry · ${src.reason ?? ''}` : src.reason ?? w.reason, safe: upWord(w.up), basis, legs, done, doneCredit: done.reduce((a, d) => a + d.credit, 0) });
       // The big drop: the day's saved drop run, or the live one in the minute before the scheduler saves it
       const dr = run(w.t, 'drop'), live = !!w.drop?.fired, d = live ? w.drop : dr?.payload?.drop;
-      if (d?.fired && d.puts && d.puts.n > 0) {
+      if (w.cfg.drop && d?.fired && d.puts && d.puts.n > 0) {
         const dAt = dr ? Date.parse(dr.run_at) : Date.now(), n = d.puts.n - (!live && dr ? since(w, dr.payload, dAt, 'put', d.puts.K, d.puts.ex) : 0);
         if (n > 0) { const l = legOf(d.puts, n); drops.push({ t: w.t, at: new Date(dAt).toISOString(), price: r2(Number(dr?.payload?.S ?? w.S)), line: `Under $${kfmt(d.line)}`, credit: l.credit, legs: [l] }); }
       }
@@ -1049,7 +1051,8 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
   const drops: Row[] = [];
   for (const w of ws) {
     const dr = run(w.t, 'drop'), liveD = !!w.drop?.fired, d = liveD ? w.drop : dr?.payload?.drop;
-    if (!d?.fired || !d.puts || !(d.puts.n > 0)) continue;
+    // a drop saved earlier today stays off once the name's big drop is off (NVDA and SpaceX, 7 Dec 2026)
+    if (!w.cfg.drop || !d?.fired || !d.puts || !(d.puts.n > 0)) continue;
     const dAt = dr ? Date.parse(dr.run_at) : Date.now();
     const soldOf = (list: Row[]) => list.filter((x) => x.action === 'open' && x.side < 0 && x.type === 'put' && x.K === d.puts.K && x.ex === d.puts.ex).reduce((a, x) => a + x.n, 0);
     const since = !liveD && dr ? (Array.isArray(dr.payload?.todays) ? Math.max(0, soldOf(w.todays) - soldOf(dr.payload.todays)) : soldOf(w.todays.filter((x) => Date.parse(x.at) >= dAt))) : 0;

@@ -108,8 +108,9 @@ case (rules 14 to 19).
 8. **Normal.** 2 puts on each new expiry (a week out) at 3:45 PM on every trading day, strike from
    the 11 Nov put table. Earnings weeks: 1 SD. **Off for NVDA and SpaceX since 5 Dec 2026** (Nik: "Put sold will
    only be on extreme scenarios ... Market is too volatile to keep selling puts"): Controls Puts per expiry = 0 in
-   sundial_controls; the code default stays 2. The big drop (9) still sells.
-9. **Big drop.** When NVDA falls 2 daily SD below yesterday's close (daily SD = IV / square root of 252; about
+   sundial_controls; the code default stays 2. The big drop (9) is off for them too since 7 Dec 2026 (Nik: "Stop
+   the big-drop puts for NVDA and SpaceX"): calls only.
+9. **Big drop (TLT only since 7 Dec 2026).** When NVDA falls 2 daily SD below yesterday's close (daily SD = IV / square root of 252; about
    9% at 71% IV), checked **live every minute**, sell puts up to the cap on the sale's expiry (slotOf), strike from
    the put table at that price. Nik gets a push.
 10. **Cap.** Never more than **30 sold puts open** (3,000 shares), counting every open sold put.
