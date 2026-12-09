@@ -116,6 +116,8 @@ nonisolated struct SD2: Decodable, Equatable, Sendable {
         let k: String; let name: String?; let full: String?; let account: String?
         let size: String; let expiries: Int; let note: String?; let dates: [String]?; let line: String?; let at: String?; let now: Now?
         let mood: Mood?
+        /// the words under the Size chips when a name's Mood is not the usual ladder (Nike, Alibaba, Lululemon: 50 or 75%)
+        let moodWords: String?
     }
 }
 

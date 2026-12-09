@@ -157,7 +157,7 @@ export function Controls2({ open, tk: start, nonce, board, account, onClose }: {
                   <span style={{ fontSize: 15, lineHeight: '20px', color: C.ink2, textWrap: 'pretty' } as CSSProperties}>{n.mood.why}{n.mood.tide ? ` ${n.mood.tide}` : ''}</span>
                 </div>
               )}
-              <span style={{ ...t13, textWrap: 'pretty' } as CSSProperties}>{sizeWords(size, n.k)}</span>
+              <span style={{ ...t13, textWrap: 'pretty' } as CSSProperties}>{size === 'mood' && n.moodWords ? n.moodWords : sizeWords(size, n.k)}</span>
             </div>
             <div role="radiogroup" aria-label="Expiries" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <span style={{ fontSize: 17, lineHeight: '22px', fontWeight: 500 }}>Expiries</span>

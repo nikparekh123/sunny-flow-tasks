@@ -327,7 +327,7 @@ struct SundialControlsSheet: View {
                         }
                         .accessibilityElement(children: .combine)
                     }
-                    Text(Self.sizeWords(size, n.k)).sType(IncT.t(13, 16), tabular: false).foregroundStyle(CTC.mu)
+                    Text(size == "mood" ? (n.moodWords ?? Self.sizeWords(size, n.k)) : Self.sizeWords(size, n.k)).sType(IncT.t(13, 16), tabular: false).foregroundStyle(CTC.mu)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 VStack(alignment: .leading, spacing: 10) {

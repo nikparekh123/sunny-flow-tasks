@@ -18,19 +18,24 @@
 // NFLX 5.6%, BABA 6.1%, LULU 6.3% move like NVDA (6.0%), so NVDA's lines; UBER 4.0%, so two thirds of them.
 //   NKE, NFLX, BABA, LULU  down 10%, up 10 / 20 / 30%
 //   UBER                   down 7%,  up 7 / 14 / 21%
+// TWO SIZES (Nik, 9 Dec 2026, on Sunny's Nike, Alibaba and Lululemon: "very aggressive ... either 50 or 75, nothing more,
+// nothing less", the mood picks; "Ignore CPI, Fed and earnings. This cadence continues."): `two` = [low, high]. A careful
+// read of the stock itself (up 2+ days crossing an average, down past its line, the room, IV low) sells the low size;
+// anything else the high one, a big up week included. No events, no earnings, no tide. Netflix and Uber keep the ladder.
 // No em dashes in any words here (Nik).
 
 export const LADDER = [10, 25, 35, 50, 75, 100];
 export type MoodKey = 'Careful' | 'Normal' | 'Lean in';
 /** `earn`: the share on an earnings expiry, at the money (25% unless set). */
-export const MOOD_LINES: Record<string, { down: number; up: [number, number, number | null]; max: number; earn?: number }> = {
+/** `two`: only these two sizes, careful and otherwise; events and earnings left out. */
+export const MOOD_LINES: Record<string, { down: number; up: [number, number, number | null]; max: number; earn?: number; two?: [number, number] }> = {
   NVDA: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100 },
   SPCX: { down: 0.15, up: [0.15, 0.30, 0.45], max: 100 },
   SPY: { down: 0.03, up: [0.03, 0.06, null], max: 75 },
-  NKE: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100, earn: 50 },
+  NKE: { down: 0.10, up: [0.10, 0.20, 0.30], max: 75, two: [50, 75] },
   NFLX: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100, earn: 50 },
-  BABA: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100, earn: 50 },
-  LULU: { down: 0.10, up: [0.10, 0.20, 0.30], max: 100, earn: 50 },
+  BABA: { down: 0.10, up: [0.10, 0.20, 0.30], max: 75, two: [50, 75] },
+  LULU: { down: 0.10, up: [0.10, 0.20, 0.30], max: 75, two: [50, 75] },
   UBER: { down: 0.07, up: [0.07, 0.14, 0.21], max: 100, earn: 50 },
 };
 export const hasMood = (t: string) => t in MOOD_LINES;
@@ -92,6 +97,17 @@ export function nameReads(x: MoodIn) {
     rows that applied. */
 export function moodOf(x: MoodIn, d: DateIn, rd = nameReads(x)): Mood {
   const L = MOOD_LINES[x.t];
+  if (L?.two) {
+    // two sizes: the stock's own careful reads sell the low one, anything else the high one (a big up week wins, as below)
+    const [lo, hi] = L.two;
+    const week = rd.rows.find((r) => r.kind === 'week');
+    const order = ['run', 'drop', 'room', 'ivlow'];
+    const careful = week ? [] : rd.rows.filter((r) => r.pct <= 25).sort((a, b) => a.pct - b.pct || order.indexOf(a.kind) - order.indexOf(b.kind));
+    if (careful.length) return { key: 'Careful', pct: lo, why: careful[0].why, tide: null, also: careful.slice(1).map((r) => r.why), kind: careful[0].kind };
+    const rich = rd.rows.find((r) => r.kind === 'ivhigh');
+    const pick = week ?? (rich ? { why: 'IV is high. Rich premium.', kind: 'ivhigh' } : { why: 'Nothing unusual, so collecting.', kind: 'normal' });
+    return { key: 'Lean in', pct: hi, why: pick.why, tide: null, also: [], kind: pick.kind };
+  }
   if (d.earnings) {
     const ep = L?.earn ?? 25;
     return { key: moodKey(ep), pct: ep, why: `${d.earnings}. ${ep <= 25 ? 'A slice of the high premium' : 'Half size into the high premium'}.`, tide: null, also: [], kind: 'earnings' };

@@ -41,10 +41,10 @@
  */
 import { addDays, atmCall, bookAt, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, needCalls, needShares, putSd, room, RULES, safeTo, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
 import { BOOKS } from '../_shared/books.ts';
-import { hasMood, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
+import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-08.5';
+const BUILD = '2026-12-09.1';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
 //            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
@@ -638,7 +638,8 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       // The cap is for the whole expiry: calls already sold on it (and staying on) count toward it.
       const onEx = legsAfter.filter((l) => l.side < 0 && l.type === 'call' && l.ex === target).reduce((a, l) => a + l.n, 0);
       // The Friday names at the money (8 Dec 2026): the mood's share (or the fixed size) of what the book carries with no
-      // calls sold, less the calls already on the Friday. Room tight (all that fits now under 75% of 35% of it) is the
+      // calls sold, less the calls already on the Friday. Nike, Alibaba and Lululemon (9 Dec 2026) take only 50 or 75%, and
+      // their mood leaves out earnings and events (mood.ts `two`): an earnings Friday sells calls at that size, no puts. Room tight (all that fits now under 75% of 35% of it) is the
       // room row, as on the daily names.
       let th: number | null = null, mo: Mood | null = null;
       if (nm.atm) {
@@ -1268,6 +1269,9 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
       // the mood now and why, under the Size chips (Nik, 8 Dec 2026: "just the percentage shown ... with showing the
       // mood text at the bottom"): the nearest date's mood
       mood: size === 'mood' && w.mood ? { key: w.mood.key, pct: w.mood.pct, why: w.mood.why, tide: w.mood.tide ?? null } : null,
+      // the words under the Size chips when Mood is not the usual ladder (Nik, 9 Dec 2026: Nike, Alibaba and Lululemon
+      // "either 50 or 75"); null keeps the app's own words
+      moodWords: MOOD_LINES[w.t]?.two ? `At the money. Careful ${MOOD_LINES[w.t].two![0]}% when the stock runs or drops hard, Lean in ${MOOD_LINES[w.t].two![1]}% otherwise. The Fed, CPI and earnings do not change it.` : null,
       at: r?.updated_at ?? null, by: r?.updated_by ? (r.updated_by === NIK ? 'Nik' : 'Nicolay') : null, now,
     };
   });

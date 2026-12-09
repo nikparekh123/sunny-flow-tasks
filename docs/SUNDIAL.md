@@ -107,6 +107,13 @@ case (rules 14 to 19).
    normal week (1 SD of a 5-session move over the past year): NKE 5.2%, NFLX 5.6%, BABA 6.1%, LULU 6.3% move like
    NVDA (6.0%), so down 10%, up 10/20/30%; UBER 4.0%, so down 7%, up 7/14/21%. No tide. The Size chips in Controls
    now act for them.
+   **Two sizes for Nike, Alibaba and Lululemon (9 Dec 2026, sundial v57).** Nik: "very aggressive ... either 50 or
+   75, nothing more, nothing less", the mood picks; "Ignore CPI, Fed and earnings. This cadence continues." A careful
+   read of the stock itself (up 2+ days crossing an average, down past its 10% line, room tight, IV rank 20 or under)
+   sells 50%; anything else 75%, a big up week included. No events, no earnings row (an earnings Friday sells its 50
+   or 75% at the money, still no puts that week), no tide. One Friday at a time, as before (one Friday pays the most
+   a week: a call's price grows with the square root of time). NFLX and UBER keep the ladder. `two` in mood.ts; the
+   Controls row sends `moodWords` for the words under the Size chips.
 3. **How many: the +20% test.** The most calls that keep the whole NVDA book from losing money at any rise
    from 0 to +20%, at any close in the next 5 trading days. "The whole book" is shares, calls bought, puts
    bought and everything sold. Sold legs count in full (their premium is the cushion). Bought legs count only
@@ -126,7 +133,8 @@ case (rules 14 to 19).
    buy-back (a call not covered by year-old shares, a put over the share average) shows in Close, worked out again
    on every refresh (each minute). Calls within 1% of the strike still join it from 30 minutes before the close.
 7. **Earnings weeks: no calls** on any expiry that spans a report, except the mood names (NVDA, SpaceX), which sell
-   25% at the money on it since 8 Dec 2026 (rule 2a), and the Friday names on the mood, 50% at the money (no puts).
+   25% at the money on it since 8 Dec 2026 (rule 2a), NFLX and UBER on the mood 50% at the money, NKE, BABA and LULU their usual 50 or 75% (no puts on a Friday name
+   that week).
 
 ## Puts
 

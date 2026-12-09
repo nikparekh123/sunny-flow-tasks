@@ -226,7 +226,8 @@ bought by Nik. What to sell is decided by **Sundial 1.0**, agreed rule by rule o
 SpaceX (SPCX) follows the same rules, and **SPY joined book N on 8 Dec 2026** (calls only, at the money). Since
 8 Dec 2026 all three size each expiry by **the mood** (SUNDIAL.md rule 2a), not a fixed third. The same day the
 Friday names in book S (NKE, UBER, NFLX, BABA, LULU; not FIS) moved to it too: one Friday, at the money, the mood's
-share of what the book carries, 50% on an earnings week.
+share of what the book carries, 50% on an earnings week. Since 9 Dec 2026 NKE, BABA and LULU take only 50 or 75%
+(careful 50%, otherwise 75%), with the Fed, CPI and earnings left out (SUNDIAL.md rule 2a).
 
 ### NVDA (book S) — no open leg since 2026-08-17
 
