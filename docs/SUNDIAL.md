@@ -22,7 +22,8 @@ settings) and **Banked this week**. A row's life: to do, then Placed (waiting, s
 green tick when IBKR shows the trade, then it folds away. Placed and not seen after 10 minutes turns red ("Keep
 waiting" or "Not placed"); IBKR not checked for 11 minutes shows "IBKR behind". Nik's answers (9 Dec 2026): the
 Friday names sell one Friday at a time; under the Safe to line, sell what fits now with a red Buy row first; each
-name has its own Safe to line; puts go on the same row as the calls; SPY keeps 3 expiries; the phone's stamp
+name has its own Safe to line; puts get their own row after the calls, with their own dates and Placed (first on the
+same row; Nik changed it the same day on seeing TLT's "Sell 12 calls + 10 puts": "Keep puts separate"); SPY keeps 3 expiries; the phone's stamp
 scrolls. Every ladder shows the same book as the Safe to beside it: the book as it stands in The book and on a
 buy-back, after the sale on a sale row, after the buy on a buy row. A "+" after Safe to (+22%+) means the check
 ran out of room before any loss.

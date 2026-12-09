@@ -44,7 +44,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-09.5';
+const BUILD = '2026-12-09.6';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
 //            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
@@ -701,6 +701,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   // Then the whole book with the earlier dates' sales on it: what fits is sold now, the rest (short) waits on a buy
   // (Nik, 7 Dec 2026: "Sell what fits, offer buy"). The Friday names: their next three Fridays, the sale on the slot's.
   const legsW: Leg[] = legsAfter.map((l) => ({ ...l }));
+  const saleC = new Set<Leg>(), saleP = new Set<Leg>();   // this run's sale legs: To do shows the calls and the puts apart
   const noCalls = (ls: Leg[]) => ls.filter((l) => !(l.side < 0 && l.type === 'call'));
   const winRow = nm.cad === 'daily' ? (slot.row ?? []) : cadList(nm, exps, day, c.closed).slice(0, 3);
   const plans: { ex: string; calls: Row | null; puts: Row | null; iv: number; mood?: Mood | null }[] = [];
@@ -777,6 +778,8 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       plans.push({ ex: e, calls: callsE, puts: x.putsE, iv: x.ivE, mood: mo });
     }
     legsW.push(...putLegs, ...callLegs);
+    for (const l of putLegs) saleP.add(l);
+    for (const l of callLegs) saleC.add(l);
     // To sell: every date's sale. ⚠ NETTED as before: a Close row on the same contract as a date's sale stays on.
     for (const p of plans) {
       const pc = p.calls!, n0_ = Number(pc.n ?? 0);
@@ -800,7 +803,11 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       const cS = toSell.find((x) => x.kind === 'call' && !x.drop && x.ex === e) ?? (e === target ? calls : null);
       plans.push({ ex: e, calls: cS ? { ...cS } : null, puts: toSell.find((x) => x.kind === 'put' && !x.drop && x.ex === e) ?? null, iv: ivEx, mood: e === target ? moodName : null });
     }
-    for (const x of toSell) if (!x.drop && x.n > 0) legsW.push({ type: x.kind, K: x.K, ex: x.ex, n: x.n, side: -1, iv: ivEx });
+    for (const x of toSell) if (!x.drop && x.n > 0) {
+      const l: Leg = { type: x.kind, K: x.K, ex: x.ex, n: x.n, side: -1, iv: ivEx };
+      legsW.push(l);
+      (x.kind === 'put' ? saleP : saleC).add(l);
+    }
   }
   close = [...close.filter((x) => x.n > 0), ...expWarn.map((x) => ({ ...x, action: 'buy back before the close', warn: true }))];
   const wk = sig.freak ? 'Up 20% today' : sig.z >= 2 ? 'Big up week' : sig.z >= 1 ? 'Up week' : sig.z <= -2 ? 'Big down week' : sig.z <= -1 ? 'Down week' : 'Flat week';
@@ -914,6 +921,16 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   // printed beside it (9 Dec 2026: the book said +13% now while its pop-up showed the book after the next sale, +9.4%)
   const ladderNow = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((m) => ({ m, v: Math.round(bookAt(S, shares, legs, m, day, c.closed, minsLeft)) }));
   const underNow = !nowSafe.capped && nowSafe.pct < nm.up - 1e-9 && safeTo(S, shares, legs, nm.up, day, c.closed, minsLeft, FIX.tol).pct < nm.up - 1e-9;
+  // calls and puts are two To do rows (Nik, 9 Dec 2026: "Keep puts separate"), so each row's Safe to and ladder is the book
+  // after that row's sale alone; worked out only when the sale has both (otherwise the whole sale is the one row)
+  let split: Row | null = null;
+  if (toSell.some((x) => x.n > 0 && x.kind === 'call') && toSell.some((x) => x.n > 0 && x.kind === 'put' && !x.drop) && saleC.size && saleP.size) {
+    const one = (ls: Leg[]) => {
+      const a = safeTo(S, shares, ls, nm.up, day, c.closed, minsLeft, 0);
+      return { pct: Math.round(a.pct * 1000) / 10, capped: a.capped, ladder: [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((m) => ({ m, v: Math.round(bookAt(S, shares, ls, m, day, c.closed, minsLeft)) })) };
+    };
+    split = { calls: one(legsW.filter((l) => !saleP.has(l))), puts: one(legsW.filter((l) => !saleC.has(l))) };
+  }
   const ivOfEx = (e: string) => plans.find((p) => p.ex === e)?.iv ?? ivEx;
   const saleCalls = toSell.filter((x) => x.kind === 'call' && !x.drop && x.n > 0);
   const deltaSold = Math.round(saleCalls.reduce((a, x) => a + x.n * 100 * dlt(S, x.K, yrs(day, x.ex, c.closed, minsLeft), ivOfEx(x.ex), false), 0));
@@ -978,7 +995,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     // the To do page (handoff 2026-12-09): Safe to now, the 5% ladder, calls sold and still open (today's until the
     // close), made this week (banked since Monday plus the premium of legs sold since Monday and still open), the bought
     // puts that protect shares, every trade's arrival time (Seen and Based on)
-    safeNow: { pct: Math.round(nowSafe.pct * 1000) / 10, capped: nowSafe.capped, under: underNow }, ladder5, ladderNow,
+    safeNow: { pct: Math.round(nowSafe.pct * 1000) / 10, capped: nowSafe.capped, under: underNow }, ladder5, ladderNow, split,
     openCalls: live.filter((l) => l.side < 0 && l.type === 'call' && !(l.ex === day && afterClose)).reduce((a, l) => a + l.n, 0),
     weekMade: Math.round(bankedTot + live.filter((l) => l.side < 0 && l.day >= monday).reduce((a, l) => a + l.px * l.n * 100, 0)),
     protect: (() => { const lp = live.filter((l) => l.side > 0 && l.type === 'put').sort((a, b) => b.K - a.K); const n = lp.reduce((a, l) => a + l.n, 0); return n ? { shares: Math.min(shares, n * 100), K: lp[0].K } : null; })(),
@@ -1320,7 +1337,7 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
 // The Sundial tab is To do (one row a name's action, in order), The book (one row a name, and why) and Banked, under a
 // stamp that says how fresh IBKR is. Nik's answers where the design clashed with the live rules: one Friday at a time;
 // under the line the name sells what fits and a red Buy row comes first (nothing locked); each name's own Safe to line;
-// puts on the same row as the calls; Expiring today is built; a call in the money on its last day is always a red
+// puts on their own row, after the calls (first on the same row; Nik changed it the same day); Expiring today is built; a call in the money on its last day is always a red
 // buy-back row; SPY keeps 3 expiries; the phone's stamp scrolls. A row's life: To do, Placed (Nik's word that he traded,
 // kept in sundial_placed so the phone and the web agree), seen when IBKR shows a newer trade of that kind on the name,
 // then gone; a placed trade not seen after LATE_MIN turns red.
@@ -1375,8 +1392,8 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
   const lastOf = (t: string) => lastTrade(evs.get(t) ?? []);
   // the newest arrival of a kind on a name: a placed row clears when a newer one comes in
   const basisOf = (t: string, kind: string) => {
-    const want = kind === 'sell' ? ['sell'] : kind === 'back' ? ['back'] : ['buy'];
-    return (evs.get(t) ?? []).filter((e) => want.includes(e.kind)).map((e) => e.seen).sort().at(-1) ?? '';
+    const ok = (e: Ev) => (kind === 'sell' ? e.kind === 'sell' && e.type === 'call' : kind === 'put' ? e.kind === 'sell' && e.type === 'put' : kind === 'back' ? e.kind === 'back' : e.kind === 'buy');
+    return (evs.get(t) ?? []).filter(ok).map((e) => e.seen).sort().at(-1) ?? '';
   };
   const seenLab = (iso: string) => { const d = dNY(iso); return d === c.day ? tNY(iso) : Date.parse(c.day) - Date.parse(d) < 6 * 864e5 ? WD[wd(d)] : md(d); };
   const basisLine = (t: string) => { const L = lastOf(t); return L ? { text: `Based on your ${L.text}`, did: L.did, seen: seenLab(L.seen), seenAt: L.seen } : { text: 'No trades on this name yet', did: 'No trades yet', seen: '', seenAt: null }; };
@@ -1410,36 +1427,49 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
         amt: null, amtL: '', legsL: 'The order', legs: [{ q: 'Shares or 6-month calls', d: 'Your size', p: '' }], ladder: w.ladderNow,
         safeL: 'Safe to now', safe: w.safeNow.pct, safeCap: !!w.safeNow.capped, size: null });
     }
-    // the sale: every date's calls and puts (and a big drop's puts) on one row (Nik: puts on the same row)
+    // the sale: the calls on one row, the puts (and a big drop's puts) on the next, each with its own dates, Placed and
+    // Safe to (Nik, 9 Dec 2026, on TLT's "Sell 12 calls + 10 puts": "Keep puts separate", one new row)
     const sl = (w.toSell as Row[]).filter((x) => x.n > 0);
-    if (sl.length) {
-      const C = sl.filter((x) => x.kind === 'call'), P = sl.filter((x) => x.kind === 'put');
-      const nC = C.reduce((a, x) => a + x.n, 0), nP = P.reduce((a, x) => a + x.n, 0);
-      const oneK = (xs: Row[]) => (new Set(xs.map((x) => x.K)).size === 1 ? ` $${kfmt(xs[0].K)}` : '');
-      const head = nC ? `${nC} ${DN(w.t)}${oneK(C)} ${unit(nC, 'call')}` : `${nP} ${DN(w.t)}${oneK(P)} ${unit(nP, 'put')}`;
-      const title = `Sell ${head}${nC && nP ? ` + ${nP}${oneK(P)} ${unit(nP, 'put')}` : ''}`;
-      const dts = w.dates as Row[];
-      const firstEx = [...sl].sort((a, b) => (a.ex < b.ex ? -1 : 1))[0].ex;
+    const C = sl.filter((x) => x.kind === 'call'), P = sl.filter((x) => x.kind === 'put');
+    const oneK = (xs: Row[]) => (new Set(xs.map((x) => x.K)).size === 1 ? ` $${kfmt(xs[0].K)}` : '');
+    const dts = w.dates as Row[];
+    const ctl = ctlOf(w.t);
+    const daily = w.cad === 'daily';
+    const sp = w.split as Row | null;
+    const sizeOwn = { v: 'Full size', s: `Its own rule · ${daily ? `${ctl?.expiries ?? w.exp} expiries` : 'one Friday'}` };
+    // a date with none to sell now: a grey dot when that kind is already sold or open on it
+    const circlesOf = (xs: Row[], type: string) => daily ? dts.map((d) => {
+      const n = xs.filter((x) => x.ex === d.ex).reduce((a, x) => a + x.n, 0);
+      const had = (type === 'call' ? Number(d.plan?.had ?? 0) : 0) + (d.soldToday as Row[]).filter((x) => x.type === type).reduce((a: number, x: Row) => a + x.n, 0);
+      return { ex: d.ex, wd: WD[wd(d.ex)], dn: String(Number(d.ex.slice(8, 10))), n, sold: n === 0 && (had > 0 || (d.working as Row[]).some((x) => x.type === type)) };
+    }) : null;
+    const legsOf = (xs: Row[]) => [...xs].sort((a, b) => (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : 0)).map((x) => ({ q: `${x.n} $${kfmt(x.K)} ${unit(x.n, x.kind)}`, d: exLab(x.ex), p: `${money(x.mid)} each` }));
+    const whenOf = (xs: Row[]) => (daily ? null : [...new Set(xs.map((x) => x.ex))].sort().map(exLab).join(' and '));
+    if (C.length) {
+      const nC = C.reduce((a, x) => a + x.n, 0);
+      const firstEx = [...C].sort((a, b) => (a.ex < b.ex ? -1 : 1))[0].ex;
       const mo = (dts.find((d) => d.ex === firstEx)?.mood ?? w.mood) as Row | null;
+      rows.push({ ...common(w), key: `${w.t}:sell`, kind: 'sell', red: false, order: 1, title: `Sell ${nC} ${DN(w.t)}${oneK(C)} ${unit(nC, 'call')}`,
+        mood: mo ? { key: mo.key, pct: mo.pct } : null, word: null,
+        reason: mo ? String(mo.why ?? '') : w.atm ? '' : 'Full size',
+        when: whenOf(C), circles: circlesOf(C, 'call'),
+        amt: C.reduce((a, x) => a + x.credit, 0), amtL: 'brings in', legsL: C.length === 1 ? 'The date' : 'The dates', legs: legsOf(C),
+        ladder: sp ? sp.calls.ladder : w.ladder5,
+        safeL: 'Safe to, after this sale', safe: sp ? sp.calls.pct : w.safe.pct, safeCap: sp ? !!sp.calls.capped : !!w.safe.capped,
+        size: w.cfg.atm ? { v: mo ? `${mo.key} · ${mo.pct}%` : `${ctl?.sizeLabel ?? ''}`, s: `${ctl?.size === 'mood' ? 'Mood' : (ctl?.sizeLabel ?? '')} setting · ${daily ? `${ctl?.expiries ?? w.exp} expiries` : 'one Friday'}` } : sizeOwn });
+    }
+    if (P.length) {
+      const nP = P.reduce((a, x) => a + x.n, 0);
       const drop = P.find((x) => x.drop);
-      const ctl = ctlOf(w.t);
-      const daily = w.cad === 'daily';
-      const circles = daily ? dts.map((d) => {
-        const n = sl.filter((x) => x.ex === d.ex && x.kind === 'call').reduce((a, x) => a + x.n, 0);
-        const had = Number(d.plan?.had ?? 0) + (d.soldToday as Row[]).filter((x) => x.type === 'call').reduce((a: number, x: Row) => a + x.n, 0);
-        return { ex: d.ex, wd: WD[wd(d.ex)], dn: String(Number(d.ex.slice(8, 10))), n, sold: n === 0 && (had > 0 || (d.working as Row[]).some((x) => x.type === 'call')) };
-      }) : null;
-      const exps = [...new Set(sl.map((x) => x.ex))].sort();
-      rows.push({ ...common(w), key: `${w.t}:sell`, kind: 'sell', red: false, order: 1, title,
-        mood: drop ? null : mo ? { key: mo.key, pct: mo.pct } : null,
-        word: null,
-        reason: drop ? `Big drop: under $${kfmt(drop.line)}.` : mo ? String(mo.why ?? '') : w.atm ? '' : 'Full size',
-        when: daily ? null : exps.map(exLab).join(' and '), circles,
-        amt: sl.reduce((a, x) => a + x.credit, 0), amtL: 'brings in', legsL: sl.length === 1 ? 'The date' : 'The dates',
-        legs: [...sl].sort((a, b) => (a.ex === b.ex ? (a.kind === b.kind ? 0 : a.kind === 'call' ? -1 : 1) : a.ex < b.ex ? -1 : 1)).map((x) => ({ q: `${x.n} $${kfmt(x.K)} ${unit(x.n, x.kind)}`, d: exLab(x.ex), p: `${money(x.mid)} each` })),
-        safeL: 'Safe to, after this sale', safe: w.safe.pct, safeCap: !!w.safe.capped,
-        size: w.cfg.atm ? { v: mo ? `${mo.key} · ${mo.pct}%` : `${ctl?.sizeLabel ?? ''}`, s: `${ctl?.size === 'mood' ? 'Mood' : (ctl?.sizeLabel ?? '')} setting · ${daily ? `${ctl?.expiries ?? w.exp} expiries` : 'one Friday'}` }
-          : { v: 'Full size', s: `Its own rule · ${daily ? `${ctl?.expiries ?? w.exp} expiries` : 'one Friday'}` } });
+      const sds = [...new Set(P.filter((x) => !x.drop).map((x) => Number(x.sd)))].sort((a, b) => a - b);
+      rows.push({ ...common(w), key: `${w.t}:put`, kind: 'sell', red: false, order: 1, title: `Sell ${nP} ${DN(w.t)}${oneK(P)} ${unit(nP, 'put')}`,
+        mood: null, word: null,
+        reason: drop ? `Big drop: under $${kfmt(drop.line)}.` : sds.length ? `${sds.length > 1 ? `${sds[0]} to ${sds.at(-1)}` : sds[0]} SD under the price` : '',
+        when: whenOf(P), circles: circlesOf(P, 'put'),
+        amt: P.reduce((a, x) => a + x.credit, 0), amtL: 'brings in', legsL: P.length === 1 ? 'The date' : 'The dates', legs: legsOf(P),
+        ladder: sp ? sp.puts.ladder : w.ladder5,
+        safeL: 'Safe to, after this sale', safe: sp ? sp.puts.pct : w.safe.pct, safeCap: sp ? !!sp.puts.capped : !!w.safe.capped,
+        size: sizeOwn });
     }
     // buy-backs: the early close, and (red) a call in the money on its last day (Nik, 9 Dec 2026: always a buy-back)
     const cl = (w.close as Row[]).filter((x) => x.n > 0);
@@ -1502,8 +1532,9 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
       // "In To do: sell 3", "buy first, then sell 5", "buy back 6" (handoff 2026-12-09 §4.2); a buy that is not first
       // names its shares ("sell 6 calls and 10 puts and buy 900 shares"), so the line never ends on a bare "buy"
       const sh = (x: Row) => String(x.title).split(' ')[1];
-      const parts = todo.map((x) => {
-        if (x.kind === 'sell') { const c1 = cnt(x, 'call'), p1 = cnt(x, 'put'); return c1 && p1 ? `sell ${c1} ${c1 === 1 ? 'call' : 'calls'} and ${p1} ${p1 === 1 ? 'put' : 'puts'}` : c1 ? `sell ${c1}` : `sell ${p1} ${p1 === 1 ? 'put' : 'puts'}`; }
+      const sC = todo.find((x) => x.key === `${w.t}:sell`), sP = todo.find((x) => x.key === `${w.t}:put`);
+      const parts = todo.filter((x) => !(x === sP && sC)).map((x) => {
+        if (x === sC || x === sP) { const c1 = sC ? cnt(sC, 'call') : 0, p1 = sP ? cnt(sP, 'put') : 0; return c1 && p1 ? `sell ${c1} ${c1 === 1 ? 'call' : 'calls'} and ${p1} ${p1 === 1 ? 'put' : 'puts'}` : c1 ? `sell ${c1}` : `sell ${p1} ${p1 === 1 ? 'put' : 'puts'}`; }
         return x.kind === 'back' ? `buy back ${String(x.title).split(' ')[2]}` : x.kind === 'time' ? 'time to buy' : `buy ${sh(x)} shares`;
       });
       const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0]);
@@ -1603,11 +1634,11 @@ async function placedSave(who: { books: string[]; full: boolean; cron: boolean; 
   if (!who.full) return { status: 403, body: { error: 'View only.' } };
   const key = String(body.key ?? ''), t = key.split(':')[0], kind = key.split(':')[1] ?? '';
   const nm = NAMES.find((x) => x.t === t);
-  if (!nm || !['sell', 'buy', 'back', 'time'].includes(kind) || (!who.cron && !who.books.includes(nm.book))) return { status: 404, body: { error: 'no such row' } };
+  if (!nm || !['sell', 'put', 'buy', 'back', 'time'].includes(kind) || (!who.cron && !who.books.includes(nm.book))) return { status: 404, body: { error: 'no such row' } };
   const act = String(body.act ?? '');
   if (act === 'place') {
     // the name's newest trade of that kind now: a newer one clears the row
-    const want = kind === 'sell' ? 'action=eq.open&direction=eq.short' : kind === 'back' ? 'action=eq.close&direction=eq.short&premium=gt.0' : 'action=eq.open&direction=eq.long';
+    const want = kind === 'sell' ? 'action=eq.open&direction=eq.short&option_type=eq.call' : kind === 'put' ? 'action=eq.open&direction=eq.short&option_type=eq.put' : kind === 'back' ? 'action=eq.close&direction=eq.short&premium=gt.0' : 'action=eq.open&direction=eq.long';
     const [o, s] = await Promise.all([
       db(`option_trades?book_id=eq.${nm.book}&ticker=eq.${t}&voided_at=is.null&${want}&order=created_at.desc&limit=1&select=created_at`),
       kind === 'buy' || kind === 'time' ? db(`share_lots?book_id=eq.${nm.book}&ticker=eq.${t}&voided_at=is.null&linked_assignment_id=is.null&order=created_at.desc&limit=1&select=created_at`) : Promise.resolve([] as Row[]),
