@@ -6,8 +6,9 @@
 //  Sundial today card in "2 · Your book" on every moment: Yield first, then Theta, 20 apart like the cards under them.
 //  Neither has a button. The numbers are sunny-home's `yt` (one build per book, Together its own): a week runs Saturday
 //  to Friday and goes by its Monday; the five finished weeks, then this week dashed.
-//    Yield = premium kept ÷ what the shares cost at the week's end (plus the cash behind sold IWM puts); this week's bar
-//    is what it comes to if every leg expiring by Friday expires.
+//    Yield = premium kept on the contracts closed that week (bought back, expired or assigned; Nik 9 Dec 2026, was by
+//    expiry week) ÷ what the shares cost at the week's end (plus the cash behind sold IWM puts); this week's bar is what
+//    it comes to if every leg expiring by Friday expires.
 //    Theta = time decay earned on what was sold, burned on what was bought, from each close's theta; this week adds
 //    today to Friday at today's price. Earned ÷ burned is the grey line over the bars.
 //  Card: padding 16 16 4, radius 22, sections 14 apart, on SunnyGlass; title 17/22 700, one grey line 13/16, the hero

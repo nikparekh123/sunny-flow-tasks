@@ -2,8 +2,9 @@
 // Sundial today card ("All quiet"): the right rail draws them narrow, the narrow layout wide in the main column, Yield
 // first, 16 apart. Neither has a button. The numbers are sunny-home's `yt` (one build per book, Together its own):
 // a week runs Saturday to Friday and goes by its Monday; the five finished weeks, then this week dashed.
-//   Yield = premium kept ÷ what the shares cost at the week's end (plus the cash behind sold IWM puts). This week's bar
-//   is what it comes to if every leg expiring by Friday expires.
+//   Yield = premium kept on the contracts closed that week (bought back, expired or assigned; Nik 9 Dec 2026, was by
+//   expiry week) ÷ what the shares cost at the week's end (plus the cash behind sold IWM puts). This week's bar is what
+//   it comes to if every leg expiring by Friday expires.
 //   Theta = time decay earned on what was sold, burned on what was bought (LEAPS and hedges), from each close's theta;
 //   this week adds today to Friday at today's price. The multiple (earned ÷ burned) is the grey line above the bars.
 // Card style from the design: title 17/22 narrow (20/26 wide), one grey line, the hero 34/40 over a hairline, the chart,

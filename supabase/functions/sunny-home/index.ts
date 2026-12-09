@@ -31,7 +31,7 @@ import { buildTogether, type Side, type SideEvent, type SideLeg } from './togeth
 import { buildIncome, chainKey, rollTargets, type Chain, type IncLeg, type IncReal } from './income.ts';
 import { type ActEvent, type ActName, activityEvents, levelsOf } from './activity.ts';
 import { bsDelta, bsValue, fK, NameBook } from '../_shared/book-engine.ts';
-const BUILD = '2026-12-07.3';
+const BUILD = '2026-12-09.1';
 import { BOOKS, partsOf } from '../_shared/books.ts';
 /* A book's heartbeat feed: book S keeps the old names, others add theirs (sunny-home-N). */
 const feedOf = (feed: string, book: string) => (book === 'S' ? feed : `${feed}-${book}`);
@@ -1414,9 +1414,9 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
   /* ── HOME'S YIELD AND THETA CARDS (handoff 2026-12-07 §1; they replace the Sundial today card). Numbers only: each
      app words and draws them (the privacy mask stays the apps'). Never breaks the build.
      A week runs Saturday to Friday and goes by its Monday; on a weekend "this week" is the one ahead.
-     Yield: premium kept (sold less bought back, by expiry week, the yield rule above) ÷ what the shares cost at that
-       week's end, plus the cash behind sold IWM puts. A finished week counts closed contracts only (nothing is open);
-       this week is what is kept so far and `pot`, what it comes to if every leg expiring this week expires.
+     Yield: premium kept on the contracts closed that week (bought back, expired or assigned; sold less bought back,
+       see below) ÷ what the shares cost at that week's end, plus the cash behind sold IWM puts. This week is what is
+       kept so far and `pot`, what it comes to if every leg expiring by Friday expires.
      Theta: the handoff's stand-ins (kept × 1.06 to 1.20, Black-Scholes burn) are replaced by the real thing: each
        close's theta (leg_marks_daily, the same feed as the history above) carried over the calendar days to the next
        close, sold legs earned, bought legs burned. This week is the days gone by plus, from today to Friday, each open
@@ -1438,12 +1438,38 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
     const sharesAt = (d: string) => [...stk.values()].reduce((a, xs) => a + (xs.filter((x) => x[0] <= d).at(-1)?.[1] ?? 0), 0);
     const iwmAt = (d: string) => (d >= today ? legs.map((l) => ({ ticker: l.ticker, short: l.side === 'sold', type: String(l.type), strike: l.strike, n: l.n }))
       : legsAt(d)).filter((l) => l.ticker === 'IWM' && l.short && l.type === 'put').reduce((a, l) => a + l.strike * 100 * l.n, 0);
-    const soldBack = (w: Row) => Number(w.calls_sold) - Number(w.calls_back) + Number(w.puts_sold) - Number(w.puts_back);
-    /* A week with no shares under it yet (book N's first sales, 13 Nov) has no yield: left out. */
-    const yDone = (yieldOut as Row[]).filter((w) => w.week < curMon && Number(w.calls_sold) + Number(w.puts_sold) > 0)
-      .map((w) => ({ mon: w.week, fri: w.fri, kept: Math.round(soldBack(w) - Number(w.calls_open) - Number(w.puts_open)),
-        base: Math.round(sharesAt(w.fri) + iwmAt(w.fri)) })).filter((w) => w.base > 0).slice(-5);
-    const yCur = (yieldOut as Row[]).find((w) => w.week === curMon);
+    /* ⚠ BY THE WEEK A CONTRACT CLOSED (Nik, 9 Dec 2026). Each buy-back, expiry or assignment lands in the week it
+       happened, with what it kept: (the average sale price up to then less the buy-back price) × contracts × 100. An
+       expiry or an assignment closes at $0, so all its premium is kept (an assignment's loss is on the shares).
+       Filing by expiry week put contracts sold and bought back up to two weeks earlier into "last week": Nov 30 to
+       Dec 4 read $68,868 (sold $139,653, bought back $70,785, nearly all traded Nov 16 to 27) and -$71,884 the week
+       before. By the week closed: $60,317, near IBKR's realized $59,010 (which takes off commissions and books an
+       assignment at $0). Only the Home card moved: the Yield series (block 17) and the Overview's pace still file
+       by expiry week. */
+    const keptWk = new Map<string, number>();
+    for (const [, rows] of groups) {
+      if (rows[0].direction !== 'short') continue;
+      const opens = rows.filter((r) => r.action === 'open');
+      const firstOpen = opens.map((r) => String(r.trade_date)).sort()[0];
+      if (!firstOpen || firstOpen < BOOK_START) continue;
+      for (const t of rows) {
+        if (t.action !== 'close') continue;
+        const d = String(t.trade_date), upTo = opens.filter((o) => String(o.trade_date) <= d);
+        const n = upTo.reduce((a, o) => a + Number(o.contracts), 0);
+        if (!(n > 0)) continue;
+        const avg = upTo.reduce((a, o) => a + Number(o.contracts) * Number(o.premium), 0) / n, w = wkOf(d);
+        keptWk.set(w, (keptWk.get(w) ?? 0) + (avg - Number(t.premium)) * Number(t.contracts) * 100);
+      }
+    }
+    /* The five weeks before this one, from the first with a close (an empty week in between shows 0); a week with
+       no shares under it yet (book N's first sales, 13 Nov) has no yield: left out. */
+    const firstWk = [...keptWk.keys()].sort()[0];
+    const yDone = !firstWk ? [] : [5, 4, 3, 2, 1].map((k) => addDays(curMon, -7 * k)).filter((w) => w >= firstWk)
+      .map((w) => ({ mon: w, fri: addDays(w, 4), kept: Math.round(keptWk.get(w) ?? 0), base: Math.round(sharesAt(addDays(w, 4)) + iwmAt(addDays(w, 4))) }))
+      .filter((w) => w.base > 0);
+    /* This week: kept so far, and `pot`, that plus the premium on every sold leg expiring by Friday if all expire. */
+    const keptNow = keptWk.get(curMon) ?? 0;
+    const potNow = keptNow + legs.filter((l) => l.side === 'sold' && l.expiry >= today && l.expiry <= curFri).reduce((a, l) => a + l.avg * l.n * 100, 0);
     const iwmNow = iwmAt(today), baseNow9 = Math.round(sharesAt(today) + iwmNow);
     /* Theta: each close's decay a day over the calendar days to the next close (Friday's covers Sat, Sun, Mon). */
     const E = new Map<string, { e: number; b: number; n: number }>();
@@ -1481,8 +1507,7 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
     yt = {
       week: { mon: curMon, fri: curFri },
       yield: { base: baseNow9, iwm: iwmNow > 0, weeks: yDone,
-        cur: { kept: yCur ? Math.round(soldBack(yCur) - Number(yCur.calls_open) - Number(yCur.puts_open)) : 0,
-               pot: yCur ? Math.round(soldBack(yCur)) : 0, base: baseNow9 } },
+        cur: { kept: Math.round(keptNow), pot: Math.round(potNow), base: baseNow9 } },
       theta: { longs: legs.some((l) => isLeap(l)) ? 'leaps' : legs.some((l) => l.side === 'bought') ? 'hedges' : 'none', weeks: tDone,
         cur: { e: Math.round(tSoFar.e + eAhead), b: Math.round(tSoFar.b + bAhead), e_so_far: Math.round(tSoFar.e), b_so_far: Math.round(tSoFar.b) } },
     };
