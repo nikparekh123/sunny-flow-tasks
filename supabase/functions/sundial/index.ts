@@ -44,7 +44,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-08.4';
+const BUILD = '2026-12-08.5';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
 //            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
@@ -1260,9 +1260,11 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
     return {
       k: w.t, name: w.label, full: FULL[w.t] ?? w.label, account: ACCT[w.book], book: w.book, size, sizeLabel: SIZES[size].label, expiries,
       acts: { size: !!n.atm, expiries: n.cad === 'daily' },
-      note: n.atm ? null : n.cad === 'daily' ? `${w.label} keeps its own rule: full size at the SD tables' strike. Size saves but does not act.` : `Not on the board yet. Sundial sizes ${w.label} once it has the whole book: calls and puts bought, puts sold.`,
-      dates: (w.dates4 as string[]).map((e) => `${WD[wd(e)]} ${md(e)}`),
-      line: `${size === 'mood' ? `Mood${w.mood ? `, ${w.mood.key.toLowerCase()} ${w.mood.pct}%` : ''}` : `${SIZES[size].label} size`} · ${expiries} expiries`,
+      // the Friday names sell one Friday at a time (Nik, 8 Dec 2026: "One Friday, as now"): the row says so, the dates are
+      // the Friday that sells next, and Expiries saves but does not act
+      note: n.cad !== 'daily' ? `${w.label} sells one Friday at a time, so Expiries saves but does not act.` : n.atm ? null : `${w.label} keeps its own rule: full size at the SD tables' strike. Size saves but does not act.`,
+      dates: (n.cad === 'daily' ? (w.dates4 as string[]) : [w.target as string].filter(Boolean)).map((e) => `${WD[wd(e)]} ${md(e)}`),
+      line: `${size === 'mood' ? `Mood${w.mood ? `, ${w.mood.key.toLowerCase()} ${w.mood.pct}%` : ''}` : `${SIZES[size].label} size`} · ${n.cad === 'daily' ? `${expiries} expiries` : 'one Friday'}`,
       // the mood now and why, under the Size chips (Nik, 8 Dec 2026: "just the percentage shown ... with showing the
       // mood text at the bottom"): the nearest date's mood
       mood: size === 'mood' && w.mood ? { key: w.mood.key, pct: w.mood.pct, why: w.mood.why, tide: w.mood.tide ?? null } : null,
