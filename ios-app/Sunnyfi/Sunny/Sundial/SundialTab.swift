@@ -76,7 +76,10 @@ struct SundialTab: View {
     // MARK: The page
 
     @ViewBuilder private var page: some View {
-        if let b = store.board(acct) {
+        if let b = store.board(acct), let q = b.q {
+            // To do and the book (handoff 2026-12-09); one view per account so a switch starts clean
+            SundialQueueView(board: b, q: q, acct: acct).id(acct)
+        } else if let b = store.board(acct) {
             SundialBoard2View(board: b, acct: acct, name: $name)
         } else if store.failed.contains(acct) {
             VStack(alignment: .leading, spacing: 18) {

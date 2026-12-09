@@ -79,6 +79,13 @@
   --s2-trk: rgba(255, 255, 255, .14); --s2-dash: rgba(255, 255, 255, .10); --s2-dng: #C41E24; --s2-wk: #4A4A4A;
   --yt-bar: #4A4A4A;            /* Home's Yield and Theta: the finished weeks before the last (handoff 2026-12-07 §1) */
   --s2-lock: rgba(255, 255, 255, .26); --s2-ring: inset 0 0 0 1px rgba(255, 255, 255, .04); --s2-scrim: rgba(0, 0, 0, .55);
+  /* Sundial as To do and the book (handoff 2026-12-09 §8): page, card, inks, the red words and ring, the mood colours
+     (Lean in green, Normal grey, Careful amber), hairlines, the stamp's red tint, the ladder pop-up */
+  --sq-page: #000000; --sq-card: #121212; --sq-ink: #F2F2F2; --sq-ink2: #AAAAAA; --sq-mu: #8C8C8C; --sq-red: #FF5A5F; --sq-ringr: #C41E24;
+  --sq-grn: #4CBB6C; --sq-amb: #E8A33D; --sq-ambdot: #E8A33D; --sq-norm: #C8C8C8; --sq-gry: #8C8C8C; --sq-bd2: rgba(255, 255, 255, .24);
+  --sq-hair: rgba(255, 255, 255, .08); --sq-hair2: rgba(255, 255, 255, .2); --sq-trk: rgba(255, 255, 255, .14); --sq-hi: rgba(255, 255, 255, .07);
+  --sq-ring: inset 0 0 0 1px rgba(255, 255, 255, .06); --sq-ringw: inset 0 0 0 1px rgba(255, 255, 255, .14); --sq-hold: rgba(232, 33, 39, .16);
+  --sq-pop: #2A2A2A; --sq-pops: 0 0 0 1px rgba(255, 255, 255, .1), 0 18px 48px rgba(0, 0, 0, .7);
   /* heat-map tiles (Your names, the sector maps): the app's heatTile/heatInk (STokens), four steps by the size of the
      move (under 0.5%, 1.5%, 3%, then more); the word in the tile's own colour, every pair 4.5:1 or better */
   --hu0: #1D3521; --hu1: #22492A; --hu2: #2A6232; --hu3: #2E7034;
@@ -152,6 +159,11 @@
   --s2-on: #212121; --s2-on-ink: #FAFAFA; --s2-tint: rgba(33, 33, 33, .05); --s2-hl: rgba(33, 33, 33, .08);
   --s2-trk: rgba(33, 33, 33, .10); --s2-dash: rgba(33, 33, 33, .28); --s2-dng: #C41E24; --s2-wk: #B4B4B4;
   --s2-lock: rgba(33, 33, 33, .32); --s2-ring: 0 0 0 1px rgba(33, 33, 33, .08); --s2-scrim: rgba(0, 0, 0, .18);
+  --sq-page: #F2F2F2; --sq-card: #FFFFFF; --sq-ink: #212121; --sq-ink2: #555555; --sq-mu: #6E6E6E; --sq-red: #C41E24; --sq-ringr: #C41E24;
+  --sq-grn: #1C7840; --sq-amb: #8A5A00; --sq-ambdot: #B87A00; --sq-norm: #555555; --sq-gry: #8C8C8C; --sq-bd2: rgba(33, 33, 33, .28);
+  --sq-hair: rgba(33, 33, 33, .08); --sq-hair2: rgba(33, 33, 33, .24); --sq-trk: rgba(33, 33, 33, .1); --sq-hi: rgba(33, 33, 33, .05);
+  --sq-ring: inset 0 0 0 1px rgba(33, 33, 33, .07); --sq-ringw: inset 0 0 0 1px rgba(33, 33, 33, .16); --sq-hold: rgba(196, 30, 36, .1);
+  --sq-pop: #FFFFFF; --sq-pops: 0 0 0 1px rgba(33, 33, 33, .08), 0 18px 48px -8px rgba(0, 0, 0, .28);
   /* light tints, the word a dark shade of the tile's own colour (README §2; the deepest step keeps a pale word) */
   --hu0: #E2F2E0; --hu1: #C2E4BE; --hu2: #8FCF89; --hu3: #2B7330;
   --huf0: #1F5A23; --huf1: #1A5220; --huf2: #123F16; --huf3: #E4F4E1;

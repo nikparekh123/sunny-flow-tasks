@@ -44,7 +44,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-09.1';
+const BUILD = '2026-12-09.5';
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
 //            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
@@ -458,7 +458,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     db(`daily_closes?ticker=eq.${t}&date=lt.${day}&order=date.desc&limit=260&select=date,close_price`),
     db(`ticker_iv_daily?ticker=eq.${t}&atm_iv=gt.0&snapshot_date=gte.${addDays(day, -365)}&order=snapshot_date.asc&select=snapshot_date,atm_iv`),
     db(`earnings_events?ticker=eq.${t}&report_date=gte.${day}&order=report_date.asc&limit=1&select=report_date,report_time`),
-    dbPage(`option_trades?book_id=eq.${book}&ticker=eq.${t}&voided_at=is.null&order=executed_at.asc,id.asc&select=id,trade_date,executed_at,action,direction,option_type,strike,expiry,contracts,premium`),
+    dbPage(`option_trades?book_id=eq.${book}&ticker=eq.${t}&voided_at=is.null&order=executed_at.asc,id.asc&select=id,trade_date,executed_at,created_at,action,direction,option_type,strike,expiry,contracts,premium`),
     dbPage(`option_greeks_live?select=option_trade_id,iv,last_mark,captured_at&order=captured_at.desc`),
     db(`share_lots?book_id=eq.${book}&ticker=eq.${t}&voided_at=is.null&qty_remaining=gt.0&select=qty_remaining,cost_per_share,acquired_date`),
     expiries(t),
@@ -567,8 +567,10 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   let close: Row[] = group(closeLots).map((g) => ({ ...rowOf(g), action: 'buy back' }));
   const expiring: Row[] = group(sold.filter((l) => l.ex === day && !afterClose)).map((g) => {
     const r = rowOf(g);
+    // ⚠ ALWAYS A BUY-BACK (Nik, 9 Dec 2026, handoff 2026-12-09 Q2: "Always a buy-back row"): a sold call in the money on
+    // its last day is a red buy-back row, shares held over a year or not (until 9 Dec those were let go)
     const action = !r.itm ? 'expires worthless, kept' : g.type === 'call'
-      ? (yearOld >= g.n * 100 ? 'in the money: shares held over a year may go' : 'in the money: buy back at the close and sell again')
+      ? 'in the money: buy back at the close and sell again'
       : (avg != null && g.K < avg ? 'in the money: take the shares (under your average)' : 'in the money: buy back at the close and sell again');
     const outcome = !r.itm ? 'Expires worthless' : action.includes('buy back') ? 'Buy back and sell again' : g.type === 'call' ? 'Shares held over a year go' : 'Shares come in, under your average';
     const dist = Math.abs(S - g.K), pad = Math.max(dist * 0.6, S * 0.01);
@@ -586,7 +588,7 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   // is in the money, or within 1% of its strike, leaves Expiring today for Close: due now, buy back before the close.
   // Not when shares held over a year cover it (those may go). The tick pushes it then, and again when one crosses in.
   const dayLeft = c.open && c.mins < c.closeMins, warnNow = dayLeft && c.mins >= c.closeMins - 30;
-  const callWarn = (x: Row) => x.type === 'call' && (x.itm || S >= x.K * 0.99) && yearOld < x.n * 100;
+  const callWarn = (x: Row) => x.type === 'call' && (x.itm || S >= x.K * 0.99);
   const itmOut = (x: Row) => !!x.itm && x.outcome === 'Buy back and sell again';
   const expWarn = dayLeft ? expiring.filter((x) => itmOut(x) || (warnNow && callWarn(x))) : [];
   const expiringShown = expWarn.length ? expiring.filter((x) => !expWarn.includes(x)) : expiring;
@@ -904,6 +906,14 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   const after = safeTo(S, shares, legsW, nm.up, day, c.closed, minsLeft, 0);
   const under = !after.capped && after.pct < nm.up - 1e-9 && safeTo(S, shares, legsW, nm.up, day, c.closed, minsLeft, FIX.tol).pct < nm.up - 1e-9;
   const ladder = [0.3, 0.2, 0.1, -0.1, -0.2, -0.3].map((m) => ({ m, v: Math.round(bookAt(S, shares, legsW, m, day, c.closed, minsLeft)) }));
+  // the To do page (handoff 2026-12-09 §4.3): +5% to +30% in steps of 5, the whole book a week out, after this sale;
+  // and Safe to as the book stands now (The book's column; a row's detail shows the after)
+  const ladder5 = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((m) => ({ m, v: Math.round(bookAt(S, shares, legsW, m, day, c.closed, minsLeft)) }));
+  const nowSafe = safeTo(S, shares, legs, nm.up, day, c.closed, minsLeft, 0);
+  // the same ladder for the book as it stands (The book's pop-up, a buy-back's detail), so each ladder matches the Safe to
+  // printed beside it (9 Dec 2026: the book said +13% now while its pop-up showed the book after the next sale, +9.4%)
+  const ladderNow = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((m) => ({ m, v: Math.round(bookAt(S, shares, legs, m, day, c.closed, minsLeft)) }));
+  const underNow = !nowSafe.capped && nowSafe.pct < nm.up - 1e-9 && safeTo(S, shares, legs, nm.up, day, c.closed, minsLeft, FIX.tol).pct < nm.up - 1e-9;
   const ivOfEx = (e: string) => plans.find((p) => p.ex === e)?.iv ?? ivEx;
   const saleCalls = toSell.filter((x) => x.kind === 'call' && !x.drop && x.n > 0);
   const deltaSold = Math.round(saleCalls.reduce((a, x) => a + x.n * 100 * dlt(S, x.K, yrs(day, x.ex, c.closed, minsLeft), ivOfEx(x.ex), false), 0));
@@ -928,7 +938,11 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
         const n6 = needCalls(S, shares, legsAll, K6, ex6, iv6, day, c.closed, minsLeft, nm.up);
         if (n6 != null) calls6 = { n: n6, K: K6, ex: ex6, delta: r2(d6), price: r2(px6), cost: Math.round(n6 * px6 * 100) };
       }
+      // the book after the buy (and the sales it frees): its own Safe to and ladder for the buy row's detail
+      const aft = safeTo(S, shares + sh, legsAll, nm.up, day, c.closed, minsLeft, 0);
+      const ladB = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((m) => ({ m, v: Math.round(bookAt(S, shares + sh, legsAll, m, day, c.closed, minsLeft)) }));
       buy2 = { kind: under ? 'now' : 'more', delta: sh, shares: { n: sh, price: r2(S), cost: Math.round(sh * S) }, calls: calls6, frees: shortTot,
+        safeAfter: Math.round(aft.pct * 1000) / 10, safeCap: aft.capped, ladder5: ladB,
         dates: plans.filter((p) => Number(p.calls?.short) > 0).map((p) => ({ ex: p.ex, n: Number(p.calls!.short) })) };
     }
   }
@@ -961,6 +975,14 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
     mood: moodName, moodReads,
     safe: { pct: Math.round(after.pct * 1000) / 10, capped: after.capped, price: r2(S * (1 + after.pct)), under },
     ladder, deltaSold, saleAtUp, buy2,
+    // the To do page (handoff 2026-12-09): Safe to now, the 5% ladder, calls sold and still open (today's until the
+    // close), made this week (banked since Monday plus the premium of legs sold since Monday and still open), the bought
+    // puts that protect shares, every trade's arrival time (Seen and Based on)
+    safeNow: { pct: Math.round(nowSafe.pct * 1000) / 10, capped: nowSafe.capped, under: underNow }, ladder5, ladderNow,
+    openCalls: live.filter((l) => l.side < 0 && l.type === 'call' && !(l.ex === day && afterClose)).reduce((a, l) => a + l.n, 0),
+    weekMade: Math.round(bankedTot + live.filter((l) => l.side < 0 && l.day >= monday).reduce((a, l) => a + l.px * l.n * 100, 0)),
+    protect: (() => { const lp = live.filter((l) => l.side > 0 && l.type === 'put').sort((a, b) => b.K - a.K); const n = lp.reduce((a, l) => a + l.n, 0); return n ? { shares: Math.min(shares, n * 100), K: lp[0].K } : null; })(),
+    tradesSeen: trades.filter((x) => String(x.trade_date) >= addDays(day, -45)).map((x) => ({ id: String(x.id), action: String(x.action), side: x.direction === 'long' ? 1 : -1, type: x.option_type === 'put' ? 'put' : 'call', K: Number(x.strike), ex: String(x.expiry), n: Number(x.contracts), px: Number(x.premium), at: String(x.executed_at ?? ''), seen: String(x.created_at ?? x.executed_at ?? '') })),
   };
 }
 
@@ -1276,6 +1298,8 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
     };
   });
 
+  // To do and the book (handoff 2026-12-09): the new Sundial tab reads `q`; the old keys stay for older apps
+  const q = await queueOf(ws as Row[], names, controls, c, books, full, run);
   const sum = (a: Row[], f: (x: Row) => number) => a.reduce((p, x) => p + (f(x) || 0), 0);
   const out = {
     build: BUILD, asOf: new Date().toISOString(), day: c.day, dayLab: `${WD[wd(c.day)]} ${md(c.day)}`, open: c.open, closeMins: c.closeMins, finalMins: finalAt,
@@ -1286,10 +1310,321 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
     working: { total: sum(working, (x) => x.toGo), rows: working },
     banked: { total: sum(banked, (x) => x.total), groups: banked },
     controls,
+    q,
   };
   if (full) return out;
   // results only for a login sundial_allowed() says no to: no orders
   return { ...out, toBuy: { cards: [] }, toSell: { ...out.toSell, total: 0, cards: out.toSell.cards.map((x) => ({ ...x, dates: (x.dates as Row[]).map((d) => ({ ...d, steps: [] })) })), drops: [] }, toClose: { total: 0, cards: [] } };
+}
+// ── TO DO AND THE BOOK (handoff 2026-12-09; Nik's answers, 9 Dec 2026) ──
+// The Sundial tab is To do (one row a name's action, in order), The book (one row a name, and why) and Banked, under a
+// stamp that says how fresh IBKR is. Nik's answers where the design clashed with the live rules: one Friday at a time;
+// under the line the name sells what fits and a red Buy row comes first (nothing locked); each name's own Safe to line;
+// puts on the same row as the calls; Expiring today is built; a call in the money on its last day is always a red
+// buy-back row; SPY keeps 3 expiries; the phone's stamp scrolls. A row's life: To do, Placed (Nik's word that he traded,
+// kept in sundial_placed so the phone and the web agree), seen when IBKR shows a newer trade of that kind on the name,
+// then gone; a placed trade not seen after LATE_MIN turns red.
+const LATE_MIN = 10;   // IBKR's fill-to-database lag, 14 days to 9 Dec 2026: half by 5 min, 90% by 7.4, 98% by ~9
+const NEW_MIN = 15;    // a row whose name's last trade arrived in the last 15 minutes is tagged New
+const DONE_SEC = 120;  // a seen row is sent this long, so a client can show its tick
+const Q_ORDER = ['NVDA', 'SPCX', 'TLT', 'SPY', 'NFLX', 'UBER', 'BABA', 'LULU', 'NKE'];
+const DN = (t: string) => (t === 'SPCX' ? 'SpaceX' : t);
+const nyFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+const nyDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+const tNY = (iso: string) => nyFmt.format(new Date(iso)).replace(/\u202f/g, ' ');
+const dNY = (iso: string) => nyDay.format(new Date(iso));
+const exLab = (e: string) => `${WD[wd(e)]} ${md(e)}`;
+const unit = (n: number, type: string) => (type === 'put' ? (n === 1 ? 'put' : 'puts') : type === 'share' ? (n === 1 ? 'share' : 'shares') : (n === 1 ? 'call' : 'calls'));
+const money = (x: number) => `$${Number(x).toFixed(2)}`;
+type Ev = { kind: 'sell' | 'back' | 'buy' | 'sellx' | 'shsell'; type: string; K: number; ex: string; n: number; at: string; seen: string };
+function eventsOf_(w: Row, lots: Row[], sells: Row[]): Ev[] {
+  const ev: Ev[] = [];
+  for (const x of w.tradesSeen as Row[]) {
+    // an expiry or assignment comes in as a close at $0: not a trade he made
+    if (x.action === 'close' && !(x.px > 0)) continue;
+    const kind = x.action === 'open' ? (x.side < 0 ? 'sell' : 'buy') : x.side < 0 ? 'back' : 'sellx';
+    ev.push({ kind, type: x.type, K: x.K, ex: x.ex, n: x.n, at: x.at || x.seen, seen: x.seen || x.at });
+  }
+  for (const r of lots) if (r.ticker === w.t && r.book_id === w.book && !r.linked_assignment_id) ev.push({ kind: 'buy', type: 'share', K: 0, ex: '', n: Number(r.qty_original), at: String(r.executed_at ?? r.created_at), seen: String(r.created_at ?? r.executed_at) });
+  for (const r of sells) if (r.ticker === w.t && r.book_id === w.book && !r.linked_option_close_id) ev.push({ kind: 'shsell', type: 'share', K: 0, ex: '', n: Number(r.quantity), at: String(r.executed_at ?? r.created_at), seen: String(r.created_at ?? r.executed_at) });
+  return ev.filter((e) => e.seen).sort((a, b) => (a.seen < b.seen ? -1 : a.seen > b.seen ? 1 : 0));
+}
+/** The name's last trade as Based on reads it: fills of one contract within 3 minutes of the last added up. */
+function lastTrade(ev: Ev[]) {
+  const L = ev.at(-1);
+  if (!L) return null;
+  const same = ev.filter((e) => e.kind === L.kind && e.type === L.type && e.K === L.K && e.ex === L.ex && Math.abs(Date.parse(e.at) - Date.parse(L.at)) <= 3 * 60_000);
+  const n = same.reduce((a, e) => a + e.n, 0);
+  const what = L.type === 'share' ? `${n0(n)} ${unit(n, 'share')}` : `${n} $${kfmt(L.K)} ${unit(n, L.type)}`;
+  const text = L.kind === 'sell' ? `sale of ${what}` : L.kind === 'back' ? `buy-back of ${what}` : L.kind === 'buy' ? `buy of ${what}` : `sale of ${what}`;
+  const did = L.kind === 'sell' || L.kind === 'sellx' || L.kind === 'shsell' ? `Sold ${what}` : L.kind === 'back' ? `Bought back ${what}` : `Bought ${what}`;
+  return { text, did, seen: L.seen, at: L.at };
+}
+async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: string[], full: boolean, run: (t: string, k: string) => Row | null) {
+  const bk = [...new Set(ws.map((w) => String(w.book)))];
+  const inB = bk.length ? `in.(${bk.join(',')})` : 'in.(none)';
+  const since = addDays(c.day, -45);
+  const [lots, sells, runs, placedR] = await Promise.all([
+    db(`share_lots?book_id=${inB}&voided_at=is.null&acquired_date=gte.${since}&select=ticker,book_id,qty_original,executed_at,created_at,linked_assignment_id`),
+    db(`share_sells?book_id=${inB}&voided_at=is.null&trade_date=gte.${since}&select=ticker,book_id,quantity,executed_at,created_at,linked_option_close_id`),
+    db(`ibkr_sync_runs?book_id=${inB}&order=started_at.desc&limit=${6 * Math.max(1, bk.length)}&select=book_id,status,started_at,finished_at`),
+    db(`sundial_placed?day=eq.${c.day}&book_id=${inB}&state=in.(wait,seen)&order=placed_at.asc&select=*`),
+  ]);
+  const nowMs = Date.now();
+  const evs = new Map(ws.map((w) => [w.t, eventsOf_(w, lots, sells)]));
+  const lastOf = (t: string) => lastTrade(evs.get(t) ?? []);
+  // the newest arrival of a kind on a name: a placed row clears when a newer one comes in
+  const basisOf = (t: string, kind: string) => {
+    const want = kind === 'sell' ? ['sell'] : kind === 'back' ? ['back'] : ['buy'];
+    return (evs.get(t) ?? []).filter((e) => want.includes(e.kind)).map((e) => e.seen).sort().at(-1) ?? '';
+  };
+  const seenLab = (iso: string) => { const d = dNY(iso); return d === c.day ? tNY(iso) : Date.parse(c.day) - Date.parse(d) < 6 * 864e5 ? WD[wd(d)] : md(d); };
+  const basisLine = (t: string) => { const L = lastOf(t); return L ? { text: `Based on your ${L.text}`, did: L.did, seen: seenLab(L.seen), seenAt: L.seen } : { text: 'No trades on this name yet', did: 'No trades yet', seen: '', seenAt: null }; };
+  const newAt = (t: string) => { const L = lastOf(t); return L && dNY(L.seen) === c.day && nowMs - Date.parse(L.seen) < NEW_MIN * 60_000 ? tNY(L.seen) : null; };
+  const ctlOf = (t: string) => controls.find((x) => x.k === t) as Row | undefined;
+  const nmOf = (t: string) => names.find((x) => x.k === t) as Row | undefined;
+
+  // ── The rows ──
+  const rows: Row[] = [];
+  const common = (w: Row) => ({ t: w.t, name: DN(w.t), book: w.book, line: Math.round(w.up * 1000) / 10, basis: basisLine(w.t), newAt: newAt(w.t), made: w.weekMade, ladder: w.ladder5 });
+  for (const w of ws) {
+    // the buy: under the line it comes first, red; a sale cut short offers the buy that frees the rest
+    const b = w.buy2 as Row | null;
+    if (b) {
+      const bd = (b.dates as Row[]).map((d) => `${d.n} on ${md(d.ex)}`).join(', ');
+      rows.push({ ...common(w), key: `${w.t}:buy`, kind: 'buy', red: b.kind === 'now', order: b.kind === 'now' ? 0 : 3,
+        title: `Buy ${n0(b.shares.n)} ${DN(w.t)} shares`,
+        word: b.kind === 'now' ? `Safe to +${w.safeNow.pct}%` : null,
+        reason: b.kind === 'now' ? `Under the +${Math.round(w.up * 1000) / 10}% line.${b.frees ? ` Frees ${pl(b.frees, 'more call', 'more calls')} too.` : ''}` : `Frees ${pl(b.frees, 'more call', 'more calls')}: ${bd}.`,
+        amt: b.shares.cost, amtL: 'cost', legsL: 'The order',
+        legs: [{ q: `${n0(b.shares.n)} shares`, d: 'At the market', p: money(b.shares.price) }, ...(b.calls ? [{ q: `or ${b.calls.n} $${kfmt(b.calls.K)} calls`, d: exLab(b.calls.ex), p: `${money(b.calls.price)} each` }] : [])],
+        ladder: b.ladder5 ?? w.ladder5,
+        safeL: 'Safe to, after this buy', safe: b.safeAfter ?? Math.max(Math.round(w.up * 1000) / 10, w.safe.pct), safeCap: !!b.safeCap, size: null });
+    }
+    // Time to buy (NVDA's stay-long timing card, timing only: he sizes it)
+    const st = w.stay as Row | null;
+    if (st?.buy && !st.covered && !(st.today?.shares > 0 || st.today?.calls > 0)) {
+      const sb = st.buy as Row;
+      rows.push({ ...common(w), key: `${w.t}:time`, kind: 'time', red: false, order: 3, title: `Time to buy ${DN(w.t)}`, word: null,
+        reason: `${sb.kind === 'rally' ? 'Up 1 daily SD, over' : 'Down 1 daily SD, under'} $${kfmt(sb.line)}. Shares or 6-month calls, your size.`,
+        amt: null, amtL: '', legsL: 'The order', legs: [{ q: 'Shares or 6-month calls', d: 'Your size', p: '' }], ladder: w.ladderNow,
+        safeL: 'Safe to now', safe: w.safeNow.pct, safeCap: !!w.safeNow.capped, size: null });
+    }
+    // the sale: every date's calls and puts (and a big drop's puts) on one row (Nik: puts on the same row)
+    const sl = (w.toSell as Row[]).filter((x) => x.n > 0);
+    if (sl.length) {
+      const C = sl.filter((x) => x.kind === 'call'), P = sl.filter((x) => x.kind === 'put');
+      const nC = C.reduce((a, x) => a + x.n, 0), nP = P.reduce((a, x) => a + x.n, 0);
+      const oneK = (xs: Row[]) => (new Set(xs.map((x) => x.K)).size === 1 ? ` $${kfmt(xs[0].K)}` : '');
+      const head = nC ? `${nC} ${DN(w.t)}${oneK(C)} ${unit(nC, 'call')}` : `${nP} ${DN(w.t)}${oneK(P)} ${unit(nP, 'put')}`;
+      const title = `Sell ${head}${nC && nP ? ` + ${nP}${oneK(P)} ${unit(nP, 'put')}` : ''}`;
+      const dts = w.dates as Row[];
+      const firstEx = [...sl].sort((a, b) => (a.ex < b.ex ? -1 : 1))[0].ex;
+      const mo = (dts.find((d) => d.ex === firstEx)?.mood ?? w.mood) as Row | null;
+      const drop = P.find((x) => x.drop);
+      const ctl = ctlOf(w.t);
+      const daily = w.cad === 'daily';
+      const circles = daily ? dts.map((d) => {
+        const n = sl.filter((x) => x.ex === d.ex && x.kind === 'call').reduce((a, x) => a + x.n, 0);
+        const had = Number(d.plan?.had ?? 0) + (d.soldToday as Row[]).filter((x) => x.type === 'call').reduce((a: number, x: Row) => a + x.n, 0);
+        return { ex: d.ex, wd: WD[wd(d.ex)], dn: String(Number(d.ex.slice(8, 10))), n, sold: n === 0 && (had > 0 || (d.working as Row[]).some((x) => x.type === 'call')) };
+      }) : null;
+      const exps = [...new Set(sl.map((x) => x.ex))].sort();
+      rows.push({ ...common(w), key: `${w.t}:sell`, kind: 'sell', red: false, order: 1, title,
+        mood: drop ? null : mo ? { key: mo.key, pct: mo.pct } : null,
+        word: null,
+        reason: drop ? `Big drop: under $${kfmt(drop.line)}.` : mo ? String(mo.why ?? '') : w.atm ? '' : 'Full size',
+        when: daily ? null : exps.map(exLab).join(' and '), circles,
+        amt: sl.reduce((a, x) => a + x.credit, 0), amtL: 'brings in', legsL: sl.length === 1 ? 'The date' : 'The dates',
+        legs: [...sl].sort((a, b) => (a.ex === b.ex ? (a.kind === b.kind ? 0 : a.kind === 'call' ? -1 : 1) : a.ex < b.ex ? -1 : 1)).map((x) => ({ q: `${x.n} $${kfmt(x.K)} ${unit(x.n, x.kind)}`, d: exLab(x.ex), p: `${money(x.mid)} each` })),
+        safeL: 'Safe to, after this sale', safe: w.safe.pct, safeCap: !!w.safe.capped,
+        size: w.cfg.atm ? { v: mo ? `${mo.key} · ${mo.pct}%` : `${ctl?.sizeLabel ?? ''}`, s: `${ctl?.size === 'mood' ? 'Mood' : (ctl?.sizeLabel ?? '')} setting · ${daily ? `${ctl?.expiries ?? w.exp} expiries` : 'one Friday'}` }
+          : { v: 'Full size', s: `Its own rule · ${daily ? `${ctl?.expiries ?? w.exp} expiries` : 'one Friday'}` } });
+    }
+    // buy-backs: the early close, and (red) a call in the money on its last day (Nik, 9 Dec 2026: always a buy-back)
+    const cl = (w.close as Row[]).filter((x) => x.n > 0);
+    if (cl.length) {
+      const warn = cl.some((x) => x.warn);
+      const nB = cl.reduce((a, x) => a + x.n, 0), oneK = new Set(cl.map((x) => `${x.K}|${x.type}`)).size === 1;
+      const tp = cl.every((x) => x.type === 'put') ? 'put' : 'call';
+      const itm = cl.some((x) => x.warn && x.itm);
+      const cost = cl.reduce((a, x) => a + Math.round(x.n * x.now * 100), 0), prem = cl.reduce((a, x) => a + x.at * x.n * 100, 0);
+      rows.push({ ...common(w), key: `${w.t}:back`, kind: 'back', red: warn, order: warn ? 0.5 : 4,
+        title: `Buy back ${nB} ${DN(w.t)}${oneK ? ` $${kfmt(cl[0].K)}` : ''} ${unit(nB, tp)}`, word: null,
+        reason: warn ? (itm ? `In the money, expires today. Buy back before ${ampm(c.closeMins)}.` : `Within 1% of the strike, expires today. Buy back before ${ampm(c.closeMins)}.`)
+          : `Worth ${money(cl[0].now)} each now. Frees the shares.`,
+        amt: warn ? cost : (prem > 0 ? Math.round((1 - cost / prem) * 100) : 0), amtL: warn ? 'to buy back' : 'kept', pctAmt: !warn,
+        legsL: 'The order', legs: cl.map((x) => ({ q: `${x.n} $${kfmt(x.K)} ${unit(x.n, x.type)}`, d: x.ex === c.day ? 'Today' : exLab(x.ex), p: `${money(x.now)} each` })), ladder: w.ladderNow,
+        safeL: 'Safe to now', safe: w.safeNow.pct, safeCap: !!w.safeNow.capped, size: null });
+    }
+  }
+  // order: the red buys and red buy-backs, the sales (NVDA, SpaceX, TLT, SPY, then the Friday names), the other buys, the
+  // early buy-backs
+  rows.sort((a, b) => a.order - b.order || Q_ORDER.indexOf(a.t) - Q_ORDER.indexOf(b.t));
+
+  // ── Placed: waiting, late, seen ──
+  const done: Row[] = [];
+  const fix: Promise<boolean>[] = [];
+  const recs = placedR.filter((r) => ws.some((w) => w.t === r.ticker && w.book === r.book_id));
+  for (const r of recs) {
+    const kind = String(r.row_key).split(':')[1] ?? 'sell';
+    const nowB = basisOf(String(r.ticker), kind);
+    let state = String(r.state), seenAt = r.seen_at ? String(r.seen_at) : null;
+    if (state === 'wait' && nowB && (!r.basis || nowB > String(r.basis))) {
+      state = 'seen'; seenAt = nowB;
+      if (full) fix.push(send('PATCH', `sundial_placed?id=eq.${r.id}&state=eq.wait`, { state: 'seen', seen_at: nowB }));
+    }
+    const snap = (r.snap ?? {}) as Row;
+    if (state === 'seen') {
+      if (seenAt && nowMs - Date.parse(seenAt) < DONE_SEC * 1000) done.push({ ...snap, key: r.row_key, id: Number(r.id), state: 'seen', placedAt: tNY(String(r.placed_at)), seenAt: tNY(seenAt), seenIso: seenAt });
+      continue;
+    }
+    const late = nowMs - Date.parse(String(r.wait_from)) > LATE_MIN * 60_000;
+    const i = rows.findIndex((x) => x.key === r.row_key);
+    const base = i >= 0 ? rows[i] : { ...snap, key: r.row_key };
+    const placed = { ...base, id: Number(r.id), state: late ? 'late' : 'wait', placedAt: tNY(String(r.placed_at)), placedIso: String(r.placed_at), again: !!r.again, newAt: null };
+    if (i >= 0) rows[i] = placed; else rows.push(placed);
+  }
+  await Promise.all(fix);
+  for (const x of rows) if (!x.state) x.state = 'todo';
+  rows.sort((a, b) => a.order - b.order || Q_ORDER.indexOf(a.t) - Q_ORDER.indexOf(b.t));
+
+  // ── The book: every name, and why ──
+  const book = [...ws].sort((a, b) => Q_ORDER.indexOf(a.t) - Q_ORDER.indexOf(b.t)).map((w) => {
+    const mine = rows.filter((x) => x.t === w.t), nm = nmOf(w.t) ?? {}, ctl = ctlOf(w.t);
+    const late = mine.find((x) => x.state === 'late'), wait = mine.find((x) => x.state === 'wait');
+    const todo = mine.filter((x) => x.state === 'todo');
+    let text = '', dot: string | null = null, seenRed: string | null = null;
+    if (late) { text = 'Placed, not showing in IBKR'; dot = 'red'; seenRed = 'Check IBKR'; }
+    else if (wait) { text = wait.kind === 'buy' || wait.kind === 'time' ? 'Buy placed, waiting for IBKR' : 'Placed, waiting for IBKR'; seenRed = 'On its way'; }
+    else if (todo.length) {
+      const cnt = (x: Row, kind: string) => (x.legs as Row[]).filter((l) => String(l.q).endsWith(kind === 'put' ? 'put' : 'call') || String(l.q).endsWith(kind === 'put' ? 'puts' : 'calls')).reduce((a: number, l: Row) => a + Number(String(l.q).split(' ')[0]), 0);
+      // "In To do: sell 3", "buy first, then sell 5", "buy back 6" (handoff 2026-12-09 §4.2); a buy that is not first
+      // names its shares ("sell 6 calls and 10 puts and buy 900 shares"), so the line never ends on a bare "buy"
+      const sh = (x: Row) => String(x.title).split(' ')[1];
+      const parts = todo.map((x) => {
+        if (x.kind === 'sell') { const c1 = cnt(x, 'call'), p1 = cnt(x, 'put'); return c1 && p1 ? `sell ${c1} ${c1 === 1 ? 'call' : 'calls'} and ${p1} ${p1 === 1 ? 'put' : 'puts'}` : c1 ? `sell ${c1}` : `sell ${p1} ${p1 === 1 ? 'put' : 'puts'}`; }
+        return x.kind === 'back' ? `buy back ${String(x.title).split(' ')[2]}` : x.kind === 'time' ? 'time to buy' : `buy ${sh(x)} shares`;
+      });
+      const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0]);
+      const first = todo[0]?.kind === 'buy' && todo[0]?.red && parts.length > 1;
+      text = `In To do: ${first ? `buy first, then ${list(parts.slice(1))}` : list(parts)}`; dot = todo.some((x) => x.red) ? 'red' : 'green';
+    } else {
+      const dts = w.dates as Row[];
+      const slot = w.slot as Row;
+      const pc = w.plan?.calls as Row | null;
+      const moodK = (w.mood as Row | null)?.key ?? 'Careful';
+      if (w.cad === 'daily') {
+        const withCalls = dts.filter((d) => Number(d.plan?.had ?? 0) > 0 || (d.soldToday as Row[]).some((x) => x.type === 'call') || (d.working as Row[]).some((x) => x.type === 'call'));
+        const n = dts.length;
+        if (n && withCalls.length === n) text = `Sold · ${n === 1 ? 'the date' : n === 2 ? 'both dates' : n === 3 ? 'all three dates' : `all ${n} dates`}`;
+        else if (dts.some((d) => d.plan?.earnings)) text = 'Earnings week, no calls';
+        else if (dts.length && dts.every((d) => d.plan && Number(d.plan.th ?? 0) === 0)) text = `${moodK} · room for 0`;
+        else text = 'Nothing to sell now';
+      } else {
+        const held = (slot?.held ?? []) as string[];
+        const latest = held[held.length - 1];
+        if (pc?.earnings && !(pc.n > 0)) text = 'Earnings week, no calls';
+        // its one Friday already sold (a Friday 2 or more trading days out holds the slot)
+        else if (slot?.mode == null && latest && tdays(c.day, latest, c.closed) >= 2) text = `Sold · ${exLab(latest)}`;
+        // this Friday's calls still open: the next Friday opens when they let go at 3:45 PM, or once bought back
+        else if (slot?.mode == null && held.length && slot?.target) {
+          const h = held[0], itmH = (w.close as Row[]).some((x) => x.ex === h && x.warn && x.itm);
+          text = itmH ? `${exLab(slot.target)} opens once ${md(h)} is bought back` : `${exLab(slot.target)} opens ${h === c.day ? 'today' : WD[wd(h)]} ${ampm(c.closeMins - 15)}`;
+        } else if (slot?.mode == null && held.length) text = `Sold · ${exLab(held[held.length - 1])}`;
+        else if (pc && Number(pc.th ?? -1) === 0) text = `${moodK} · room for 0`;
+        else if (pc && Number(pc.had ?? 0) > 0) text = `Sold · ${exLab(pc.ex)}`;
+        else text = 'Nothing to sell now';
+      }
+    }
+    // calls expiring today (Close carries the in-the-money ones)
+    const expT = [...(w.expiring as Row[]), ...(w.close as Row[]).filter((x) => x.warn)].filter((x) => x.type === 'call' && x.ex === c.day);
+    const exN = expT.reduce((a, x) => a + x.n, 0), itmN = expT.filter((x) => x.itm).reduce((a, x) => a + x.n, 0);
+    const L = lastOf(w.t);
+    const working = [...(w.close as Row[]).filter((x) => x.n > 0), ...(w.expiring as Row[]), ...(w.working as Row[])]
+      .sort((a, b) => (a.ex === b.ex ? a.K - b.K : a.ex < b.ex ? -1 : 1))
+      .map((x) => ({ q: `${x.n} $${kfmt(x.K)} ${unit(x.n, x.type)}`, d: x.ex === c.day ? 'Today' : exLab(x.ex), p: `Sold at ${money(x.at)}${x.ex === c.day && x.itm ? ' · in the money' : ''}`, itm: x.ex === c.day && !!x.itm }));
+    const pr = w.protect as Row | null;
+    return {
+      k: w.t, name: DN(w.t), book: w.book, safe: w.safeNow.pct, capped: w.safeNow.capped, line: Math.round(w.up * 1000) / 10, red: !!w.safeNow.under,
+      text, dot, seenRed, exp: exN ? (itmN ? `${itmN} in the money, ${itmN === 1 ? 'expires' : 'expire'} today` : `${exN} ${exN === 1 ? 'expires' : 'expire'} today`) : null, expRed: itmN > 0,
+      working: w.openCalls, seen: L ? seenLab(L.seen) : '', seenAt: L?.seen ?? null,
+      ladder: w.ladderNow, ladderSafe: w.safeNow.pct,
+      facts: [
+        { l: 'Price', v: `$${Number(w.S).toFixed(2)}`, s: `${w.chg < 0 ? '−' : '+'}${Math.abs(w.chg).toFixed(1)}% today` },
+        { l: 'Shares', v: n0(Number(nm.shares ?? w.holds.shares)), s: nm.shareAvg != null ? `Avg $${Number(nm.shareAvg).toFixed(2)}` : '' },
+        { l: 'Protected', v: pr ? `${n0(pr.shares)} shares` : 'None', s: pr ? `Puts at $${kfmt(pr.K)}` : 'No puts bought' },
+        { l: 'Weeks in', v: String(w.weeksIn), s: 'Selling calls' },
+        { l: 'Collected', v: k1b(Number(nm.collected ?? 0)), s: 'Since the start' },
+        { l: 'Sells', v: w.cad === 'daily' ? (w.t === 'SPY' ? 'Every day' : '3 times a week') : 'Once a week', s: w.cad === 'daily' ? `Next ${ctl?.expiries ?? w.exp} expiries` : 'One Friday' },
+      ],
+      workingRows: working,
+    };
+  });
+
+  // ── Expiring today (Nik, 9 Dec 2026: build it): what settles at today's close, out of the money (the in-the-money calls
+  // are red buy-back rows) ──
+  const expiring = ws.flatMap((w) => (w.expiring as Row[]).filter((x) => x.ex === c.day).map((x) => ({
+    t: w.t, name: DN(w.t), n: x.n, K: x.K, type: x.type, itm: !!x.itm,
+    text: `${x.n} $${kfmt(x.K)} ${unit(x.n, x.type)}`, how: x.itm ? 'in the money' : 'out of the money', keep: Math.round(x.at * x.n * 100),
+  }))).sort((a, b) => Q_ORDER.indexOf(a.t) - Q_ORDER.indexOf(b.t));
+
+  // ── The stamp: IBKR's last good read per book (the older of the two on Together), the latest trade it has shown ──
+  const sync = bk.map((b) => {
+    const rs = runs.filter((r) => r.book_id === b);
+    const ok = rs.find((r) => r.status === 'success' && r.finished_at);
+    const fails = rs.findIndex((r) => r.status === 'success');
+    return { book: b, ok: ok ? String(ok.finished_at) : null, failing: fails === -1 ? rs.length : fails };
+  });
+  const oks = sync.map((x) => x.ok).filter(Boolean) as string[];
+  const checked = oks.length === sync.length && oks.length ? oks.sort()[0] : (oks.sort()[0] ?? null);
+  const allEv = [...evs.values()].flat();
+  const known = allEv.map((e) => e.at).filter(Boolean).sort().at(-1) ?? null;
+  // the next session's open, for the grey stamp after the close
+  let nx = c.day; for (let i = 0; i < 10; i++) { nx = addDays(nx, 1); if (isWeekday(nx) && !c.closed.has(nx)) break; }
+  const market = {
+    open: c.open, openMins: 9 * 60 + 30, closeMins: c.closeMins,
+    next: c.open && c.mins < 9 * 60 + 30 ? `${WD[wd(c.day)]} 9:30 AM` : `${WD[wd(nx)]} 9:30 AM`,
+    nextNames: ws.filter((w) => w.cad === 'daily').map((w) => DN(w.t)),
+  };
+  const banked = ws.filter((w) => w.banked.legs.length).map((w) => ({ t: w.t, name: DN(w.t), total: Math.round(w.banked.legs.reduce((a: number, x: Row) => a + x.kept, 0)), n: w.banked.legs.length }))
+    .sort((a, b) => b.total - a.total);
+  return {
+    v: 1, now: new Date(nowMs).toISOString(), lateMin: LATE_MIN, behindMin: 11,
+    sync: { checked, checkedLab: checked ? tNY(checked) : null, known, knownLab: known ? (dNY(known) === c.day ? tNY(known) : `${WD[wd(dNY(known))]} ${tNY(known)}`) : null, offline: sync.some((x) => x.failing >= 2), books: sync },
+    market,
+    rows: full ? rows : [], done: full ? done : [],
+    book, expiring,
+    banked: { total: banked.reduce((a, x) => a + x.total, 0), trades: banked.reduce((a, x) => a + x.n, 0), names: banked },
+  };
+}
+/** Placed, Undo, Keep waiting, Not placed (handoff 2026-12-09 §3.5, §3.6): the rows the login may act on. */
+async function placedSave(who: { books: string[]; full: boolean; cron: boolean; uid: string | null }, body: Row, c: Ctx) {
+  if (!who.full) return { status: 403, body: { error: 'View only.' } };
+  const key = String(body.key ?? ''), t = key.split(':')[0], kind = key.split(':')[1] ?? '';
+  const nm = NAMES.find((x) => x.t === t);
+  if (!nm || !['sell', 'buy', 'back', 'time'].includes(kind) || (!who.cron && !who.books.includes(nm.book))) return { status: 404, body: { error: 'no such row' } };
+  const act = String(body.act ?? '');
+  if (act === 'place') {
+    // the name's newest trade of that kind now: a newer one clears the row
+    const want = kind === 'sell' ? 'action=eq.open&direction=eq.short' : kind === 'back' ? 'action=eq.close&direction=eq.short&premium=gt.0' : 'action=eq.open&direction=eq.long';
+    const [o, s] = await Promise.all([
+      db(`option_trades?book_id=eq.${nm.book}&ticker=eq.${t}&voided_at=is.null&${want}&order=created_at.desc&limit=1&select=created_at`),
+      kind === 'buy' || kind === 'time' ? db(`share_lots?book_id=eq.${nm.book}&ticker=eq.${t}&voided_at=is.null&linked_assignment_id=is.null&order=created_at.desc&limit=1&select=created_at`) : Promise.resolve([] as Row[]),
+    ]);
+    const basis = [o[0]?.created_at, s[0]?.created_at].filter(Boolean).map(String).sort().at(-1) ?? null;
+    await send('PATCH', `sundial_placed?day=eq.${c.day}&row_key=eq.${encodeURIComponent(key)}&state=eq.wait`, { state: 'undone' });
+    const snap = typeof body.snap === 'object' && body.snap ? body.snap : {};
+    const ok = await send('POST', 'sundial_placed', [{ day: c.day, book_id: nm.book, ticker: t, row_key: key, basis, title: String((snap as Row).title ?? key), snap, by_user: who.uid }]);
+    if (!ok) return { status: 500, body: { error: 'the tap did not save' } };
+  } else if (act === 'keep') {
+    await send('PATCH', `sundial_placed?day=eq.${c.day}&row_key=eq.${encodeURIComponent(key)}&state=eq.wait`, { wait_from: new Date().toISOString(), again: true });
+  } else if (act === 'undo' || act === 'notplaced') {
+    await send('PATCH', `sundial_placed?day=eq.${c.day}&row_key=eq.${encodeURIComponent(key)}&state=eq.wait`, { state: act === 'undo' ? 'undone' : 'notplaced' });
+  } else return { status: 400, body: { error: 'act: place, keep, undo or notplaced' } };
+  await del('sundial_board_cache?key=neq.__');
+  const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';
+  return { status: 200, body: { build: BUILD, board: await board2Cached(acct, c, { books: who.books, full: who.full, editor: false }, true) } };
 }
 async function board2Cached(acct: string, c: Ctx, who: { books: string[]; full: boolean; editor: boolean }, skip: boolean) {
   const key = `${acct}|${[...who.books].sort().join(',')}|${who.full ? 1 : 0}`;
@@ -1656,6 +1991,8 @@ Deno.serve(async (req) => {
       return json(200, await board2Cached(acct, ctx, who, body.fresh === true || (who.cron && body.at != null)));
     }
     if (mode === 'settings_save') { const r = await settingsSave(who, body, ctx); return json(r.status, r.body); }
+    // Placed and its undo (handoff 2026-12-09 §3.5): the row waits for IBKR on every device
+    if (mode === 'placed') { const r = await placedSave(who, body, ctx); return json(r.status, r.body); }
     if (mode === 'board') {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'b';
       const nm = String(body.name ?? 'all');

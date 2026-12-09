@@ -14,6 +14,19 @@ money (flagged) and the delta lines; sunny-home never sends a 'roll' status.
 puts, on which expiry, at which strike. On the buy side it only says when (rally or dip) and shows the Floor's worst
 case (rules 14 to 19).
 
+**The page (handoff 2026-12-09, web and app).** Sundial is one list, top to bottom: a stamp that says how far IBKR
+has caught up ("Knows your trades up to 10:55 AM, IBKR checked 12:20 PM"), **To do** (one row per name per action,
+each with a Placed button), **Expiring today** (on an expiry day, legs out of the money and what they keep), **The
+book** (one row per name: Safe to, why it is or is not in To do, Working, Seen; the name opens its facts and its
+settings) and **Banked this week**. A row's life: to do, then Placed (waiting, saved in `sundial_placed`), then a
+green tick when IBKR shows the trade, then it folds away. Placed and not seen after 10 minutes turns red ("Keep
+waiting" or "Not placed"); IBKR not checked for 11 minutes shows "IBKR behind". Nik's answers (9 Dec 2026): the
+Friday names sell one Friday at a time; under the Safe to line, sell what fits now with a red Buy row first; each
+name has its own Safe to line; puts go on the same row as the calls; SPY keeps 3 expiries; the phone's stamp
+scrolls. Every ladder shows the same book as the Safe to beside it: the book as it stands in The book and on a
+buy-back, after the sale on a sale row, after the buy on a buy row. A "+" after Safe to (+22%+) means the check
+ran out of room before any loss.
+
 ---
 
 ## Calls
@@ -132,6 +145,8 @@ case (rules 14 to 19).
    From midnight on the expiry day (Nik, 1 Dec 2026, not at 3:30 PM), a sold leg in the money whose way out is a
    buy-back (a call not covered by year-old shares, a put over the share average) shows in Close, worked out again
    on every refresh (each minute). Calls within 1% of the strike still join it from 30 minutes before the close.
+   **A call in the money on its last day is always a red Buy back row** at the top of To do (Nik, 9 Dec 2026), and
+   it leaves Expiring today.
 7. **Earnings weeks: no calls** on any expiry that spans a report, except the mood names (NVDA, SpaceX), which sell
    25% at the money on it since 8 Dec 2026 (rule 2a), NFLX and UBER on the mood 50% at the money, NKE, BABA and LULU their usual 50 or 75% (no puts on a Friday name
    that week).

@@ -184,6 +184,14 @@ export async function settingsSave(t: string, size: string, expiries: number, ac
   return { saved: 1, board: { ...board, controls: board.controls.map((c: J) => (c.k === t ? { ...c, size, expiries, at: new Date().toISOString() } : c)) } };
 }
 
+/** Placed, Undo, Keep waiting, Not placed on a To do row (handoff 2026-12-09 §3.5): saved on the server so the phone
+    and the web agree; the reply carries the board already rebuilt for this account. */
+export async function placedSave(key: string, act: 'place' | 'undo' | 'keep' | 'notplaced', account: string, snap?: J): Promise<J> {
+  if (!FX) return callFn('sundial', { mode: 'placed', key, act, account, snap });
+  await new Promise((r) => setTimeout(r, 400));
+  return { board: await fx(`board/board2-${account}.json`) };
+}
+
 /** Research (handoff 2026-11-29-research §4): one idea's document from sunny-research, every figure the server's
     display string. The document is rebuilt every 15 minutes; the price on it is live, so it is read again every 15 s
     while the market is open and every 5 minutes otherwise. SpaceX is the only idea for now (Nik, 30 Nov). */

@@ -38,6 +38,8 @@ nonisolated struct SD2: Decodable, Equatable, Sendable {
     let banked: Bank?
     let controls: [Ctl]?
     let editor: Bool?
+    /// To do and the book (handoff 2026-12-09, SundialQueue.swift): the page since 9 Dec. Older replies have none.
+    let q: SDQ?
 
     struct Safe: Decodable, Equatable, Sendable { let pct: Double; let capped: Bool?; let price: Double?; let under: Bool? }
     struct Earn: Decodable, Equatable, Sendable { let k: String?; let d: String?; let when: String?; let label: String? }
@@ -173,6 +175,38 @@ final class SundialStore2 {
         #endif
         do {
             let d = try await Self.post(["mode": "settings_save", "t": t, "size": size, "expiries": expiries, "account": acct])
+            let r = try await Task.detached(priority: .userInitiated) { try JSONDecoder().decode(SD2Saved.self, from: d) }.value
+            if let b = r.board { put(acct, b) }
+            return true
+        } catch { return false }
+    }
+
+    /// Placed, Undo, Keep waiting or Not placed on a To do row (handoff 2026-12-09 §3.5): saved on the server so the
+    /// phone and the web agree; the reply is this account's board, already rebuilt. `snap` is the row as it showed.
+    func placed(_ key: String, act: String, row: SDQ.Row, acct: String) async -> Bool {
+        let snap = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(row))) ?? [:]
+        #if DEBUG && targetEnvironment(simulator)
+        // saved replies: wait as the server does, then set the row's state in the saved board
+        if let dir = Self.fixtureDir {
+            try? await Task.sleep(for: .milliseconds(500))
+            let url = dir.appendingPathComponent("board2-\(acct).json")
+            guard var o = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any],
+                  var q = o["q"] as? [String: Any], var rows = q["rows"] as? [[String: Any]],
+                  let i = rows.firstIndex(where: { $0["key"] as? String == key }) else { return false }
+            switch act {
+            case "place": rows[i]["state"] = "wait"; rows[i]["placedAt"] = SDF.time(.now); rows[i]["placedIso"] = ISO8601DateFormatter().string(from: .now); rows[i]["again"] = false
+            case "keep": rows[i]["state"] = "wait"; rows[i]["again"] = true
+            default: rows[i]["state"] = "todo"; rows[i]["placedAt"] = nil
+            }
+            q["rows"] = rows; o["q"] = q
+            guard let d = try? JSONSerialization.data(withJSONObject: o), let b = try? await Self.decode(d) else { return false }
+            try? d.write(to: url)
+            put(acct, b)
+            return true
+        }
+        #endif
+        do {
+            let d = try await Self.post(["mode": "placed", "key": key, "act": act, "snap": snap, "account": acct])
             let r = try await Task.detached(priority: .userInitiated) { try JSONDecoder().decode(SD2Saved.self, from: d) }.value
             if let b = r.board { put(acct, b) }
             return true

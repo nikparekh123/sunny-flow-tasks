@@ -241,3 +241,10 @@ html.sw-turning .sw, html.sw-turning .sw * { transition: background-color .4s ea
 }
 :root[data-theme="light"] .sw .soft-rail:hover { background: var(--hover); }
 :root[data-theme="light"] .sw .g2 { box-shadow: inset 0 0 0 .5px rgba(33, 33, 33, .12), 0 18px 48px rgba(0, 0, 0, .14); }
+/* Sundial as To do and the book (handoff 2026-12-09 §9): the waiting spinner, none under Reduce Motion */
+@keyframes sq-spin { to { transform: rotate(360deg); } }
+.sq-spin { animation: sq-spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sq-spin { animation: none; } .sq-fold { transition: none !important; } }
+.sq-btn { transition: opacity .2s ease; }
+.sq-btn:active { opacity: .7; }
+.sq-btn:focus-visible, .sq-hit:focus-visible { outline: 2px solid var(--sq-ink); outline-offset: 2px; }
