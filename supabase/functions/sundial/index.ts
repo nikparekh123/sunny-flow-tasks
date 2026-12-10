@@ -44,7 +44,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-10.3';
+const BUILD = '2026-12-10.4';
 // ⚠ DANGER BUYS ONLY (Nik, 10 Dec 2026: "leave the opportunity buy for now"; "don't suggest to buy 900 shares of TLT for
 // now"; "Do suggest when Nvidia or SpaceX really jump up and we have to buy to cover up"). A share buy shows only when the
 // book is under its line, sized to bring the legs already sold back to it, or on NVDA's rally card (the book short if it
@@ -1097,9 +1097,10 @@ async function rawBook(nm: Name, c: Ctx): Promise<{ S: number; shares: number; l
 // ── The Sundial board (handoff 2026-11-27 README §4): one call per account and name, every number worked out here ──
 // Account a (Sunny) is empty: Sundial 1.0 covers Nicolay's NVDA and SpaceX only (Nik, 27 Nov); his names come later.
 type W = Awaited<ReturnType<typeof work>>;
-async function board(acct: string, name: string, c: Ctx, books: string[]) {
+async function board(acct: string, name: string, c: Ctx, books: string[], one = false) {
   const who = acct === 'a' ? 'Sunny' : acct === 'ab' ? 'Sunny and Nicolay' : 'Nicolay';
-  const scope = NAMES.filter((n) => books.includes(n.book) && (acct === 'ab' || n.book === (acct === 'a' ? 'S' : 'N')));
+  // `one`: only that name is worked out (the inspection asks one name at a time since 10 Dec 2026)
+  const scope = NAMES.filter((n) => books.includes(n.book) && (acct === 'ab' || n.book === (acct === 'a' ? 'S' : 'N')) && (!one || n.t === name));
   const finalAt = c.closeMins - 15, final = !c.open || c.mins >= finalAt;
   // today's runs, after the close too (the day's stay-long buy card stays up to the evening)
   const runs = scope.length && isWeekday(c.day) ? await db(`sundial_runs?day=eq.${c.day}&book_id=in.(S,N)&select=book_id,ticker,kind,run_at,payload`) : [];
@@ -2100,7 +2101,8 @@ Deno.serve(async (req) => {
     if (mode === 'board') {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'b';
       const nm = String(body.name ?? 'all');
-      const b = await board(acct, NAMES.some((n) => n.t === nm) ? nm : 'all', ctx, who.books);
+      const known = NAMES.some((n) => n.t === nm);
+      const b = await board(acct, known ? nm : 'all', ctx, who.books, who.cron && known && body.one === true);
       if (who.full) return json(200, b);
       // results only: the month, Working, Expiring today and Banked stay; the orders go (actions: false)
       const strip = (v: Row) => ({ ...v, actions: false, fix: { cards: [] }, floor: { cards: ((v.floor?.cards ?? []) as Row[]).map((x) => ({ ...x, buy: null })) }, toBuy: null, toSell: { total: 0, done: 0, cards: [] }, drop: null, drops: [], close: { total: 0, cards: [] } });
@@ -2123,9 +2125,12 @@ Deno.serve(async (req) => {
     }
     if (mode === 'view' || !who.cron) {
       if (!who.full) return json(401, { error: 'not allowed' });   // the full workings carry the orders
+      // ⚠ ONE NAME AT A TIME (10 Dec 2026): every name in one call ran out of compute (WORKER_RESOURCE_LIMIT on 7, 9
+      // and 10 Dec), so the inspection asks `list: true` (the names only, no workings), then `name` one by one
+      const mine = NAMES.filter((x) => who.books.includes(x.book)), nm = String(body.name ?? 'all');
       const names = [];
-      for (const n of NAMES.filter((x) => who.books.includes(x.book))) names.push(await work(n, ctx));
-      return json(200, { build: BUILD, at: new Date().toISOString(), day, mins, open: cal.open, closesAt: cal.closeMins, names });
+      for (const n of body.list === true ? [] : mine.filter((x) => nm === 'all' || x.t === nm)) names.push(await work(n, ctx));
+      return json(200, { build: BUILD, at: new Date().toISOString(), day, mins, open: cal.open, closesAt: cal.closeMins, covers: mine.map((x) => x.t), names });
     }
     if (mode !== 'tick') return json(400, { error: 'mode: view or tick' });
     const inSession = cal.open && mins >= 9 * 60 + 30 && mins < cal.closeMins;

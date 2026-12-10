@@ -26,7 +26,7 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-12-09.1';
+const BUILD = '2026-12-10.1';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -99,9 +99,15 @@ async function theta(path: string): Promise<Row[]> {
   if (!r || !r.ok) { await r?.body?.cancel(); return []; }
   return ((await r.json())?.response ?? []) as Row[];
 }
-async function engine(body: Row): Promise<Row> {
-  const r = await fetch(`${URL_}/functions/v1/sundial`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-key': Deno.env.get('CRON_SECRET') ?? '' }, body: JSON.stringify(body) });
-  return r.ok ? await r.json() : { error: `sundial ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}` };
+// a call that fails on Sundial's side (5xx, such as 546 WORKER_RESOURCE_LIMIT) is tried once more 3 seconds later
+async function engine(body: Row, tries = 2): Promise<Row> {
+  for (let i = 1; ; i++) {
+    const r = await fetch(`${URL_}/functions/v1/sundial`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-key': Deno.env.get('CRON_SECRET') ?? '' }, body: JSON.stringify(body) }).catch(() => null);
+    if (r?.ok) return await r.json();
+    const err = r ? `sundial ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}` : 'sundial did not answer';
+    if (i >= tries || (r && r.status < 500)) return { error: err };
+    await new Promise((ok) => setTimeout(ok, 3000));
+  }
 }
 
 // ── Its own option maths: Abramowitz and Stegun 26.2.17 for the normal curve (the engine uses an erf), bisection for IV ──
@@ -571,22 +577,35 @@ Deno.serve(async (req) => {
     const done = await db(`sundial_inspections?day=eq.${day}&forced=eq.false&select=id`);
     if (done.length) return json(200, { build: BUILD, skip: 'already inspected today' });
   }
-  const [view, board, syncs] = await Promise.all([engine({ mode: 'view' }), engine({ mode: 'board', account: 'ab', name: 'all' }),
-    db(`ibkr_sync_runs?finished_at=not.is.null&order=finished_at.desc&limit=40&select=book_id,finished_at`)]);
+  // ⚠ ONE NAME AT A TIME (Nik, 10 Dec 2026, "yes build it"): asking for every name's workings and the whole board in
+  // one go ran out of compute (546 WORKER_RESOURCE_LIMIT on 7, 9 and 10 Dec), so the check had nothing to check. Now
+  // the list of names first (no workings), then each agreed name's workings and its board view, one name after another.
+  const [list, syncs, agreed] = await Promise.all([engine({ mode: 'view', list: true }),
+    db(`ibkr_sync_runs?finished_at=not.is.null&order=finished_at.desc&limit=40&select=book_id,finished_at`), agreedNow()]);
   const syncAt: Record<string, string> = {}; for (const s of syncs) if (!syncAt[s.book_id]) syncAt[s.book_id] = String(s.finished_at);
-  const engNames: Row[] = view.names ?? [];
+  const covers: string[] = (list.covers ?? []) as string[];
+  const engNames: Row[] = [], shownOf: Record<string, Row | null> = {}, failed: Record<string, string> = {};
+  if (!list.error) for (const t of covers.filter((x) => agreed[x])) {
+    const v = await engine({ mode: 'view', name: t });
+    const b = v.error ? null : await engine({ mode: 'board', account: 'ab', name: t, one: true });
+    if (v.error || b?.error) { failed[t] = `engine: the view said ${v.error ?? 'ok'}; the board said ${b?.error ?? 'not asked'}`; continue; }
+    engNames.push(...((v.names ?? []) as Row[]));
+    shownOf[t] = b?.views?.[t] ?? null;
+  }
 
   const ctx = { day, mins, open, closeMins, closed, syncAt };
-  const agreed = await agreedNow();
-  // the engine did not answer: one problem saying why, not 'does not cover this name' on every name (3-4 Dec 2026)
-  const down = view.error || board.error ? `engine: the view said ${view.error ?? 'ok'}; the board said ${board.error ?? 'ok'}` : null;
-  const results = down ? [{ t: 'engine', problems: [down], notes: [], checks: {} }] : await Promise.all(Object.entries(agreed).map(([t, a]) => inspect(t, a, engNames.find((n) => n.t === t) ?? null, board.views?.[t] ?? null, ctx)
-    .catch((e) => ({ t, problems: [`error: ${String((e as Error)?.message ?? e)}`], notes: [], checks: {} }))));
-  for (const t of OFF) if (engNames.some((n) => n.t === t)) results.push({ t, problems: [`settings: ${t} is off but the engine covers it`], notes: [], checks: {} });
-  for (const n of engNames) if (!AGREED[n.t] && !OFF.includes(n.t)) results.push({ t: n.t, problems: [`settings: the engine covers ${n.t}, which nobody agreed`], notes: [], checks: {} });
+  // the engine did not answer: one problem saying why, not 'does not cover this name' on every name (3-4 Dec 2026);
+  // one name it could not work out is a problem on that name alone
+  const down = list.error ? `engine: the list said ${list.error}` : null;
+  const results = down ? [{ t: 'engine', problems: [down], notes: [], checks: {} }] : await Promise.all(Object.entries(agreed).map(([t, a]) => failed[t]
+    ? Promise.resolve({ t, problems: [failed[t]], notes: [] as string[], checks: {} as Row })
+    : inspect(t, a, engNames.find((n) => n.t === t) ?? null, shownOf[t] ?? null, ctx)
+      .catch((e) => ({ t, problems: [`error: ${String((e as Error)?.message ?? e)}`], notes: [], checks: {} }))));
+  if (!down) for (const t of OFF) if (covers.includes(t)) results.push({ t, problems: [`settings: ${t} is off but the engine covers it`], notes: [], checks: {} });
+  if (!down) for (const t of covers) if (!AGREED[t] && !OFF.includes(t)) results.push({ t, problems: [`settings: the engine covers ${t}, which nobody agreed`], notes: [], checks: {} });
   const problems = results.reduce((s, r) => s + r.problems.length, 0);
   const ins = await fetch(`${URL_}/rest/v1/sundial_inspections?select=id`, { method: 'POST', headers: { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
-    body: JSON.stringify([{ day, at_mins: mins, forced: !!body.force, build: BUILD, engine_build: view.build ?? null, problems, results }]) });
+    body: JSON.stringify([{ day, at_mins: mins, forced: !!body.force, build: BUILD, engine_build: list.build ?? null, problems, results }]) });
   const id = ins.ok ? Number((await ins.json())?.[0]?.id) : (await ins.body?.cancel(), null);
   // Part 3: Claude's written review of this inspection (sundial-review). Every scheduled run; a forced one only with
   // { review: true }. It answers at once and writes the review in the background.
@@ -599,5 +618,5 @@ Deno.serve(async (req) => {
     const lines = results.filter((r) => r.problems.length).map((r) => `${r.t}: ${r.problems[0]}`);
     await send('alert_dispatch?on_conflict=dedup_key', [{ category: 'sundial', dedup_key: `sundial:inspect:${day}`, ticker: null, title: `Sundial inspection: ${problems} to look at`, body: lines.slice(0, 4).join('. '), deep_link: null, book_id: 'S', meta: { user_id: NIK, src: 'sundial-inspect' } }], 'resolution=ignore-duplicates,return=minimal');
   }
-  return json(200, { build: BUILD, id, day, at: `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`, engine: view.build, problems, results });
+  return json(200, { build: BUILD, id, day, at: `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`, engine: list.build, problems, results });
 });
