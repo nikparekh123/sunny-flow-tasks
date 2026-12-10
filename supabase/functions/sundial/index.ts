@@ -44,7 +44,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-10.1';
+const BUILD = '2026-12-10.2';
 // ⚠ DANGER BUYS ONLY (Nik, 10 Dec 2026: "leave the opportunity buy for now"; "don't suggest to buy 900 shares of TLT for
 // now"; "Do suggest when Nvidia or SpaceX really jump up and we have to buy to cover up"). A share buy shows only when the
 // book is under its line, sized to bring the legs already sold back to it, or on NVDA's rally card (the book short if it
@@ -232,12 +232,39 @@ async function calendar(day: string) {
 }
 
 // ── Theta: expiries and one expiry's live quotes ──
+// ⚠ A FAILED READ IS NOT "NOTHING THERE" (Nik, 10 Dec 2026: "it showed me to sell some SpaceX calls, but then it just
+// kind of disappeared ... it came back, again, it's disappearing"). A read that Theta did not answer in 15 s (or answered
+// with a server error or too many requests) used to come back empty, so the name had no expiries or no chain, and its To
+// do row vanished until the next check. Now a failed read gives the last good answer (THETA_LAST, kept in the instance):
+// the expiry list, open interest and closes for 6 hours, a live chain for 2 minutes. Only Theta's own "no data" (472) or
+// "not on the plan" (403) is a real empty. A failed read with nothing to fall back on marks the symbol (THETA_MISS), and
+// board2Cached then answers with the last good board instead of one with that name missing.
+const THETA_LAST = new Map<string, { at: number; rows: Row[] }>();
+const THETA_MISS = new Map<string, number>();
+const thetaKeep = (path: string) => (path.includes('/snapshot/quote') ? 2 * 60_000 : 6 * 3600_000);
+/** What is kept of a read: a chain keeps only its strikes, sides and bid/ask (quotes() reads nothing else). */
+const thetaSlim = (path: string, rows: Row[]) => (path.includes('/snapshot/quote')
+  ? rows.map((r) => ({ contract: { strike: r.contract?.strike, right: r.contract?.right }, data: r.data?.[0] ? [{ bid: r.data[0].bid, ask: r.data[0].ask }] : [] }))
+  : rows);
 function theta(path: string): Promise<Row[]> {
   return memo('theta:' + path, async () => {
     if (!THETA_URL) return [];
     const r = await fetch(`${THETA_URL}${path}&format=json`, { headers: { 'x-proxy-key': THETA_KEY }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
-    if (!r || !r.ok) { await r?.body?.cancel(); return []; }
-    return ((await r.json())?.response ?? []) as Row[];
+    if (r && r.ok) {
+      const rows = (await r.json().catch(() => null))?.response;
+      if (Array.isArray(rows)) {
+        if (THETA_LAST.size > 120) { const now = Date.now(); for (const [k, v] of THETA_LAST) if (now - v.at > thetaKeep(k)) THETA_LAST.delete(k); }
+        if (THETA_LAST.size > 120) THETA_LAST.delete(THETA_LAST.keys().next().value!);
+        THETA_LAST.set(path, { at: Date.now(), rows: thetaSlim(path, rows as Row[]) });
+        return rows as Row[];
+      }
+    } else if (r && r.status < 500 && r.status !== 429) { await r.body?.cancel(); return []; }
+    else await r?.body?.cancel();
+    const last = THETA_LAST.get(path);
+    if (last && Date.now() - last.at <= thetaKeep(path)) return last.rows;
+    const sym = /[?&]symbol=([^&]+)/.exec(path)?.[1];
+    if (sym) THETA_MISS.set(sym, Date.now());
+    return [];
   });
 }
 async function expiries(t: string): Promise<string[]> {
@@ -1177,7 +1204,7 @@ const del = async (path: string) => { const r = await fetch(`${URL_}/rest/v1/${p
 const k1b = (x: number) => (Math.abs(x) >= 1000 ? `$${(Math.abs(x) / 1000).toFixed(1).replace(/\.0$/, '')}K` : `$${Math.round(Math.abs(x))}`);
 const defSize = (n: Name): SizeKey => (n.atm ? 'mood' : 'full');
 function nextTd(d: string, closed: Set<string>) { let x = addDays(d, 1); while (!isWeekday(x) || closed.has(x)) x = addDays(x, 1); return x; }
-async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
+async function board2(acct: string, c: Ctx, books: string[], full: boolean, prev: Row | null = null) {
   const who = acct === 'a' ? 'Sunny' : acct === 'ab' ? 'Sunny and Nicolay' : 'Nicolay';
   const scope = NAMES.filter((n) => books.includes(n.book) && (acct === 'ab' || n.book === (acct === 'a' ? 'S' : 'N')));
   const finalAt = c.closeMins - 15, final = !c.open || c.mins >= finalAt;
@@ -1326,7 +1353,7 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean) {
   });
 
   // To do and the book (handoff 2026-12-09): the new Sundial tab reads `q`; the old keys stay for older apps
-  const q = await queueOf(ws as Row[], names, controls, c, books, full, run);
+  const q = await queueOf(ws as Row[], names, controls, c, books, full, run, prev);
   const sum = (a: Row[], f: (x: Row) => number) => a.reduce((p, x) => p + (f(x) || 0), 0);
   const out = {
     build: BUILD, asOf: new Date().toISOString(), day: c.day, dayLab: `${WD[wd(c.day)]} ${md(c.day)}`, open: c.open, closeMins: c.closeMins, finalMins: finalAt,
@@ -1387,7 +1414,7 @@ function lastTrade(ev: Ev[]) {
   const did = L.kind === 'sell' || L.kind === 'sellx' || L.kind === 'shsell' ? `Sold ${what}` : L.kind === 'back' ? `Bought back ${what}` : `Bought ${what}`;
   return { text, did, seen: L.seen, at: L.at };
 }
-async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: string[], full: boolean, run: (t: string, k: string) => Row | null) {
+async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: string[], full: boolean, run: (t: string, k: string) => Row | null, hold: Row | null = null) {
   const bk = [...new Set(ws.map((w) => String(w.book)))];
   const inB = bk.length ? `in.(${bk.join(',')})` : 'in.(none)';
   const since = addDays(c.day, -45);
@@ -1496,6 +1523,19 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
         amt: warn ? cost : (prem > 0 ? Math.round((1 - cost / prem) * 100) : 0), amtL: warn ? 'to buy back' : 'kept', pctAmt: !warn,
         legsL: 'The order', legs: cl.map((x) => ({ q: `${x.n} $${kfmt(x.K)} ${unit(x.n, x.type)}`, d: x.ex === c.day ? 'Today' : exLab(x.ex), p: `${money(x.now)} each` })), ladder: w.ladderNow,
         safeL: 'Safe to now', safe: w.safeNow.pct, safeCap: !!w.safeNow.capped, size: null });
+    }
+  }
+  // ⚠ A ROW LEAVES ONLY FOR A REAL REASON (Nik, 10 Dec 2026: rows coming and going "can be very confusing"; "build 1 and
+  // 2"): a to do row on the last board (under 2 minutes old, same day, market the same) that this build no longer has is
+  // kept for one more check, marked held, unless IBKR shows a newer trade on the name (its Based on moved) or it was
+  // already held once. A placed row is not touched (sundial_placed keeps it). So a row goes when IBKR shows the trade,
+  // when it is placed, or when the numbers say no sale two checks in a row; a borderline number never blinks it.
+  if (hold && hold.day === c.day && hold.open === c.open) {
+    for (const p of (hold.q?.rows ?? []) as Row[]) {
+      if (p.state !== 'todo' || p.held || rows.some((x) => x.key === p.key)) continue;
+      if (!ws.some((w) => w.t === p.t)) continue;
+      if ((lastOf(String(p.t))?.seen ?? null) !== (p.basis?.seenAt ?? null)) continue;
+      rows.push({ ...p, held: 1 });
     }
   }
   // order: the red buys and red buy-backs, the sales (NVDA, SpaceX, TLT, SPY, then the Friday names), the other buys, the
@@ -1669,11 +1709,21 @@ async function placedSave(who: { books: string[]; full: boolean; cron: boolean; 
 }
 async function board2Cached(acct: string, c: Ctx, who: { books: string[]; full: boolean; editor: boolean }, skip: boolean) {
   const key = `${acct}|${[...who.books].sort().join(',')}|${who.full ? 1 : 0}`;
-  if (!skip) {
-    const hit = (await db(`sundial_board_cache?key=eq.${encodeURIComponent(key)}&select=at,body`))[0];
-    if (hit && Date.now() - Date.parse(String(hit.at)) < BOARD_TTL) return { ...hit.body, editor: who.editor, cached: true };
+  // the last good board: served within 9 s, and the build's "previous check" (rows held one more check, Theta misses)
+  const hit = (await db(`sundial_board_cache?key=eq.${encodeURIComponent(key)}&select=at,body`))[0];
+  const age = hit ? Date.now() - Date.parse(String(hit.at)) : Infinity;
+  if (!skip && hit && age < BOARD_TTL) return { ...hit.body, editor: who.editor, cached: true };
+  const t0 = Date.now();
+  const body = await board2(acct, c, who.books, who.full, hit && age < 2 * 60_000 ? hit.body : null);
+  // ⚠ Theta did not answer for a name on this board and there was no last good read to use (a fresh instance): the last
+  // good board (same day, under 15 minutes old) is the answer, so no row vanishes for a read that failed. The board
+  // built here is not kept, so the next check builds again.
+  const missed = (body.names as Row[]).map((n) => String(n.k)).filter((t) => (THETA_MISS.get(t) ?? 0) >= t0);
+  if (missed.length) {
+    console.warn(`board2 ${key}: Theta missed ${missed.join(', ')}`);
+    if (hit && hit.body?.day === body.day && age < 15 * 60_000) return { ...hit.body, editor: who.editor, cached: true, stale: { since: hit.at, missed } };
+    return { ...body, editor: who.editor, cached: false };
   }
-  const body = await board2(acct, c, who.books, who.full);
   await send('POST', 'sundial_board_cache?on_conflict=key', [{ key, at: new Date().toISOString(), body }], 'resolution=merge-duplicates,return=minimal');
   return { ...body, editor: who.editor, cached: false };
 }
@@ -2029,7 +2079,9 @@ Deno.serve(async (req) => {
     // The board (handoff 2026-12-07): every 10 seconds while on screen; Together by default
     if (mode === 'board2') {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';
-      return json(200, await board2Cached(acct, ctx, who, body.fresh === true || (who.cron && body.at != null)));
+      // a test time (the scheduler's key with `at`) builds that board alone: not kept, no rows held from the live one
+      if (who.cron && body.at != null) return json(200, { ...await board2(acct, ctx, who.books, who.full), editor: who.editor, cached: false });
+      return json(200, await board2Cached(acct, ctx, who, body.fresh === true));
     }
     if (mode === 'settings_save') { const r = await settingsSave(who, body, ctx); return json(r.status, r.body); }
     // Placed and its undo (handoff 2026-12-09 §3.5): the row waits for IBKR on every device

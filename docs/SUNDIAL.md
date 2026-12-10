@@ -327,6 +327,23 @@ Two layers watch the engine. Both push Nik only when they find a problem.
   from Theta (SPCX from its 12 Jun listing; Theta's older SPCX rows are a different fund), the close job skips stale
   prices and holidays, and the engine and inspector skip holiday closes.
 
+## Rows that stay put (10 Dec 2026)
+
+Nik saw a SpaceX row come and go every few seconds on 10 Dec. The cause was Theta not answering within 15 seconds (a
+research download was running through the same connection); a failed read came back empty, so the name had no expiries
+and its row vanished until the next check. Fixed the same day (sundial v64, "build 1 and 2"):
+
+- **A failed Theta read is not "nothing there".** It gives the last good answer kept in the instance: the expiry list,
+  open interest and closes for 6 hours, a live chain for 2 minutes. Only Theta's own "no data" (472) or "not on the
+  plan" (403) is a real empty.
+- **A failed read with nothing to fall back on** (a fresh instance) serves the last good board instead (same day, under
+  15 minutes old, marked `stale`). The board built without that name is not kept.
+- **A row leaves only for a real reason.** A to do row missing from a build is kept one more check (marked `held`),
+  unless IBKR shows a newer trade on the name or it was already held once. So a row goes when IBKR shows the trade, when
+  it is placed, or when the numbers say no sale two checks in a row.
+- A test time (the scheduler's key with `at`) builds that board alone, not kept in the cache.
+- Research downloads run only after 4:15 PM New York or on weekends, so they never share Theta with the live board.
+
 ## Not yet
 
 - Built 25 Nov: `sundial` edge function, `_shared/sundial.ts`, `sundial_runs`, scheduler `sundial-tick` (every minute in the session; plan at close minus 15). Pushes go to Nik's login only.
