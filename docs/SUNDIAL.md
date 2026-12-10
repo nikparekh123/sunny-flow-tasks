@@ -154,6 +154,12 @@ ran out of room before any loss.
 
 ## Puts
 
+**No puts on any name since 10 Dec 2026** (Nik: "remove the put selling for all stocks. I don't want to sell puts
+anymore. I think I want to wait"): every name's Controls Puts per expiry set to 0 in sundial_controls (was BABA 4,
+LULU 6, NFLX 10, NKE 5, TLT 10, UBER 10; NVDA, SpaceX and SPY were already 0), and TLT's big drop (9) off in the code
+(`drop: false`). Back on: Controls for the daily and weekly puts, the code for TLT's big drop. With no sold puts the
++line test has less long delta, so a little fewer calls fit (UBER 3 to 2 that day).
+
 8. **Normal.** 2 puts on each new expiry (a week out) at 3:45 PM on every trading day, strike from
    the 11 Nov put table. Earnings weeks: 1 SD. **Off for NVDA and SpaceX since 5 Dec 2026** (Nik: "Put sold will
    only be on extreme scenarios ... Market is too volatile to keep selling puts"): Controls Puts per expiry = 0 in
@@ -172,6 +178,12 @@ ran out of room before any loss.
 13. Quiet months (August, late December) and holiday or half-day weeks: **sell as normal.**
 
 ## Buys, the Floor and the room push (Nik, 2 Dec 2026)
+
+**Danger buys only since 10 Dec 2026** (Nik: "leave the opportunity buy for now"; "don't suggest to buy 900 shares of
+TLT for now"; "Do suggest when Nvidia or SpaceX really jump up and we have to buy to cover up"). `OPP_BUYS = false` in
+sundial/index.ts: a share buy shows only when the book is under its line, sized to bring the legs already sold back to
+it (no longer topped up to free the calls that did not fit), and NVDA's rally card (16). Off: the buy that frees more
+sales (the To do Buy row, "To sell the rest") and the dip card (16) with its push. `true` brings both back.
 
 Nik: "buying puts random dates and buying calls at random strikes and dates, it just doesn't work". Settled:
 

@@ -44,7 +44,13 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-09.6';
+const BUILD = '2026-12-10.1';
+// ⚠ DANGER BUYS ONLY (Nik, 10 Dec 2026: "leave the opportunity buy for now"; "don't suggest to buy 900 shares of TLT for
+// now"; "Do suggest when Nvidia or SpaceX really jump up and we have to buy to cover up"). A share buy shows only when the
+// book is under its line, sized to bring the legs already sold back to it, or on NVDA's rally card (the book short if it
+// keeps rising). Off until he asks: the buy that frees more sales (TLT's 900 shares for 12 more calls, the extra in a
+// danger buy) and the dip card. true brings both back.
+const OPP_BUYS = false;
 // Every name Sundial covers, each with its own settings (Nik, 27 Nov 2026; docs/SUNDIAL.md). Tickers, never names.
 //   cad      'daily' sells on any listed expiry (NVDA, SpaceX, and TLT since 6 Dec 2026: Nik, "It should follow the same
 //            cadence as SpaceX and Nvidia"); 'weekly' on Fridays only (one expiry, no cap). WHEN is not
@@ -94,7 +100,9 @@ const BASE: Name[] = [
   { book: 'N', t: 'SPY', label: 'SPY', cad: 'daily', up: 0.10, puts: 0, putCap: 30, earn: 'puts1sd', early: true, drop: false, atm: true, size: 0.35 },
   // TLT keeps the 6 Dec rule: the next three, full size, the SD tables' strike (7 Dec 2026, Nik first moved it to a third at
   // the money, then the same day: "keep tlt how it was before not SPCX and NVDA style"; "The 6 Dec rule")
-  { book: 'N', t: 'TLT', label: 'TLT', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: true, dropPuts: [10, 20] },
+  // ⚠ NO PUTS ON ANY NAME (Nik, 10 Dec 2026: "remove the put selling for all stocks. I don't want to sell puts anymore. I
+  // think I want to wait"): every name's Controls puts set to 0 (back on there), and TLT's big-drop puts off here.
+  { book: 'N', t: 'TLT', label: 'TLT', cad: 'daily', up: 0.065, puts: 10, putsWeek: true, putCap: 'target', target: 5000, earn: 'nothing', early: false, drop: false, dropPuts: [10, 20] },
 ];
 let NAMES: Name[] = BASE;
 // ⚠ SIZE (Controls, handoff 2026-12-07 §3; Nik: "1/3, half, three-fourth, full and 0.75 SD"): NVDA, SpaceX and SPY only,
@@ -282,6 +290,7 @@ function stayOf(x: StayIn) {
   const covered = !!buy && buy.kind === 'rally' && need <= 0;
   if (x.buyRun) why = x.buyRun.payload?.stay?.why ?? why;
   else if (kind && !why) buy = { kind, at: new Date().toISOString(), price: r2(S), line: r2(kind === 'rally' ? ln.up : ln.down), need: Math.round(need) };
+  if (buy?.kind === 'dip' && !OPP_BUYS) buy = null;   // the dip card is an opportunity buy: off (OPP_BUYS)
   // Bought today: NVDA shares (a lot at a sold put's strike within 3 days of its expiry is an assignment, not a buy) or
   // calls opened today. Either marks the card Bought.
   const soldPuts = x.trades.filter((r) => r.option_type === 'put' && r.direction !== 'long' && r.action === 'open');
@@ -940,8 +949,9 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   // 6-month at-the-money calls of the same delta, checked by the same test.
   const shortTot = plans.reduce((a, p) => a + Math.max(0, Number(p.calls?.short ?? 0)), 0);
   let buy2: Row | null = null;
-  if (under || shortTot > 0) {
-    const legsAll: Leg[] = [...legsW, ...plans.filter((p) => Number(p.calls?.short) > 0).map((p) => ({ type: 'call' as const, K: p.calls!.K, ex: p.ex, n: Number(p.calls!.short), side: -1 as const, iv: p.iv }))];
+  if (under || (OPP_BUYS && shortTot > 0)) {
+    const frees = OPP_BUYS ? shortTot : 0;
+    const legsAll: Leg[] = [...legsW, ...(OPP_BUYS ? plans.filter((p) => Number(p.calls?.short) > 0).map((p) => ({ type: 'call' as const, K: p.calls!.K, ex: p.ex, n: Number(p.calls!.short), side: -1 as const, iv: p.iv })) : [])];
     const sh = needShares(S, shares, legsAll, day, c.closed, minsLeft, nm.up);
     if (sh != null) {
       let calls6: Row | null = null;
@@ -958,9 +968,9 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
       // the book after the buy (and the sales it frees): its own Safe to and ladder for the buy row's detail
       const aft = safeTo(S, shares + sh, legsAll, nm.up, day, c.closed, minsLeft, 0);
       const ladB = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((m) => ({ m, v: Math.round(bookAt(S, shares + sh, legsAll, m, day, c.closed, minsLeft)) }));
-      buy2 = { kind: under ? 'now' : 'more', delta: sh, shares: { n: sh, price: r2(S), cost: Math.round(sh * S) }, calls: calls6, frees: shortTot,
+      buy2 = { kind: under ? 'now' : 'more', delta: sh, shares: { n: sh, price: r2(S), cost: Math.round(sh * S) }, calls: calls6, frees,
         safeAfter: Math.round(aft.pct * 1000) / 10, safeCap: aft.capped, ladder5: ladB,
-        dates: plans.filter((p) => Number(p.calls?.short) > 0).map((p) => ({ ex: p.ex, n: Number(p.calls!.short) })) };
+        dates: frees ? plans.filter((p) => Number(p.calls?.short) > 0).map((p) => ({ ex: p.ex, n: Number(p.calls!.short) })) : [] };
     }
   }
   const startOf = BOOKS[book]?.start ?? '2026-08-31', firstDay = String(trades[0]?.trade_date ?? day);
