@@ -35,7 +35,7 @@ ran out of room before any loss.
 1. **When and which expiry: the slots** (Nik, 1 Dec 2026: "You have to time the expiry, not the notification").
    Each name keeps up to Expiries open expiries with sales on them: 3 for NVDA, SpaceX and TLT, 1 for the Friday names.
    An expiry holds its slot while any sold leg on it is open; one expiring today lets go at 3:45 PM if out of the
-   money (in the money it is in Close from midnight and lets go once bought back). A buy-back, early or not, frees
+   money (in the money it is in Close from 3:30 PM and lets go once bought back). A buy-back, early or not, frees
    the slot at once. With a slot free, any day and hour, To sell shows the sale, sized by the +20% test against the
    book as it stands and worked out again every minute. **The Friday names: this Friday unless too close** (Nik,
    7 Dec 2026, after BABA showed Dec 18 on a Monday: "This Friday unless too close"): the nearest Friday at least 2
@@ -143,11 +143,16 @@ ran out of room before any loss.
    very little risk, and holding never delays the next sale, since calls expiring that day take no room).
 5. **In the money before expiry: hold.** No early roll or close.
 6. **In the money at expiry:** buy back and sell again. Shares are let go only from lots held over a year.
-   From midnight on the expiry day (Nik, 1 Dec 2026, not at 3:30 PM), a sold leg in the money whose way out is a
-   buy-back (a call not covered by year-old shares, a put over the share average) shows in Close, worked out again
-   on every refresh (each minute). Calls within 1% of the strike still join it from 30 minutes before the close.
-   **A call in the money on its last day is always a red Buy back row** at the top of To do (Nik, 9 Dec 2026), and
-   it leaves Expiring today.
+   **Sold calls: only in the last 30 minutes** (Nik, 10 Dec 2026, after buying back 18 SpaceX calls in the morning
+   and watching SpaceX fall: closing early "burns premium and just gets us into this trap for no reason"). A sold
+   call in the money is bought back only on its last day, from 3:30 PM (12:30 PM on a half day), when its time value
+   is nearly gone. Before then it stays in Expiring today, "in the money, buy back after 3:30 PM", its Keep being what
+   a buy-back now would leave (never under $0). From 3:30 PM it is a red Buy back row at the top of To do (Nik, 9 Dec
+   2026), with the 3:30 PM pushes and the 9:45 AM IBKR guard as before. His record since 31 Aug: 30 NVDA calls bought
+   back in the money early (23 Nov) cost $63.8K and were worth $18.3K at their last close; the cheap early buy-backs
+   (rule 4, out of the money) saved $18.5K and stay. Calls within 1% of the strike join Close from 3:30 PM too.
+   Sold puts keep the older rule (none sold since 10 Dec): from midnight on the expiry day (Nik, 1 Dec 2026), a put
+   in the money over the share average shows in Close, worked out again on every refresh.
 7. **Earnings weeks: no calls** on any expiry that spans a report, except the mood names (NVDA, SpaceX), which sell
    25% at the money on it since 8 Dec 2026 (rule 2a), NFLX and UBER on the mood 50% at the money, NKE, BABA and LULU their usual 50 or 75% (no puts on a Friday name
    that week).

@@ -44,7 +44,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-10.2';
+const BUILD = '2026-12-10.3';
 // ⚠ DANGER BUYS ONLY (Nik, 10 Dec 2026: "leave the opportunity buy for now"; "don't suggest to buy 900 shares of TLT for
 // now"; "Do suggest when Nvidia or SpaceX really jump up and we have to buy to cover up"). A share buy shows only when the
 // book is under its line, sized to bring the legs already sold back to it, or on NVDA's rally card (the book short if it
@@ -623,11 +623,19 @@ async function work(nm: Name, c: Ctx, frozen: Row[] | null = null, dropAt: strin
   // the Close column). From 30 minutes before the close (3:30 PM, 12:30 PM on a half day) a sold call expiring today that
   // is in the money, or within 1% of its strike, leaves Expiring today for Close: due now, buy back before the close.
   // Not when shares held over a year cover it (those may go). The tick pushes it then, and again when one crosses in.
+  // ⚠ SOLD CALLS IN THE MONEY: HOLD TO THE LAST 30 MINUTES (Nik, 10 Dec 2026, after buying back 18 SpaceX calls in the
+  // morning and watching SpaceX fall: closing early "burns premium and just gets us into this trap for no reason"; "yes
+  // build it"). A sold call in the money is bought back only on its last day, from 30 minutes before the close (3:30 PM,
+  // 12:30 PM on a half day), so its time value is gone first. Before that it stays in Expiring today, "in the money, buy
+  // back after 3:30 PM". This replaces the from-midnight rule below for calls; sold puts keep it. The cheap early
+  // buy-backs (calls worth half or less, isEarly) are out of the money and stay. His record since 31 Aug: 30 NVDA calls
+  // bought back in the money early (23 Nov) cost $63.8K and were worth $18.3K at their last close.
   const dayLeft = c.open && c.mins < c.closeMins, warnNow = dayLeft && c.mins >= c.closeMins - 30;
   const callWarn = (x: Row) => x.type === 'call' && (x.itm || S >= x.K * 0.99);
-  const itmOut = (x: Row) => !!x.itm && x.outcome === 'Buy back and sell again';
+  const itmOut = (x: Row) => !!x.itm && x.outcome === 'Buy back and sell again' && (x.type !== 'call' || warnNow);
   const expWarn = dayLeft ? expiring.filter((x) => itmOut(x) || (warnNow && callWarn(x))) : [];
-  const expiringShown = expWarn.length ? expiring.filter((x) => !expWarn.includes(x)) : expiring;
+  const expiringShown = (expWarn.length ? expiring.filter((x) => !expWarn.includes(x)) : expiring).map((x) =>
+    (dayLeft && x.type === 'call' && x.itm && x.outcome === 'Buy back and sell again' ? { ...x, hold: true, holdTill: c.closeMins - 30 } : x));
   const working: Row[] = group(sold.filter((l) => l.ex > day && !closeLots.includes(l))).map(rowOf);
 
   const sizeKey: SizeKey = nm.sizeKey ?? (nm.atm ? 'mood' : 'full'), frac = nm.atm ? (nm.size ?? 0.35) : 1;
@@ -1314,7 +1322,7 @@ async function board2(acct: string, c: Ctx, books: string[], full: boolean, prev
       }
     }
     for (const x of w.expiring as Row[]) closeCards.push({ k: w.t, name: w.label, kind: 'expires', due: false, n: x.n, K: x.K, type: x.type, ex: x.ex, price: x.S, itm: !!x.itm,
-      outcome: x.outcome, keep: Math.round(x.at * x.n * 100), buyBack: x.buyBack, deadlineMins: c.closeMins });
+      outcome: x.outcome, keep: Math.round((x.hold ? Math.max(0, x.at - x.now) : x.at) * x.n * 100), buyBack: x.buyBack, deadlineMins: c.closeMins, ...(x.hold ? { holdTill: x.holdTill } : {}) });
   }
   closeCards.sort((a, b) => Number(b.due) - Number(a.due));
 
@@ -1628,7 +1636,7 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
     const pr = w.protect as Row | null;
     return {
       k: w.t, name: DN(w.t), book: w.book, safe: w.safeNow.pct, capped: w.safeNow.capped, line: Math.round(w.up * 1000) / 10, red: !!w.safeNow.under,
-      text, dot, seenRed, exp: exN ? (itmN ? `${itmN} in the money, ${itmN === 1 ? 'expires' : 'expire'} today` : `${exN} ${exN === 1 ? 'expires' : 'expire'} today`) : null, expRed: itmN > 0,
+      text, dot, seenRed, exp: exN ? (itmN ? `${itmN} in the money, ${expT.some((x) => x.hold) ? `buy back after ${ampm(c.closeMins - 30)}` : `${itmN === 1 ? 'expires' : 'expire'} today`}` : `${exN} ${exN === 1 ? 'expires' : 'expire'} today`) : null, expRed: itmN > 0,
       working: w.openCalls, seen: L ? seenLab(L.seen) : '', seenAt: L?.seen ?? null,
       ladder: w.ladderNow, ladderSafe: w.safeNow.pct,
       facts: [
@@ -1644,10 +1652,13 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
   });
 
   // ── Expiring today (Nik, 9 Dec 2026: build it): what settles at today's close, out of the money (the in-the-money calls
-  // are red buy-back rows) ──
+  // are red buy-back rows from 3:30 PM; before then they wait here, "in the money, buy back after 3:30 PM", Keep being
+  // what a buy-back now would leave, never under $0; Nik 10 Dec 2026) ──
   const expiring = ws.flatMap((w) => (w.expiring as Row[]).filter((x) => x.ex === c.day).map((x) => ({
     t: w.t, name: DN(w.t), n: x.n, K: x.K, type: x.type, itm: !!x.itm,
-    text: `${x.n} $${kfmt(x.K)} ${unit(x.n, x.type)}`, how: x.itm ? 'in the money' : 'out of the money', keep: Math.round(x.at * x.n * 100),
+    text: `${x.n} $${kfmt(x.K)} ${unit(x.n, x.type)}`,
+    how: x.hold ? `in the money, buy back after ${ampm(Number(x.holdTill))}` : x.itm ? 'in the money' : 'out of the money',
+    keep: Math.round((x.hold ? Math.max(0, x.at - x.now) : x.at) * x.n * 100),
   }))).sort((a, b) => Q_ORDER.indexOf(a.t) - Q_ORDER.indexOf(b.t));
 
   // ── The stamp: IBKR's last good read per book (the older of the two on Together), the latest trade it has shown ──
