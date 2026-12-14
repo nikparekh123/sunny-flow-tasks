@@ -133,6 +133,7 @@
   <li>Sold calls and puts count in full: their premium is the cushion.</li>
   <li>Bought calls and puts count only what the rise does to them, not their slow daily decay.</li>
   <li>Past the test size, a loss is accepted.</li>
+  <li><b>NVDA and SPCX: shares free</b> (since 14 Dec 2026). Their calls are sized on calls bought against calls sold, as if no shares were held (the puts bought, which protect the shares, are set aside with them), so the shares are free to run. With NVDA’s bought calls far above the price, that is about 1 call an expiry. Safe to, the Fix and the buy still look at the whole book.</li>
   <li>NVDA, SPCX and SPY: no single expiry takes more than half of the calls the test would allow with none sold, and since 8 Dec 2026 they sell <b>the mood’s share of that</b> (below). Normal is 35%, about 5 NVDA calls an expiry on 1,600 shares.</li>
   <li>The Friday names (NKE, UBER, NFLX, BABA, LULU) since 8 Dec 2026: one Friday at a time, <b>the mood’s share</b> of all the calls the test would allow with none sold (one Friday is open, so no half).</li>
 </ul>

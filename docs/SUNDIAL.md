@@ -67,7 +67,16 @@ ran out of room before any loss.
    money calls that would free it, both checked by the same test. **Size** (Mood, 35%, 50%, 75%, 100%; Nik, 8 Dec 2026:
    "just the percentage shown ... with showing the mood text at the bottom", so the 0.75 SD chip is gone and Mood
    shows the mood now and why under the chips; 1/3 saved before 8 Dec reads as 35%) and **Expiries** (2, 3, 4) are set per ticker and act at once
-   for NVDA, SpaceX and SPY (Expiries also for TLT); the other names save them. Safe to is the biggest rise the whole book takes after the sale with no
+   for NVDA, SpaceX and SPY (Expiries also for TLT); the other names save them.
+   **Shares free: NVDA and SpaceX** (Nik, 14 Dec 2026: "I only want to sell calls on calls bought and not on shares...
+   I want my shares to be free and able to run"; "For SPCX and NVDA"; of strict or one-for-one he picked strict):
+   M, the fit now and the self-check's room count the shares as none and set the puts bought aside with them (they
+   protect the shares) (`free: true`, `sellSh` and `sz` in the engine, `shC` and `szI` in the inspector), so calls are
+   sold only as far as the calls bought carry them at +20%. Build 2026-12-14.1 left the puts in: a rise cuts them, so
+   NVDA's M was 0. Nik then asked to "sell one call ATM or OTM for NVDA trying to recover some of the call cost", and
+   build 2026-12-14.2 set them aside: NVDA M = 7-8 at $126 (its $175 March and June 2027 calls), 1 an expiry at
+   Normal; SpaceX M = 20-21.
+   Safe to, the Fix and the buy still read the whole book with shares. Calls already sold run to expiry (no rolls). Safe to is the biggest rise the whole book takes after the sale with no
    loss, in the test's own steps; it turns red, with a Buy now card, only when it is under the name's line by more
    than $100.
    (5 to 7 Dec 2026: 3 in a row counted from the nearest one still carrying calls, an empty nearest one rolling to

@@ -26,13 +26,13 @@ const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const THETA_URL = Deno.env.get('THETA_URL') ?? '';
 const THETA_KEY = Deno.env.get('THETA_PROXY_KEY') ?? '';
 const NIK = '85dd190f-9381-4acf-b123-7f1f6f778947';
-const BUILD = '2026-12-10.1';
+const BUILD = '2026-12-14.2';
 type Row = Record<string, any>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 
 // ── What Nik agreed, written out again from docs/SUNDIAL.md (not read from the engine) ──
-type Agreed = { book: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; atm?: boolean; size?: number; mood?: boolean; exp?: number };
+type Agreed = { free?: boolean; book: string; cad: 'daily' | 'weekly'; up: number; puts: number; putsWeek?: boolean; putCap: number | 'target'; target?: number; earn: 'puts1sd' | 'nothing'; early: boolean; drop: boolean; dropPuts?: [number, number]; stay?: boolean; atm?: boolean; size?: number; mood?: boolean; exp?: number };
 // The Friday names at the money, sized by the mood since 8 Dec 2026 (Nik: "the same logic ... to all the other stocks";
 // "One Friday, as now"; earnings weeks 50% at the money; no puts on an earnings week, as before)
 const SIX = { book: 'S', cad: 'weekly', earn: 'nothing', early: false, drop: false, atm: true, size: 0.35, mood: true } as const;
@@ -44,8 +44,10 @@ const AGREED: Record<string, Agreed> = {
   NKE: { ...SIX, up: 0.11, puts: 5, putCap: 1000 },
   // at the money since 7 Dec 2026 (Nik: "We can do third on both"; "yes to both"): calls at 0 SD; the size by the MOOD
   // since 8 Dec 2026 (Nik: "build it"; below), 35% when a fixed size is not picked in Controls
-  NVDA: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, stay: true, atm: true, size: 0.35, mood: true },
-  SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, atm: true, size: 0.35, mood: true },
+  // shares free since 14 Dec 2026 (Nik: "sell calls on calls bought and not on shares"; NVDA and SPCX): the call size is the
+  // +20% test on the options alone
+  NVDA: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, stay: true, atm: true, size: 0.35, mood: true, free: true },
+  SPCX: { book: 'N', cad: 'daily', up: 0.20, puts: 2, putCap: 30, earn: 'puts1sd', early: true, drop: false, atm: true, size: 0.35, mood: true, free: true },
   // SPY in book N (Nik, 8 Dec 2026: "SPY in book N", daily calls on the next 3 expiries, +10% line, no puts, the moods
   // at most 75%)
   SPY: { book: 'N', cad: 'daily', up: 0.10, puts: 0, putCap: 30, earn: 'puts1sd', early: true, drop: false, atm: true, size: 0.35, mood: true },
@@ -506,20 +508,22 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
     checks.stay = { up: Math.round(up * 100) / 100, down: Math.round(down * 100) / 100, dipUnder: Math.round((1 - ST.dipOff) * hi63 * 100) / 100, cross, run: !!run, card: card ? card.kind : null };
   }
   // the puts: Puts per expiry on the target (those already sold on it count), inside the cap; then the calls with them on
-  const shC = shares;
+  const shC = a.free ? 0 : shares;   // shares-free names (14 Dec 2026): calls sized on the options alone
+  // with the puts bought set aside too (they protect the shares): calls bought against calls sold
+  const szI = (ls: Leg[]) => (a.free ? ls.filter((l) => !(l.side > 0 && l.put)) : ls);
   // TLT: a week's puts split over the week's expiries, a third (rounded down) on Monday's and Wednesday's, the rest on
   // Friday's or the Thursday before a Friday holiday (3, 3 and 4 for 10)
   const perEx = !a.putsWeek ? a.puts : fri(target) ? a.puts - 2 * Math.floor(a.puts / 3) : Math.floor(a.puts / 3);
   checks.putsPerExpiry = perEx;
   const nP = saleDay && !quiet ? Math.max(0, Math.min(perEx - onTarget, capPuts - openPuts)) : 0;
   const withPuts: Leg[] = [...legs, ...(nP ? [{ put: true, K: Kp, ex: target, n: nP, side: -1 as const, iv: ivEx }] : [])];
-  const fits = (n: number) => worst([...withPuts, { put: false, K: Kc!, ex: target, n, side: -1, iv: ivEx }], shC) >= 0;
+  const fits = (n: number) => worst(szI([...withPuts, { put: false, K: Kc!, ex: target, n, side: -1, iv: ivEx }]), shC) >= 0;
   let roomN = 0;
-  if (Kc != null && worst(withPuts, shC) >= 0) { while (roomN < 200 && fits(roomN + 1)) roomN++; }
+  if (Kc != null && worst(szI(withPuts), shC) >= 0) { while (roomN < 200 && fits(roomN + 1)) roomN++; }
   let nC = roomN;
   if (a.cad === 'daily' && Kc != null) {
     const bare = withPuts.filter((l) => !(l.side < 0 && !l.put));
-    let empty = 0; while (empty < 200 && worst([...bare, { put: false, K: Kc, ex: target, n: empty + 1, side: -1, iv: ivEx }], shC) >= 0) empty++;
+    let empty = 0; while (empty < 200 && worst(szI([...bare, { put: false, K: Kc, ex: target, n: empty + 1, side: -1, iv: ivEx }]), shC) >= 0) empty++;
     const onEx = legs.filter((l) => l.side < 0 && !l.put && l.ex === target).reduce((s, l) => s + l.n, 0);
     const share = moodPct != null ? moodPct / 100 : a.size;
     const cap0 = Math.floor(empty * 0.5), cap = share != null && share < 1 ? Math.round(cap0 * share) : cap0;
@@ -528,7 +532,7 @@ async function inspect(t: string, a: Agreed, eng: Row | null, shown: Row | null,
   } else if (a.atm && Kc != null) {
     // the Friday names (8 Dec 2026): the mood's share (or the fixed size) of what the book carries with no calls sold
     const bare = withPuts.filter((l) => !(l.side < 0 && !l.put));
-    let empty = 0; while (empty < 200 && worst([...bare, { put: false, K: Kc, ex: target, n: empty + 1, side: -1, iv: ivEx }], shC) >= 0) empty++;
+    let empty = 0; while (empty < 200 && worst(szI([...bare, { put: false, K: Kc, ex: target, n: empty + 1, side: -1, iv: ivEx }]), shC) >= 0) empty++;
     const onEx = legs.filter((l) => l.side < 0 && !l.put && l.ex === target).reduce((s, l) => s + l.n, 0);
     const share = moodPct != null ? moodPct / 100 : a.size ?? 1;
     nC = Math.min(roomN, Math.max(0, Math.round(empty * share) - onEx));
