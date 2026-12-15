@@ -32,6 +32,10 @@
  *                       its four values, their steps and words, the next sale and the last five changes.
  *   'controls_preview'  { t, values }: one line a changed value, what it does at the next sale (the engine itself).
  *   'controls_save'     { t, values } (Nik's logins only, an owner of book S): checks, stores, logs, returns the name.
+ *   'metrics' (any owner; backend only, Nik 15 Dec 2026) the book's five metrics a name and in total: Correlation, Max
+ *           loss (+ the no-floor line), Put cost, Calls sold kept, Covered; each book the login owns and Together.
+ *           Plus five more the same day: gain so far (shares, puts, bought calls), room before the put takes over, a 10%
+ *           fall from here, and when each floor ends.
  * Runs are saved in sundial_runs (one row per book, name, kind and day; owners of the book may read them).
  * Pushes go to Nik's login only (meta.user_id), not to every member of book N.
  *
@@ -44,7 +48,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-14.2';
+const BUILD = '2026-12-15.2';
 // ⚠ DANGER BUYS ONLY (Nik, 10 Dec 2026: "leave the opportunity buy for now"; "don't suggest to buy 900 shares of TLT for
 // now"; "Do suggest when Nvidia or SpaceX really jump up and we have to buy to cover up"). A share buy shows only when the
 // book is under its line, sized to bring the legs already sold back to it, or on NVDA's rally card (the book short if it
@@ -162,6 +166,7 @@ const md = (d: string) => `${MON[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8,
 const my = (d: string) => `${MON[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 const wd = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
 const r2 = (x: number) => Math.round(x * 100) / 100;
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const kfmt = (K: number) => (K % 1 ? K.toFixed(K * 2 % 1 ? 2 : 1) : String(K));
 
 // ── Who may call ──
@@ -2074,6 +2079,175 @@ async function controlsSave(who: { books: string[]; editor: boolean; cron: boole
   return { status: 200, body: { build: BUILD, saved: changes.length, name: fresh.groups.flatMap((g) => g.names).find((x) => x.t === t) ?? null } };
 }
 
+// ── THE BOOK'S FIVE METRICS (Nik, 15 Dec 2026: "add 5 metrics for Sundial not on the page but add it in the backend":
+// Correlation, Max Loss, Put Cost, Calls Sold value, Covered). Backend only: mode 'metrics', nothing on the board.
+// His answers the same day:
+//   Calls sold   KEPT: premium taken in on calls sold less what was paid to buy them back, since the book's start
+//                (BOOKS.start; still-open calls count at their sale price)
+//   Put cost     the puts HELD NOW, at what IBKR says they cost; puts ending within 2 weeks are sold-put hedges, left out
+//   Covered      two shares: calls kept / put cost, and calls kept / max loss
+//   Max loss     the floored part (shares with a put, down to the put's strike, highest strikes first, at IBKR's cost a
+//                share) plus the put cost plus what the bought calls cost; shares with no put are NOT in it, they are
+//                the separate noFloor line (their value today). Sold calls and puts are not counted.
+//   Correlation  as in his own table: each name's average link (daily closes, the last year, from Theta) to the other
+//                names held, its closest and most different name, and for the book the average link and how many real
+//                bets it acts like (n / (1 + (n - 1) x average); by size: 1 / w'Rw with w = what each name holds).
+// Positions are IBKR's (account_positions_daily, each account's latest report), so they are as of last night.
+// FIVE MORE (Nik, 15 Dec 2026: "how much the stock has lost or how much the put has gained and how much it can gain
+// further and how much the stock can lose further before put takes over"; he picked 1, 2, 3, 4 and 6 of seven):
+//   gain      so far: shares (IBKR price less IBKR cost a share), puts held (worth now less cost), bought calls (same)
+//   room      how far the price can fall before the floor starts: to the highest strike that covers shares; usd = what
+//             the floored shares lose on the way down to their own strikes (0 once under the strike)
+//   drop10    the price 10% lower at once, nothing else changed: shares, puts held and bought calls repriced
+//             (Black-Scholes, each leg's own IV backed out of IBKR's mark), and the net. Sold legs left out, as above.
+//   floor     each put rung (highest strike first), how many shares it covers, when it ends and the days left;
+//             firstEnd = the first rung that covers shares to run out
+const HEDGE_DAYS = 14, DROP = 0.1, SOON_DAYS = 90;
+async function bookPositions(b: string): Promise<{ asOf: string | null; rows: Row[] }> {
+  const top = await db(`account_positions_daily?book_id=eq.${b}&order=report_date.desc&limit=1&select=report_date`);
+  if (!top.length) return { asOf: null, rows: [] };
+  const from = addDays(String(top[0].report_date), -7);
+  const all = await dbPage(`account_positions_daily?book_id=eq.${b}&report_date=gte.${from}&order=report_date.desc,conid.asc&select=account_id,report_date,symbol,underlying,asset_category,put_call,strike,expiry,position,mark_price,cost_basis_money,multiplier`);
+  const last = new Map<string, string>();
+  for (const r of all) if (!last.has(r.account_id) || String(r.report_date) > last.get(r.account_id)!) last.set(r.account_id, String(r.report_date));
+  return { asOf: String(top[0].report_date), rows: all.filter((r) => String(r.report_date) === last.get(r.account_id)) };
+}
+async function callsKept(b: string): Promise<Map<string, { sold: number; back: number }>> {
+  const rows = await dbPage(`option_trades?book_id=eq.${b}&option_type=eq.call&direction=eq.short&voided_at=is.null&trade_date=gte.${BOOKS[b].start}&order=id.asc&select=ticker,action,contracts,premium`);
+  const out = new Map<string, { sold: number; back: number }>();
+  for (const r of rows) {
+    const t = String(r.ticker), v = out.get(t) ?? { sold: 0, back: 0 }, usd = Number(r.premium) * Number(r.contracts) * 100;
+    if (r.action === 'open') v.sold += usd; else v.back += usd;
+    out.set(t, v);
+  }
+  return out;
+}
+const share = (a: number, b: number) => (b > 0 ? Math.round(a / b * 1000) / 1000 : null);
+/** Daily returns by date from Theta's closes for the last year (SpaceX from its listing, 12 Jun 2026). */
+async function returnsOf(t: string, day: string): Promise<Map<string, number>> {
+  const from = t === 'SPCX' ? '2026-06-12' : addDays(day, -366);
+  const m = await eodOf(t, from, addDays(day, -1));
+  const ds = [...m.keys()].sort(), out = new Map<string, number>();
+  for (let i = 1; i < ds.length; i++) out.set(ds[i], m.get(ds[i])! / m.get(ds[i - 1])! - 1);
+  return out;
+}
+function link(a: Map<string, number>, b: Map<string, number>): number | null {
+  const xs: number[] = [], ys: number[] = [];
+  for (const [d, x] of a) { const y = b.get(d); if (y != null) { xs.push(x); ys.push(y); } }
+  if (xs.length < 60) return null;
+  const mx = xs.reduce((s, v) => s + v, 0) / xs.length, my_ = ys.reduce((s, v) => s + v, 0) / ys.length;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < xs.length; i++) { sxy += (xs[i] - mx) * (ys[i] - my_); sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my_) ** 2; }
+  return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null;
+}
+async function metrics(books: string[], c: Ctx) {
+  const parts = await Promise.all(books.map(async (b) => ({ b, pos: await bookPositions(b), kept: await callsKept(b) })));
+  const hedgeEnd = addDays(c.day, HEDGE_DAYS);
+  const dayGap = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
+  // the price: IBKR's share mark; a name held only as options takes Theta's close on the report day
+  const priceOf = async (v: Row): Promise<number> => {
+    if (v.price > 0) return v.price;
+    const legs = [...v.puts, ...v.callLegs];
+    if (!legs.length) return 0;
+    const asOf = legs.map((l: Row) => l.asOf).sort().pop()!, m = await eodOf(v.t, addDays(asOf, -10), asOf);
+    const ds = [...m.keys()].sort();
+    return ds.length ? m.get(ds[ds.length - 1])! : 0;
+  };
+  // one leg's change in dollars if the price falls DROP at once: its own IV backed out of IBKR's mark, the same IV after;
+  // a leg trading at its intrinsic value (no IV to find) moves by the change in intrinsic value
+  const legMove = (l: Row, S: number, put: boolean) => {
+    if (!(S > 0)) return 0;
+    const T = yrs(l.asOf, l.ex, c.closed), iv = ivFrom(l.mark, S, l.K, T, put), S2 = S * (1 - DROP);
+    const intr = (x: number) => Math.max(0, put ? l.K - x : x - l.K);
+    const after = iv == null ? Math.max(0, l.mark + intr(S2) - intr(S)) : bs(S2, l.K, T, iv, put);
+    return (after - l.mark) * l.n * l.mult;
+  };
+  // one book, or Together (every book the caller owns, the same ticker added up)
+  const build = (ps: typeof parts) => {
+    const by = new Map<string, Row>();
+    const nm = (t: string) => { let v = by.get(t); if (!v) { v = { t, shares: 0, cost: 0, price: 0, puts: [] as Row[], callLegs: [] as Row[], callCost: 0, callValue: 0, sold: 0, back: 0 }; by.set(t, v); } return v; };
+    for (const p of ps) {
+      for (const r of p.pos.rows) {
+        const t = String(r.underlying || r.symbol), q = Number(r.position), cost = Number(r.cost_basis_money) || 0, mark = Number(r.mark_price) || 0, mult = Number(r.multiplier) || 100;
+        if (r.asset_category === 'STK') { const v = nm(t); v.shares += q; v.cost += cost; if (mark > 0) v.price = mark; continue; }
+        if (r.asset_category !== 'OPT' || q <= 0) continue;   // sold legs are not counted
+        const v = nm(t);
+        const leg = { K: Number(r.strike), ex: String(r.expiry), n: q, cost, mark, mult, asOf: String(r.report_date), book: p.b };
+        if (r.put_call === 'P') { if (leg.ex > hedgeEnd) v.puts.push(leg); }
+        else if (r.put_call === 'C') { v.callCost += cost; v.callValue += mark * q * mult; v.callLegs.push(leg); }
+      }
+      for (const [t, k] of p.kept) { const v = nm(t); v.sold += k.sold; v.back += k.back; }
+    }
+    return [...by.values()];
+  };
+  const finish = async (names: Row[]) => {
+    const out: Row[] = [];
+    for (const v of names) {
+      const shares = Math.max(v.shares, 0), cps = shares > 0 ? v.cost / shares : 0;
+      if (!shares && !v.puts.length && !v.callCost && !v.sold) continue;
+      const S = await priceOf(v);
+      let rem = shares, floorLoss = 0;
+      const rungs: Row[] = [];
+      for (const p of [...v.puts].sort((a, b) => b.K - a.K)) { const k = Math.min(rem, p.n * 100); floorLoss += (cps - p.K) * k; rem -= k; rungs.push({ K: p.K, ex: p.ex, shares: k, days: dayGap(c.day, p.ex) }); }
+      const putCost = v.puts.reduce((s: number, p: Row) => s + p.cost, 0), kept = v.sold - v.back;
+      const putValue = v.puts.reduce((s: number, p: Row) => s + p.mark * p.n * p.mult, 0);
+      const maxLoss = floorLoss + putCost + v.callCost, noFloor = rem * S;
+      const cover = rungs.filter((g) => g.shares > 0), top = cover.length ? cover[0].K : null;
+      const ends = [...cover].sort((a, b) => (a.ex < b.ex ? -1 : 1));
+      const d = { shares: -DROP * S * shares, puts: v.puts.reduce((s: number, l: Row) => s + legMove(l, S, true), 0), callsBought: v.callLegs.reduce((s: number, l: Row) => s + legMove(l, S, false), 0) };
+      out.push({
+        t: v.t, shares, costPerShare: r2(cps), price: S, held: Math.round(shares * S + v.callValue),
+        puts: v.puts.map((p: Row) => ({ K: p.K, ex: p.ex, n: p.n, cost: Math.round(p.cost), value: Math.round(p.mark * p.n * p.mult), book: p.book })),
+        putCost: Math.round(putCost), callCost: Math.round(v.callCost),
+        maxLoss: Math.round(maxLoss), noFloor: Math.round(noFloor),
+        calls: { sold: Math.round(v.sold), boughtBack: Math.round(v.back), kept: Math.round(kept) },
+        covered: { putCost: share(kept, putCost), maxLoss: share(kept, maxLoss) },
+        gain: {
+          shares: Math.round((S - cps) * shares), sharesPct: shares > 0 && cps > 0 ? r3(S / cps - 1) : null,
+          puts: Math.round(putValue - putCost), putsPct: putCost > 0 ? r3(putValue / putCost - 1) : null,
+          callsBought: Math.round(v.callValue - v.callCost),
+        },
+        room: top == null ? null : {
+          to: top, under: S <= top, fall: r2(Math.max(S - top, 0)), fallPct: S > top ? r3(1 - top / S) : 0,
+          usd: Math.round(cover.reduce((s: number, g: Row) => s + Math.max(S - g.K, 0) * g.shares, 0)),
+        },
+        drop10: { shares: Math.round(d.shares), puts: Math.round(d.puts), callsBought: Math.round(d.callsBought), net: Math.round(d.shares + d.puts + d.callsBought) },
+        floor: { rungs, firstEnd: ends.length ? { ex: ends[0].ex, days: ends[0].days, shares: ends[0].shares } : null },
+      });
+    }
+    // correlation between the names that hold something (shares or bought calls)
+    const live = out.filter((x) => x.held > 0);
+    const rets = new Map<string, Map<string, number>>();
+    for (let i = 0; i < live.length; i += 4) await Promise.all(live.slice(i, i + 4).map(async (x) => rets.set(x.t, await returnsOf(x.t, c.day))));
+    const R = new Map<string, number | null>(), key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) R.set(key(live[i].t, live[j].t), link(rets.get(live[i].t)!, rets.get(live[j].t)!));
+    const pairs = [...R.values()].filter((x): x is number => x != null), avg = pairs.length ? pairs.reduce((s, x) => s + x, 0) / pairs.length : null;
+    for (const x of live) {
+      const ls = live.filter((y) => y.t !== x.t).map((y) => ({ t: y.t, r: R.get(key(x.t, y.t)) })).filter((z): z is { t: string; r: number } => z.r != null).sort((a, b) => b.r - a.r);
+      x.corr = ls.length ? { avg: r2(ls.reduce((s, z) => s + z.r, 0) / ls.length), closest: { t: ls[0].t, r: r2(ls[0].r) }, apart: { t: ls[ls.length - 1].t, r: r2(ls[ls.length - 1].r) }, days: rets.get(x.t)!.size } : null;
+    }
+    const n = live.length, W = live.reduce((s, x) => s + x.held, 0);
+    let wRw = 0;
+    for (const a of live) for (const b of live) wRw += (a.held / W) * (b.held / W) * (a.t === b.t ? 1 : (R.get(key(a.t, b.t)) ?? avg ?? 0));
+    const sum = (f: (x: Row) => number) => Math.round(out.reduce((s, x) => s + f(x), 0));
+    const tot = { putCost: sum((x) => x.putCost), callCost: sum((x) => x.callCost), maxLoss: sum((x) => x.maxLoss), noFloor: sum((x) => x.noFloor), callsKept: sum((x) => x.calls.kept) };
+    const soon = out.flatMap((x) => x.floor.rungs.filter((g: Row) => g.shares > 0 && g.days <= SOON_DAYS).map((g: Row) => ({ t: x.t, ...g }))).sort((a, b) => a.days - b.days);
+    return {
+      names: out.sort((a, b) => b.held - a.held),
+      total: { ...tot, covered: { putCost: share(tot.callsKept, tot.putCost), maxLoss: share(tot.callsKept, tot.maxLoss) },
+        gain: { shares: sum((x) => x.gain.shares), puts: sum((x) => x.gain.puts), callsBought: sum((x) => x.gain.callsBought) },
+        room: sum((x) => x.room?.usd ?? 0),
+        drop10: { shares: sum((x) => x.drop10.shares), puts: sum((x) => x.drop10.puts), callsBought: sum((x) => x.drop10.callsBought), net: sum((x) => x.drop10.net) },
+        floorEndsSoon: soon,
+        corr: { avg: avg == null ? null : r2(avg), names: n, bets: avg == null || n < 2 ? null : r2(n / (1 + (n - 1) * avg)), betsBySize: W > 0 && wRw > 0 ? r2(1 / wRw) : null } },
+    };
+  };
+  const res: Row = {};
+  for (const p of parts) res[p.b] = { asOf: p.pos.asOf, callsSince: BOOKS[p.b].start, ...await finish(build([p])) };
+  if (parts.length > 1) res.T = { asOf: parts.map((p) => p.pos.asOf).sort()[0], callsSince: Object.fromEntries(parts.map((p) => [p.b, BOOKS[p.b].start])), ...await finish(build(parts)) };
+  return { build: BUILD, day: c.day, at: new Date().toISOString(), books: res };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const who = await caller(req);
@@ -2131,6 +2305,8 @@ Deno.serve(async (req) => {
       }
       return json(200, { build: BUILD, day, slot: slotName, problems, results });
     }
+    // The five metrics (15 Dec 2026): backend only, for the books the login owns (Together when it owns them all)
+    if (mode === 'metrics') return json(200, await metrics(who.books, ctx));
     if (mode === 'view' || !who.cron) {
       if (!who.full) return json(401, { error: 'not allowed' });   // the full workings carry the orders
       // ⚠ ONE NAME AT A TIME (10 Dec 2026): every name in one call ran out of compute (WORKER_RESOURCE_LIMIT on 7, 9

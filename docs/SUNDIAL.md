@@ -365,3 +365,32 @@ and its row vanished until the next check. Fixed the same day (sundial v64, "bui
 - Other names after NVDA.
 - Bug seen: sunny-home `risk.delta` counts only LEAP contracts as shares, so book N's 1,500 real NVDA shares
   are left out of the delta card.
+
+## The five book metrics (backend only, 15 Dec 2026, build 2026-12-15.1)
+
+Nik: "add 5 metrics for Sundial not on the page but add it in the backend". `POST {mode: 'metrics'}` returns, for
+each book the login owns (S, N) and Together (T), every name and a total. Nothing on the board reads it.
+
+| Metric | What it is (Nik's answers, 15 Dec) |
+|---|---|
+| Calls sold | **Kept**: taken in on calls sold less paid to buy them back, since the book's start (S 31 Aug, N 29 Oct) |
+| Put cost | The puts **held now**, at IBKR's cost; puts ending within 2 weeks (sold-put hedges) left out |
+| Max loss | Floored shares down to the put strike (highest strikes first, IBKR cost a share) + put cost + bought calls' cost. Shares with no put are the separate **noFloor** line (their value today). Sold legs not counted |
+| Covered | Two shares: calls kept / put cost, calls kept / max loss |
+| Correlation | Each name's average link (Theta daily closes, last year; SpaceX from 12 Jun 2026) to the other names held, its closest and most different name; the book's average link, real bets (n / (1 + (n - 1) x avg)) and real bets by size (1 / w'Rw, w = shares' value + bought calls' value) |
+
+Positions come from `account_positions_daily` (each account's latest report, so as of last night).
+
+### Five more, same day (build 2026-12-15.2)
+
+Nik asked how much the stock has lost, how much the put has gained, how much more it can gain, and how far the stock
+can fall before the put takes over. Of seven options he picked these five. Each name and the total carry them.
+
+| Field | What it is |
+|---|---|
+| `gain` | So far: shares (IBKR price less IBKR cost a share, also as a %), puts held (worth now less cost, also as a %), bought calls (worth now less cost) |
+| `room` | How far the price can fall before the floor starts: `to` = the highest strike that covers shares, `fall` / `fallPct` from today's price, `usd` = what the floored shares lose on the way down to their own strikes; `under` = already below the strike |
+| `drop10` | The price 10% lower at once, nothing else changed: shares, puts held and bought calls (Black-Scholes, each leg's own IV backed out of IBKR's mark), and the net. Sold legs left out |
+| `floor` | Each put rung (highest strike first): strike, end date, shares it covers, days left; `firstEnd` = the first rung covering shares to run out. The total lists every rung ending within 90 days (`floorEndsSoon`) |
+
+A name held only as options (Netflix, Uber) takes Theta's close on the report day as its price.
