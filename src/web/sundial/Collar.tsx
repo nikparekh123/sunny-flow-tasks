@@ -529,13 +529,14 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
   return (
     <div style={{ background: T.page, color: T.ink, minHeight: '100vh', paddingTop: 64, fontVariantNumeric: 'tabular-nums' }}>
       <style>{'.sc-row{background:transparent}.sc-row:hover{background:var(--sc-hi)}'}</style>
-      <div style={{ boxSizing: 'border-box', padding: narrow ? '24px 20px 96px' : `32px ${X} 112px`, display: 'flex', flexDirection: 'column', gap: 44 }}>
+      <div style={{ boxSizing: 'border-box', padding: narrow ? '40px 20px 96px' : `40px ${X} 112px`, display: 'flex', flexDirection: 'column', gap: 44 }}>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 24px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <h1 style={{ margin: 0, fontSize: 32, lineHeight: '38px', fontWeight: 700, letterSpacing: '-.01em' }}>Sundial</h1>
-              <span style={{ ...t15, color: T.mu }}>{who}</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          {/* the title is Positions' title (Nik, 16 Dec): 42/48 bold, the grey line beside it on the same baseline, 104px down */}
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px 24px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '12px 14px' }}>
+              <h1 style={{ margin: 0, fontSize: 42, lineHeight: '48px', fontWeight: 700, letterSpacing: '-.03em' }}>Sundial</h1>
+              <span style={{ fontSize: 15, color: T.mu }}>{who}</span>
             </div>
             <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, lineHeight: '18px', fontWeight: 500, color: T.mu }}><Dot c={SY.dot} />{SY.t}</span>
           </div>
