@@ -30,6 +30,11 @@ export interface Deps {
 export interface Ctx { day: string; mins: number; closed: Set<string>; closeMins: number; open: boolean }
 
 const HEDGE_DAYS = 14, SOON_DAYS = 90, DROP = 0.1, JUMP = 5, SLOW_TTL = 30 * 60_000, LINK = 0.5, R = 0.04;
+/** The web page's two lines (handoff 2026-12-16 evening, README §0 and QUESTIONS Q1, Q2). Settings, not constants on the
+    page: a day to sell calls is a name up past its own line, set by its usual 30-day IV; a chance to buy is a name down
+    this much or more. Change them here; the reply carries them so the page can say what they are. */
+const RULES = { sell: [{ under: 35, line: 5 }, { under: 50.0001, line: 6 }, { under: 1e9, line: 7 }], buy: 10, ivHigh: 1.2, earnSoon: 14, putsEnd: 30 };
+const lineOf = (ivPct: number | null) => (ivPct == null ? RULES.sell[0].line : RULES.sell.find((r) => ivPct < r.under)!.line);
 const ACCT: Record<string, { books: string[]; label: string }> = { a: { books: ['S'], label: 'Sunny' }, b: { books: ['N'], label: 'Nicolay' }, ab: { books: ['S', 'N'], label: 'Together' } };
 const HI = ['NVDA', 'SPCX'];
 /** Theta's closes are not split-adjusted: closes before the first day on the new count are divided (SanDisk 8-for-1, first
@@ -37,6 +42,7 @@ const HI = ['NVDA', 'SPCX'];
 const SPLITS: Record<string, [string, number][]> = { SNDK: [['2026-11-20', 8]], NFLX: [['2025-11-17', 10]] };
 const adj = (t: string, d: string, v: number) => (SPLITS[t] ?? []).reduce((x, [on, k]) => (d < on ? x / k : x), v);
 const r1 = (x: number) => Math.round(x * 10) / 10, r2 = (x: number) => Math.round(x * 100) / 100, r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dm = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]}`;
 const ORD = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
@@ -59,7 +65,7 @@ function erf(x: number) { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y =
 interface Stock { sh: number; cost: number }
 interface Leg { t: string; pc: 'C' | 'P'; K: number; ex: string; q: number; cost: number; book: string }
 interface Book { st: Map<string, Stock>; legs: Map<string, Leg> }
-interface Trade { kind: 'opt' | 'buy' | 'sell'; t: string; date: string; book: string; pc?: 'C' | 'P'; K?: number; ex?: string; dq: number; px: number }
+interface Trade { kind: 'opt' | 'buy' | 'sell'; t: string; date: string; book: string; pc?: 'C' | 'P'; K?: number; ex?: string; dq: number; px: number; short?: boolean }
 
 function applyTrade(b: Book, x: Trade, sign: 1 | -1) {
   if (x.kind === 'opt') {
@@ -103,7 +109,7 @@ async function bookOf(d: Deps, books: string[], today: string) {
       d.dbPage(`share_sells?book_id=eq.${b}&voided_at=is.null&trade_date=gt.${since}&select=ticker,trade_date,quantity,price`),
     ]);
     for (const r of ot) trades.push({ kind: 'opt', t: String(r.ticker), date: String(r.trade_date), book: b, pc: r.option_type === 'put' ? 'P' : 'C', K: Number(r.strike), ex: String(r.expiry),
-      dq: (r.action === 'open' ? 1 : -1) * (r.direction === 'long' ? 1 : -1) * Number(r.contracts), px: Number(r.premium) || 0 });
+      dq: (r.action === 'open' ? 1 : -1) * (r.direction === 'long' ? 1 : -1) * Number(r.contracts), px: Number(r.premium) || 0, short: r.direction === 'short' });
     for (const r of lots) trades.push({ kind: 'buy', t: String(r.ticker), date: String(r.acquired_date), book: b, dq: Number(r.qty_original), px: Number(r.cost_per_share) || 0 });
     for (const r of sells) trades.push({ kind: 'sell', t: String(r.ticker), date: String(r.trade_date), book: b, dq: Number(r.quantity), px: Number(r.price) || 0 });
   }
@@ -114,11 +120,11 @@ async function bookOf(d: Deps, books: string[], today: string) {
 // ── The slow half: a year of closes, links, clusters, 1-year IV ──
 interface Slow {
   key: string; at: string; sess: string; prev: string;
-  names: Record<string, { closes: [string, number][]; sig: number | null; iv1y: number | null }>;
+  names: Record<string, { closes: [string, number][]; sig: number | null; iv1y: number | null; iv30?: number | null; ivLast?: number | null; ivUsual?: number | null; ivDays?: number; earn?: { d: string; est: boolean } | null }>;
   links: Record<string, number>; linksPrev: Record<string, number>;
 }
 async function slowOf(d: Deps, c: Ctx, acct: string, names: string[], sess: string, prev: string, force: boolean, spot: Map<string, number>): Promise<Slow> {
-  const key = `${acct}|${sess}|${[...names].sort().join(',')}`;
+  const key = `v2|${acct}|${sess}|${[...names].sort().join(',')}`;   // v2: 30-day IV, usual IV, earnings (16 Dec evening)
   const hit = (await d.db(`sundial_collar_cache?key=eq.${encodeURIComponent(key)}&select=at,body`))[0];
   if (!force && hit && Date.now() - Date.parse(String(hit.at)) < SLOW_TTL) return hit.body as Slow;
   // Theta answers a year at most in one read (a 400-day ask came back empty)
@@ -135,8 +141,19 @@ async function slowOf(d: Deps, c: Ctx, acct: string, names: string[], sess: stri
       rets.set(t, rs);
       const yr = [...rs.values()].slice(-252), mu = yr.reduce((s, x) => s + x, 0) / (yr.length || 1);
       const sig = yr.length > 20 ? Math.sqrt(yr.reduce((s, x) => s + (x - mu) ** 2, 0) / (yr.length - 1) * 252) : null;
-      out.names[t] = { closes: closes.slice(-260), sig: sig == null ? null : r4(sig), iv1y: await ivYear(d, t, c.day, spot.get(t) ?? closes.at(-1)?.[1] ?? 0).catch(() => null) };
+      const S0 = spot.get(t) ?? closes.at(-1)?.[1] ?? 0;
+      out.names[t] = { closes: closes.slice(-260), sig: sig == null ? null : r4(sig), iv1y: await ivYear(d, t, c.day, S0).catch(() => null), iv30: await iv30(d, t, c.day, S0).catch(() => null) };
     }));
+  }
+  // the usual IV: the median of a year of daily 30-day ATM readings (ticker_iv_daily, the same reading the app has used
+  // since September; 20 sessions at least before a median is called usual), the last reading, and the next earnings
+  const ivRows = await d.dbPage(`ticker_iv_daily?ticker=in.(${names.map(encodeURIComponent).join(',')})&snapshot_date=gte.${addDays(c.day, -365)}&atm_iv=not.is.null&order=ticker.asc,snapshot_date.asc&select=ticker,snapshot_date,atm_iv`).catch(() => [] as Row[]);
+  const earn = await d.db(`earnings_events?ticker=in.(${names.map(encodeURIComponent).join(',')})&report_date=gte.${c.day}&order=report_date.asc&select=ticker,report_date,date_estimated`).catch(() => [] as Row[]);
+  for (const t of names) {
+    const v = ivRows.filter((r) => r.ticker === t).map((r) => Number(r.atm_iv)).filter((x) => x > 0 && x < 5);
+    const s = [...v].sort((a, b) => a - b), n = s.length;
+    const e = earn.find((r) => r.ticker === t);
+    Object.assign(out.names[t], { ivLast: n ? r4(v[n - 1]) : null, ivDays: n, ivUsual: n >= 20 ? r4(n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null, earn: e ? { d: String(e.report_date), est: !!e.date_estimated } : null });
   }
   // the links: a year of daily returns to the last close, and the same a session earlier (the "was" on Real bets)
   const pair = (a: string, b: string, upTo: string) => {
@@ -173,6 +190,17 @@ async function ivYear(d: Deps, t: string, day: string, S: number): Promise<numbe
     return q ? ivFrom(q.mid!, S, q.K, T, put) : null;
   }).filter((x): x is number => x != null);
   return ivs.length ? r4(ivs.reduce((a, x) => a + x, 0) / ivs.length) : null;
+}
+/** The 30-day IV, read the way ticker-iv-snapshot reads it each evening (so now and usual compare like with like): the
+    expiry nearest 30 days (16 to 44), the call at the strike nearest the price, from the live mid. */
+async function iv30(d: Deps, t: string, day: string, S: number): Promise<number | null> {
+  if (!(S > 0)) return null;
+  const exs = (await d.expiries(t)).filter((e) => { const n = daysTo(day, e); return n >= 16 && n <= 44; });
+  if (!exs.length) return null;
+  const ex = exs.sort((a, b) => Math.abs(daysTo(day, a) - 30) - Math.abs(daysTo(day, b) - 30))[0];
+  const q = (await d.quotes(t, ex)).filter((x) => x.mid && !x.put).sort((a, z) => Math.abs(a.K - S) - Math.abs(z.K - S))[0];
+  const v = q ? ivFrom(q.mid!, S, q.K, daysTo(day, ex) / 365, false) : null;
+  return v != null && v > 0.01 && v < 5 ? r4(v) : null;
 }
 
 // ── The page ──
@@ -282,7 +310,19 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     const inf = info.get(t) ?? {};
     const fair = inf.fair == null ? null : Number(inf.fair), eps = inf.eps_ttm == null ? null : Number(inf.eps_ttm);
     const keptT = keptBy.get(t) ?? { all: 0, sess: 0 };
+    // the web page (16 Dec evening): every strike, the 30-day IV against its usual, the sell line, earnings
+    const sn = slow.names[t] ?? {} as Slow['names'][string], mk = markNowFn(S);
+    const legsOf = (ls: Leg[]) => {
+      const m = new Map<string, { K: number; ex: string; q: number; cost: number; val: number }>();
+      for (const l of ls) { const k = `${l.K}|${l.ex}`, g = m.get(k) ?? { K: l.K, ex: l.ex, q: 0, cost: 0, val: 0 }; g.q += Math.abs(l.q); g.cost += Math.abs(l.cost); g.val += Math.abs(mk(legKey(l.t, l.pc, l.K, l.ex), l) * l.q * 100); m.set(k, g); }
+      return [...m.values()].sort((x, z) => x.K - z.K || (x.ex < z.ex ? -1 : 1)).map((g) => ({ K: g.K, ex: g.ex, q: g.q, paid: r2(g.cost / (g.q * 100)), now: r2(g.val / (g.q * 100)) }));
+    };
+    const ivNow = sn.iv30 ?? sn.ivLast ?? null, ivUsual = sn.ivUsual ?? null;
+    const line = lineOf(ivUsual != null ? ivUsual * 100 : ivNow != null ? ivNow * 100 : null);
     N.push({
+      putLegs: legsOf(a.allPuts), callLegs: legsOf(a.cs), boughtLegs: legsOf(a.cb), kept: Math.round(keptT.all),
+      iv: ivNow, ivUsual, ivDays: sn.ivDays ?? 0, line, sell: a.sh > 0 && move >= line, buy: move <= -RULES.buy,
+      earn: sn.earn ?? null, earnDays: sn.earn ? daysTo(c.day, sn.earn.d) : null, why2: why2Of(days, month, move),
       t, name: name(t), price: r2(S), prev: r2(P), move: r2(move),
       shares: a.sh, callsSold: a.csN, callsBought: a.cbN, puts: a.putsN, putsNeed: Math.floor(a.sh / 100),
       putsSoon: (() => { const s = a.allPuts.filter((l) => daysTo(c.day, l.ex) <= SOON_DAYS).sort((x, z) => (x.ex < z.ex ? -1 : 1)); return s.length ? { n: s.filter((l) => l.ex === s[0].ex).reduce((q, l) => q + l.q, 0), ex: s[0].ex } : null; })(),
@@ -317,6 +357,37 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     n.sectorPeers = peers.filter((m) => m.t !== n.t).map((m) => m.name);
   }
 
+  // bets (web Allocation, 16 Dec evening): names that move together, from the same links as Real bets. Average linkage:
+  // two groups join while the average link between their names is LINK (0.5) or more. A group of one is "on its own".
+  const shN = N.filter((n) => n.shares > 0);
+  let cl: string[][] = shN.map((n) => [n.t]);
+  const avgL = (A: string[], B: string[]) => { let s = 0, k = 0; for (const a of A) for (const b of B) { const v = slow.links[pk(a, b)]; if (v != null) { s += v; k++; } } return k ? s / k : -1; };
+  for (;;) {
+    let bi = -1, bj = -1, bv = LINK;
+    for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) { const v = avgL(cl[i], cl[j]); if (v >= bv) { bv = v; bi = i; bj = j; } }
+    if (bi < 0) break;
+    cl = cl.filter((_, k) => k !== bi && k !== bj).concat([[...cl[bi], ...cl[bj]]]);
+  }
+  const moneyOf = (t: string) => N.find((n) => n.t === t)?.money ?? 0, buyOf = (t: string) => N.find((n) => n.t === t)?.moneyBuy ?? 0;
+  const betList = cl.filter((g) => g.length > 1).map((g) => g.sort((a, b) => moneyOf(b) - moneyOf(a)))
+    .sort((a, b) => b.reduce((s, t) => s + moneyOf(t), 0) - a.reduce((s, t) => s + moneyOf(t), 0))
+    .map((g, i) => ({ id: `b${i + 1}`, names: g, money: r1(g.reduce((s, t) => s + moneyOf(t), 0)), moneyBuy: r1(g.reduce((s, t) => s + buyOf(t), 0)), corr: r2(avgL(g, g)) }));
+  const ownK = shN.map((n) => n.t).filter((t) => !betList.some((b) => b.names.includes(t))).sort((a, b) => moneyOf(b) - moneyOf(a));
+  if (ownK.length) betList.push({ id: 'own', names: ownK, money: r1(ownK.reduce((s, t) => s + moneyOf(t), 0)), moneyBuy: r1(ownK.reduce((s, t) => s + buyOf(t), 0)), corr: 0 });
+  for (const n of N) n.bet = betList.find((b) => b.names.includes(n.t))?.id ?? null;
+
+  // the month (Together card): one bar per session, IBKR's day profit (mtm) over the book's stock and options that
+  // morning; a session a book has no report for yet is left empty; the session itself is the live day
+  const mStart = sess.slice(0, 8) + '01';
+  const avd = await d.db(`account_value_daily?book_id=in.(${books.join(',')})&report_date=gte.${mStart}&report_date=lt.${sess}&select=book_id,report_date,mtm,stock,options&order=report_date.asc`).catch(() => [] as Row[]);
+  const monthBars: { d: string; usd: number | null; pct: number | null }[] = [];
+  for (let x = mStart; x < sess; x = addDays(x, 1)) {
+    if (!isTrading(x, c.closed)) continue;
+    const rs = avd.filter((r) => String(r.report_date) === x);
+    if (rs.length < books.length) { monthBars.push({ d: x, usd: null, pct: null }); continue; }
+    const usd = rs.reduce((s, r) => s + Number(r.mtm || 0), 0), base = rs.reduce((s, r) => s + Number(r.stock || 0) + Number(r.options || 0), 0) - usd;
+    monthBars.push({ d: x, usd: Math.round(usd), pct: base > 0 ? r2(usd / base * 100) : null });
+  }
   // ── the book's four numbers, now and yesterday ──
   const sum = (f: (n: Row) => number) => N.reduce((s, n) => s + f(n), 0);
   const maxLoss = sum((n) => n._.a.maxLoss), maxLossY = sum((n) => n._.y.maxLoss);
@@ -377,6 +448,46 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const cand = [...(hiK.length ? [hiK] : []), ...N.filter((n) => n.shares > 0).map((n) => [n.t])].map((ks) => ({ ks, ...gap(ks) })).filter((g) => g.m > 0 && g.r > g.m * 1.2).sort((a, b) => (b.r - b.m) - (a.r - a.m));
   if (cand.length) { const g = cand[0]; read = `${join(g.nm)} ${g.nm.length > 1 ? 'are' : 'is'} ${Math.round(g.m)}% of the money but ${Math.round(g.r)}% of the risk.`; }
 
+  // the session's own bar, then the month so far (dollars added up; the percent against the stock and options the
+  // month started with)
+  const putWorthY = sum((n) => n._.y.putWorth);
+  // the market's part of the day on the two cards: the session's own trades taken out (puts bought today are not puts
+  // gaining; calls sold today are not calls getting dearer to buy back)
+  let putCash = 0, callCash = 0;
+  for (const tr of trades) {
+    if (tr.date < sess || tr.kind !== 'opt') continue;
+    if (tr.pc === 'P' && !tr.short && tr.ex! > hedgeEnd) putCash += tr.dq * tr.px * 100;
+    if (tr.pc === 'C' && tr.short) callCash += -tr.dq * tr.px * 100;
+  }
+  if (sess.slice(0, 7) === mStart.slice(0, 7)) monthBars.push({ d: sess, usd: Math.round(dayChg), pct: valueY > 0 ? r2(dayChg / Math.abs(valueY) * 100) : null });
+  const firstR = avd.filter((r) => String(r.report_date) === monthBars.find((b) => b.usd != null && b.d !== sess)?.d);
+  const mBase = firstR.length === books.length ? firstR.reduce((s, r) => s + Number(r.stock || 0) + Number(r.options || 0) - Number(r.mtm || 0), 0) : valueY;
+  const mUsd = monthBars.reduce((s, b) => s + (b.usd ?? 0), 0);
+
+  // Sundial's read (web, 16 Dec evening, README §3): at most three sentences from the day, then a row of facts. Each
+  // rule is a line here so more can be added; the page shows them in order.
+  const sells = N.filter((n) => n.sell).sort((a, b) => (b.iv ?? 0) - (a.iv ?? 0) || b.move - a.move), buys = N.filter((n) => n.buy).sort((a, b) => a.move - b.move);
+  const hiIv = (n: Row) => n.iv != null && n.ivUsual != null && n.iv > n.ivUsual * RULES.ivHigh;
+  const ivS = (n: Row) => (n.iv == null ? 'volatility not read yet' : `volatility at ${Math.round(n.iv * 100)}%${hiIv(n) ? ', high for it' : ''}`);
+  const more = (xs: string[]) => (xs.length > 4 ? `${xs.slice(0, 3).join(', ')} and ${xs.length - 3} more` : join(xs));
+  const said: string[] = [];
+  if (sells.length === 1) said.push(`${sells[0].name} is up ${Math.abs(sells[0].move).toFixed(1)}% with ${ivS(sells[0])}.`);
+  else if (sells.length) said.push(`${more(sells.map((n) => n.name))} are up past their lines.` + (sells[0].iv != null ? ` ${sells[0].name} has the highest volatility at ${Math.round(sells[0].iv * 100)}%.` : ''));
+  for (const n of buys) said.push(`${n.name} is down ${Math.abs(n.move).toFixed(1)}%, ${n.buyBelow == null ? 'with no fair value to judge it by.' : n.price <= n.buyBelow ? 'now under its buy-below price.' : 'still above its buy-below price.'}`);
+  if (!said.length) said.push(`A quiet day. Nothing is up past its line or down ${RULES.buy}%.`);
+  const soonE = N.filter((n) => n.earnDays != null && n.earnDays <= 7).sort((a, b) => a.earnDays - b.earnDays);
+  const hiN = N.filter(hiIv).sort((a, b) => b.iv / b.ivUsual - a.iv / a.ivUsual).slice(0, 3);
+  const endN = N.map((n) => ({ n, ex: (n.putLegs as Row[]).filter((l) => daysTo(c.day, l.ex) <= RULES.putsEnd).map((l) => String(l.ex)).sort()[0] })).filter((x) => x.ex).sort((a, b) => (a.ex < b.ex ? -1 : 1));
+  const shortN = N.filter((n) => n.shares > 0 && n.puts < n.putsNeed).sort((a, b) => (b.money ?? 0) - (a.money ?? 0));
+  const paidPct = putCost > 0 ? Math.round(keptAll / putCost * 100) : null;
+  const facts: Row[] = [
+    { l: 'Calls sold have paid for', v: paidPct == null ? 'no puts to pay for' : `${paidPct}% of the puts bought`, tone: 'grn' },
+    soonE.length ? { l: 'Earnings in the next week', v: join(soonE.map((n) => n.name)), tone: 'amb' } : { l: 'Earnings in the next week', v: 'None', tone: 'mu' },
+    hiN.length ? { l: 'Volatility running high', v: join(hiN.map((n) => n.name)), tone: 'amb' } : { l: 'Volatility', v: 'Normal across the book', tone: 'mu' },
+    endN.length ? { l: `Puts ending ${dm(endN[0].ex)}`, v: join([...new Set(endN.map((x) => x.n.name))]), tone: 'amb' } : null,
+    shortN.length ? { l: 'Short of puts', v: shortN.length > 3 ? `${shortN.slice(0, 3).map((n) => n.name).join(', ')} and ${shortN.length - 3} more` : join(shortN.map((n) => n.name)), tone: 'red' } : null,
+  ].filter(Boolean) as Row[];
+
   const lastSync = books.map((b) => sync.find((r) => r.book_id === b)?.finished_at ?? null);
   const syncAt = lastSync.some((v) => !v) ? null : lastSync.map(String).sort()[0];
   for (const n of N) delete n._;
@@ -385,8 +496,8 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     book: { value: Math.round(value), change: Math.round(dayChg), pct: valueY > 0 ? r2(dayChg / Math.abs(valueY) * 100) : null },
     kpi: {
       maxLoss: { v: Math.round(maxLoss), was: Math.round(maxLossY), gone: Math.round(Math.max(gone, 0)), gonePct: maxLoss > 0 ? r1(Math.max(gone, 0) / maxLoss * 100) : 0 },
-      putCost: { v: Math.round(putCost), was: Math.round(putCostY), worth: Math.round(putWorth) },
-      callsKept: { v: Math.round(keptAll), was: Math.round(keptAll - keptSess), worth: Math.round(soldWorth), worthWas: Math.round(soldWorthY) },
+      putCost: { v: Math.round(putCost), was: Math.round(putCostY), worth: Math.round(putWorth), worthWas: Math.round(putWorthY), worthDay: Math.round(putWorth - putWorthY - putCash) },
+      callsKept: { v: Math.round(keptAll), was: Math.round(keptAll - keptSess), worth: Math.round(soldWorth), worthWas: Math.round(soldWorthY), worthDay: Math.round(soldWorth - soldWorthY - callCash) },
       bets: { v: bNow.size, was: bWas.size, corr: bNow.avg, corrWas: bWas.avg },
     },
     metrics: {
@@ -397,6 +508,9 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
       callsRatio: { shares: shS, calls: csS }, putCover: { puts: phS, shares: shS },
     },
     names: N.sort((a, b) => Math.abs(b.move) - Math.abs(a.move)), groups: grp, read,
+    // the web page (16 Dec evening)
+    rules: RULES, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
+    month: { label: MONTHS[Number(sess.slice(5, 7)) - 1], usd: Math.round(mUsd), pct: mBase > 0 ? r2(mUsd / mBase * 100) : null, bars: monthBars },
   };
 }
 const avgOf = (o: Record<string, number>) => { const v = Object.values(o); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
@@ -418,4 +532,17 @@ function whyOf(days: { d: string; r: number }[], month: { d: string; r: number }
   const last = big.length > 1 ? big[big.length - 2] : null, w = up ? 'jump' : 'drop';
   const sub = (last ? `${ord(big.length)} 5% ${w} this month. The last was ${sg(last.r)} on ${dm(last.d)}. ` : `First 5% ${w} this month. `) + (offHigh != null ? `Now ${offHigh}% off its 1-year high.` : '');
   return { head, sub: sub.trim() };
+}
+
+/** The web page's sentence about a move (README §5.4): the first rule that fits, from the ten sessions; a second (or
+    later) 5% move the same way this month is added on. */
+function why2Of(days: { d: string; r: number }[], month: { d: string; r: number }[], move: number) {
+  const up = move >= 0, s5 = days.slice(0, -1).slice(-5).reduce((a, x) => a + x.r, 0);
+  let streak = 0; for (let i = days.length - 1; i >= 0 && (up ? days[i].r > 0 : days[i].r < 0); i--) streak++;
+  const a1 = Math.abs(move).toFixed(1), a5 = Math.abs(s5).toFixed(1);
+  const head = up
+    ? (s5 <= -4 ? `Up ${a1}% after falling ${a5}% in five days.` : s5 >= 6 ? `Up ${a1}% on top of ${a5}% in five days.` : `Up ${a1}% out of a quiet stretch.`)
+    : (s5 >= 4 ? `Down ${a1}% after rising ${a5}% in five days.` : streak >= 3 ? `${ord(streak)} day down in a row, ${Math.abs(days.slice(-streak).reduce((a, x) => a + x.r, 0)).toFixed(1)}% in all.` : `Down ${a1}% out of a quiet stretch.`);
+  const big = month.filter((x) => (up ? x.r >= JUMP : x.r <= -JUMP)).length;
+  return big > 1 ? `${head} ${ord(big)} 5% ${up ? 'jump' : 'drop'} this month.` : head;
 }
