@@ -578,27 +578,32 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
   const bars = (mo.bars ?? []) as { d: string; usd: number | null; pct: number | null }[];
   const mxU = Math.max(0.4, ...bars.map((b) => b.pct ?? 0)), mxD = Math.max(0.4, ...bars.map((b) => -(b.pct ?? 0))), HB = 104, base = (mxU / (mxU + mxD)) * HB;
 
-  // four cards, one shape: two numbers and what they add up to; green is good news and red is bad, whichever way it moved
+  // The top cards (§4.2, 17 Dec): a story in three steps on one bar scale (the value of all shares = 100%), then Real bets.
+  // 1 what is at risk with nothing in place, 2 what the puts take off, 3 what the calls pay back. Green is good news, red bad.
+  // Left to lose = max loss (floored shares down to their put strike, put cost, bought calls' cost) + shares with no put
+  // under them, which are exposed all the way down (Nik, 17 Dec: "use $449K, max loss plus no floor").
   const k = d.kpi ?? {}, ml = k.maxLoss ?? {}, pt = k.putCost ?? {}, ck = k.callsKept ?? {}, rb = k.bets ?? {}, m = d.metrics ?? {};
   const paidPct = pt.v > 0 ? Math.round((ck.v / pt.v) * 100) : null, putPL = (pt.worth ?? 0) - (pt.v ?? 0);
-  // shares with no put under them (shares past puts x 100), most at risk first; max loss leaves them out (Nik, 17 Dec)
-  const unp = names.filter((n) => n.shares > 0).map((n) => ({ n, q: n.shares - Math.min(n.shares, (n.puts ?? 0) * 100) })).filter((u) => u.q > 0)
-    .sort((a, b) => b.q * b.n.price - a.q * a.n.price);
-  const unpV = m.noFloor ?? sum(unp, (u) => u.q * u.n.price);
-  const KP = [
-    { l: 'Max loss', td: (ml.v ?? 0) - (ml.was ?? 0), tdBad: true, al: 'The most it can lose', av: kV(ml.v ?? 0), bl: 'Lost so far', bv: kV(ml.gone ?? 0),
-      res: ml.gone > 0 ? `${Math.round(ml.gonePct)}% of it is already lost.` : 'None of it is lost yet.', rc: T.ink, resS: `${kV((ml.v ?? 0) - (ml.gone ?? 0))} still at risk.`, bar: Math.min(100, ml.gonePct ?? 0), bc: T.red,
-      ex: unp.length ? { v: `${kV(unpV)} of shares have no put,`, s: `so they are not in it: ${unp.map((u) => `${u.n.name} ${cm(u.q)}`).join(', ')}.` } : null },
-    { l: 'Puts bought', td: pt.worthDay ?? (pt.worth ?? 0) - (pt.worthWas ?? pt.worth ?? 0), tdBad: false, al: 'Paid', av: kV(pt.v ?? 0), bl: 'Worth now', bv: kV(pt.worth ?? 0),
-      res: `${s$(putPL)} (${pc(pt.v ? (putPL / pt.v) * 100 : 0, 0)})`, rc: good(putPL), resS: 'against what they cost.', bar: null, bc: T.red },
-    { l: 'Calls sold', td: ck.worthDay ?? (ck.worth ?? 0) - (ck.worthWas ?? ck.worth ?? 0), tdBad: true, al: 'Sold for', av: kV(ck.v ?? 0), bl: 'Cost to buy back now', bv: kV(ck.worth ?? 0),
-      res: paidPct == null ? 'No puts to pay for.' : `Paid for ${paidPct}% of the puts bought.`, rc: T.grnT,
-      resS: pt.v > ck.v ? `${kV(pt.v - ck.v)} of put cost still to cover.` : 'All of the put cost is covered.', bar: paidPct == null ? null : Math.min(100, Math.max(0, paidPct)), bc: T.grn },
-    { l: 'Real bets', td: (rb.v ?? 0) - (rb.was ?? rb.v ?? 0), tdBad: false, al: 'Now', av: rb.v == null ? 'None' : rb.v.toFixed(1), bl: 'Yesterday', bv: rb.was == null ? 'None' : rb.was.toFixed(1), num: true,
+  const sv = m.delta?.shares ?? sum(names, (x) => x.value ?? 0), left = (ml.v ?? 0) + (m.noFloor ?? 0), cover = Math.max(0, sv - left), cin = ck.v ?? 0, carry = left - cin;
+  const wd = (x: number) => `${Math.max(0, Math.min(100, sv > 0 ? (x / sv) * 100 : 0)).toFixed(2)}%`;
+  type Card = { step?: string; l: string; td: number | null; tdBad: boolean; num?: boolean; big: [string, string][]; bar: [string, string, string, string, string] | null;
+    X: { l: string; v: string; s: string; c: string }[] | null; res: string; rc: string; resS: string };
+  const KP: Card[] = [
+    { step: '1', l: 'No cover', td: null, tdBad: true, big: [['With only the shares', kV(sv)]], bar: ['100%', T.gray, '0%', 'transparent', 'transparent'], X: null,
+      res: 'All of it is exposed.', rc: T.ink, resS: 'Every share, all the way down.' },
+    { step: '2', l: 'Puts bought', td: pt.worthDay ?? (pt.worth ?? 0) - (pt.worthWas ?? pt.worth ?? 0), tdBad: false, big: [['Puts cover', kV(cover)], ['Left to lose', kV(left)]],
+      bar: [wd(left), T.red, '0%', 'transparent', T.soft],
+      X: [{ l: 'Paid', v: kV(pt.v ?? 0), s: '', c: T.mu }, { l: 'Worth now', v: kV(pt.worth ?? 0), s: pt.v ? pc((putPL / pt.v) * 100, 0) : '', c: good(putPL) }],
+      res: `Puts cover ${sv > 0 ? Math.round((cover / sv) * 100) : 0}% of it.`, rc: T.ink, resS: putPL < 0 ? `Worth ${kV(-putPL)} less than they cost.` : `Worth ${kV(putPL)} more than they cost.` },
+    { step: '3', l: 'Calls sold', td: ck.worthDay ?? (ck.worth ?? 0) - (ck.worthWas ?? ck.worth ?? 0), tdBad: true, big: [['Calls took in', kV(cin)], ['Yours to carry', kV(Math.max(0, carry))]],
+      bar: [wd(Math.max(0, carry)), T.red, wd(Math.max(0, Math.min(cin, left))), T.grn, T.soft],
+      X: [{ l: 'Sold for', v: kV(ck.v ?? 0), s: '', c: T.mu }, { l: 'Cost to buy back now', v: kV(ck.worth ?? 0), s: '', c: T.mu }],
+      res: carry > 0 ? `${kV(carry)} is yours to carry.` : 'The calls took in more than is left to lose.', rc: T.ink,
+      resS: `${paidPct == null ? 'No puts to pay for.' : `Calls paid for ${paidPct}% of the puts.`} ${kV(ml.gone ?? 0)} lost so far.` },
+    { l: 'Real bets', td: (rb.v ?? 0) - (rb.was ?? rb.v ?? 0), tdBad: false, num: true, big: [['Now', rb.v == null ? 'None' : rb.v.toFixed(1)], ['Yesterday', rb.was == null ? 'None' : rb.was.toFixed(1)]], bar: null, X: null,
       res: rb.corr == null || rb.corrWas == null || A(rb.corr - rb.corrWas) < 0.005 ? 'Names are moving together as much as before.' : rb.corr > rb.corrWas ? 'Names are moving together a little more.' : 'Names are moving together a little less.', rc: T.ink,
-      resS: rb.corr == null ? 'Not enough history yet.' : `Correlation ${rb.corr.toFixed(2)}, was ${(rb.corrWas ?? rb.corr).toFixed(2)}.`, bar: null, bc: T.red },
+      resS: rb.corr == null ? 'Not enough history yet.' : `Correlation ${rb.corr.toFixed(2)}, was ${(rb.corrWas ?? rb.corr).toFixed(2)}.` },
   ];
-
 
   // Today: up past its own line, down 10% or more, then every other position in one table
   const sells = names.filter((x) => x.sell).sort((a, b) => (b.iv ?? 0) - (a.iv ?? 0) || b.move - a.move);
@@ -692,24 +697,33 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
           </div>
           <div ref={kbox} style={{ display: 'grid', gridTemplateColumns: kw && kw < 560 ? 'minmax(0,1fr)' : 'repeat(2,minmax(0,1fr))', gap: 12 }}>
             {KP.map((x) => (
-              <div key={x.l} style={{ boxSizing: 'border-box', minWidth: 0, borderRadius: 24, background: T.card, boxShadow: T.ring, padding: narrow ? '18px 16px' : '22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div key={x.l} style={{ boxSizing: 'border-box', minWidth: 0, borderRadius: 24, background: T.card, boxShadow: T.ring, padding: narrow ? '18px 20px' : '22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                  <span style={{ ...t15, fontWeight: 600 }}>{x.l}</span>
-                  <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu }}>{sinceW}<span style={{ marginLeft: 6, fontWeight: 600, color: good(x.td, x.tdBad) }}>{x.num ? `${sgn(x.td)}${A(x.td).toFixed(1)}` : mask(s$(x.td))}</span></span>
+                  <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8, ...t15, fontWeight: 600, whiteSpace: 'nowrap' }}>{x.step && <span style={{ fontSize: 12, fontWeight: 600, color: T.mu }}>{x.step}</span>}{x.l}</span>
+                  {x.td != null && <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu }}>{sinceW}<span style={{ marginLeft: 6, fontWeight: 600, color: good(x.td, x.tdBad) }}>{x.num ? `${sgn(x.td)}${A(x.td).toFixed(1)}` : mask(s$(x.td))}</span></span>}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: narrow ? 10 : 16 }}>
-                  {[[x.al, x.av], [x.bl, x.bv]].map(([l, v]) => (
+                  {x.big.map(([l, v]) => (
                     <div key={l} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 2, minWidth: 0 }}>
                       <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu, ...prose }}>{l}</span>
                       <span style={{ fontSize: narrow ? 22 : 28, lineHeight: narrow ? '28px' : '34px', fontWeight: 700, letterSpacing: '-.02em' }}>{x.num ? v : mask(v)}</span>
                     </div>
                   ))}
                 </div>
-                {x.bar != null && <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: T.trk }}><div style={{ width: `${x.bar}%`, height: '100%', borderRadius: 3, background: x.bc }} /></div>}
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '2px 8px', flexWrap: 'wrap', paddingTop: 12, borderTop: `1px solid ${T.hair}`, ...t15, ...prose }}>
+                {x.bar && <div aria-hidden="true" style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: T.trk }}><div style={{ width: x.bar[0], background: x.bar[1] }} /><div style={{ width: x.bar[2], background: x.bar[3] }} /><div style={{ flex: 1, background: x.bar[4] }} /></div>}
+                {x.X && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 16 }}>
+                    {x.X.map((y) => (
+                      <div key={y.l} style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+                        <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu, ...prose }}>{y.l}</span>
+                        <span style={{ fontSize: 17, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap' }}>{mask(y.v)}{y.s && <span style={{ marginLeft: 7, fontSize: 13, fontWeight: 500, color: y.c }}>{y.s}</span>}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '2px 8px', flexWrap: 'wrap', paddingTop: 12, marginTop: 'auto', borderTop: `1px solid ${T.hair}`, ...t15, ...prose }}>
                   <span style={{ fontWeight: 600, color: x.rc }}>{mask(x.res)}</span><span style={{ color: T.mu }}>{mask(x.resS)}</span>
                 </div>
-                {'ex' in x && x.ex && <div style={{ marginTop: -4, ...t15, ...prose }}><span style={{ fontWeight: 600 }}>{mask(x.ex.v)}</span> <span style={{ color: T.mu }}>{x.ex.s}</span></div>}
               </div>
             ))}
           </div>
