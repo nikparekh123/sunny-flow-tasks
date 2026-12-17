@@ -581,9 +581,14 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
   // four cards, one shape: two numbers and what they add up to; green is good news and red is bad, whichever way it moved
   const k = d.kpi ?? {}, ml = k.maxLoss ?? {}, pt = k.putCost ?? {}, ck = k.callsKept ?? {}, rb = k.bets ?? {}, m = d.metrics ?? {};
   const paidPct = pt.v > 0 ? Math.round((ck.v / pt.v) * 100) : null, putPL = (pt.worth ?? 0) - (pt.v ?? 0);
+  // shares with no put under them (shares past puts x 100), most at risk first; max loss leaves them out (Nik, 17 Dec)
+  const unp = names.filter((n) => n.shares > 0).map((n) => ({ n, q: n.shares - Math.min(n.shares, (n.puts ?? 0) * 100) })).filter((u) => u.q > 0)
+    .sort((a, b) => b.q * b.n.price - a.q * a.n.price);
+  const unpV = m.noFloor ?? sum(unp, (u) => u.q * u.n.price);
   const KP = [
     { l: 'Max loss', td: (ml.v ?? 0) - (ml.was ?? 0), tdBad: true, al: 'The most it can lose', av: kV(ml.v ?? 0), bl: 'Lost so far', bv: kV(ml.gone ?? 0),
-      res: ml.gone > 0 ? `${Math.round(ml.gonePct)}% of it is already lost.` : 'None of it is lost yet.', rc: T.ink, resS: `${kV((ml.v ?? 0) - (ml.gone ?? 0))} still at risk.`, bar: Math.min(100, ml.gonePct ?? 0), bc: T.red },
+      res: ml.gone > 0 ? `${Math.round(ml.gonePct)}% of it is already lost.` : 'None of it is lost yet.', rc: T.ink, resS: `${kV((ml.v ?? 0) - (ml.gone ?? 0))} still at risk.`, bar: Math.min(100, ml.gonePct ?? 0), bc: T.red,
+      ex: unp.length ? { v: `${kV(unpV)} of shares have no put,`, s: `so they are not in it: ${unp.map((u) => `${u.n.name} ${cm(u.q)}`).join(', ')}.` } : null },
     { l: 'Puts bought', td: pt.worthDay ?? (pt.worth ?? 0) - (pt.worthWas ?? pt.worth ?? 0), tdBad: false, al: 'Paid', av: kV(pt.v ?? 0), bl: 'Worth now', bv: kV(pt.worth ?? 0),
       res: `${s$(putPL)} (${pc(pt.v ? (putPL / pt.v) * 100 : 0, 0)})`, rc: good(putPL), resS: 'against what they cost.', bar: null, bc: T.red },
     { l: 'Calls sold', td: ck.worthDay ?? (ck.worth ?? 0) - (ck.worthWas ?? ck.worth ?? 0), tdBad: true, al: 'Sold for', av: kV(ck.v ?? 0), bl: 'Cost to buy back now', bv: kV(ck.worth ?? 0),
@@ -704,6 +709,7 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '2px 8px', flexWrap: 'wrap', paddingTop: 12, borderTop: `1px solid ${T.hair}`, ...t15, ...prose }}>
                   <span style={{ fontWeight: 600, color: x.rc }}>{mask(x.res)}</span><span style={{ color: T.mu }}>{mask(x.resS)}</span>
                 </div>
+                {'ex' in x && x.ex && <div style={{ marginTop: -4, ...t15, ...prose }}><span style={{ fontWeight: 600 }}>{mask(x.ex.v)}</span> <span style={{ color: T.mu }}>{x.ex.s}</span></div>}
               </div>
             ))}
           </div>
