@@ -175,6 +175,21 @@ export function useBoard2(book: BookId | null | undefined) {
     queryFn: () => (FX ? fx(`board/board2-${account}.json`) : callFn('sundial', { mode: 'board2', account })),
   });
 }
+/** Sundial as the collar page (handoff 2026-12-16, sundial mode 'collar'): the book, its four numbers against yesterday,
+    Today's moves, Allocation and the book metrics, for one account. Every 15 s while the market is open and the page is
+    on screen, every minute otherwise. Info only: nothing on it places or sizes a trade. */
+export function useCollar(book: BookId | null | undefined) {
+  const account = boardAccount(book);
+  return useQuery({
+    queryKey: ['sw', 'collar', account],
+    enabled: !!book,
+    staleTime: 5_000,
+    gcTime: 30 * 60_000,
+    refetchInterval: (q) => ((q.state.data as J)?.state === 'open' ? 15_000 : 60_000),
+    placeholderData: (prev) => prev,
+    queryFn: () => (FX ? fx(`collar/collar-${account}.json`) : callFn('sundial', { mode: 'collar', account })),
+  });
+}
 /** A ticker's Size and Expiries (handoff 2026-12-07 §3): saved on the server at once (Nik's logins only, the server
     checks), which answers with the board already re-sized for this account. */
 export async function settingsSave(t: string, size: string, expiries: number, account: string): Promise<J> {

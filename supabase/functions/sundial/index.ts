@@ -44,11 +44,17 @@
  * No em dashes in any words written here (Nik).
  */
 import { addDays, atmCall, bookAt, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, needCalls, needShares, putSd, room, RULES, safeTo, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
+import { collar } from './collar.ts';
 import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-15.2';
+const BUILD = '2026-12-16.2';
+// ⚠ SELLS OFF (Nik, 16 Dec 2026: "We won't be selling calls anymore, as agreed for all tickers. It will only be on demand,
+// like 5%"; "turn off the To do sells and alerts"). To do shows no sale, no buy and no Time to buy; the minute tick sends no room, fix,
+// drop, buy or 3:45 PM pushes. Kept: the buy-back rows and the expiry-day guard and in-the-money warnings, so calls
+// already sold are not assigned. The new Sundial (collar page, handoff 2026-12-16) replaces this board.
+const SELLS_OFF = true;
 // ⚠ DANGER BUYS ONLY (Nik, 10 Dec 2026: "leave the opportunity buy for now"; "don't suggest to buy 900 shares of TLT for
 // now"; "Do suggest when Nvidia or SpaceX really jump up and we have to buy to cover up"). A share buy shows only when the
 // book is under its line, sized to bring the legs already sold back to it, or on NVDA's rally card (the book short if it
@@ -1465,7 +1471,7 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
   const common = (w: Row) => ({ t: w.t, name: DN(w.t), book: w.book, line: Math.round(w.up * 1000) / 10, basis: basisLine(w.t), newAt: newAt(w.t), made: w.weekMade, ladder: w.ladder5 });
   for (const w of ws) {
     // the buy: under the line it comes first, red; a sale cut short offers the buy that frees the rest
-    const b = w.buy2 as Row | null;
+    const b = SELLS_OFF ? null : w.buy2 as Row | null;
     if (b) {
       const bd = (b.dates as Row[]).map((d) => `${d.n} on ${md(d.ex)}`).join(', ');
       rows.push({ ...common(w), key: `${w.t}:buy`, kind: 'buy', red: b.kind === 'now', order: b.kind === 'now' ? 0 : 3,
@@ -1478,7 +1484,7 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
         safeL: 'Safe to, after this buy', safe: b.safeAfter ?? Math.max(Math.round(w.up * 1000) / 10, w.safe.pct), safeCap: !!b.safeCap, size: null });
     }
     // Time to buy (NVDA's stay-long timing card, timing only: he sizes it)
-    const st = w.stay as Row | null;
+    const st = SELLS_OFF ? null : w.stay as Row | null;
     if (st?.buy && !st.covered && !(st.today?.shares > 0 || st.today?.calls > 0)) {
       const sb = st.buy as Row;
       rows.push({ ...common(w), key: `${w.t}:time`, kind: 'time', red: false, order: 3, title: `Time to buy ${DN(w.t)}`, word: null,
@@ -1488,7 +1494,7 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
     }
     // the sale: the calls on one row, the puts (and a big drop's puts) on the next, each with its own dates, Placed and
     // Safe to (Nik, 9 Dec 2026, on TLT's "Sell 12 calls + 10 puts": "Keep puts separate", one new row)
-    const sl = (w.toSell as Row[]).filter((x) => x.n > 0);
+    const sl = SELLS_OFF ? [] : (w.toSell as Row[]).filter((x) => x.n > 0);
     const C = sl.filter((x) => x.kind === 'call'), P = sl.filter((x) => x.kind === 'put');
     const oneK = (xs: Row[]) => (new Set(xs.map((x) => x.K)).size === 1 ? ` $${kfmt(xs[0].K)}` : '');
     const dts = w.dates as Row[];
@@ -1555,6 +1561,7 @@ async function queueOf(ws: Row[], names: Row[], controls: Row[], c: Ctx, books: 
   if (hold && hold.day === c.day && hold.open === c.open) {
     for (const p of (hold.q?.rows ?? []) as Row[]) {
       if (p.state !== 'todo' || p.held || rows.some((x) => x.key === p.key)) continue;
+      if (SELLS_OFF && p.kind !== 'back') continue;
       if (!ws.some((w) => w.t === p.t)) continue;
       if ((lastOf(String(p.t))?.seen ?? null) !== (p.basis?.seenAt ?? null)) continue;
       rows.push({ ...p, held: 1 });
@@ -2307,6 +2314,11 @@ Deno.serve(async (req) => {
     }
     // The five metrics (15 Dec 2026): backend only, for the books the login owns (Together when it owns them all)
     if (mode === 'metrics') return json(200, await metrics(who.books, ctx));
+    // The collar page (handoff 2026-12-16): info only, every owner of a book; Together by default
+    if (mode === 'collar') {
+      const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';
+      return json(200, await collar({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, who.books, acct, BUILD, who.cron && body.fresh === true));
+    }
     if (mode === 'view' || !who.cron) {
       if (!who.full) return json(401, { error: 'not allowed' });   // the full workings carry the orders
       // ⚠ ONE NAME AT A TIME (10 Dec 2026): every name in one call ran out of compute (WORKER_RESOURCE_LIMIT on 7, 9
@@ -2369,6 +2381,7 @@ Deno.serve(async (req) => {
         }
       }
     }
+    if (SELLS_OFF) return json(200, { build: BUILD, day, mins, sellsOff: true, ...(dry ? { dry: true } : {}), out });
     // ⚠ THE FIX WATCH (Nik, 1 Dec 2026: "the math needs to be precise whatever it takes"): every minute of the session,
     // each name's whole book against its test. A cheap read first (rawBook); a name that loses anything is worked out in
     // full, so the push carries the board's own numbers. One push when it first fails by more than FIX.tol, and again
