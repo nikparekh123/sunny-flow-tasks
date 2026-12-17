@@ -410,3 +410,10 @@ From the 17 Dec collar handoff (README §5.5). Mode `collar` now gives each name
 
 When any name is in danger, Sundial's read starts with the fact `Delta in danger` and their names.
 First read (17 Dec, 9:44 AM): book $555K of $1.31M of shares (42%); SpaceX (325 of 2,000) and Anthropic (33 of 100) in danger.
+
+## Bet groups at 0.3 (17 Dec 2026, build 2026-12-17.2)
+
+The Allocation tree map's groups (`bets`) join names while their average link is `BET_LINK` = 0.3 or more (was 0.5;
+sent as `rules.betLink`). At 0.5 only Nvidia's and Intuit's groups showed, though Real bets was 3.4. At 0.3, together:
+SpaceX, Nvidia, Broadcom, SanDisk, Cameco, SPY 43.8%; Alibaba + Alphabet 28.9%; Lululemon + Nike 14.2%; Intuit,
+Adobe, FIS, PayPal 4.9%; on their own TLT, Anthropic, CVS, Netflix 8.2%. Real bets itself does not use the cutoff.

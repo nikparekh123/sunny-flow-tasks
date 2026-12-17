@@ -35,6 +35,9 @@ const HEDGE_DAYS = 14, SOON_DAYS = 90, DROP = 0.1, JUMP = 5, SLOW_TTL = 30 * 60_
     this much or more. Change them here; the reply carries them so the page can say what they are. */
 // Danger (17 Dec handoff, a setting): share delta under this share of the shares held, with calls sold taking more delta than the puts
 const DANGER = { under: 0.5 };
+// Bets on the Allocation tree map: names join a group while their average link is BET_LINK or more (Nik, 17 Dec: 0.3,
+// so the groups that make Real bets low show; at 0.5 only Nvidia's and Intuit's did). LINK (0.5) stays for the old chips.
+const BET_LINK = 0.3;
 const RULES = { sell: [{ under: 35, line: 5 }, { under: 50.0001, line: 6 }, { under: 1e9, line: 7 }], buy: 10, ivHigh: 1.2, earnSoon: 14, putsEnd: 30 };
 const lineOf = (ivPct: number | null) => (ivPct == null ? RULES.sell[0].line : RULES.sell.find((r) => ivPct < r.under)!.line);
 const ACCT: Record<string, { books: string[]; label: string }> = { a: { books: ['S'], label: 'Sunny' }, b: { books: ['N'], label: 'Nicolay' }, ab: { books: ['S', 'N'], label: 'Together' } };
@@ -369,12 +372,12 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   }
 
   // bets (web Allocation, 16 Dec evening): names that move together, from the same links as Real bets. Average linkage:
-  // two groups join while the average link between their names is LINK (0.5) or more. A group of one is "on its own".
+  // two groups join while the average link between their names is BET_LINK (0.3) or more. A group of one is "on its own".
   const shN = N.filter((n) => n.shares > 0);
   let cl: string[][] = shN.map((n) => [n.t]);
   const avgL = (A: string[], B: string[]) => { let s = 0, k = 0; for (const a of A) for (const b of B) { const v = slow.links[pk(a, b)]; if (v != null) { s += v; k++; } } return k ? s / k : -1; };
   for (;;) {
-    let bi = -1, bj = -1, bv = LINK;
+    let bi = -1, bj = -1, bv = BET_LINK;
     for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) { const v = avgL(cl[i], cl[j]); if (v >= bv) { bv = v; bi = i; bj = j; } }
     if (bi < 0) break;
     cl = cl.filter((_, k) => k !== bi && k !== bj).concat([[...cl[bi], ...cl[bj]]]);
@@ -526,7 +529,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     },
     names: N.sort((a, b) => Math.abs(b.move) - Math.abs(a.move)), groups: grp, read,
     // the web page (16 Dec evening)
-    rules: { ...RULES, danger: DANGER.under }, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
+    rules: { ...RULES, danger: DANGER.under, betLink: BET_LINK }, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
     month: { label: MONTHS[Number(sess.slice(5, 7)) - 1], usd: Math.round(mUsd), pct: mBase > 0 ? r2(mUsd / mBase * 100) : null, bars: monthBars },
   };
 }
