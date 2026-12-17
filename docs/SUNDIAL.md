@@ -394,3 +394,19 @@ can fall before the put takes over. Of seven options he picked these five. Each 
 | `floor` | Each put rung (highest strike first): strike, end date, shares it covers, days left; `firstEnd` = the first rung covering shares to run out. The total lists every rung ending within 90 days (`floorEndsSoon`) |
 
 A name held only as options (Netflix, Uber) takes Theta's close on the report day as its price.
+
+## Delta in shares and danger (17 Dec 2026, build 2026-12-17.1)
+
+From the 17 Dec collar handoff (README §5.5). Mode `collar` now gives each name
+`delta: {shares, sold, puts, danger, short, per}` and the book `metrics.delta: {usd, shares, danger}`.
+
+| Field | What it is |
+|---|---|
+| `shares` | How many shares the whole position moves like: shares + every leg's delta x 100 (IBKR's live delta from the leg marks, Black-Scholes when there is none). Puts bought and calls sold pull it down, calls bought add to it |
+| `sold`, `puts` | The calls sold's part (as a positive number of shares) and the puts' part (negative) |
+| `per` | `shares` / shares held; null for a name held only as options. The Delta sort goes lowest first |
+| `danger` | A setting (`DANGER.under` = 0.5, sent as `rules.danger`). True when the name has calls sold, the calls took more delta than the puts did, and it moves like under half its shares; or it has turned short. A low delta from the puts alone is not danger |
+| `metrics.delta` | `usd` = the sum of every name's delta x price; `shares` = the shares' own worth; `danger` = the tickers in danger |
+
+When any name is in danger, Sundial's read starts with the fact `Delta in danger` and their names.
+First read (17 Dec, 9:44 AM): book $555K of $1.31M of shares (42%); SpaceX (325 of 2,000) and Anthropic (33 of 100) in danger.

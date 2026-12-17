@@ -7,7 +7,7 @@ import { ln, MU, RED, type Flip, type Line } from './model';
 
 /** A white disc with the company's logo at 60% (public/logos/TICKER.png); the ticker in the circle when there is no
     logo file. `ring` is an inset shadow, so a dot pinned to the disc never moves. */
-export function Disc({ t, size, fs, ring, pct = 60, style, children }: { t: string; size: number; fs: number; ring?: string; pct?: number; style?: CSSProperties; children?: ReactNode }) {
+export function Disc({ t, size, fs, ring, pct = 60, style, children, src }: { t: string; size: number; fs: number; ring?: string; pct?: number; style?: CSSProperties; children?: ReactNode; src?: string }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [t]);
   return (
@@ -15,7 +15,7 @@ export function Disc({ t, size, fs, ring, pct = 60, style, children }: { t: stri
       boxShadow: ring ?? 'var(--disc-ring)', display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>
       {bad
         ? <span style={{ fontSize: fs, lineHeight: 1, fontWeight: 400, color: '#000000' }}>{t}</span>
-        : <img src={`/logos/${encodeURIComponent(t)}.png`} alt="" draggable={false} onError={() => setBad(true)}
+        : <img src={src ?? `/logos/${encodeURIComponent(t)}.png`} alt="" draggable={false} onError={() => setBad(true)}
             style={{ width: `${pct}%`, height: `${pct}%`, objectFit: 'contain', pointerEvents: 'none' }} />}
       {children}
     </span>

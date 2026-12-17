@@ -93,6 +93,7 @@
   --sc-grn: #4CBB6C; --sc-red: #E5484D; --sc-grnT: #4CBB6C; --sc-redT: #FF6B6F; --sc-bkU: #0F2E1D; --sc-bkD: #35151A;
   --sc-line: #7A7A7A; --sc-g1: #5C5C5C; --sc-g2: #444444; --sc-gfg: #F2F2F2; --sc-seg: #424242;
   --sc-amb: #E8A33D; --sc-band: rgba(242, 242, 242, .62); --sc-mini: rgba(242, 242, 242, .5); --sc-hi: rgba(255, 255, 255, .04); --sc-own: #4A4A4A; --sc-ownfg: #F2F2F2; --sc-old: rgba(242, 242, 242, .34);
+  --sc-soft: rgba(76, 187, 108, .30); --sc-gray: #5A5A5A;
   /* heat-map tiles (Your names, the sector maps): the app's heatTile/heatInk (STokens), four steps by the size of the
      move (under 0.5%, 1.5%, 3%, then more); the word in the tile's own colour, every pair 4.5:1 or better */
   --hu0: #1D3521; --hu1: #22492A; --hu2: #2A6232; --hu3: #2E7034;
@@ -176,6 +177,7 @@
   --sc-grn: #1C7840; --sc-red: #C41E24; --sc-grnT: #1C7840; --sc-redT: #C41E24; --sc-bkU: #DFF1E5; --sc-bkD: #FBE3E3;
   --sc-line: #9A9A9A; --sc-g1: #B4B4B4; --sc-g2: #CDCDCD; --sc-gfg: #161616; --sc-seg: #FFFFFF;
   --sc-amb: #B87A00; --sc-band: rgba(33, 33, 33, .6); --sc-mini: rgba(33, 33, 33, .5); --sc-hi: rgba(33, 33, 33, .03); --sc-own: #C2C2C2; --sc-ownfg: #161616; --sc-old: rgba(33, 33, 33, .3);
+  --sc-soft: rgba(47, 158, 91, .26); --sc-gray: #B4B4B4;
   /* light tints, the word a dark shade of the tile's own colour (README §2; the deepest step keeps a pale word) */
   --hu0: #E2F2E0; --hu1: #C2E4BE; --hu2: #8FCF89; --hu3: #2B7330;
   --huf0: #1F5A23; --huf1: #1A5220; --huf2: #123F16; --huf3: #E4F4E1;

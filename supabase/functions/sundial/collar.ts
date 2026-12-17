@@ -33,6 +33,8 @@ const HEDGE_DAYS = 14, SOON_DAYS = 90, DROP = 0.1, JUMP = 5, SLOW_TTL = 30 * 60_
 /** The web page's two lines (handoff 2026-12-16 evening, README §0 and QUESTIONS Q1, Q2). Settings, not constants on the
     page: a day to sell calls is a name up past its own line, set by its usual 30-day IV; a chance to buy is a name down
     this much or more. Change them here; the reply carries them so the page can say what they are. */
+// Danger (17 Dec handoff, a setting): share delta under this share of the shares held, with calls sold taking more delta than the puts
+const DANGER = { under: 0.5 };
 const RULES = { sell: [{ under: 35, line: 5 }, { under: 50.0001, line: 6 }, { under: 1e9, line: 7 }], buy: 10, ivHigh: 1.2, earnSoon: 14, putsEnd: 30 };
 const lineOf = (ivPct: number | null) => (ivPct == null ? RULES.sell[0].line : RULES.sell.find((r) => ivPct < r.under)!.line);
 const ACCT: Record<string, { books: string[]; label: string }> = { a: { books: ['S'], label: 'Sunny' }, b: { books: ['N'], label: 'Nicolay' }, ab: { books: ['S', 'N'], label: 'Together' } };
@@ -295,7 +297,15 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     const S = priceNow(t), P = pricePrev(t), a = per(now, t, S, markNowFn(S)), y = per(was, t, P, markPrevFn(P));
     const iv1y = slow.names[t]?.iv1y ?? null;
     // dollar delta now (shares and every leg), for the share of the risk
-    const dd = S * (a.sh + a.legs.reduce((s, l) => { const k = legKey(l.t, l.pc, l.K, l.ex), m = markOf(k); const dl = m?.dl ?? delta(S, l.K, tYear(l.ex, c.day), m?.iv ?? iv1y ?? 0.4, l.pc === 'P'); return s + dl * l.q * 100; }, 0));
+    // share delta (17 Dec handoff): how many shares the whole position moves like = shares + every leg's delta x 100
+    // (broker's live delta, Black-Scholes when none). Puts bought pull it down, calls sold pull it down, calls bought add.
+    const dOf = (l: Leg) => { const m = markOf(legKey(l.t, l.pc, l.K, l.ex)); return (m?.dl ?? delta(S, l.K, tYear(l.ex, c.day), m?.iv ?? iv1y ?? 0.4, l.pc === 'P')) * l.q * 100; };
+    const legD = a.legs.reduce((s, l) => s + dOf(l), 0), netD = a.sh + legD;
+    const soldD = -a.cs.reduce((s, l) => s + dOf(l), 0), putD = a.allPuts.reduce((s, l) => s + dOf(l), 0);
+    // DANGER (stand-in rule from the handoff, a setting): calls sold, and they took more delta than the puts did, and the
+    // position moves like under half its shares; or it has turned short. A low delta from the puts alone is not danger.
+    const dz = a.sh > 0 && a.csN > 0 && (netD < 0 || (netD < a.sh * DANGER.under && soldD > -putD));
+    const dd = S * netD;
     const closes = slow.names[t]?.closes ?? [];
     const hist = closes.filter(([x]) => x < sess);   // sessions before the session
     const yr = hist.slice(-252);
@@ -335,6 +345,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
       putCost: Math.round(a.putCost), putWorth: Math.round(a.putWorth), soldIn: Math.round(a.soldIn), soldWorth: Math.round(a.soldWorth),
       covered: a.sh > 0 ? r1(a.csN * 100 / a.sh * 100) : a.cbN > 0 ? r1(a.csN / a.cbN * 100) : null,
       value: Math.round(a.sh * S), why: whyOf(days, month, move, hi > 0 ? Math.round((1 - S / hi) * 100) : null),
+      delta: { shares: Math.round(netD), sold: Math.round(soldD), puts: Math.round(putD), danger: dz, short: a.sh > 0 && netD < 0, per: a.sh > 0 ? r2(netD / a.sh) : null },
       days, _: { a, y, dd, S, P, keptAll: keptT.all, keptSess: keptT.sess },
     });
   }
@@ -480,7 +491,10 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const endN = N.map((n) => ({ n, ex: (n.putLegs as Row[]).filter((l) => daysTo(c.day, l.ex) <= RULES.putsEnd).map((l) => String(l.ex)).sort()[0] })).filter((x) => x.ex).sort((a, b) => (a.ex < b.ex ? -1 : 1));
   const shortN = N.filter((n) => n.shares > 0 && n.puts < n.putsNeed).sort((a, b) => (b.money ?? 0) - (a.money ?? 0));
   const paidPct = putCost > 0 ? Math.round(keptAll / putCost * 100) : null;
+  // 17 Dec: positions whose delta is in danger lead the facts (lowest share of its own shares first)
+  const dzN = N.filter((n) => n.delta.danger).sort((x, z) => (x.delta.per ?? 9) - (z.delta.per ?? 9));
   const facts: Row[] = [
+    dzN.length ? { l: 'Delta in danger', v: join(dzN.map((n) => n.name)), tone: 'red' } : null,
     { l: 'Calls sold have paid for', v: paidPct == null ? 'no puts to pay for' : `${paidPct}% of the puts bought`, tone: 'grn' },
     soonE.length ? { l: 'Earnings in the next week', v: join(soonE.map((n) => n.name)), tone: 'amb' } : { l: 'Earnings in the next week', v: 'None', tone: 'mu' },
     hiN.length ? { l: 'Volatility running high', v: join(hiN.map((n) => n.name)), tone: 'amb' } : { l: 'Volatility', v: 'Normal across the book', tone: 'mu' },
@@ -490,6 +504,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
 
   const lastSync = books.map((b) => sync.find((r) => r.book_id === b)?.finished_at ?? null);
   const syncAt = lastSync.some((v) => !v) ? null : lastSync.map(String).sort()[0];
+  const bookD = { usd: Math.round(N.reduce((s, n) => s + n._.dd, 0)), shares: Math.round(N.reduce((s, n) => s + n.value, 0)), danger: dzN.map((n) => n.t) };
   for (const n of N) delete n._;
   return {
     build, at: new Date().toISOString(), day: c.day, acct, label, state, sess, prev, syncAt,
@@ -506,10 +521,12 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
       covered: { putCost: putCost > 0 ? r1(keptAll / putCost * 100) : null, maxLoss: maxLoss > 0 ? r1(keptAll / maxLoss * 100) : null },
       drop10: Math.round(drop), floorEnds: ends, corr: bNow,
       callsRatio: { shares: shS, calls: csS }, putCover: { puts: phS, shares: shS },
+      // what the book moves like after its puts and calls, in shares' worth, against the shares' own worth
+      delta: bookD,
     },
     names: N.sort((a, b) => Math.abs(b.move) - Math.abs(a.move)), groups: grp, read,
     // the web page (16 Dec evening)
-    rules: RULES, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
+    rules: { ...RULES, danger: DANGER.under }, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
     month: { label: MONTHS[Number(sess.slice(5, 7)) - 1], usd: Math.round(mUsd), pct: mBase > 0 ? r2(mUsd / mBase * 100) : null, bars: monthBars },
   };
 }
