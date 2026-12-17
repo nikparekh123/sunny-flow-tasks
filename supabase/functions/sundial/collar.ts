@@ -30,16 +30,22 @@ export interface Deps {
 export interface Ctx { day: string; mins: number; closed: Set<string>; closeMins: number; open: boolean }
 
 const HEDGE_DAYS = 14, SOON_DAYS = 90, DROP = 0.1, JUMP = 5, SLOW_TTL = 30 * 60_000, LINK = 0.5, R = 0.04;
-/** The web page's two lines (handoff 2026-12-16 evening, README §0 and QUESTIONS Q1, Q2). Settings, not constants on the
-    page: a day to sell calls is a name up past its own line, set by its usual 30-day IV; a chance to buy is a name down
-    this much or more. Change them here; the reply carries them so the page can say what they are. */
+/** The web page's two lines (handoff 2026-12-16 evening, README §0 and QUESTIONS Q1, Q2), set per name since 17 Dec
+    (VOL below). Change them here; the reply carries them so the page can say what they are. */
 // Danger (17 Dec handoff, a setting): share delta under this share of the shares held, with calls sold taking more delta than the puts
 const DANGER = { under: 0.5 };
 // Bets on the Allocation tree map: names join a group while their average link is BET_LINK or more (Nik, 17 Dec: 0.3,
 // so the groups that make Real bets low show; at 0.5 only Nvidia's and Intuit's did). LINK (0.5) stays for the old chips.
 const BET_LINK = 0.3;
-const RULES = { sell: [{ under: 35, line: 5 }, { under: 50.0001, line: 6 }, { under: 1e9, line: 7 }], buy: 10, ivHigh: 1.2, earnSoon: 14, putsEnd: 30 };
-const lineOf = (ivPct: number | null) => (ivPct == null ? RULES.sell[0].line : RULES.sell.find((r) => ivPct < r.under)!.line);
+const RULES = { ivHigh: 1.2, earnSoon: 14, putsEnd: 30 };
+/** Each name's own lines (Nik, 17 Dec, after the 5-year test in research/vol-signals): a normal day is the name's usual
+    30-day volatility / sqrt(252) (its realised year, then today's volatility, when there is no usual yet). Up VOL.k normal
+    days or more is a day to sell calls; down VOL.k or more is a chance to add, on the day itself (a second day made no
+    difference). The call: 1 a year out, about outRunner% above the price on the runners (far calls lost there in the
+    test), outSlow% on the slower names. Names in neither list (new adds, not tested yet) are treated as runners. */
+const VOL = { k: 2, outRunner: 70, outSlow: 30, slow: ['FIS', 'INTU', 'PYPL', 'LULU', 'CVS', 'NKE', 'TLT'], fallback: 5 };
+const normalDay = (vol: number | null) => (vol != null && vol > 0 ? vol * 100 / Math.sqrt(252) : null);
+const lineOf = (nd: number | null) => (nd == null ? VOL.fallback : Math.round(VOL.k * nd * 10) / 10);
 const ACCT: Record<string, { books: string[]; label: string }> = { a: { books: ['S'], label: 'Sunny' }, b: { books: ['N'], label: 'Nicolay' }, ab: { books: ['S', 'N'], label: 'Together' } };
 const HI = ['NVDA', 'SPCX'];
 /** Theta's closes are not split-adjusted: closes before the first day on the new count are divided (SanDisk 8-for-1, first
@@ -331,10 +337,11 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
       return [...m.values()].sort((x, z) => x.K - z.K || (x.ex < z.ex ? -1 : 1)).map((g) => ({ K: g.K, ex: g.ex, q: g.q, paid: r2(g.cost / (g.q * 100)), now: r2(g.val / (g.q * 100)) }));
     };
     const ivNow = sn.iv30 ?? sn.ivLast ?? null, ivUsual = sn.ivUsual ?? null;
-    const line = lineOf(ivUsual != null ? ivUsual * 100 : ivNow != null ? ivNow * 100 : null);
+    const nd = normalDay(ivUsual ?? sn.sig ?? ivNow), line = lineOf(nd), slowN = VOL.slow.includes(t);
     N.push({
       putLegs: legsOf(a.allPuts), callLegs: legsOf(a.cs), boughtLegs: legsOf(a.cb), kept: Math.round(keptT.all),
-      iv: ivNow, ivUsual, ivDays: sn.ivDays ?? 0, line, sell: a.sh > 0 && move >= line, buy: move <= -RULES.buy,
+      iv: ivNow, ivUsual, ivDays: sn.ivDays ?? 0, line, nd: nd == null ? null : r2(nd), runner: !slowN, callOut: slowN ? VOL.outSlow : VOL.outRunner,
+      sell: a.sh >= 100 && move >= line, buy: move <= -line,
       earn: sn.earn ?? null, earnDays: sn.earn ? daysTo(c.day, sn.earn.d) : null, why2: why2Of(days, month, move),
       t, name: name(t), price: r2(S), prev: r2(P), move: r2(move),
       shares: a.sh, callsSold: a.csN, callsBought: a.cbN, puts: a.putsN, putsNeed: Math.floor(a.sh / 100),
@@ -408,7 +415,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const atRisk = sum((n) => n._.a.atRisk), gone = maxLoss - atRisk;
   const putCost = sum((n) => n._.a.putCost), putCostY = sum((n) => n._.y.putCost), putWorth = sum((n) => n._.a.putWorth);
   const keptAll = sum((n) => n._.keptAll), keptSess = sum((n) => n._.keptSess);
-  const soldWorth = sum((n) => n._.a.soldWorth), soldWorthY = sum((n) => n._.y.soldWorth);
+  const soldWorth = sum((n) => n._.a.soldWorth), soldWorthY = sum((n) => n._.y.soldWorth), soldOpen = sum((n) => n._.a.soldIn);
   const value = sum((n) => n._.a.value), valueY = sum((n) => n._.y.value);
   // the day's money: value now less yesterday's value less the cash put in by the session's trades
   let cash = 0;
@@ -488,7 +495,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   if (sells.length === 1) said.push(`${sells[0].name} is up ${Math.abs(sells[0].move).toFixed(1)}% with ${ivS(sells[0])}.`);
   else if (sells.length) said.push(`${more(sells.map((n) => n.name))} are up past their lines.` + (sells[0].iv != null ? ` ${sells[0].name} has the highest volatility at ${Math.round(sells[0].iv * 100)}%.` : ''));
   for (const n of buys) said.push(`${n.name} is down ${Math.abs(n.move).toFixed(1)}%, ${n.buyBelow == null ? 'with no fair value to judge it by.' : n.price <= n.buyBelow ? 'now under its buy-below price.' : 'still above its buy-below price.'}`);
-  if (!said.length) said.push(`A quiet day. Nothing is up past its line or down ${RULES.buy}%.`);
+  if (!said.length) said.push('A quiet day. Nothing has moved past its line, up or down.');
   const soonE = N.filter((n) => n.earnDays != null && n.earnDays <= 7).sort((a, b) => a.earnDays - b.earnDays);
   const hiN = N.filter(hiIv).sort((a, b) => b.iv / b.ivUsual - a.iv / a.ivUsual).slice(0, 3);
   const endN = N.map((n) => ({ n, ex: (n.putLegs as Row[]).filter((l) => daysTo(c.day, l.ex) <= RULES.putsEnd).map((l) => String(l.ex)).sort()[0] })).filter((x) => x.ex).sort((a, b) => (a.ex < b.ex ? -1 : 1));
@@ -515,7 +522,8 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     kpi: {
       maxLoss: { v: Math.round(maxLoss), was: Math.round(maxLossY), gone: Math.round(Math.max(gone, 0)), gonePct: maxLoss > 0 ? r1(Math.max(gone, 0) / maxLoss * 100) : 0 },
       putCost: { v: Math.round(putCost), was: Math.round(putCostY), worth: Math.round(putWorth), worthWas: Math.round(putWorthY), worthDay: Math.round(putWorth - putWorthY - putCash) },
-      callsKept: { v: Math.round(keptAll), was: Math.round(keptAll - keptSess), worth: Math.round(soldWorth), worthWas: Math.round(soldWorthY), worthDay: Math.round(soldWorth - soldWorthY - callCash) },
+      // open: what the calls still open were sold for (Nik, 17 Dec: card 3's 'Sold for' sits beside the cost to buy those back)
+      callsKept: { v: Math.round(keptAll), was: Math.round(keptAll - keptSess), open: Math.round(soldOpen), worth: Math.round(soldWorth), worthWas: Math.round(soldWorthY), worthDay: Math.round(soldWorth - soldWorthY - callCash) },
       bets: { v: bNow.size, was: bWas.size, corr: bNow.avg, corrWas: bWas.avg },
     },
     metrics: {
@@ -529,7 +537,9 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     },
     names: N.sort((a, b) => Math.abs(b.move) - Math.abs(a.move)), groups: grp, read,
     // the web page (16 Dec evening)
-    rules: { ...RULES, danger: DANGER.under, betLink: BET_LINK }, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
+    rules: { ...RULES, danger: DANGER.under, betLink: BET_LINK, k: VOL.k, outRunner: VOL.outRunner, outSlow: VOL.outSlow,
+      // the old shape, for phones on TestFlight 84 and older: the lowest and highest line today, and no fixed buy line
+      sell: N.length ? [{ under: 1e9, line: Math.min(...N.map((n) => n.line)) }, { under: 1e9, line: Math.max(...N.map((n) => n.line)) }] : [], buy: null }, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
     month: { label: MONTHS[Number(sess.slice(5, 7)) - 1], usd: Math.round(mUsd), pct: mBase > 0 ? r2(mUsd / mBase * 100) : null, bars: monthBars },
   };
 }

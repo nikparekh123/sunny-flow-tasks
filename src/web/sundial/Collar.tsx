@@ -2,9 +2,10 @@
 // build with real data and the model changed in one place: calls sold are not one per 100 shares, the calls sold pay for
 // the puts bought. So: the title written like Research, Sundial's read (a paragraph and a row of facts), the book (the
 // account's card with the month day by day, then four cards of two numbers and what they add up to, green for good news
-// and red for bad), Today (names up past their own line, names down 10% or more, then one dense table of every other
+// and red for bad), Today (names up past their own line, names down past it, then one dense table of every other
 // position; any of them opens to the same position view), Allocation (a tree map coloured by bet, click only) and the
-// book metrics. Sundial never sizes a trade and never names a strike to sell. Every number is the server's (sundial mode
+// book metrics. Sundial never sizes a trade or names an exact strike (since 17 Dec a sell card says about how far out:
+// 70% on a runner, 30% on a slower name). Every number is the server's (sundial mode
 // 'collar'); this file words it.
 // 17 Dec handoff: the first three cards are one story (1 No cover, 2 Puts bought, 3 Calls sold) on one bar scale; a row of
 // cards 'Every position' that scrolls sideways; delta in shares with a danger flag (table column, sort, context line, cards,
@@ -260,7 +261,7 @@ function Columns({ n, narrow, mask, rules }: { n: J; narrow: boolean; mask: (s: 
     const sd = avgOf(calls, 'paid'), nw = avgOf(calls, 'now'), r = sd ? (1 - nw / sd) * 100 : 0, list = cK.map((k) => `${kS(k.K)} × ${k.q}`).join(' · ');
     C.push({ l: 'Calls sold', a: cK.length > 2 ? `${n.callsSold} at ${cK.length} strikes` : list, x: r, res: r < 0 ? `${Math.round(A(r))}% against you` : `${pc(r, 0)} kept`,
       s: `${cK.length > 2 ? `${list}. ` : ''}Sold for ${px$(sd)}, ${px$(nw)} to buy back now · ${mask(kV(sum(calls, (l) => l.paid * l.q * 100)))} taken in` });
-  } else C.push({ l: 'Calls sold', a: 'None', x: null, res: '', s: co ? 'None sold yet' : `None sold yet. Its line is ${n.line ?? rules?.sell?.[0]?.line ?? 5}% in a day.` });
+  } else C.push({ l: 'Calls sold', a: 'None', x: null, res: '', s: co ? 'None sold yet' : `None sold yet. Its line is ${n.line ?? rules?.sell?.[0]?.line ?? 5}% in a day, 2 of its normal days.` });
   const parts = co ? 'Calls bought and sold together' : bought.length ? `Shares, puts, calls sold and ${sum(bought, (l) => l.q)} calls bought together` : 'Shares, puts and calls together';
   C.push({ l: 'Whole position', a: mask(s$(tot)), x: tot, res: base > 0 ? pc((tot / base) * 100) : '', s: parts });
   return (
@@ -333,7 +334,7 @@ function statusOf(n: J, kind: Kind, rules: J): { st: string; sub: string; strong
   if (kind === 'sell') {
     const iv = n.iv == null ? null : Math.round(n.iv * 100), us = n.ivUsual == null ? null : Math.round(n.ivUsual * 100), hi = ivHi(n, hiR);
     return { st: iv == null ? 'Volatility not read yet' : `Volatility ${iv}%${hi ? ', high for it' : ''} (${us == null ? 'no usual level yet' : `usual ${us}%`})`,
-      sub: `Past its ${n.line}% line · ${calls}${!n.callsSold ? '' : pay == null ? ' · no puts to pay for' : pay <= 0 ? ` · calls sold have lost ${kV(-(n.kept ?? 0))} since the book began` : ` · they have paid for ${pay}% of its puts`}`, strong: hi };
+      sub: `Past its ${n.line}% line${n.nd != null ? `, 2 normal days of ${n.nd.toFixed(1)}%` : ''} · ${n.callOut ? `1 call a year out, about ${n.callOut}% above · ` : ''}${calls}${!n.callsSold ? '' : pay == null ? ' · no puts to pay for' : pay <= 0 ? ` · calls sold have lost ${kV(-(n.kept ?? 0))} since the book began` : ` · they have paid for ${pay}% of its puts`}`, strong: hi };
   }
   return { st: n.callsSold ? `${plural(n.callsSold, 'call', 'calls')} sold, ${perH(n).toFixed(1)} per 100 shares` : 'No calls sold yet',
     sub: n.callsSold ? (pay == null ? 'No puts to pay for.' : pay <= 0 ? `Calls sold have lost ${kV(-(n.kept ?? 0))} since the book began, so none of its puts are paid for yet.` : `They have paid for ${pay}% of this name's puts.`) : `${plural(n.shares, 'share', 'shares')}, ${plural(n.puts, 'put', 'puts')} bought.`, strong: false };
@@ -595,9 +596,10 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
       bar: [wd(left), T.red, '0%', 'transparent', T.soft],
       X: [{ l: 'Paid', v: kV(pt.v ?? 0), s: '', c: T.mu }, { l: 'Worth now', v: kV(pt.worth ?? 0), s: pt.v ? pc((putPL / pt.v) * 100, 0) : '', c: good(putPL) }],
       res: `Puts cover ${sv > 0 ? Math.round((cover / sv) * 100) : 0}% of it.`, rc: T.ink, resS: putPL < 0 ? `Worth ${kV(-putPL)} less than they cost.` : `Worth ${kV(putPL)} more than they cost.` },
+    // card 3's 'Sold for' is the calls still open (17 Dec), beside what they cost to buy back; 'Calls took in' is since the book began
     { step: '3', l: 'Calls sold', td: ck.worthDay ?? (ck.worth ?? 0) - (ck.worthWas ?? ck.worth ?? 0), tdBad: true, big: [['Calls took in', kV(cin)], ['Yours to carry', kV(Math.max(0, carry))]],
       bar: [wd(Math.max(0, carry)), T.red, wd(Math.max(0, Math.min(cin, left))), T.grn, T.soft],
-      X: [{ l: 'Sold for', v: kV(ck.v ?? 0), s: '', c: T.mu }, { l: 'Cost to buy back now', v: kV(ck.worth ?? 0), s: '', c: T.mu }],
+      X: [{ l: 'Sold for', v: kV(ck.open ?? ck.v ?? 0), s: '', c: T.mu }, { l: 'Cost to buy back now', v: kV(ck.worth ?? 0), s: '', c: T.mu }],
       res: carry > 0 ? `${kV(carry)} is yours to carry.` : 'The calls took in more than is left to lose.', rc: T.ink,
       resS: `${paidPct == null ? 'No puts to pay for.' : `Calls paid for ${paidPct}% of the puts.`} ${kV(ml.gone ?? 0)} lost so far.` },
     { l: 'Real bets', td: (rb.v ?? 0) - (rb.was ?? rb.v ?? 0), tdBad: false, num: true, big: [['Now', rb.v == null ? 'None' : rb.v.toFixed(1)], ['Yesterday', rb.was == null ? 'None' : rb.was.toFixed(1)]], bar: null, X: null,
@@ -605,14 +607,14 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
       resS: rb.corr == null ? 'Not enough history yet.' : `Correlation ${rb.corr.toFixed(2)}, was ${(rb.corrWas ?? rb.corr).toFixed(2)}.` },
   ];
 
-  // Today: up past its own line, down 10% or more, then every other position in one table
+  // Today: up past its own line, down past it, then every other position in one table (lines: 2 normal days a name, 17 Dec)
   const sells = names.filter((x) => x.sell).sort((a, b) => (b.iv ?? 0) - (a.iv ?? 0) || b.move - a.move);
   const buys = names.filter((x) => x.buy && !x.sell).sort((a, b) => a.move - b.move);
   const rest = names.filter((x) => !x.sell && !x.buy).sort(so === 'size' ? (a, b) => (b.money ?? 0) - (a.money ?? 0) : so === 'iv' ? (a, b) => (b.iv ?? -1) - (a.iv ?? -1)
     : so === 'dl' ? (a, b) => (a.delta?.per ?? 9) - (b.delta?.per ?? 9)   // the lowest share of its own shares first
     : so === 'earn' ? (a, b) => (a.earnDays ?? 999) - (b.earnDays ?? 999) : (a, b) => b.move - a.move);
   const lines = ((rules.sell ?? []) as J[]).map((r) => r.line);
-  const lineW = lines.length ? `${Math.min(...lines)}% to ${Math.max(...lines)}%` : '5% to 7%';
+  const lineW = lines.length ? `${Math.min(...lines)}% to ${Math.max(...lines)}%` : '5% to 7%', nk = rules.k ?? 2;
 
   // Book metrics (§7)
   const cr = m.corr ?? {}, rat = m.callsRatio ?? { shares: 0, calls: 0 }, pcv = m.putCover ?? { puts: 0, shares: 0 }, bd = m.delta ?? { usd: 0, shares: 0, danger: [] };
@@ -735,13 +737,13 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={h2}>Today</h2><span style={{ flex: 1, ...t15, color: T.mu }}>{tdSub}</span></div>
           {sells.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {groupHead('Up enough to sell calls', `Each name has its own line, ${lineW}, set by its volatility. Highest volatility first.`, T.grn)}
+              {groupHead('Up enough to sell calls', `Up ${nk} of its normal days or more. Each name has its own line, ${lineW} today. Highest volatility first.`, T.grn)}
               {sells.map((x) => <BigCard key={x.t} n={x} kind="sell" {...big} />)}
             </div>
           )}
           {buys.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {groupHead(`Down ${rules.buy ?? 10}% or more`, 'A chance to buy, if the fundamentals hold.', T.red)}
+              {groupHead(rules.buy != null ? `Down ${rules.buy}% or more` : `Down ${nk} normal days or more`, 'A chance to buy, if the fundamentals hold.', T.red)}
               {buys.map((x) => <BigCard key={x.t} n={x} kind="buy" {...big} />)}
             </div>
           )}

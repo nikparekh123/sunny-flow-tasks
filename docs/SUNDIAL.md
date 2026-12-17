@@ -417,3 +417,16 @@ The Allocation tree map's groups (`bets`) join names while their average link is
 sent as `rules.betLink`). At 0.5 only Nvidia's and Intuit's groups showed, though Real bets was 3.4. At 0.3, together:
 SpaceX, Nvidia, Broadcom, SanDisk, Cameco, SPY 43.8%; Alibaba + Alphabet 28.9%; Lululemon + Nike 14.2%; Intuit,
 Adobe, FIS, PayPal 4.9%; on their own TLT, Anthropic, CVS, Netflix 8.2%. Real bets itself does not use the cutoff.
+
+## Lines by each stock's own volatility (17 Dec 2026, builds 2026-12-17.3 and .4)
+
+Nik, after the 5-year and forward tests in `research/vol-signals` (not committed): each name's line is 2 of its normal
+days, where a normal day is its usual 30-day volatility / sqrt(252) (its realised year, then today's volatility, when
+there is no usual yet). Up past the line with 100 shares or more is a day to sell calls; down past it is a chance to add,
+on the day itself (waiting for a second day made no difference in the test). A sell card says how far out: 1 call a year
+out, about 70% above on a runner, about 30% above on a slower name (`VOL.slow` in `sundial/collar.ts`: FIS, Intuit,
+PayPal, Lululemon, CVS, Nike, TLT). Names not in the test count as runners. `rules.sell` still carries the lowest and
+highest line and `rules.buy` is null, so phones on TestFlight 84 keep decoding.
+
+Card 3 (Calls sold): "Calls took in" stays the net since the book began; its small "Sold for" is now the calls still open
+(`kpi.callsKept.open`), beside what they cost to buy back now.
