@@ -6,7 +6,7 @@
 //  README §10). Top to bottom: the head (it scrolls with the page), Sundial's read (a paragraph, the facts one per line),
 //  the book (the account's card with the month day by day, then the three-step story and Real bets, one card a row),
 //  Every position (one row of cards that scrolls sideways, best since bought first; a tap opens that position below),
-//  Today (names up past their own line, names down 10% or more, then every other position as a list; any of them shows
+//  Today (names up past their own line, names down past it, then every other position as a list; any of them shows
 //  the same position view, its price line as a ladder), Allocation (one tree map by bet, tap only) and Book metrics.
 //  Every number is the server's; SCModel words it once per reply. Dollar amounts follow the privacy switch.
 //
@@ -305,7 +305,7 @@ struct SundialCollarView: View {
         }
     }
 
-    // MARK: Today (§5): up past their line, down 10% or more, then every other position as a list
+    // MARK: Today (§5): up past their line, down past it, then every other position as a list
 
     private var today: some View {
         let rest = m.rest[so] ?? []
@@ -314,13 +314,13 @@ struct SundialCollarView: View {
             SCHead(t: "Today", s: m.todaySub)
             if !m.sells.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    groupHead("Up enough to sell calls", "Each name has its own line, \(m.lineW), set by its volatility. Highest volatility first.", SCC.grn)
+                    groupHead("Up enough to sell calls", "Up \(SCF.n1(r.rules?.k ?? 2)) of its normal days or more. Each name has its own line, \(m.lineW) today. Highest volatility first.", SCC.grn)
                     ForEach(m.sells) { p in SCBig(p: p, privacy: privacy).scAnchor(p.n.t) }
                 }
             }
             if !m.buys.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    groupHead("Down \(SCF.n1(r.rules?.buy ?? 10))% or more", "A chance to buy, if the fundamentals hold.", SCC.red)
+                    groupHead(r.rules?.buy.map { "Down \(SCF.n1($0))% or more" } ?? "Down \(SCF.n1(r.rules?.k ?? 2)) normal days or more", "A chance to buy, if the fundamentals hold.", SCC.red)
                     ForEach(m.buys) { p in SCBig(p: p, privacy: privacy).scAnchor(p.n.t) }
                 }
             }
@@ -610,7 +610,7 @@ private struct SCEveryCard: View {
 
 // MARK: - Today's parts
 
-/// A name up past its line, or down 10% or more: logo and name left, the move right, the sentence on its own line, then
+/// A name up past its line, or down past it: logo and name left, the move right, the sentence on its own line, then
 /// the position view, always open.
 private struct SCBig: View {
     let p: SCPos

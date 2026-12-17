@@ -6,7 +6,8 @@
 //  the `sundial` edge function per account, {"mode":"collar","account": a | b | ab}, with the signed-in user's token. The
 //  server works out every number (the book and its month, the four cards, Sundial's read and facts, each name's legs,
 //  delta, ten days and sentence, the bets, the book metrics); this file words it once per reply, off the main thread,
-//  and the view lays it out. Sundial never sizes a trade and never names a strike to sell.
+//  and the view lays it out. Sundial never sizes a trade or names an exact strike (since 17 Dec a sell card says about
+//  how far out: 70% on a runner, 30% on a slower name).
 //  Updates: on appear and on an account change, then every 15 s while the market is open (60 s when it is shut), only
 //  while the Sundial tab is in front and the app is active.
 //
@@ -44,7 +45,9 @@ nonisolated struct SCReply: Decodable, Equatable, Sendable {
     struct Book: Decodable, Equatable, Sendable { let value: Double?; let change: Double?; let pct: Double? }
     struct Kpi: Decodable, Equatable, Sendable {
         struct ML: Decodable, Equatable, Sendable { let v: Double?; let was: Double?; let gone: Double?; let gonePct: Double? }
-        struct Worth: Decodable, Equatable, Sendable { let v: Double?; let was: Double?; let worth: Double?; let worthWas: Double?; let worthDay: Double? }
+        struct Worth: Decodable, Equatable, Sendable { let v: Double?; let was: Double?; let worth: Double?; let worthWas: Double?; let worthDay: Double?
+            /// calls only: what the calls still open were sold for (17 Dec)
+            let open: Double? }
         struct RB: Decodable, Equatable, Sendable { let v: Double?; let was: Double?; let corr: Double?; let corrWas: Double? }
         let maxLoss: ML?; let putCost: Worth?; let callsKept: Worth?; let bets: RB?
     }
@@ -69,6 +72,8 @@ nonisolated struct SCReply: Decodable, Equatable, Sendable {
     struct Rules: Decodable, Equatable, Sendable {
         struct Sell: Decodable, Equatable, Sendable { let under: Double?; let line: Double? }
         let sell: [Sell]?; let buy: Double?; let ivHigh: Double?; let earnSoon: Double?
+        /// Since 17 Dec each name's lines are k of its normal days (buy is null then).
+        let k: Double?
     }
     struct Day: Decodable, Equatable, Sendable { let d: String; let r: Double }
     struct Leg: Decodable, Equatable, Sendable { let K: Double; let ex: String; let q: Double; let paid: Double?; let now: Double? }
@@ -83,6 +88,8 @@ nonisolated struct SCReply: Decodable, Equatable, Sendable {
         let avgCost: Double?; let since: Double?; let sinceUsd: Double?; let callsSince: Double?
         let soldIn: Double?; let kept: Double?
         let iv: Double?; let ivUsual: Double?; let line: Double?
+        /// The name's normal day in % and how far out a sell card's call goes (70 on a runner, 30 on a slower name).
+        let nd: Double?; let callOut: Double?
         let sell: Bool?; let buy: Bool?
         let earn: Earn?; let earnDays: Double?
         let why2: String?
@@ -325,7 +332,7 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
                            s: "\(cK.count > 2 ? "\(list). " : "")Sold for \(SCF.px(sd)), \(SCF.px(nw)) to buy back now · \(SCF.hid(SCF.kV(took))) taken in"))
         } else {
             let line = n.line ?? rules?.sell?.first?.line ?? 5
-            C.append(SCCol(l: "Calls sold", a: "None", x: nil, res: "", s: co ? "None sold yet" : "None sold yet. Its line is \(SCF.n1(line))% in a day."))
+            C.append(SCCol(l: "Calls sold", a: "None", x: nil, res: "", s: co ? "None sold yet" : "None sold yet. Its line is \(SCF.n1(line))% in a day, 2 of its normal days."))
         }
         let nb = Int(bought.reduce(0) { $0 + $1.q })
         let parts = co ? "Calls bought and sold together" : nb > 0 ? "Shares, puts, calls sold and \(nb) calls bought together" : "Shares, puts and calls together"
@@ -378,7 +385,8 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
             let iv = n.iv.map { Int(($0 * 100).rounded()) }, us = n.ivUsual.map { Int(($0 * 100).rounded()) }, hi = ivHi(n, hiR)
             let lost = SCF.hid(SCF.kV(-(n.kept ?? 0)))
             return SCStatus(st: iv == nil ? "Volatility not read yet" : "Volatility \(iv!)%\(hi ? ", high for it" : "") (\(us == nil ? "no usual level yet" : "usual \(us!)%"))",
-                            sub: "Past its \(SCF.n1(n.line ?? 5))% line · \(calls)" + (n.sold == 0 ? "" : pay == nil ? " · no puts to pay for" : pay! <= 0 ? " · calls sold have lost \(lost) since the book began" : " · they have paid for \(pay!)% of its puts"),
+                            sub: "Past its \(SCF.n1(n.line ?? 5))% line" + (n.nd.map { ", 2 normal days of \(SCF.n1($0))%" } ?? "")
+                                + " · " + (n.callOut.map { "1 call a year out, about \(Int($0.rounded()))% above · " } ?? "") + calls + (n.sold == 0 ? "" : pay == nil ? " · no puts to pay for" : pay! <= 0 ? " · calls sold have lost \(lost) since the book began" : " · they have paid for \(pay!)% of its puts"),
                             strong: hi)
         }
         let lost = SCF.hid(SCF.kV(-(n.kept ?? 0)))
@@ -428,7 +436,7 @@ nonisolated enum SCSort: String, CaseIterable, Sendable {
 
 nonisolated struct SCModel: Equatable, Sendable {
     let r: SCReply
-    /// Up past its own line (highest volatility first), down 10% or more (biggest drop first).
+    /// Up past its own line (highest volatility first), down past it (biggest drop first).
     let sells: [SCPos]
     let buys: [SCPos]
     /// Every other position, in each sort order.
@@ -584,7 +592,7 @@ nonisolated struct SCModel: Equatable, Sendable {
         let three = SCCard(step: "3", title: "Calls sold", td: H(SCF.sV(callDay)), tdTone: -tone(callDay),
                            big: [SCPair(l: "Calls took in", v: H(SCF.kV(cin))), SCPair(l: "Yours to carry", v: H(SCF.kV(max(0, carry))))],
                            bar: SCBar(a: wd(max(0, carry)), ac: .red, b: wd(max(0, min(cin, left))), bc: .grn, rest: .soft),
-                           x: [SCX(l: "Sold for", v: H(SCF.kV(cin)), s: "", tone: 0),
+                           x: [SCX(l: "Sold for", v: H(SCF.kV(ck?.open ?? cin)), s: "", tone: 0),   // the open calls only
                                SCX(l: "Cost to buy back now", v: H(SCF.kV(cWorth)), s: "", tone: 0)],
                            res: carry > 0 ? "\(H(SCF.kV(carry))) is yours to carry." : "The calls took in more than is left to lose.",
                            resS: "\(paidLine) \(H(SCF.kV(ml?.gone ?? 0))) lost so far.")
