@@ -89,8 +89,12 @@ nonisolated struct SCModel: Equatable, Sendable {
     let dns: [SCReply.Name]
     /// Allocation's names: shares held, largest now first, then calls only by risk; colour follows the name.
     let alloc: [Tile]
-    /// The tree map, in a 300 × 250 box (the design's phone size), scaled to the card's width when drawn.
+    /// The tree map, laid out at the design's phone width (318) and scaled to the card's width when drawn. More than eight
+    /// names cannot all be labelled in one map, so it splits in two (16 Dec evening handoff): the largest six in 318 × 210,
+    /// then the rest in 318 × 300, each filling its own box. `split` is how many tiles go in the first map.
     let boxes: [CGRect]
+    let boxes2: [CGRect]
+    let split: Int
 
     struct Tile: Equatable, Sendable, Identifiable {
         let n: SCReply.Name
@@ -100,7 +104,7 @@ nonisolated struct SCModel: Equatable, Sendable {
         var id: String { n.t }
     }
 
-    static let tmW: CGFloat = 300, tmH: CGFloat = 250
+    static let tmW: CGFloat = 318, tmH: CGFloat = 250, tmH1: CGFloat = 210, tmH2: CGFloat = 300
 
     init(_ r: SCReply) {
         self.r = r
@@ -113,7 +117,16 @@ nonisolated struct SCModel: Equatable, Sendable {
             Tile(n: n, now: n.money ?? 0, buy: n.moneyBuy ?? 0, risk: n.risk ?? 0,
                  hue: i < held.count && i < 8 ? i : (i % 2 == 1 ? -2 : -1))
         }
-        boxes = Self.squarify(alloc.filter { $0.now > 0 }.map(\.now), Self.tmW, Self.tmH)
+        let sh = alloc.filter { $0.now > 0 }.map(\.now)
+        if sh.count > 8 {
+            split = 6
+            boxes = Self.squarify(Array(sh.prefix(6)), Self.tmW, Self.tmH1)
+            boxes2 = Self.squarify(Array(sh.dropFirst(6)), Self.tmW, Self.tmH2)
+        } else {
+            split = sh.count
+            boxes = Self.squarify(sh, Self.tmW, Self.tmH)
+            boxes2 = []
+        }
     }
 
     /// Squarified, largest first (§5.1), the web's squarify.

@@ -739,26 +739,49 @@ private struct SCAllocation: View {
         return (m.r.read ?? "Where the money sits now.", "Tap a tile or a name to read it.")
     }
 
-    private func treeMap(_ keys: [String]?) -> some View {
+    /// One map, or two when there are more than eight names: the largest six, then the rest, each scaled to its own box,
+    /// with a small grey caption over each. Picking works across both.
+    @ViewBuilder private func treeMap(_ keys: [String]?) -> some View {
         let tiles = m.alloc.filter { $0.now > 0 }
-        return GeometryReader { g in
-            let sx = (g.size.width + 3) / SCModel.tmW, sy = (250 + 3) / SCModel.tmH
+        if m.boxes2.isEmpty {
+            tmap(Array(tiles), m.boxes, SCModel.tmH, keys)
+        } else {
+            let a = Array(tiles.prefix(m.split)), b = Array(tiles.dropFirst(m.split))
+            let shr: ([SCModel.Tile]) -> String = { SCF.p1($0.reduce(0) { $0 + $1.now }) }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("The largest six · \(shr(a)) of the book").sc(13, 18, 600, SCC.mu)
+                tmap(a, m.boxes, SCModel.tmH1, keys)
+                Text("The other \(b.count) · \(shr(b))").sc(13, 18, 600, SCC.mu).padding(.top, 10)
+                tmap(b, m.boxes2, SCModel.tmH2, keys)
+            }
+        }
+    }
+
+    /// Every tile carries a label (16 Dec evening): the name when it fits, else the ticker; small tiles the ticker and
+    /// share at 9.5; thin ones the ticker (and share when wide enough) on one line; only the tiniest none.
+    private func tmap(_ tiles: [SCModel.Tile], _ boxes: [CGRect], _ H: CGFloat, _ keys: [String]?) -> some View {
+        GeometryReader { g in
+            let sx = (g.size.width + 3) / SCModel.tmW, sy = (H + 3) / H
             ZStack(alignment: .topLeading) {
                 ForEach(Array(tiles.enumerated()), id: \.element.id) { i, w in
-                    let b = i < m.boxes.count ? m.boxes[i] : .zero
+                    let b = i < boxes.count ? boxes[i] : .zero
                     let r = CGRect(x: b.minX * sx - 1.5, y: b.minY * sy - 1.5, width: b.width * sx, height: b.height * sy)
                     let on = keys?.contains(w.n.t) ?? false
-                    let big = r.width >= 62 && r.height >= 46, was = abs(w.now - w.buy) >= 0.4 && r.width >= 84 && r.height >= 64
+                    let big = r.width >= 62 && r.height >= 46, sm = !big && r.width >= 34 && r.height >= 30, xs = !big && !sm && r.width >= 50 && r.height >= 16
+                    let fits = CGFloat(w.n.name.count) * 7.6 <= r.width - 22
+                    let nm = big && fits ? w.n.name : xs && r.width >= 66 ? "\(w.n.t) \(SCF.p1(w.now))" : w.n.t
+                    let fs: CGFloat = big ? 13 : 9.5, lh: CGFloat = big ? 16 : 13
+                    let was = abs(w.now - w.buy) >= 0.4 && r.width >= 84 && r.height >= 64
                     let fg = w.hue >= 0 ? SCC.onHue : SCC.gfg
                     ZStack(alignment: .bottomLeading) {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(SCC.tile(w.hue))
-                        if big {
+                        RoundedRectangle(cornerRadius: min(r.width, r.height) < 26 ? 5 : 8, style: .continuous).fill(SCC.tile(w.hue))
+                        if big || sm || xs {
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(w.n.name).font(.inter(13, 600)).lineLimit(1).truncationMode(.tail)
-                                Text(SCF.p1(w.now)).font(.inter(13, 500, tabular: true)).opacity(0.8)
+                                Text(nm).font(.inter(fs, 600)).lineLimit(1).truncationMode(.tail).frame(height: lh)
+                                if !xs { Text(SCF.p1(w.now)).font(.inter(fs, 500, tabular: true)).opacity(0.8).lineLimit(1).frame(height: lh) }
                             }
                             .foregroundStyle(fg)
-                            .padding(.horizontal, 11).padding(.vertical, 9)
+                            .padding(.horizontal, big ? 11 : 4).padding(.vertical, big ? 9 : sm ? 4 : 2)
                         }
                         if was {
                             Text("was \(SCF.p1(w.buy))").font(.inter(10, 500, tabular: true)).foregroundStyle(fg).opacity(0.62).lineLimit(1)
@@ -775,7 +798,7 @@ private struct SCAllocation: View {
                 }
             }
         }
-        .frame(height: 250)
+        .frame(height: H)
         .accessibilityHidden(true)
     }
 
