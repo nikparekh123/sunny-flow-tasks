@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "logo-ACN.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
