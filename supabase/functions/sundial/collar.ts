@@ -532,7 +532,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   // 18 Dec: positions under their safe delta range lead the facts (furthest under first, by share of their shares)
   const dzN = N.filter((n) => n.delta.danger).sort((x, z) => (x.delta.per ?? 9) - (z.delta.per ?? 9));
   const facts: Row[] = [
-    dzN.length ? { l: 'Below delta range', v: join(dzN.map((n) => n.name)), tone: 'red' } : null,
+    dzN.length ? { l: 'Delta in danger', v: join(dzN.map((n) => n.name)), tone: 'red' } : null,
     { l: 'Calls sold have paid for', v: paidPct == null ? 'no puts to pay for' : `${paidPct}% of the puts bought`, tone: 'grn' },
     soonE.length ? { l: 'Earnings in the next week', v: join(soonE.map((n) => n.name)), tone: 'amb' } : { l: 'Earnings in the next week', v: 'None', tone: 'mu' },
     hiN.length ? { l: 'Volatility running high', v: join(hiN.map((n) => n.name)), tone: 'amb' } : { l: 'Volatility', v: 'Normal across the book', tone: 'mu' },

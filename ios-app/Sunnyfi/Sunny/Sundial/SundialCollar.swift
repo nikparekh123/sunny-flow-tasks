@@ -6,8 +6,9 @@
 //  the `sundial` edge function per account, {"mode":"collar","account": a | b | ab}, with the signed-in user's token. The
 //  server works out every number (the book and its month, the four cards, Sundial's read and facts, each name's legs,
 //  delta, ten days and sentence, the bets, the book metrics); this file words it once per reply, off the main thread,
-//  and the view lays it out. Sundial never sizes a trade or names an exact strike (since 17 Dec a sell card says about
-//  how far out: 70% on a runner, 30% on a slower name).
+//  and the view lays it out. Sundial never sizes a trade or names an exact strike. 18 Dec final (handoff-2026-12-18-
+//  sundial): the top is Puts bought, Calls sold and Real bets with its groups; Today and the list are gone; Every position
+//  has five chips (one an IV view) and a tap opens the position under the row; Calls protect per position and for the book.
 //  Updates: on appear and on an account change, then every 15 s while the market is open (60 s when it is shut), only
 //  while the Sundial tab is in front and the app is active.
 //
@@ -177,9 +178,7 @@ nonisolated enum SCF {
     }
 }
 
-// MARK: - One position, worded (§5.4, §10)
-
-nonisolated enum SCKind: Equatable, Sendable { case sell, buy, tbl }
+// MARK: - One position, worded (§5, §8)
 
 /// One rung of the phone's ladder: highest price on top, evenly spaced. Rails: 0 none, 1 the band, 2 a hairline.
 nonisolated struct SCRung: Equatable, Sendable {
@@ -187,84 +186,76 @@ nonisolated struct SCRung: Equatable, Sendable {
     let now: Bool, call: Bool
     var ra = 0, rb = 0
 }
-/// The tiny strip, on one scale for every row (half the price to three times it, log): x in 0...100.
-nonisolated struct SCMini: Equatable, Sendable {
-    let now: Double
-    let band: ClosedRange<Double>?
-    let puts: [Double], calls: [Double]
-}
-/// One of the four columns: label, bold line, result (x colours it: good news green), grey line.
-nonisolated struct SCCol: Equatable, Sendable { let l: String; let a: String; let x: Double?; let res: String; let s: String }
-/// One context item: label, value, note; a dot when it wants a look (red when in danger).
-nonisolated struct SCCtx: Equatable, Sendable { let l: String; let v: String; let s: String; let dot: Bool; var red = false }
-nonisolated struct SCStatus: Equatable, Sendable { let st: String; let sub: String; let strong: Bool }
+/// One of the four columns (§8): label, one line, one result (x colours it: good news green). No sentence.
+nonisolated struct SCCol: Equatable, Sendable { let l: String; let a: String; let x: Double?; let res: String }
+/// How a number on a card is inked: the text colour, the card's deep shade (out of range, rich IV), its soft shade
+/// (a zero), or green and red by the sign.
+nonisolated enum SCTone: Equatable, Sendable { case ink, deep, soft, good(Double) }
+/// One fact on the opened position's foot: label, number, note.
+nonisolated struct SCFoot: Equatable, Sendable { let l: String; let v: String; let s: String; let tone: SCTone }
+/// Calls protect (§7): the share of the shares' value the calls have kept; the card's note, the foot's note.
+nonisolated struct SCProt: Equatable, Sendable { let v: String; let card: String; let foot: String; let zero: Bool }
 
 nonisolated struct SCPos: Equatable, Sendable, Identifiable {
     let n: SCReply.Name
     var id: String { n.t }
-    let kind: SCKind
     let co: Bool
-    let dz: Bool
     /// Since bought: the shares' %, or the calls' for a calls-only name.
     let since: Double?
     // the Every position card
     let cSinceUsd: String
     let cTodayUsd: String
     let cDelta: String
-    /// the card (handoff 2026-12-18): status word, out of range or not, the range in words, the line under the delta,
-    /// and the calls facts
+    /// Where the delta stands against its safe range: ok, low, high, short, co, none. Nik, 18 Dec: short but still inside
+    /// the range is "Short", not danger; danger is under the low end only.
+    let zone: String
     let cZone: String
+    /// out of its range, low or high: the number in the deep shade
     let cBad: Bool
+    /// low, high or short: the status said in the text colour
+    let cCallout: Bool
+    /// today's signal after the slash: "Sell calls" (up past its own line) or "Chance to buy" (down past it)
+    let cSig: String?
     let cRange: String?
     let cOf: String
     let cCallsSub: String
     let cWorth: String
     let cSoldFor: String
-    /// under the stock's safe range (danger since 18 Dec): said "below range" in the list and the table
-    let dLow: Bool
-    // the list row
-    let sub: String
-    let mini: SCMini?
-    // the position view
-    let st: SCStatus
+    let prot: SCProt
+    /// IV against its own usual (unrounded), and the line under it in the IV view
+    let ivX: Double?
+    let ivNow: String
+    // the opened position
     let ladder: [SCRung]
     let ladderAl: String
     let cols: [SCCol]
-    let ctx: [SCCtx]
-    let bars: [Double]
-    let barsAl: String
+    let foot: [SCFoot]
 
     init(_ n: SCReply.Name, rules: SCReply.Rules?) {
         self.n = n
-        kind = n.sell == true ? .sell : n.buy == true ? .buy : .tbl
         co = n.callsOnly
-        dz = n.delta?.danger == true
         since = n.since ?? (co ? n.callsSince : nil)
         let S = n.px, dsh = n.delta?.shares ?? 0
         cSinceUsd = n.sh > 0 ? SCF.hid(SCF.sV(n.sinceUsd ?? 0)) : "no shares"
         cTodayUsd = n.sh > 0 ? SCF.hid(SCF.sV(n.sh * S * n.mv / (100 + n.mv))) : "no shares"
         cDelta = SCF.dS(dsh)
-        dLow = dz
-        let zone = n.delta?.zone ?? (n.sh > 0 ? "ok" : "none")
-        cZone = ["ok": "In range", "low": "Below range", "high": "Above range", "co": "Calls only"][zone] ?? "No shares"
+        let z0 = n.delta?.zone ?? (n.sh > 0 ? "ok" : "none")
+        zone = z0 == "ok" && n.delta?.short == true ? "short" : z0
+        cZone = ["ok": "In range", "low": "Below range", "high": "Above range", "short": "Short", "co": "Calls only"][zone] ?? "No shares"
         cBad = zone == "low" || zone == "high"
+        cCallout = cBad || zone == "short"
+        cSig = n.sell == true ? "Sell calls" : n.buy == true ? "Chance to buy" : nil
         cRange = Self.rangeW(n.delta)
-        cOf = n.sh > 0 ? "of \(SCF.cm(n.sh)) shares" : co ? "shares, from the calls" : "shares, from the options"
+        cOf = n.sh > 0 ? "of \(SCF.cm(n.sh)) shares" : co ? "from the calls" : "from the options"
         cCallsSub = n.sold == 0 ? "none yet" : n.sh <= 0 ? "no shares under them" : String(format: "%.1f× its shares", Double(n.sold) * 100 / n.sh)
         cWorth = n.sold > 0 ? SCF.hid(SCF.kV(n.soldWorth ?? 0)) : "None"
         cSoldFor = n.sold > 0 ? "sold for " + SCF.hid(SCF.kV(n.soldIn ?? 0)) : "no calls open"
-        let callsW = n.sold > 0 ? "\(SCF.plural(n.sold, "call", "calls"))\(co ? " sold" : "")" : "No calls"
-        sub = callsW + (dz || n.iv == nil ? "" : " · IV \(Int(((n.iv ?? 0) * 100).rounded()))%") + (dz ? "" : " · delta \(cDelta)")   // in danger the view adds it in red
+        prot = Self.protect(n)
+        let iv = n.iv.map { Int(($0 * 100).rounded()) }, us = n.ivUsual.map { Int(($0 * 100).rounded()) }
+        if let i = n.iv, let u = n.ivUsual, i > 0, u > 0 { ivX = i / u } else { ivX = nil }
+        ivNow = "IV \(iv ?? 0)% now, usual \(us ?? 0)%"
 
         let puts = Self.byK(n.putLegs ?? []), calls = Self.byK(n.callLegs ?? []), bought = Self.byK(n.boughtLegs ?? [])
-        // the tiny strip
-        if S > 0 {
-            let X: (Double) -> Double = { v in max(0, min(100, log(v / S / 0.5) / log(6) * 100)) }
-            let b0 = puts.last.map { X($0.K) } ?? X(S), b1 = calls.first.map { X($0.K) } ?? X(S)
-            mini = SCMini(now: X(S), band: puts.isEmpty && calls.isEmpty ? nil : min(b0, b1)...max(b0, b1),
-                          puts: puts.map { X($0.K) }, calls: calls.map { X($0.K) })
-        } else { mini = nil }
-
         // the ladder: every level a row, highest on top; the rail is the band between the put and the first call
         var mk: [(v: Double, r: SCRung)] = []
         for p in puts {
@@ -290,12 +281,32 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
             return r
         }
         ladderAl = "\(n.name) position: " + ladder.map { "\($0.l1), \($0.l2)" }.joined(separator: "; ")
+        cols = Self.columns(n, co: co, puts: n.putLegs ?? [], calls: n.callLegs ?? [], bought: n.boughtLegs ?? [])
 
-        cols = Self.columns(n, co: co, puts: n.putLegs ?? [], calls: n.callLegs ?? [], bought: n.boughtLegs ?? [], rules: rules)
-        ctx = Self.context(n, co: co, dz: dz, rules: rules)
-        st = Self.status(n, kind, co: co, rules: rules)
-        bars = (n.days ?? []).map(\.r)
-        barsAl = "\(n.name), the last ten days: " + bars.map { SCF.pc($0) }.joined(separator: ", ")
+        // the foot (§8): seven facts
+        let hiR = rules?.ivHigh ?? 1.2, ed = Int(n.earnDays ?? 0)
+        let ivHigh = (n.iv ?? 0) > (n.ivUsual ?? .infinity) * hiR, ivLow = (n.iv ?? 0) < (n.ivUsual ?? 0) * 0.9
+        foot = [
+            SCFoot(l: "Today", v: SCF.pc(n.mv), s: SCF.px(S), tone: .good(n.mv)),
+            SCFoot(l: "Delta", v: cDelta, s: co ? "from the calls" : n.sh <= 0 ? "no shares held" : "range \(cRange ?? "")", tone: cBad ? .deep : .ink),
+            SCFoot(l: "Calls protect", v: prot.v, s: prot.foot, tone: prot.zero ? .soft : .ink),
+            n.earn.map { SCFoot(l: "Earnings", v: SCF.dm($0.d), s: "in \(SCF.plural(ed, "day", "days"))\($0.est == true ? ", expected" : "")", tone: .ink) }
+                ?? SCFoot(l: "Earnings", v: "None", s: "", tone: .ink),
+            SCFoot(l: "IV", v: iv.map { "\($0)%" } ?? "None", s: iv == nil ? "" : us == nil ? "no usual level yet" : "usual \(us!)%\(ivHigh ? " · high" : ivLow ? " · low" : "")", tone: .ink),
+            n.fair.map { SCFoot(l: "Fair value", v: "$\(Int($0.rounded()))", s: "buy below $\(Int((n.buyBelow ?? $0 * 0.7).rounded()))", tone: .ink) }
+                ?? SCFoot(l: "Fair value", v: "None", s: n.noFair.map { $0.prefix(1).lowercased() + $0.dropFirst() } ?? "", tone: .ink),
+            SCFoot(l: "Size", v: n.money.map { SCF.p1($0) } ?? "No shares", s: n.money == nil ? "" : "of the book", tone: .ink),
+        ]
+    }
+
+    /// Calls protect (§7, Nik 18 Dec): what this name's calls have kept (open and closed, the server's `kept`) against the
+    /// value of its shares, ignoring the puts. A loss shows 0.0% with "calls lost $X"; more than the shares' value, 100%.
+    static func protect(_ n: SCReply.Name) -> SCProt {
+        guard !n.callsOnly, n.sh > 0, n.px > 0 else { return SCProt(v: "None", card: "", foot: "no shares held", zero: true) }
+        let kept = n.kept ?? 0, p = max(0, min(100, kept / (n.sh * n.px) * 100)), to = SCF.px(n.px * (1 - p / 100))
+        let lost = kept < 0 ? "calls lost " + SCF.hid(SCF.kV(-kept)) : ""
+        return SCProt(v: String(format: "%.1f%%", p), card: lost.isEmpty ? (p > 0 ? "to \(to)" : "") : lost,
+                      foot: lost.isEmpty ? (p > 0 ? "a drop to \(to)" : "no calls sold yet") : lost, zero: p == 0)
     }
 
     /// Strikes added up across expiries, lowest first.
@@ -308,16 +319,9 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
         let q = ls.reduce(0) { $0 + $1.q }
         return q > 0 ? ls.reduce(0) { $0 + (f($1) ?? 0) * $1.q } / q : 0
     }
-    static func ivHi(_ n: SCReply.Name, _ hiR: Double) -> Bool { if let i = n.iv, let u = n.ivUsual { return i > u * hiR }; return false }
-    static func perH(_ n: SCReply.Name) -> Double { n.sh > 0 ? Double(n.sold) * 100 / n.sh : 0 }
-    /// What the calls sold have paid of this name's puts, in %.
-    static func paidFor(_ n: SCReply.Name) -> Int? {
-        let c = (n.putLegs ?? []).reduce(0) { $0 + ($1.paid ?? 0) * $1.q * 100 }
-        return n.sold > 0 && c > 0 ? Int(((n.kept ?? 0) / c * 100).rounded()) : nil
-    }
 
     /// Four columns: shares (or calls bought), puts bought, calls sold, the whole position.
-    static func columns(_ n: SCReply.Name, co: Bool, puts: [SCReply.Leg], calls: [SCReply.Leg], bought: [SCReply.Leg], rules: SCReply.Rules?) -> [SCCol] {
+    static func columns(_ n: SCReply.Name, co: Bool, puts: [SCReply.Leg], calls: [SCReply.Leg], bought: [SCReply.Leg]) -> [SCCol] {
         let S = n.px, pK = byK(puts), cK = byK(calls)
         let shP = n.sh > 0 && n.avgCost != nil ? n.sh * (S - (n.avgCost ?? 0)) : 0
         let putP = puts.reduce(0) { $0 + (($1.now ?? 0) - ($1.paid ?? 0)) * $1.q * 100 }
@@ -329,57 +333,28 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
         var C: [SCCol] = []
         if co {
             let pd = avg(bought, \.paid), nw = avg(bought, \.now), q = bought.reduce(0) { $0 + $1.q }, r = pd > 0 ? (nw / pd - 1) * 100 : 0
-            C.append(SCCol(l: "Calls bought", a: "\(Int(q)) at \(byK(bought).map { SCF.kS($0.K) }.joined(separator: " · "))", x: r, res: SCF.pc(r),
-                           s: "Paid \(SCF.px(pd)) each, worth \(SCF.px(nw)) now · no shares held"))
+            C.append(SCCol(l: "Calls bought", a: "\(Int(q)) at \(byK(bought).map { SCF.kS($0.K) }.joined(separator: " · "))", x: r, res: SCF.pc(r)))
         } else {
             C.append(SCCol(l: "Shares", a: n.avgCost.map { "\(SCF.cm(n.sh)) at \(SCF.hid(SCF.px($0)))" } ?? SCF.cm(n.sh), x: n.since ?? 0,
-                           res: "\(SCF.pc(n.since ?? 0)) · \(SCF.hid(SCF.sV(shP)))", s: "Average cost, against \(SCF.px(S)) now"))
+                           res: "\(SCF.pc(n.since ?? 0)) · \(SCF.hid(SCF.sV(shP)))"))
         }
         if !puts.isEmpty {
             let pd = avg(puts, \.paid), nw = avg(puts, \.now), r = pd > 0 ? (nw / pd - 1) * 100 : 0
-            let exs = Array(Set(puts.map(\.ex))).sorted()
             C.append(SCCol(l: "Puts bought",
                            a: pK.count > 1 ? "\(Int(puts.reduce(0) { $0 + $1.q })) at \(pK.map { SCF.kS($0.K) }.joined(separator: " · "))" : "\(Int(pK[0].q)) at \(SCF.kS(pK[0].K))",
-                           x: r, res: SCF.pc(r, 0),
-                           s: "Paid \(SCF.px(pd)), worth \(SCF.px(nw)) now · end \(exs.count > 1 ? "\(SCF.dmy(exs[0])) to \(SCF.dmy(exs[exs.count - 1]))" : SCF.dmy(exs[0]))"))
+                           x: r, res: SCF.pc(r, 0)))
         } else {
-            C.append(SCCol(l: "Puts bought", a: "None", x: nil, res: "", s: co || n.sh == 0 ? "No shares, so no puts" : "No floor under these shares"))
+            C.append(SCCol(l: "Puts bought", a: "None", x: nil, res: ""))
         }
         if !calls.isEmpty {
             let sd = avg(calls, \.paid), nw = avg(calls, \.now), r = sd > 0 ? (1 - nw / sd) * 100 : 0
-            let list = cK.map { "\(SCF.kS($0.K)) × \(Int($0.q))" }.joined(separator: " · ")
-            let took = calls.reduce(0) { $0 + ($1.paid ?? 0) * $1.q * 100 }
-            C.append(SCCol(l: "Calls sold", a: cK.count > 2 ? "\(n.sold) at \(cK.count) strikes" : list, x: r,
-                           res: r < 0 ? "\(Int(abs(r).rounded()))% against you" : "\(SCF.pc(r, 0)) kept",
-                           s: "\(cK.count > 2 ? "\(list). " : "")Sold for \(SCF.px(sd)), \(SCF.px(nw)) to buy back now · \(SCF.hid(SCF.kV(took))) taken in"))
+            C.append(SCCol(l: "Calls sold", a: cK.count > 2 ? "\(n.sold) at \(cK.count) strikes" : cK.map { "\(SCF.kS($0.K)) × \(Int($0.q))" }.joined(separator: " · "), x: r,
+                           res: r < 0 ? "\(Int(abs(r).rounded()))% against you" : "\(SCF.pc(r, 0)) kept"))
         } else {
-            let line = n.line ?? rules?.sell?.first?.line ?? 5
-            C.append(SCCol(l: "Calls sold", a: "None", x: nil, res: "", s: co ? "None sold yet" : "None sold yet. Its line is \(SCF.n1(line))% in a day, 2 of its normal days."))
+            C.append(SCCol(l: "Calls sold", a: "None", x: nil, res: ""))
         }
-        let nb = Int(bought.reduce(0) { $0 + $1.q })
-        let parts = co ? "Calls bought and sold together" : nb > 0 ? "Shares, puts, calls sold and \(nb) calls bought together" : "Shares, puts and calls together"
-        C.append(SCCol(l: "Whole position", a: SCF.hid(SCF.sV(tot)), x: tot, res: base > 0 ? SCF.pc(tot / base * 100) : "", s: parts))
+        C.append(SCCol(l: "Whole position", a: SCF.hid(SCF.sV(tot)), x: tot, res: base > 0 ? SCF.pc(tot / base * 100) : ""))
         return C
-    }
-
-    /// The context items, one per line on the phone; delta in shares, red in danger (§5.5).
-    static func context(_ n: SCReply.Name, co: Bool, dz: Bool, rules: SCReply.Rules?) -> [SCCtx] {
-        let hiR = rules?.ivHigh ?? 1.2, soon = rules?.earnSoon ?? 14
-        let iv = n.iv.map { Int(($0 * 100).rounded()) }, us = n.ivUsual.map { Int(($0 * 100).rounded()) }
-        let hi = ivHi(n, hiR)
-        let ivW = n.iv == nil ? "" : us == nil ? "no usual level yet" : "usual \(us!)%\(hi ? " · high" : (n.iv ?? 0) < (n.ivUsual ?? 0) * 0.9 ? " · low" : "")"
-        let ed = Int(n.earnDays ?? 0)
-        var X: [SCCtx] = [
-            n.earn.map { SCCtx(l: "Earnings", v: SCF.dm($0.d), s: "in \(SCF.plural(ed, "day", "days"))\($0.est == true ? ", expected" : "")", dot: Double(ed) <= soon) }
-                ?? SCCtx(l: "Earnings", v: "None", s: "", dot: false),
-            SCCtx(l: "IV", v: iv.map { "\($0)%" } ?? "None", s: ivW, dot: hi),
-            n.fair.map { SCCtx(l: "Fair value", v: "$\(Int($0.rounded()))", s: "buy below $\(Int((n.buyBelow ?? $0 * 0.7).rounded()))", dot: false) }
-                ?? SCCtx(l: "Fair value", v: "None", s: n.noFair.map { $0.prefix(1).lowercased() + $0.dropFirst() } ?? "", dot: false),
-            SCCtx(l: "Size", v: n.money.map { SCF.p1($0) } ?? "No shares", s: n.money == nil ? "" : "of the book", dot: false),
-        ]
-        let dsh = n.delta?.shares ?? 0, rw = Self.rangeW(n.delta)
-        X.append(SCCtx(l: "Delta", v: SCF.dS(dsh), s: rw.map { (dz ? "below its range, " : "range ") + $0 } ?? "", dot: dz, red: dz))
-        return X
     }
 
     /// The safe range in words: "−90 to 1,500"; nil with no shares.
@@ -387,40 +362,9 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
         guard let lo = d?.lo, let hi = d?.hi else { return nil }
         return (lo < 0 ? "−" : "") + SCF.cm(abs(lo)) + " to " + SCF.cm(hi)
     }
-
-    /// The rounded strip at the top of the position view: filled when it matters.
-    static func status(_ n: SCReply.Name, _ kind: SCKind, co: Bool, rules: SCReply.Rules?) -> SCStatus {
-        let pay = paidFor(n), hiR = rules?.ivHigh ?? 1.2
-        if kind == .buy {
-            let off = n.offHigh.map { "\(Int($0.rounded()))% off its 1-year high" } ?? ""
-            guard let bb = n.buyBelow, bb > 0 else {
-                return SCStatus(st: "No fair value to judge it by", sub: [n.noFair ?? "", off].filter { !$0.isEmpty }.joined(separator: " · "), strong: false)
-            }
-            let under = n.px <= bb
-            return SCStatus(st: under ? "\(max(1, Int(((1 - n.px / bb) * 100).rounded())))% under its buy-below price of $\(Int(bb.rounded()))"
-                                      : "\(Int(((n.px / bb - 1) * 100).rounded()))% above its buy-below price of $\(Int(bb.rounded()))",
-                            sub: ["Fair value $\(Int((n.fair ?? 0).rounded()))", off].filter { !$0.isEmpty }.joined(separator: " · "), strong: under)
-        }
-        if co { return SCStatus(st: "Calls only", sub: "\(n.bought) bought, \(n.sold) sold. No shares.", strong: false) }
-        let per = String(format: "%.1f", perH(n))
-        let calls = n.sold > 0 ? "\(SCF.plural(n.sold, "call", "calls")) sold on \(SCF.cm(n.sh)) shares, \(per) per 100" : "No calls sold yet on \(SCF.cm(n.sh)) shares"
-        if kind == .sell {
-            let iv = n.iv.map { Int(($0 * 100).rounded()) }, us = n.ivUsual.map { Int(($0 * 100).rounded()) }, hi = ivHi(n, hiR)
-            let lost = SCF.hid(SCF.kV(-(n.kept ?? 0)))
-            return SCStatus(st: iv == nil ? "Volatility not read yet" : "Volatility \(iv!)%\(hi ? ", high for it" : "") (\(us == nil ? "no usual level yet" : "usual \(us!)%"))",
-                            sub: "Past its \(SCF.n1(n.line ?? 5))% line" + (n.nd.map { ", 2 normal days of \(SCF.n1($0))%" } ?? "")
-                                + " · " + (n.callOut.map { "1 call a year out, about \(Int($0.rounded()))% above · " } ?? "") + calls + (n.sold == 0 ? "" : pay == nil ? " · no puts to pay for" : pay! <= 0 ? " · calls sold have lost \(lost) since the book began" : " · they have paid for \(pay!)% of its puts"),
-                            strong: hi)
-        }
-        let lost = SCF.hid(SCF.kV(-(n.kept ?? 0)))
-        return SCStatus(st: n.sold > 0 ? "\(SCF.plural(n.sold, "call", "calls")) sold, \(per) per 100 shares" : "No calls sold yet",
-                        sub: n.sold > 0 ? (pay == nil ? "No puts to pay for." : pay! <= 0 ? "Calls sold have lost \(lost) since the book began, so none of its puts are paid for yet." : "They have paid for \(pay!)% of this name's puts.")
-                                        : "\(SCF.plural(Int(n.sh), "share", "shares")), \(SCF.plural(Int(n.puts ?? 0), "put", "puts")) bought.",
-                        strong: false)
-    }
 }
 
-// MARK: - The top cards (§4.2, 17 Dec): a story in three steps on one bar scale, then Real bets
+// MARK: - The top cards (§4.2, 18 Dec final): Puts bought and Calls sold on one bar scale, then Real bets with its groups
 
 /// A bar segment's colour: grey (all exposed), red (left to lose), green (what the calls took in), soft green (what
 /// the puts cover), or nothing.
@@ -435,11 +379,11 @@ nonisolated struct SCBar: Equatable, Sendable {
 nonisolated struct SCPair: Equatable, Sendable { let l: String; let v: String }
 /// A smaller label and number under the bar, with an optional coloured note (`tone` +1 good, −1 bad, 0 grey).
 nonisolated struct SCX: Equatable, Sendable { let l: String; let v: String; let s: String; let tone: Int }
-/// One card: step and title, today's change (+1 good news, −1 bad), one or two big numbers, maybe the bar and two
-/// smaller numbers, then what they add up to.
+/// One card: title, today's change (+1 good news, −1 bad), one or two big numbers, maybe the bar and two smaller
+/// numbers, then what they add up to. Real bets also lists its groups (`groups`).
 nonisolated struct SCCard: Equatable, Sendable, Identifiable {
-    let step: String?
     let title: String
+    var groups = false
     let td: String?
     let tdTone: Int
     let big: [SCPair]
@@ -452,30 +396,37 @@ nonisolated struct SCCard: Equatable, Sendable, Identifiable {
 
 // MARK: - The model (built once per reply)
 
-nonisolated enum SCSort: String, CaseIterable, Sendable {
-    case mv, size, iv, dl, earn
-    var label: String { switch self { case .mv: "Today"; case .size: "Size"; case .iv: "IV"; case .dl: "Delta"; case .earn: "Earnings" } }
-}
+/// The chips over Every position (§5.3): four filters that keep the order, and the IV view that re-orders.
+nonisolated enum SCFilter: String, CaseIterable, Sendable { case all, sell, buy, out, iv }
 
 nonisolated struct SCModel: Equatable, Sendable {
     let r: SCReply
-    /// Up past its own line (highest volatility first), down past it (biggest drop first).
-    let sells: [SCPos]
-    let buys: [SCPos]
-    /// Every other position, in each sort order.
-    let rest: [SCSort: [SCPos]]
-    let restKeys: Set<String>
     /// Every position, best since bought first, and its grey line.
     let every: [SCPos]
     let everySub: String
+    /// The IV view: the ten richest IV against their own usual, richest first, and its line.
+    let ivList: [SCPos]
+    let ivSub: String
+    /// Rich from this multiple of its usual IV (the server's rules.ivHigh).
+    let richAt: Double
     let cards: [SCCard]
-    let lineW: String
-    let todaySub: String
     let bets: [Bet]
     let tiles: [Tile]
     let alHead: String
     let alNote: String
     let metrics: [Metric]
+
+    func shown(_ f: SCFilter) -> [SCPos] {
+        switch f {
+        case .all: every
+        case .sell: every.filter { $0.n.sell == true }
+        case .buy: every.filter { $0.n.buy == true }
+        case .out: every.filter(\.cBad)
+        case .iv: ivList
+        }
+    }
+    /// The IV read (§5.4) on the multiple rounded to one place.
+    func ivRead(_ x: Double) -> String { x >= richAt ? "Rich: good to sell now" : x >= 1.1 ? "A little rich" : x >= 0.9 ? "Normal" : "Cheap: wait to sell" }
 
     /// One bet: names that move together (`own`: names that move with nothing else, grey).
     struct Bet: Equatable, Sendable, Identifiable {
@@ -499,40 +450,15 @@ nonisolated struct SCModel: Equatable, Sendable {
         let ns = r.names ?? [], rules = r.rules
         let ps = ns.map { SCPos($0, rules: rules) }
         let ix = Dictionary(ps.enumerated().map { ($0.element.n.t, $0.offset) }, uniquingKeysWith: { a, _ in a })
-        func sorted(_ xs: [SCPos], _ by: (SCPos, SCPos) -> Bool?) -> [SCPos] {
-            xs.sorted { a, b in by(a, b) ?? ((ix[a.n.t] ?? 0) < (ix[b.n.t] ?? 0)) }
-        }
-        func cmp(_ a: Double, _ b: Double, asc: Bool = false) -> Bool? { a == b ? nil : asc ? a < b : a > b }
-        sells = sorted(ps.filter { $0.kind == .sell }) { a, b in cmp(a.n.iv ?? 0, b.n.iv ?? 0) ?? cmp(a.n.mv, b.n.mv) }
-        buys = sorted(ps.filter { $0.kind == .buy }) { a, b in cmp(a.n.mv, b.n.mv, asc: true) }
-        let others = ps.filter { $0.kind == .tbl }
-        restKeys = Set(others.map(\.n.t))
-        var rs: [SCSort: [SCPos]] = [:]
-        rs[.mv] = sorted(others) { a, b in cmp(a.n.mv, b.n.mv) }
-        rs[.size] = sorted(others) { a, b in cmp(a.n.money ?? 0, b.n.money ?? 0) }
-        rs[.iv] = sorted(others) { a, b in cmp(a.n.iv ?? -1, b.n.iv ?? -1) }
-        // Delta: the lowest share of its own shares first; calls-only names last
-        rs[.dl] = sorted(others) { a, b in cmp(a.n.delta?.per ?? 9, b.n.delta?.per ?? 9, asc: true) }
-        rs[.earn] = sorted(others) { a, b in cmp(a.n.earnDays ?? 999, b.n.earnDays ?? 999, asc: true) }
-        rest = rs
-
-        every = sorted(ps) { a, b in cmp(a.since ?? -1e9, b.since ?? -1e9) }
+        every = ps.sorted { a, b in (a.since ?? -1e9) != (b.since ?? -1e9) ? (a.since ?? -1e9) > (b.since ?? -1e9) : (ix[a.n.t] ?? 0) < (ix[b.n.t] ?? 0) }
         let up = ps.filter { ($0.since ?? -1) >= 0 }.count
         let out = ps.filter { $0.cBad }.count
         everySub = ps.isEmpty ? "" : "\(up) up, \(ps.count - up) down · " + (out > 0 ? "\(out) outside \(out == 1 ? "its" : "their") delta range" : "every delta in range")
+        ivList = Array(ps.filter { $0.ivX != nil }.sorted { ($0.ivX ?? 0) > ($1.ivX ?? 0) }.prefix(10))
+        ivSub = "The \(ivList.count == 10 ? "ten" : SCF.cm(Double(ivList.count))) with the richest volatility against their own usual, richest first"
+        richAt = rules?.ivHigh ?? 1.2
 
         cards = Self.cards(r)
-
-        let lines = (rules?.sell ?? []).compactMap(\.line)
-        lineW = lines.isEmpty ? "5% to 7%" : "\(SCF.n1(lines.min()!))% to \(SCF.n1(lines.max()!))%"
-        let s = r.sess ?? "", last = "\(SCF.weekday(s)) \(SCF.dm(s)), the last session"
-        switch r.state {
-        case "open": todaySub = "Live · against yesterday's close"
-        case "closed": todaySub = "Closed · moves at the close"
-        case "premarket": todaySub = "Before the open · \(last)"
-        case "holiday": todaySub = "Market holiday · \(last)"
-        default: todaySub = "Weekend · \(last)"
-        }
 
         // Allocation: the book split into bets first, then each bet into its names; colour = the bet
         let byT = Dictionary(ns.map { ($0.t, $0) }, uniquingKeysWith: { a, _ in a })
@@ -574,10 +500,17 @@ nonisolated struct SCModel: Equatable, Sendable {
         metrics = Self.metricRows(r)
     }
 
-    /// 1 what is at risk with nothing in place, 2 what the puts take off, 3 what the calls pay back, all on one bar scale
-    /// (the value of all shares), then Real bets. Left to lose = max loss (floored shares down to their put strike, put
-    /// cost, bought calls' cost) + shares with no put under them, exposed all the way down (Nik, 17 Dec: "use $449K,
-    /// max loss plus no floor"). Green is good news and red is bad, whichever way it moved.
+    /// Calls protect the book (§7): all calls kept, open and closed, against the value of all shares. Ignores the puts.
+    static func bookProt(_ r: SCReply) -> Double {
+        var held: Double = 0
+        for n in r.names ?? [] { held += n.sh * n.px }
+        let sv = r.metrics?.delta?.shares ?? held, cin = r.kpi?.callsKept?.v ?? 0
+        return sv > 0 ? max(0, cin / sv * 100) : 0
+    }
+
+    /// Puts bought and Calls sold on one bar scale (the value of all shares), then Real bets. No cover is gone (Nik, 18 Dec).
+    /// Left to lose = max loss (floored shares down to their put strike, put cost, bought calls' cost) + shares with no put
+    /// under them, exposed all the way down (Nik, 17 Dec: "use $449K, max loss plus no floor"). Green is good news.
     private static func cards(_ r: SCReply) -> [SCCard] {
         let k = r.kpi, ml = k?.maxLoss, pt = k?.putCost, ck = k?.callsKept, rb = k?.bets, m = r.metrics
         let H = SCF.hid
@@ -596,35 +529,31 @@ nonisolated struct SCModel: Equatable, Sendable {
         let callDay: Double = ck?.worthDay ?? cWorth - (ck?.worthWas ?? cWorth)
         let rbTd: Double = (rb?.v ?? 0) - (rb?.was ?? rb?.v ?? 0)
         let coverPct: Int = sv > 0 ? Int((cover / sv * 100).rounded()) : 0
-        let paidLine: String = paidPct.map { "Calls paid for \($0)% of the puts." } ?? "No puts to pay for."
+        let paidLine: String = paidPct == nil ? "There are no puts to pay for." : paidPct! <= 0 ? "They have not paid for any of the puts yet." : "They also paid for \(paidPct!)% of the puts."
         let corrRes: String = {
             guard let c = rb?.corr, let cw = rb?.corrWas, abs(c - cw) >= 0.005 else { return "Names are moving together as much as before." }
             return c > cw ? "Names are moving together a little more." : "Names are moving together a little less."
         }()
         let corrS: String = rb?.corr.map { "Correlation \(String(format: "%.2f", $0)), was \(String(format: "%.2f", rb?.corrWas ?? $0))." } ?? "Not enough history yet."
-        let one = SCCard(step: "1", title: "No cover", td: nil, tdTone: 0,
-                         big: [SCPair(l: "With only the shares", v: H(SCF.kV(sv)))],
-                         bar: SCBar(a: 1, ac: .gray, b: 0, bc: .clear, rest: .clear), x: [],
-                         res: "All of it is exposed.", resS: "Every share, all the way down.")
-        let two = SCCard(step: "2", title: "Puts bought", td: H(SCF.sV(putDay)), tdTone: tone(putDay),
-                         big: [SCPair(l: "Puts cover", v: H(SCF.kV(cover))), SCPair(l: "Left to lose", v: H(SCF.kV(left)))],
-                         bar: SCBar(a: wd(left), ac: .red, b: 0, bc: .clear, rest: .soft),
-                         x: [SCX(l: "Paid", v: H(SCF.kV(pv)), s: "", tone: 0),
-                             SCX(l: "Worth now", v: H(SCF.kV(worth)), s: pv != 0 ? SCF.pc(putPL / pv * 100, 0) : "", tone: tone(putPL))],
-                         res: "Puts cover \(coverPct)% of it.",
-                         resS: putPL < 0 ? "Worth \(H(SCF.kV(-putPL))) less than they cost." : "Worth \(H(SCF.kV(putPL))) more than they cost.")
-        let three = SCCard(step: "3", title: "Calls sold", td: H(SCF.sV(callDay)), tdTone: -tone(callDay),
+        let puts = SCCard(title: "Puts bought", td: H(SCF.sV(putDay)), tdTone: tone(putDay),
+                          big: [SCPair(l: "Puts cover", v: H(SCF.kV(cover))), SCPair(l: "Left to lose", v: H(SCF.kV(left)))],
+                          bar: SCBar(a: wd(left), ac: .red, b: 0, bc: .clear, rest: .soft),
+                          x: [SCX(l: "Paid", v: H(SCF.kV(pv)), s: "", tone: 0),
+                              SCX(l: "Worth now", v: H(SCF.kV(worth)), s: pv != 0 ? SCF.pc(putPL / pv * 100, 0) : "", tone: tone(putPL))],
+                          res: "Puts cover \(coverPct)% of it.",
+                          resS: putPL < 0 ? "Worth \(H(SCF.kV(-putPL))) less than they cost." : "Worth \(H(SCF.kV(putPL))) more than they cost.")
+        let calls = SCCard(title: "Calls sold", td: H(SCF.sV(callDay)), tdTone: -tone(callDay),
                            big: [SCPair(l: "Calls took in", v: H(SCF.kV(cin))), SCPair(l: "Yours to carry", v: H(SCF.kV(max(0, carry))))],
                            bar: SCBar(a: wd(max(0, carry)), ac: .red, b: wd(max(0, min(cin, left))), bc: .grn, rest: .soft),
                            x: [SCX(l: "Sold for", v: H(SCF.kV(ck?.open ?? cin)), s: "", tone: 0),   // the open calls only
                                SCX(l: "Cost to buy back now", v: H(SCF.kV(cWorth)), s: "", tone: 0)],
-                           res: carry > 0 ? "\(H(SCF.kV(carry))) is yours to carry." : "The calls took in more than is left to lose.",
-                           resS: "\(paidLine) \(H(SCF.kV(ml?.gone ?? 0))) lost so far.")
-        let bets = SCCard(step: nil, title: "Real bets", td: SCF.sgn(rbTd) + String(format: "%.1f", abs(rbTd)), tdTone: tone(rbTd * 10),
+                           res: "Calls protect the book against a \(SCF.p1(bookProt(r))) drop.",
+                           resS: "Ignoring the puts. \(paidLine)")
+        let bets = SCCard(title: "Real bets", groups: true, td: SCF.sgn(rbTd) + String(format: "%.1f", abs(rbTd)), tdTone: tone(rbTd * 10),
                           big: [SCPair(l: "Now", v: rb?.v.map { String(format: "%.1f", $0) } ?? "None"),
                                 SCPair(l: "Yesterday", v: rb?.was.map { String(format: "%.1f", $0) } ?? "None")],
                           bar: nil, x: [], res: corrRes, resS: corrS)
-        return [one, two, three, bets]
+        return [puts, calls, bets]
     }
 
     private static func metricRows(_ r: SCReply) -> [Metric] {
@@ -636,7 +565,7 @@ nonisolated struct SCModel: Equatable, Sendable {
             if let i = byEx.firstIndex(where: { $0.0 == e.ex }) { if !byEx[i].1.contains(e.name) { byEx[i].1.append(e.name) } }
             else { byEx.append((e.ex, [e.name])) }
         }
-        let du = x?.delta?.usd ?? 0, dsv = x?.delta?.shares ?? 0, dLowN = (x?.delta?.low ?? x?.delta?.danger)?.count ?? 0, dNegN = x?.delta?.neg?.count ?? 0, dHiN = x?.delta?.high?.count ?? 0
+        let du = x?.delta?.usd ?? 0, dsv = x?.delta?.shares ?? 0, dLowN = (x?.delta?.low ?? x?.delta?.danger)?.count ?? 0
         return [
             Metric(l: "Max loss", d: "Most the book can lose: shares down to their put strike, plus put cost, plus what the bought calls cost", v: H(SCF.kV(x?.maxLoss ?? 0))),
             Metric(l: "No floor", d: "Value of shares with no put under them", v: H(SCF.kV(x?.noFloor ?? 0))),
@@ -650,8 +579,10 @@ nonisolated struct SCModel: Equatable, Sendable {
                    v: cr?.avg.map { "\(String(format: "%.2f", $0)) · \(cr?.equal.map { SCF.n1($0) } ?? "None") · \(cr?.size.map { SCF.n1($0) } ?? "None")" } ?? "None"),
             Metric(l: "Calls ratio", d: "Calls sold per 100 shares, across the book",
                    v: "\(Int(rc)) on \(SCF.cm(rs)) shares" + (rs > 0 ? String(format: " (%.1f)", rc * 100 / rs) : "")),
+            Metric(l: "Calls protect", d: "Premium kept on calls, open and closed, against the value of the shares. Ignores the puts.",
+                   v: "a \(SCF.p1(bookProt(r))) drop"),
             Metric(l: "Delta", d: "What the book moves like after its puts and calls, in shares' worth",
-                   v: "\(H(SCF.kV(du))) of \(H(SCF.kV(dsv))) of shares" + (dsv > 0 ? " (\(Int((du / dsv * 100).rounded()))%)" : "") + (dLowN > 0 ? " · \(dLowN) below range" : "") + (dHiN > 0 ? " · \(dHiN) above range" : "") + (dNegN > 0 ? " · \(dNegN) negative" : "")),
+                   v: "\(H(SCF.kV(du))) of \(H(SCF.kV(dsv))) of shares" + (dsv > 0 ? " (\(Int((du / dsv * 100).rounded()))%)" : "") + (dLowN > 0 ? " · \(dLowN) in danger" : "")),
             Metric(l: "Put cover", d: "Puts held against shares, across the book",
                    v: "\(Int(pp)) puts on \(SCF.cm(ps)) shares" + (ps > 0 ? " (\(Int((pp * 100 / ps * 100).rounded()))%)" : "")),
         ]

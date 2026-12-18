@@ -10,6 +10,12 @@
 // 17 Dec handoff: the first three cards are one story (1 No cover, 2 Puts bought, 3 Calls sold) on one bar scale; a row of
 // cards 'Every position' that scrolls sideways; delta in shares with a danger flag (table column, sort, context line, cards,
 // book metrics, Sundial's read); logos for more names; on a narrow screen the table is a list and the position line a ladder.
+// 18 Dec final (handoff-2026-12-18-sundial, replaces both earlier ones): the top is Puts bought, Calls sold and Real bets
+// with its groups; the Today section and the table are gone; Every position has five chips (one an IV view) and its cards
+// carry the day's signals; a tap opens the position under the row in the card's own colours (price line as the hero, four
+// columns, a foot of seven facts); Calls protect per position and for the book. Nik's four answers the same day: short but
+// inside the safe range is "Short", not danger; Calls protect shows 0% for a loss and stops at 100%; the signals keep each
+// stock's own line (2 normal days); the live price stays beside the name.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { J } from '../lib/data';
 import { clock12, ny, useNY } from '../lib/clock';
@@ -23,7 +29,6 @@ const T = {
 };
 // one flat colour per bet (§6), in this order; names that move with nothing else are grey
 const BETC = ['#9B8AE6', '#E0703A', '#62B58F', '#A8508F', '#7FB6E8', '#D98C84', '#B7C255', '#E3B341'];
-const EASE = 'cubic-bezier(.3,.7,.2,1)';
 
 /* ── words and numbers ── */
 const A = Math.abs;
@@ -62,7 +67,7 @@ const Tri = ({ d: d0, s = 6, c }: { d: number; s?: number; c?: string }) => { co
     borderTop: d < 0 ? `${s}px solid ${c ?? T.red}` : 0, borderBottom: d < 0 ? 0 : `${s}px solid ${c ?? (d > 0 ? T.grn : T.mu)}` }} />
 ); };
 const Dot = ({ c, s = 8, show = true }: { c: string; s?: number; show?: boolean }) => (show ? <span aria-hidden="true" style={{ flex: 'none', alignSelf: 'center', width: s, height: s, borderRadius: '50%', background: c }} /> : null);
-const SVG = new Set(['ACN', 'ADBE', 'ANT', 'AVGO', 'CAT', 'CRM', 'GOOGL', 'INTU', 'KO', 'PYPL', 'SNAP', 'SNDK']);
+const SVG = new Set(['ACN', 'ADBE', 'ANT', 'AVGO', 'CAT', 'CRM', 'GOOGL', 'INTU', 'KO', 'NVDA', 'PYPL', 'SNAP', 'SNDK']);
 const Logo = ({ t, size }: { t: string; size: number }) => (SVG.has(t)
   ? <Disc t={t} size={size} fs={Math.max(7, size * 0.25)} pct={100} src={`/logos/${t}.svg`} style={{ overflow: 'hidden' }} />
   : <Disc t={t} size={size} fs={Math.max(7, size * 0.25)} pct={62} />);
@@ -99,17 +104,33 @@ const byK = (ls: Leg[]) => { const m = new Map<number, { K: number; q: number; e
 const avgOf = (ls: Leg[], f: 'paid' | 'now') => { const q = sum(ls, (l) => l.q); return q ? sum(ls, (l) => l[f] * l.q) / q : 0; };
 const callsOnly = (n: J) => !n.shares && (n.callsBought ?? 0) > 0;
 const ivHi = (n: J, hi: number) => n.iv != null && n.ivUsual != null && n.iv > n.ivUsual * hi;
-const paidFor = (n: J) => { const c = sum(legsOf(n, 'putLegs'), (l) => l.paid * l.q * 100); return n.callsSold && c > 0 ? Math.round((n.kept ?? 0) / c * 100) : null; };
-const perH = (n: J) => (n.shares ? (n.callsSold * 100) / n.shares : 0);
 /** Share delta (§5.5): how many shares the whole position moves like, never a decimal, always signed (Nik, 18 Dec: plus or
  *  minus, and 'low' after the number when it is heading to negative). Danger (low or negative) is red. */
 const dS = (n: J) => { const v = n.delta?.shares ?? 0; return v > 0 ? `+${cm(v)}` : v < 0 ? `−${cm(A(v))}` : '0'; };
-const danger = (n: J) => !!n.delta?.danger;
-/** Danger since 18 Dec = under the stock's own safe range (server SAFE: how short before its big jump costs 2% of the
- *  shares' value). Said "below range" everywhere, like the Every position cards. */
-const dLow = (n: J) => danger(n);
-const dW = (n: J) => dS(n) + (dLow(n) ? ' · below range' : '');
 const rangeW = (n: J) => (n.delta?.lo == null ? '' : `${n.delta.lo < 0 ? '−' : ''}${cm(A(n.delta.lo))} to ${cm(n.delta.hi)}`);
+/** Where a position's delta stands against its own safe range (server SAFE, 18 Dec). Nik, 18 Dec: short but still inside
+ *  the range says "Short" and is NOT danger; danger is under the low end only ('low'). Above range shows on the cards. */
+type Z = 'ok' | 'low' | 'high' | 'short' | 'co' | 'none';
+const zoneOf = (n: J): Z => { const z = (n.delta?.zone ?? (n.shares ? 'ok' : 'none')) as Z; return z === 'ok' && n.delta?.short ? 'short' : z; };
+const ZONE: Record<Z, string> = { ok: 'In range', low: 'Below range', high: 'Above range', short: 'Short', co: 'Calls only', none: 'No shares' };
+const outR = (z: Z) => z === 'low' || z === 'high';
+const callout = (z: Z) => z === 'low' || z === 'high' || z === 'short';
+/** Calls protect (§7, Nik 18 Dec): what this name's calls have kept (taken in on the open ones plus kept on the closed
+ *  ones, the server's `kept`) against the value of its shares: how far it can fall before that money is used up, ignoring
+ *  the puts. Nik's choice for the edges: a loss shows 0.0% with "calls lost $X"; more than the shares' value shows 100%
+ *  (Netflix, whose calls are sold against its bought calls). */
+const protW = (n: J, mask: (s: string) => string) => {
+  if (callsOnly(n) || !n.shares || !(n.price > 0)) return { v: 'None', card: '', foot: 'no shares held', zero: true };
+  const kept = (n.kept ?? 0) as number, p = Math.max(0, Math.min(100, (kept / (n.shares * n.price)) * 100)), to = px$(n.price * (1 - p / 100));
+  const lost = kept < 0 ? `calls lost ${mask(kV(-kept))}` : '';
+  return { v: `${p.toFixed(1)}%`, zero: p === 0, card: lost || (p > 0 ? `to ${to}` : ''), foot: lost || (p > 0 ? `a drop to ${to}` : 'no calls sold yet') };
+};
+/** A card's colours come from its logo (§5.5), through --br set on the card: the pastel top, the stronger bottom, the soft
+ *  shade for every label and note (no grey on a card), the deep shade for a delta out of its range. Mixes in theme.css. */
+const PTOP = 'color-mix(in srgb, var(--br) var(--sc-ptop), var(--sc-pbase))';
+const PBOT = 'color-mix(in srgb, var(--br) var(--sc-pbot), var(--sc-pbase))';
+const SOFT = 'color-mix(in srgb, var(--br) var(--sc-psk), var(--sc-psto))';
+const DEEP = 'color-mix(in srgb, var(--br) var(--sc-pdk), var(--sc-pdto))';
 
 function pmap(n: J) {
   const puts = byK(legsOf(n, 'putLegs')), calls = byK(legsOf(n, 'callLegs')), bought = byK(legsOf(n, 'boughtLegs')), S = n.price as number, co = callsOnly(n);
@@ -137,65 +158,67 @@ function pmap(n: J) {
   return { mk, lo: puts.length ? puts[puts.length - 1].K : -Infinity, hi: calls.length ? calls[0].K : Infinity, bx: b0, bw: Math.max(0, b1 - b0), al: `${n.name} position: ${mk.filter((m) => m.l1).map((m) => `${m.l1}${m.l2 ? `, ${m.l2}` : ''}`).join('; ')}` };
 }
 
-/** Labels that would touch: keep the handoff's side when it is clear, else try the other sides, else one level further out.
- *  Spans are the text itself (a side label starts 7px off its ring), kept 10px apart. With one-line strike labels a level is 22px, so
- *  "Now" (two lines) holds its place on the first two levels. */
-function place(mk: Mark[], W: number, thin: boolean) {
+/** The price line's labels (18 Dec final, §8: the hero of an opened position). Labels sit in 44px slots above the axis
+ *  (now and the call strikes) and below it (puts, average cost, calls bought). Now is a 40px price over "Now", so it holds
+ *  the first two top slots under its own width. A label keeps the handoff's side when it is clear, else tries the other
+ *  sides, then the next slot out; a call's full label tries the first three slots, then its short one ("$150 × 10") the
+ *  first four, then the full one goes as far out as it must. Spans are the text itself, kept 10px apart. */
+const SLOT = 44;
+function place(mk: Mark[], W: number) {
   const out = mk.map((m) => ({ ...m }));
-  if (!W) return { mk: out, nt: out.some((m) => m.row === 't' && m.k === 1) ? 2 : 1, nb: 1 };
+  if (!W) return { mk: out, kt: 0, nb: 1 };
   const lvls: Record<'t' | 'b', [number, number][][]> = { t: [], b: [] };
-  const order = out.filter((m) => m.l1).sort((u, w) => (u.now ? -1 : w.now ? 1 : u.xp! - w.xp!));
-  const fit = (m: Mark, levels: number) => {
-    const x = (m.xp! / 100) * W, w = Math.max(tw(m.l1, m.now ? '700 17px' : '500 13px'), tw(m.l2, '400 12px'));
+  const fit = (m: Mark, to: number) => {
+    const x = (m.xp! / 100) * W, w = Math.max(tw(m.l1, m.now ? '600 40px' : '600 17px'), tw(m.l2, '400 13px'));
     const span = (al: string): [number, number] => (al === 'l' ? [x + 7, x + 7 + w] : al === 'r' ? [x - 7 - w, x - 7] : [x - w / 2, x + w / 2]);
     const sides = [m.al!, ...['c', 'l', 'r'].filter((q) => q !== m.al)].filter((q) => { const [a0, a1] = span(q); return a0 >= -4 && a1 <= W + 4; });
     if (!sides.length) sides.push(m.al!);
-    for (let k = 0; k < levels; k++) {
-      const L = (lvls[m.row][k] ??= []);
+    for (let k = 0; k < to; k++) {
+      const take = m.now ? [k, k + 1] : [k];
       for (const al of sides) {
         const [a0, a1] = span(al);
-        if (L.every(([b0, b1]) => a1 + 10 <= b0 || a0 >= b1 + 10)) {
-          L.push([a0, a1]); m.al = al; m.k = k;
-          if (m.now && thin) (lvls.t[1] ??= []).push([a0, a1]);
+        if (take.every((kk) => (lvls[m.row][kk] ?? []).every(([b0, b1]) => a1 + 10 <= b0 || a0 >= b1 + 10))) {
+          for (const kk of take) (lvls[m.row][kk] ??= []).push([a0, a1]);
+          m.al = al; m.k = k;
           return true;
         }
       }
     }
     return false;
   };
-  for (const m of order) {
-    // a call's full label gets the first two levels; failing that its short label, on any of the four
-    if (m.s1 && fit(m, 2)) continue;
-    if (m.s1) { m.l1 = m.s1; m.l2 = ''; }
-    fit(m, 4);
+  for (const m of out.filter((q) => q.l1).sort((u, w) => (u.now ? -1 : w.now ? 1 : u.xp! - w.xp!))) {
+    if (m.now) { fit(m, 1); continue; }
+    if (fit(m, 3)) continue;
+    if (m.s1) { const l1 = m.l1, l2 = m.l2; m.l1 = m.s1; m.l2 = ''; if (fit(m, 4)) continue; m.l1 = l1; m.l2 = l2; }
+    fit(m, 16);
   }
-  const used = (r: 't' | 'b') => Math.max(1, ...out.filter((m) => m.row === r && m.l1).map((m) => (m.k ?? 0) + 1));
-  return { mk: out, nt: used('t'), nb: used('b') };
+  return { mk: out, kt: Math.max(0, ...out.filter((m) => m.row === 't' && m.l1 && !m.now).map((m) => m.k ?? 0)),
+    nb: Math.max(1, ...out.filter((m) => m.row === 'b' && m.l1).map((m) => (m.k ?? 0) + 1)) };
 }
 
+/** The price line (§8): log scale, a 2px axis, a 4px band from the put to the first call, now as an 18px dot with its
+ *  price at 40px, rings at the put, the average cost and every call strike. 186px tall with one slot each way. */
 function PosLine({ n }: { n: J }) {
   const P = useMemo(() => pmap(n), [n]);
   const [box, W] = useWidth<HTMLDivElement>();
-  // one level is 34px (two lines of label), or 22px when the strike labels are one line; extra top levels push the axis down
-  const thin = !P.mk.some((m) => m.row === 't' && !m.now && m.l2);
-  const L = useMemo(() => place(P.mk, W, thin), [P, W, thin]);
+  const L = useMemo(() => place(P.mk, W), [P, W]);
   const nc = n.move < 0 ? T.red : n.move > 0 ? T.grn : T.ink;
-  const pt = thin ? 22 : 34, pb = 34, ax = 62 + (L.nt - 1) * pt;
+  const ax = Math.max(107, 81 + L.kt * SLOT);
   return (
-    <div ref={box} role="img" aria-label={P.al} style={{ position: 'relative', height: ax + 62 + (L.nb - 1) * pb, margin: '0 8px' }}>
-      <span style={{ position: 'absolute', left: 0, right: 0, top: ax, height: 1, background: T.hair }} />
-      <span style={{ position: 'absolute', left: `${P.bx}%`, width: `${P.bw}%`, top: ax - 0.5, height: 2, borderRadius: 4, background: T.band }} />
+    <div ref={box} role="img" aria-label={P.al} style={{ position: 'relative', height: ax + 35 + L.nb * SLOT, margin: '6px 8px 10px' }}>
+      <span style={{ position: 'absolute', left: 0, right: 0, top: ax, height: 2, borderRadius: 1, background: 'var(--sc-pax)' }} />
+      <span style={{ position: 'absolute', left: `${P.bx}%`, width: `${P.bw}%`, top: ax - 1, height: 4, borderRadius: 4, background: T.band }} />
       {L.mk.map((m, i) => {
         const tx = m.al === 'l' ? '0' : m.al === 'r' ? '-100%' : '-50%', ai = m.al === 'l' ? 'flex-start' : m.al === 'r' ? 'flex-end' : 'center';
-        const ly = m.row === 't' ? ax - (m.now ? 54 : m.l2 ? 50 : 38) - (m.k ?? 0) * pt : ax + 14 + (m.k ?? 0) * pb;
+        const ly = m.row === 't' ? (m.now ? ax - 93 : ax - (m.l2 ? 67 : 49) - (m.k ?? 0) * SLOT) : ax + 23 + (m.k ?? 0) * SLOT, dd = m.now ? 18 : 12;
         return (
           <span key={i}>
-            <span style={{ position: 'absolute', left: `${m.xp}%`, top: m.now ? ax - 5.5 : ax - 3.5, width: m.now ? 12 : 8, height: m.now ? 12 : 8, marginLeft: m.now ? -6 : -4, borderRadius: '50%',
-              background: m.now ? nc : T.card, boxShadow: m.now ? `0 0 0 5px color-mix(in srgb, ${nc} 20%, transparent)` : `inset 0 0 0 1.5px ${m.row === 't' ? T.ink : T.ink2}` }} />
+            <span style={{ position: 'absolute', left: `${m.xp}%`, top: ax + 1 - dd / 2, width: dd, height: dd, marginLeft: -dd / 2, borderRadius: '50%', boxSizing: 'border-box',
+              background: m.now ? nc : T.card, boxShadow: m.now ? `0 0 0 7px color-mix(in srgb, ${nc} 20%, transparent)` : `inset 0 0 0 2px ${m.row === 't' ? T.ink : T.ink2}` }} />
             {m.l1 && (
               <span style={{ position: 'absolute', left: `${m.xp}%`, top: ly, transform: `translateX(${tx})`, padding: '0 7px', display: 'flex', flexDirection: 'column', alignItems: ai, whiteSpace: 'nowrap' }}>
-                <span style={{ fontSize: m.now ? 17 : 13, lineHeight: '17px', fontWeight: m.now ? 700 : 500, letterSpacing: '-.005em' }}>{m.l1}</span>
-                {m.l2 && <span style={{ fontSize: 12, lineHeight: '15px', color: T.mu, ...prose }}>{m.l2}</span>}
+                <span style={{ fontSize: m.now ? 40 : 17, lineHeight: m.now ? '44px' : '24px', fontWeight: 600, letterSpacing: '-.02em' }}>{m.l1}</span>
+                {m.l2 && <span style={{ fontSize: 13, lineHeight: '18px', color: SOFT, ...prose }}>{m.l2}</span>}
               </span>
             )}
           </span>
@@ -205,8 +228,8 @@ function PosLine({ n }: { n: J }) {
   );
 }
 
-/** The phone's position line (§10): the same levels as a ladder, highest price on top, evenly spaced 42px rows, so nothing
- *  can collide. The rail is the band between the put and the first call, a hairline outside it. Not to scale. */
+/** The phone's price line (§12): the same levels as a ladder, highest price on top, 42px rows, so nothing can collide.
+ *  The rail is the band between the put and the first call, a hairline outside it. Not to scale. */
 function Ladder({ n }: { n: J }) {
   const P = useMemo(() => pmap(n), [n]);
   const nc = n.move < 0 ? T.red : n.move > 0 ? T.grn : T.ink;
@@ -221,11 +244,11 @@ function Ladder({ n }: { n: J }) {
             <span style={{ position: 'relative', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ position: 'absolute', left: 9.25, top: 0, height: '50%', width: 1.5, background: ra }} />
               <span style={{ position: 'absolute', left: 9.25, bottom: 0, height: '50%', width: 1.5, background: rb }} />
-              <span style={{ position: 'relative', width: m.now ? 12 : 8, height: m.now ? 12 : 8, borderRadius: '50%', background: m.now ? nc : T.card,
-                boxShadow: m.now ? `0 0 0 5px color-mix(in srgb, ${nc} 20%, transparent)` : `inset 0 0 0 1.5px ${call ? T.ink : T.ink2}` }} />
+              <span style={{ position: 'relative', width: m.now ? 14 : 10, height: m.now ? 14 : 10, boxSizing: 'border-box', borderRadius: '50%', background: m.now ? nc : T.card,
+                boxShadow: m.now ? `0 0 0 5px color-mix(in srgb, ${nc} 20%, transparent)` : `inset 0 0 0 2px ${call ? T.ink : T.ink2}` }} />
             </span>
             <span style={{ minWidth: 0, fontSize: m.now ? 17 : 15, lineHeight: '20px', fontWeight: m.now ? 700 : 500 }}>{(m.a1 ?? m.l1) + (m.now ? ' now' : '')}</span>
-            <span style={{ ...t13, ...prose, textAlign: 'right', whiteSpace: 'nowrap' }}>{m.now ? `${pc(n.move)} today` : m.a2 ?? m.l2}</span>
+            <span style={{ fontSize: 13, lineHeight: '18px', color: SOFT, ...prose, textAlign: 'right', whiteSpace: 'nowrap' }}>{m.now ? `${pc(n.move)} today` : m.a2 ?? m.l2}</span>
           </div>
         );
       })}
@@ -233,211 +256,93 @@ function Ladder({ n }: { n: J }) {
   );
 }
 
-/** The same picture, tiny, on one scale for every row (half the price to three times it), so 50 rows compare at a glance. */
-function Mini({ n }: { n: J }) {
-  const S = n.price as number, X = (v: number) => Math.max(0, Math.min(100, (Math.log(v / S / 0.5) / Math.log(6)) * 100));
-  const puts = byK(legsOf(n, 'putLegs')), calls = byK(legsOf(n, 'callLegs'));
-  const b0 = puts.length ? X(puts[puts.length - 1].K) : X(S), b1 = calls.length ? X(calls[0].K) : X(S);
-  const dot = n.move < 0 ? T.red : n.move > 0 ? T.grn : T.ink;
-  const ring = (x: number, c: string, k: string) => <span key={k} style={{ position: 'absolute', left: `${x}%`, top: 7.5, width: 6, height: 6, marginLeft: -3, borderRadius: '50%', background: c }} />;
-  return (
-    <span aria-hidden="true" style={{ position: 'relative', height: 20, margin: '0 4px' }}>
-      <span style={{ position: 'absolute', left: 0, right: 0, top: 10, height: 1, background: T.hair2 }} />
-      {(puts.length > 0 || calls.length > 0) && <span style={{ position: 'absolute', left: `${Math.min(b0, b1)}%`, width: `${A(b1 - b0)}%`, top: 9.5, height: 2, borderRadius: 1, background: T.mini }} />}
-      {puts.map((p) => ring(X(p.K), T.ink2, `p${p.K}`))}
-      {calls.map((k) => ring(X(k.K), T.ink, `c${k.K}`))}
-      <span style={{ position: 'absolute', left: `${X(S)}%`, top: 6.5, width: 8, height: 8, marginLeft: -4, borderRadius: '50%', background: dot }} />
-    </span>
-  );
-}
-
-/** Four plain columns split by hairlines: shares, puts, calls, the whole position. */
-function Columns({ n, narrow, mask, rules }: { n: J; narrow: boolean; mask: (s: string) => string; rules: J }) {
+/** Four columns (§8): shares, puts bought, calls sold, the whole position. A label, one line, one result. Nothing else. */
+function Columns({ n, narrow, mask }: { n: J; narrow: boolean; mask: (s: string) => string }) {
   const co = callsOnly(n), puts = legsOf(n, 'putLegs'), calls = legsOf(n, 'callLegs'), bought = legsOf(n, 'boughtLegs');
   const pK = byK(puts), cK = byK(calls), S = n.price as number;
   const shP = n.shares && n.avgCost ? n.shares * (S - n.avgCost) : 0;
   const putP = sum(puts, (l) => (l.now - l.paid) * l.q * 100), callP = sum(calls, (l) => (l.paid - l.now) * l.q * 100), boughtP = sum(bought, (l) => (l.now - l.paid) * l.q * 100);
   const boughtC = sum(bought, (l) => l.paid * l.q * 100), base = co ? boughtC : (n.shares ?? 0) * (n.avgCost ?? 0) + (n.shares ? boughtC : 0);
   const tot = shP + putP + callP + boughtP;
-  const C: { l: string; a: string; x: number | null; res: string; s: string; bad?: boolean }[] = [];
+  const C: { l: string; a: string; x: number | null; res: string }[] = [];
   if (co) {
     const pd = avgOf(bought, 'paid'), nw = avgOf(bought, 'now'), q = sum(bought, (l) => l.q), r = pd ? (nw / pd - 1) * 100 : 0;
-    C.push({ l: 'Calls bought', a: `${q} at ${byK(bought).map((b) => kS(b.K)).join(' · ')}`, x: r, res: pc(r), s: `Paid ${px$(pd)} each, worth ${px$(nw)} now · no shares held` });
-  } else C.push({ l: 'Shares', a: n.avgCost ? `${cm(n.shares)} at ${mask(px$(n.avgCost))}` : `${cm(n.shares)}`, x: n.since ?? 0, res: `${pc(n.since ?? 0)} · ${mask(s$(shP))}`, s: `Average cost, against ${px$(S)} now` });
+    C.push({ l: 'Calls bought', a: `${q} at ${byK(bought).map((b) => kS(b.K)).join(' · ')}`, x: r, res: pc(r) });
+  } else C.push({ l: 'Shares', a: n.avgCost ? `${cm(n.shares)} at ${mask(px$(n.avgCost))}` : `${cm(n.shares)}`, x: n.since ?? 0, res: `${pc(n.since ?? 0)} · ${mask(s$(shP))}` });
   if (puts.length) {
-    const pd = avgOf(puts, 'paid'), nw = avgOf(puts, 'now'), r = pd ? (nw / pd - 1) * 100 : 0, exs = [...new Set(puts.map((l) => l.ex))].sort();
-    C.push({ l: 'Puts bought', a: pK.length > 1 ? `${sum(puts, (l) => l.q)} at ${pK.map((p) => kS(p.K)).join(' · ')}` : `${pK[0].q} at ${kS(pK[0].K)}`, x: r, res: pc(r, 0),
-      s: `Paid ${px$(pd)}, worth ${px$(nw)} now · end ${exs.length > 1 ? `${dmy(exs[0])} to ${dmy(exs[exs.length - 1])}` : dmy(exs[0])}` });
-  } else C.push({ l: 'Puts bought', a: 'None', x: null, res: '', s: co || !n.shares ? 'No shares, so no puts' : 'No floor under these shares' });
+    const pd = avgOf(puts, 'paid'), nw = avgOf(puts, 'now'), r = pd ? (nw / pd - 1) * 100 : 0;
+    C.push({ l: 'Puts bought', a: pK.length > 1 ? `${sum(puts, (l) => l.q)} at ${pK.map((p) => kS(p.K)).join(' · ')}` : `${pK[0].q} at ${kS(pK[0].K)}`, x: r, res: pc(r, 0) });
+  } else C.push({ l: 'Puts bought', a: 'None', x: null, res: '' });
   if (calls.length) {
-    const sd = avgOf(calls, 'paid'), nw = avgOf(calls, 'now'), r = sd ? (1 - nw / sd) * 100 : 0, list = cK.map((k) => `${kS(k.K)} × ${k.q}`).join(' · ');
-    C.push({ l: 'Calls sold', a: cK.length > 2 ? `${n.callsSold} at ${cK.length} strikes` : list, x: r, res: r < 0 ? `${Math.round(A(r))}% against you` : `${pc(r, 0)} kept`,
-      s: `${cK.length > 2 ? `${list}. ` : ''}Sold for ${px$(sd)}, ${px$(nw)} to buy back now · ${mask(kV(sum(calls, (l) => l.paid * l.q * 100)))} taken in` });
-  } else C.push({ l: 'Calls sold', a: 'None', x: null, res: '', s: co ? 'None sold yet' : `None sold yet. Its line is ${n.line ?? rules?.sell?.[0]?.line ?? 5}% in a day, 2 of its normal days.` });
-  const parts = co ? 'Calls bought and sold together' : bought.length ? `Shares, puts, calls sold and ${sum(bought, (l) => l.q)} calls bought together` : 'Shares, puts and calls together';
-  C.push({ l: 'Whole position', a: mask(s$(tot)), x: tot, res: base > 0 ? pc((tot / base) * 100) : '', s: parts });
+    const sd = avgOf(calls, 'paid'), nw = avgOf(calls, 'now'), r = sd ? (1 - nw / sd) * 100 : 0;
+    C.push({ l: 'Calls sold', a: cK.length > 2 ? `${n.callsSold} at ${cK.length} strikes` : cK.map((k) => `${kS(k.K)} × ${k.q}`).join(' · '), x: r, res: r < 0 ? `${Math.round(A(r))}% against you` : `${pc(r, 0)} kept` });
+  } else C.push({ l: 'Calls sold', a: 'None', x: null, res: '' });
+  C.push({ l: 'Whole position', a: mask(s$(tot)), x: tot, res: base > 0 ? pc((tot / base) * 100) : '' });
   return (
     <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'repeat(2,minmax(0,1fr))' : 'repeat(4,minmax(0,1fr))', gap: narrow ? '20px 16px' : 0 }}>
       {C.map((c, i) => (
-        <div key={c.l} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3, paddingLeft: narrow || !i ? 0 : 24, paddingRight: narrow ? 0 : 16, borderLeft: narrow || !i ? 0 : `1px solid ${T.hair}` }}>
-          <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 500, color: T.mu }}>{c.l}</span>
-          <span style={{ fontSize: 17, lineHeight: '22px', fontWeight: 600, letterSpacing: '-.01em' }}>{c.a}</span>
-          {c.res && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, ...t15, fontWeight: 600, color: c.x == null ? T.ink : good(c.x) }}><Tri d={c.x ?? 0} s={5} c={c.x == null ? undefined : c.x < 0 ? T.red : c.x > 0 ? T.grn : T.mu} />{c.res}</span>}
-          <span style={{ ...t13, ...prose, textWrap: 'pretty' } as CSSProperties}>{c.s}</span>
+        <div key={c.l} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3, paddingLeft: narrow || !i ? 0 : 24, paddingRight: narrow ? 0 : 16, borderLeft: narrow || !i ? 0 : '1px solid var(--sc-phl)' }}>
+          <span style={{ fontSize: 12, lineHeight: '16px', color: SOFT }}>{c.l}</span>
+          <span style={{ fontSize: 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em' }}>{c.a}</span>
+          {c.res && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, ...t15, fontWeight: 600, color: c.x == null ? T.ink : good(c.x) }}><Tri d={c.x ?? 0} s={5} c={c.x == null ? undefined : c.x < 0 ? T.red : c.x > 0 ? T.grn : SOFT} />{c.res}</span>}
         </div>
       ))}
     </div>
   );
 }
 
-/** Ten small bars on a baseline, one per day, today's in colour. */
-function TenBars({ n }: { n: J }) {
-  const se = ((n.days ?? []) as { d: string; r: number }[]).map((x) => x.r);
-  const mx = Math.max(4, ...se.map(A)), H = 18;
+/** The status line (§5.5), on a card and on the opened position: plain words, no pill, no capitals. A plain status is the
+ *  soft shade; a callout (Short, Below range, Above range, Rich IV) is the text colour. Today's signal follows a slash. */
+function Status({ n, z, iv }: { n: J; z: Z; iv?: { st: string; rich: boolean } }) {
+  const st = iv ? iv.st : ZONE[z], strong = iv ? iv.rich : callout(z), sig = n.sell ? 'Sell calls' : n.buy ? 'Chance to buy' : '';
   return (
-    <span role="img" aria-label={`${n.name}, the last ten days: ${se.map((x) => pc(x)).join(', ')}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 10, ...t13 }}>
-      Last 10 days
-      <span aria-hidden="true" style={{ position: 'relative', display: 'flex', gap: 3, width: 128, height: 36 }}>
-        <span style={{ position: 'absolute', left: 0, right: 0, top: 18, height: 1, background: T.hair2 }} />
-        {se.map((x, i) => { const h = Math.max(1.5, (A(x) / mx) * H), last = i === se.length - 1;
-          return <span key={i} style={{ position: 'relative', flex: 1 }}><span style={{ position: 'absolute', left: 0, right: 0, top: x >= 0 ? H - h : H, height: h, borderRadius: 1.5, background: last ? (x >= 0 ? T.grn : T.red) : T.g1 }} /></span>; })}
-      </span>
+    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 18, whiteSpace: 'nowrap', fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>
+      <span style={{ color: strong ? T.ink : SOFT }}>{st}</span>
+      {sig && <><span aria-hidden="true" style={{ fontWeight: 400, color: SOFT }}>/</span><span style={{ color: T.ink }}>{sig}</span></>}
     </span>
   );
 }
 
-function Context({ n, rules }: { n: J; rules: J }) {
-  const hiR = rules?.ivHigh ?? 1.2, soon = rules?.earnSoon ?? 14;
+/** The opened position (§8): a tap on a card opens it under the row, in that card's colours. Head (status, name, why it
+ *  moved, logo), the price line as the hero, four columns, and a foot of seven facts on the stronger shade. Parts rise in
+ *  60, 100 and 140 ms after the panel (off under reduced motion). */
+function OpenPos({ n, narrow, mask, rules }: { n: J; narrow: boolean; mask: (s: string) => string; rules: J }) {
+  const z = zoneOf(n), pr = protW(n, mask), sh = n.shares ?? 0, hiR = rules?.ivHigh ?? 1.2;
   const iv = n.iv == null ? null : Math.round(n.iv * 100), us = n.ivUsual == null ? null : Math.round(n.ivUsual * 100);
-  const ivW = n.iv == null ? '' : us == null ? 'no usual level yet' : `usual ${us}%${ivHi(n, hiR) ? ' · high' : n.iv < n.ivUsual * 0.9 ? ' · low' : ''}`;
-  const co = callsOnly(n), dz = danger(n);
-  const X: { l: string; v: string; s: string; dot: boolean; red?: boolean }[] = [
-    n.earn ? { l: 'Earnings', v: dm(n.earn.d), s: `in ${plural(n.earnDays, 'day', 'days')}${n.earn.est ? ', expected' : ''}`, dot: n.earnDays <= soon } : { l: 'Earnings', v: 'None', s: '', dot: false },
-    { l: 'IV', v: iv == null ? 'None' : `${iv}%`, s: ivW, dot: ivHi(n, hiR) },
-    n.fair == null ? { l: 'Fair value', v: 'None', s: n.noFair ? n.noFair.charAt(0).toLowerCase() + n.noFair.slice(1) : '', dot: false } : { l: 'Fair value', v: `$${Math.round(n.fair)}`, s: `buy below $${Math.round(n.buyBelow)}`, dot: false },
-    { l: 'Size', v: n.money == null ? 'No shares' : p1(n.money), s: n.money == null ? '' : 'of the book', dot: false },
-    // §5.5: in shares; in danger the dot, the number and the note are red
-    { l: 'Delta', v: dS(n), s: rangeW(n) ? `${dz ? 'below its range, ' : 'range '}${rangeW(n)}` : '', dot: dz, red: dz },
+  const an = (ms: number) => `sdRise .34s cubic-bezier(.2,.7,.2,1) ${ms}ms both`;
+  const FT: { l: string; v: string; s: string; c?: string }[] = [
+    { l: 'Today', v: pc(n.move), s: px$(n.price), c: good(n.move) },
+    { l: 'Delta', v: dS(n), s: callsOnly(n) ? 'from the calls' : !sh ? 'no shares held' : `range ${rangeW(n)}`, c: outR(z) ? DEEP : T.ink },
+    { l: 'Calls protect', v: pr.v, s: pr.foot, c: pr.zero ? SOFT : T.ink },
+    n.earn ? { l: 'Earnings', v: dm(n.earn.d), s: `in ${plural(n.earnDays, 'day', 'days')}${n.earn.est ? ', expected' : ''}` } : { l: 'Earnings', v: 'None', s: '' },
+    { l: 'IV', v: iv == null ? 'None' : `${iv}%`, s: iv == null ? '' : us == null ? 'no usual level yet' : `usual ${us}%${ivHi(n, hiR) ? ' · high' : n.iv < n.ivUsual * 0.9 ? ' · low' : ''}` },
+    n.fair == null ? { l: 'Fair value', v: 'None', s: n.noFair ? n.noFair.charAt(0).toLowerCase() + n.noFair.slice(1) : '' } : { l: 'Fair value', v: `$${Math.round(n.fair)}`, s: `buy below $${Math.round(n.buyBelow)}` },
+    { l: 'Size', v: n.money == null ? 'No shares' : p1(n.money), s: n.money == null ? '' : 'of the book' },
   ];
   return (
-    <>
-      {X.map((c) => (
-        <span key={c.l} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 7, ...t13, ...prose }}>
-          <Dot c={c.red ? T.red : T.amb} s={7} show={c.dot} />{c.l}<span style={{ fontSize: 15, fontWeight: 600, color: c.red ? T.redT : T.ink, fontVariantNumeric: 'tabular-nums' }}>{c.v}</span><span style={{ color: c.red ? T.redT : T.mu }}>{c.s}</span>
-        </span>
-      ))}
-    </>
-  );
-}
-
-type Kind = 'sell' | 'buy' | 'tbl';
-function statusOf(n: J, kind: Kind, rules: J): { st: string; sub: string; strong: boolean } {
-  const pay = paidFor(n), hiR = rules?.ivHigh ?? 1.2;
-  if (kind === 'buy') {
-    const off = n.offHigh == null ? '' : `${Math.round(n.offHigh)}% off its 1-year high`;
-    if (n.buyBelow == null) return { st: 'No fair value to judge it by', sub: [n.noFair, off].filter(Boolean).join(' · '), strong: false };
-    const under = n.price <= n.buyBelow;
-    return { st: under ? `${Math.max(1, Math.round((1 - n.price / n.buyBelow) * 100))}% under its buy-below price of $${Math.round(n.buyBelow)}` : `${Math.round((n.price / n.buyBelow - 1) * 100)}% above its buy-below price of $${Math.round(n.buyBelow)}`,
-      sub: [`Fair value $${Math.round(n.fair)}`, off].filter(Boolean).join(' · '), strong: under };
-  }
-  if (callsOnly(n)) return { st: 'Calls only', sub: `${n.callsBought} bought, ${n.callsSold} sold. No shares.`, strong: false };
-  const calls = n.callsSold ? `${plural(n.callsSold, 'call', 'calls')} sold on ${cm(n.shares)} shares, ${perH(n).toFixed(1)} per 100` : `No calls sold yet on ${cm(n.shares)} shares`;
-  if (kind === 'sell') {
-    const iv = n.iv == null ? null : Math.round(n.iv * 100), us = n.ivUsual == null ? null : Math.round(n.ivUsual * 100), hi = ivHi(n, hiR);
-    return { st: iv == null ? 'Volatility not read yet' : `Volatility ${iv}%${hi ? ', high for it' : ''} (${us == null ? 'no usual level yet' : `usual ${us}%`})`,
-      sub: `Past its ${n.line}% line${n.nd != null ? `, 2 normal days of ${n.nd.toFixed(1)}%` : ''} · ${n.callOut ? `1 call a year out, about ${n.callOut}% above · ` : ''}${calls}${!n.callsSold ? '' : pay == null ? ' · no puts to pay for' : pay <= 0 ? ` · calls sold have lost ${kV(-(n.kept ?? 0))} since the book began` : ` · they have paid for ${pay}% of its puts`}`, strong: hi };
-  }
-  return { st: n.callsSold ? `${plural(n.callsSold, 'call', 'calls')} sold, ${perH(n).toFixed(1)} per 100 shares` : 'No calls sold yet',
-    sub: n.callsSold ? (pay == null ? 'No puts to pay for.' : pay <= 0 ? `Calls sold have lost ${kV(-(n.kept ?? 0))} since the book began, so none of its puts are paid for yet.` : `They have paid for ${pay}% of this name's puts.`) : `${plural(n.shares, 'share', 'shares')}, ${plural(n.puts, 'put', 'puts')} bought.`, strong: false };
-}
-
-/** The position view: the same everywhere (a sell card, a buy card, an opened table row). */
-function PosView({ n, kind, narrow, mask, rules, today }: { n: J; kind: Kind; narrow: boolean; mask: (s: string) => string; rules: J; today: string }) {
-  const s = statusOf(n, kind, rules);
-  return (
-    <div style={{ padding: kind === 'tbl' ? (narrow ? '8px 16px 24px' : '8px 24px 26px') : narrow ? '0 16px 20px' : '0 24px 24px', display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '4px 12px', flexWrap: 'wrap', padding: '12px 16px', borderRadius: 14, background: s.strong ? T.ink : T.trk, color: s.strong ? T.card : T.ink }}>
-        <span style={{ ...t15, fontWeight: 600, ...prose }}>{s.st}</span><span style={{ ...t15, opacity: 0.72, ...prose }}>{mask(s.sub)}</span>
-      </div>
-      {narrow ? <Ladder n={n} /> : <PosLine n={n} />}
-      <Columns n={n} narrow={narrow} mask={mask} rules={rules} />
-      <div style={{ display: 'flex', flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'flex-start' : 'center', gap: narrow ? 10 : '10px 28px', flexWrap: 'wrap', paddingTop: 16, borderTop: `1px solid ${T.hair}` }}>
-        <Context n={n} rules={rules} />
-        {!narrow && <span style={{ flex: 1 }} />}
-        <TenBars n={n} />
-      </div>
-    </div>
-  );
-}
-
-/** A name up past its line, or down 10% or more: a full card with the position open. */
-function BigCard({ n, kind, narrow, mask, rules, today }: { n: J; kind: Kind; narrow: boolean; mask: (s: string) => string; rules: J; today: string }) {
-  return (
-    <div id={`sc-pos-${n.t}`} style={{ borderRadius: 24, background: T.card, boxShadow: T.ring, overflow: 'hidden', scrollMarginTop: 96 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: narrow ? '18px 16px 14px' : '22px 24px 18px' }}>
-        <Logo t={n.t} size={40} />
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 20, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.01em' }}>{n.name}</span>
-          {!narrow && <span style={{ ...t15, color: T.mu, ...prose, textWrap: 'pretty' } as CSSProperties}>{n.why2}</span>}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: narrow ? 22 : 28, lineHeight: '32px', fontWeight: 700, letterSpacing: '-.02em' }}><Tri d={n.move} s={7} />{pc(n.move)}</span>
-          <span style={t13}>{px$(n.price)}</span>
-        </div>
-      </div>
-      {narrow && <span style={{ display: 'block', padding: '0 16px 14px', ...t15, color: T.mu, ...prose, textWrap: 'pretty' } as CSSProperties}>{n.why2}</span>}
-      <PosView n={n} kind={kind} narrow={narrow} mask={mask} rules={rules} today={today} />
-    </div>
-  );
-}
-
-const TC = 'minmax(140px,1.1fr) 84px 104px minmax(140px,1.2fr) 146px 68px 112px 68px 92px 14px';
-/** One row of the table; it opens in place to the position view, under the row, inside the same card. */
-function Row({ n, open, onTog, last, narrow, mask, rules, today }: { n: J; open: boolean; onTog: (k: string) => void; last: boolean; narrow: boolean; mask: (s: string) => string; rules: J; today: string }) {
-  const co = callsOnly(n), soon = n.earnDays != null && n.earnDays <= (rules?.earnSoon ?? 14), hi = ivHi(n, rules?.ivHigh ?? 1.2), shortP = !co && n.shares > 0 && n.puts < n.putsNeed, dz = danger(n);
-  const since = n.since ?? (co ? n.callsSince : null), al = `${n.name}, ${pc(n.move)} today${dz ? `, delta ${dW(n)}` : ''}. ${open ? 'Close' : 'Open'} the position`;
-  return (
-    <div id={`sc-pos-${n.t}`} style={{ borderBottom: last ? 0 : `1px solid ${T.hair}`, scrollMarginTop: 96 }}>
-      {narrow ? (
-        /* §10: on a narrow screen a list, no header: logo, name and one grey line; the move and since bought at the right; the strip under */
-        <button type="button" onClick={() => onTog(n.t)} aria-expanded={open} aria-label={al} style={{ ...bare, boxSizing: 'border-box', width: '100%', display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 16px' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Logo t={n.t} size={28} />
-            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-              <span style={{ ...t15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.name}</span>
-              <span style={{ ...t13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {`${n.callsSold ? `${plural(n.callsSold, 'call', 'calls')}${co ? ' sold' : ''}` : co ? `${plural(n.callsBought, 'call', 'calls')} bought` : 'No calls'}${dz || n.iv == null ? '' : ` · IV ${Math.round(n.iv * 100)}%`}${dz ? '' : ` · delta ${dW(n)}`}`}
-                {dz && <span style={{ color: T.redT }}> · delta {dW(n)}</span>}
-              </span>
-            </span>
-            <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, ...t15, fontWeight: 600 }}><Tri d={n.move} s={5} />{pc(n.move)}</span>
-              <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 500, color: since == null ? T.mu : good(since) }}>{since == null ? 'None' : pc(since)}</span>
-            </span>
+    <div data-sd-rise id={`sc-pos-${n.t}`} style={{ ['--br' as string]: BR[n.t] ?? '#444444', borderRadius: 28, background: PTOP, boxShadow: T.ring, overflow: 'hidden', animation: an(0), scrollMarginTop: 96 } as CSSProperties}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 20, padding: narrow ? '22px 16px 18px' : '26px 26px 20px' }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <Status n={n} z={z} />
+          <span style={{ display: 'flex', flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'flex-start' : 'baseline', gap: narrow ? 4 : '4px 14px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 26, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.02em' }}>{n.name}</span>
+            {n.why2 && <span style={{ ...t15, color: SOFT, ...prose, textWrap: 'pretty' } as CSSProperties}>{n.why2}</span>}
           </span>
-          <Mini n={n} />
-        </button>
-      ) : (
-      <button type="button" onClick={() => onTog(n.t)} aria-expanded={open} aria-label={al}
-        className="sc-row" style={{ ...bare, background: undefined, boxSizing: 'border-box', width: '100%', display: 'grid', gridTemplateColumns: TC, gap: 16, alignItems: 'center', padding: '11px 24px', minHeight: 52 }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}><Logo t={n.t} size={28} /><span style={{ minWidth: 0, ...t15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.name}</span></span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, ...t15, fontWeight: 600 }}><Tri d={n.move} s={5} />{pc(n.move)}</span>
-        {(() => { const v = n.since ?? (co ? n.callsSince : null); return <span style={{ textAlign: 'right', ...t15, fontWeight: 500, color: v == null ? T.mu : good(v) }}>{v == null ? 'None' : pc(v)}</span>; })()}
-        <Mini n={n} />
-        <span style={{ display: 'flex', alignItems: 'baseline', gap: 7, ...t15, fontWeight: 500, whiteSpace: 'nowrap', color: n.callsSold || co ? T.ink : T.mu }}>
-          {co ? `${n.callsSold} sold` : n.callsSold ? String(n.callsSold) : 'None'}
-          <span style={{ fontSize: 13, fontWeight: 400, color: T.mu }}>{co ? `${n.callsBought} bought` : n.callsSold ? `${perH(n).toFixed(1)} per 100 sh` : ''}</span>
-        </span>
-        <span style={{ ...t15, fontWeight: 500, color: co || (!n.puts && !n.putsNeed) ? T.mu : shortP ? T.redT : T.ink }}>{co || (!n.puts && !n.putsNeed) ? 'None' : `${n.puts} of ${n.putsNeed}`}</span>
-        <span style={{ display: 'flex', alignItems: 'baseline', gap: 6, ...t15, fontWeight: 500, whiteSpace: 'nowrap', color: dz ? T.redT : T.ink }}>{dS(n)}<span style={{ fontSize: 13, fontWeight: 400, color: dz ? T.redT : T.mu }}>{dLow(n) ? 'below range' : ''}</span></span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, ...t15, fontWeight: hi ? 600 : 500, color: n.iv == null ? T.mu : T.ink }}><Dot c={T.amb} s={7} show={hi} />{n.iv == null ? 'None' : `${Math.round(n.iv * 100)}%`}</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, ...t15, fontWeight: soon ? 600 : 500, color: n.earn ? T.ink : T.mu, whiteSpace: 'nowrap' }}><Dot c={T.amb} s={7} show={soon} />{n.earn ? dm(n.earn.d) : 'None'}</span>
-        <span aria-hidden="true" style={{ justifySelf: 'end', width: 8, height: 8, boxSizing: 'border-box', borderRight: `1.5px solid ${T.mu}`, borderBottom: `1.5px solid ${T.mu}`, transform: `rotate(${open ? -135 : 45}deg)`, transition: 'transform .25s ease' }} />
-      </button>
-      )}
-      <div aria-hidden={!open} style={{ display: 'grid', gridTemplateRows: open ? '1fr' : '0fr', transition: `grid-template-rows .32s ${EASE}` }}>
-        <div style={{ overflow: 'hidden', minHeight: 0, visibility: open ? 'visible' : 'hidden' }}>
-          {open && <PosView n={n} kind="tbl" narrow={narrow} mask={mask} rules={rules} today={today} />}
+        </div>
+        <Logo t={n.t} size={44} />
+      </div>
+      <div style={{ padding: narrow ? '0 16px 20px' : '0 26px 26px', display: 'flex', flexDirection: 'column', gap: 22 }}>
+        <div data-sd-rise style={{ animation: an(60) }}>{narrow ? <Ladder n={n} /> : <PosLine n={n} />}</div>
+        <div data-sd-rise style={{ animation: an(100) }}><Columns n={n} narrow={narrow} mask={mask} /></div>
+        <div data-sd-rise style={{ animation: an(140), display: 'grid', gridTemplateColumns: narrow ? 'repeat(2,minmax(0,1fr))' : 'repeat(auto-fit,minmax(128px,1fr))', gap: '20px 24px',
+          margin: narrow ? '0 -16px -20px' : '0 -26px -26px', padding: narrow ? '20px 16px 22px' : '24px 26px 26px', background: PBOT }}>
+          {FT.map((c) => (
+            <div key={c.l} style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+              <span style={{ fontSize: 12, lineHeight: '16px', color: SOFT, whiteSpace: 'nowrap' }}>{c.l}</span>
+              <span style={{ marginTop: 2, fontSize: 26, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.025em', color: c.c ?? T.ink, whiteSpace: 'nowrap' }}>{c.v}</span>
+              <span style={{ fontSize: 12, lineHeight: '16px', color: SOFT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.s}</span>
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -463,19 +368,23 @@ function squarify(vals: number[], W: number, H: number): Box[] {
   return out;
 }
 
-function Allocation({ d, narrow }: { d: J; narrow: boolean }) {
-  const names = (d.names ?? []) as J[], byT = useMemo(() => new Map(names.map((n) => [n.t as string, n])), [names]);
+type Bet = { id: string; own: boolean; c: string; money: number; buy: number; ms: J[] };
+/** The bets (correlation clusters), largest first, each coloured by its place; "on their own" is grey and last. The tree
+ *  map and the Real bets card both read this, so a bet is the same colour in both places (§4.2). */
+function betGroups(d: J): Bet[] {
+  const byT = new Map(((d.names ?? []) as J[]).map((n) => [n.t as string, n]));
+  const bets = ((d.bets ?? []) as J[]).filter((b) => (b.names ?? []).some((t: string) => (byT.get(t)?.money ?? 0) > 0));
+  let k = 0;
+  return bets.map((b) => ({ id: b.id as string, own: b.id === 'own', c: b.id === 'own' ? T.own : BETC[k++ % BETC.length], money: b.money as number, buy: b.moneyBuy as number,
+    ms: (b.names as string[]).map((t) => byT.get(t)).filter((n): n is J => !!n && (n.money ?? 0) > 0) }));
+}
+
+function Allocation({ d, gs, narrow }: { d: J; gs: Bet[]; narrow: boolean }) {
+  const names = (d.names ?? []) as J[];
   const [sel, setSel] = useState<string | null>(null);
   useEffect(() => setSel(null), [d.acct]);
   const [box, W] = useWidth<HTMLDivElement>();
   const H = narrow ? 400 : 320;   // §10: taller on the phone, so the tiles can carry tickers
-  // a bet's colour follows its place among the bets, largest first; "on their own" is grey and last
-  const gs = useMemo(() => {
-    const bets = ((d.bets ?? []) as J[]).filter((b) => (b.names ?? []).some((t: string) => (byT.get(t)?.money ?? 0) > 0));
-    let k = 0;
-    return bets.map((b) => ({ id: b.id as string, own: b.id === 'own', c: b.id === 'own' ? T.own : BETC[k++ % BETC.length], money: b.money as number, buy: b.moneyBuy as number,
-      ms: (b.names as string[]).map((t) => byT.get(t)).filter((n): n is J => !!n && (n.money ?? 0) > 0) }));
-  }, [d.bets, byT]);
   const tiles = useMemo(() => {
     if (!W) return [];
     const R1 = squarify(gs.map((g) => g.money), W, H), out: J[] = [];
@@ -529,54 +438,66 @@ function Allocation({ d, narrow }: { d: J; narrow: boolean }) {
 const BR: Record<string, string> = { NVDA: '#76B900', ADBE: '#EB1000', INTU: '#236CFF', CVS: '#CC0000', ACN: '#A100FF', PYPL: '#003087', OXY: '#D52B1E',
   AVGO: '#CC092F', CRM: '#00A1E0', GOOGL: '#4285F4', ANT: '#D97757', SNDK: '#ED1C24', CCJ: '#0066B3', BABA: '#FF6A00', FIS: '#5BAE3A', LULU: '#D31334',
   NFLX: '#E50914', NKE: '#444444', PEP: '#004B93', SPCX: '#3A3F4A', TLT: '#444444', UBER: '#3A3A3A', KO: '#F40009', SCHW: '#00A0DF' };
-const ZONE: Record<string, string> = { ok: 'In range', low: 'Below range', high: 'Above range', co: 'Calls only', none: 'No shares' };
 
-/** Every position (handoff 2026-12-18, the position card): one row of tall cards that scrolls sideways, best since bought
- *  first. A card is the logo's colour as a pastel; top: status, name and logo, four facts two by two; bottom, a stronger
- *  shade: the share delta as the largest thing, "of N shares" and its safe range in words. A delta outside its range is
- *  said in a deep shade of the card's own colour (a filled status pill and the number), never red. A click opens the
- *  position below and scrolls to it. */
-function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; mask: (s: string) => string; onPick: (t: string) => void }) {
+/** Every position (§5, handoff 2026-12-18-sundial): one row of tall cards that scrolls sideways, best since bought first,
+ *  with five chips: four filters (the order stays) and the IV view, which re-orders by IV against its usual, keeps the
+ *  first ten and leads the card's bottom with that multiple. A card is the logo's colour: top, status, name, price (Nik's
+ *  ask, 18 Dec) and logo, four facts; bottom, the share delta, its range and Calls protect. Out of its range the number is
+ *  the deep shade, never red. A tap opens the position under the row (a ring and a 2px lift); a second tap closes it. */
+type F = 'all' | 'sell' | 'buy' | 'out' | 'iv';
+const IVR = { little: 1.1, normal: 0.9 };   // the IV read's cut-offs (§5.4), on the multiple rounded to one decimal; rich = rules.ivHigh
+function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narrow: boolean; mask: (s: string) => string; open: string | null; onPick: (t: string) => void; rules: J }) {
+  const [f, setF] = useState<F>('all');
   const sinceOf = (n: J) => (n.since ?? (callsOnly(n) ? n.callsSince : null) ?? 0) as number;
   const R = names.slice().sort((a, b) => sinceOf(b) - sinceOf(a)), up = R.filter((n) => sinceOf(n) >= 0).length;
-  const isOut = (n: J) => n.delta?.zone === 'low' || n.delta?.zone === 'high', out = R.filter(isOut).length;
-  // Nik, 18 Dec: a filter on the cards, All or Out of range; always shown, so the row never moves when a name comes back
-  const [only, setOnly] = useState(false);
-  const shown = only ? R.filter(isOut) : R;
-  const chip = (on: boolean): CSSProperties => ({ ...bare, boxSizing: 'border-box', padding: '7px 14px', borderRadius: 999, fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', background: on ? T.ink : 'transparent', color: on ? T.card : T.ink });
+  const pass: Record<F, (n: J) => boolean> = { all: () => true, sell: (n) => !!n.sell, buy: (n) => !!n.buy, out: (n) => outR(zoneOf(n)), iv: () => true };
+  const ivX = (n: J) => n.iv / n.ivUsual, richAt = rules?.ivHigh ?? 1.2;
+  const ivL = names.filter((n) => n.iv > 0 && n.ivUsual > 0).sort((a, b) => ivX(b) - ivX(a)).slice(0, 10);
+  const shown = f === 'iv' ? ivL : R.filter(pass[f]), out = R.filter(pass.out).length;
+  // a chip that hides the open card closes its position too, so the panel never sits under a row without its card
+  useEffect(() => { if (open && !shown.some((n) => n.t === open)) onPick(open); }, [f]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const F5: [F, string, string][] = [['all', 'All', String(R.length)], ['sell', 'Up enough to sell calls', String(R.filter(pass.sell).length)], ['buy', 'Down enough to buy', String(R.filter(pass.buy).length)],
+    ['out', 'Delta outside range', String(out)], ['iv', 'IV', `richest ${ivL.length}`]];
+  const empty: Record<F, string> = { all: 'No positions.', sell: 'Nothing is up past its line today.', buy: 'Nothing is down past its line today.', out: 'Every delta is in its range.', iv: 'No volatility read yet.' };
+  const sub = f === 'iv' ? `The ${ivL.length === 10 ? 'ten' : cm(ivL.length)} with the richest volatility against their own usual, richest first`
+    : R.length ? `${up} up, ${R.length - up} down${narrow ? '' : ' since bought · best first'} · ${out ? `${out} outside ${out === 1 ? 'its' : 'their'} delta range` : 'every delta in range'}` : '';
   const todayUsd = (n: J) => (n.shares ? (n.shares * n.price * n.move) / (100 + n.move) : null);
-  const lab: CSSProperties = { fontSize: 12, lineHeight: '16px', color: T.mu, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
+  const lab: CSSProperties = { fontSize: 12, lineHeight: '16px', color: SOFT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
   const num: CSSProperties = { marginTop: 2, fontSize: 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em', whiteSpace: 'nowrap' };
-  const Fact = ({ l, v, c, s: sub }: { l: string; v: string; c?: string; s: string }) => (
-    <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><span style={lab}>{l}</span><span style={{ ...num, color: c ?? T.ink }}>{v}</span><span style={lab}>{sub}</span></span>);
+  const Fact = ({ l, v, c, s: sub2 }: { l: string; v: string; c?: string; s: string }) => (
+    <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><span style={lab}>{l}</span><span style={{ ...num, color: c ?? T.ink }}>{v}</span><span style={lab}>{sub2}</span></span>);
+  const Line = ({ l, v, vc, s: sub2 }: { l: string; v: string; vc?: string; s?: string }) => (
+    <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{l}</span><span><span style={{ fontWeight: 600, color: vc ?? T.ink }}>{v}</span>{sub2 && <span style={{ marginLeft: 6 }}>{sub2}</span>}</span></span>);
   return (
     <section aria-label="Every position" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={h2}>Every position</h2>
-        <span style={{ flex: 1, ...t15, color: T.mu, ...prose }}>{R.length ? `${up} up, ${R.length - up} down${narrow ? '' : ' since bought · best first'} · ${out ? `${out} outside ${out === 1 ? 'its' : 'their'} delta range` : 'every delta in range'}` : ''}</span>
-        <div role="group" aria-label="Show" style={{ display: 'inline-flex', padding: 3, borderRadius: 999, background: T.trk }}>
-          <button type="button" aria-pressed={!only} onClick={() => setOnly(false)} style={chip(!only)}>All {R.length}</button>
-          <button type="button" aria-pressed={only} onClick={() => setOnly(true)} style={chip(only)}>Out of range {out}</button>
-        </div></div>
-      {!shown.length && <span style={{ ...t15, color: T.mu, padding: '14px 0' }}>Every delta is in its range.</span>}
-      <div style={{ display: shown.length ? 'flex' : 'none', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', padding: '1px 1px 6px', margin: '0 -1px' }}>
-        {shown.map((n) => {
-          const v = sinceOf(n), td = todayUsd(n), z = String(n.delta?.zone ?? (n.shares ? 'ok' : 'none')), bad = z === 'low' || z === 'high', has = (n.callsSold ?? 0) > 0, sh = n.shares ?? 0;
-          const br = BR[n.t] ?? '#444444';
-          const deep = 'color-mix(in srgb, var(--br) var(--sc-pdk), var(--sc-pdto))';
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={h2}>Every position</h2><span style={{ flex: 1, ...t15, color: T.mu, ...prose }}>{sub}</span></div>
+      <div role="group" aria-label="Show" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {F5.map(([k, l, c]) => (
+          <button key={k} type="button" aria-pressed={f === k} onClick={() => setF(k)} style={{ ...bare, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'baseline', gap: 6, padding: '7px 14px', minHeight: 36, borderRadius: 999,
+            fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', background: f === k ? T.ink : T.trk, color: f === k ? T.card : T.ink }}>{l}<span style={{ fontWeight: 400, opacity: 0.7 }}>{c}</span></button>
+        ))}
+      </div>
+      {!shown.length && <span style={{ ...t15, color: T.mu, padding: '14px 0' }}>{empty[f]}</span>}
+      <div style={{ display: shown.length ? 'flex' : 'none', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
+        {shown.map((n, ix) => {
+          const v = sinceOf(n), td = todayUsd(n), z = zoneOf(n), bad = outR(z), has = (n.callsSold ?? 0) > 0, sh = n.shares ?? 0, isOn = open === n.t, pr = protW(n, mask);
+          const ivM = f === 'iv', x = ivM ? Math.round(ivX(n) * 10) / 10 : 0, rich = ivM && x >= richAt;
+          const ivR = x >= richAt ? 'Rich: good to sell now' : x >= IVR.little ? 'A little rich' : x >= IVR.normal ? 'Normal' : 'Cheap: wait to sell';
+          const ivS = ivM ? { st: `${ix + 1} of ${shown.length}${rich ? ' · Rich IV' : ''}`, rich } : undefined;
+          const sig = n.sell ? ', up enough to sell calls' : n.buy ? ', down enough to buy' : '';
           return (
-            <button key={n.t} type="button" onClick={() => onPick(n.t)}
-              aria-label={`${n.name}${n.price > 0 ? `, ${px$(n.price)}` : ''}, ${ZONE[z]}, ${pc(v)} since bought, ${pc(n.move)} today, ${plural(n.callsSold ?? 0, 'call', 'calls')} sold, delta ${dS(n)}${rangeW(n) ? `, range ${rangeW(n)}` : ''}`}
-              style={{ ...bare, ['--br' as string]: br, boxSizing: 'border-box', flex: 'none', width: narrow ? 284 : 300, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', borderRadius: 28, overflow: 'hidden',
-                background: 'color-mix(in srgb, var(--br) var(--sc-ptop), var(--sc-pbase))', boxShadow: T.ring } as CSSProperties}>
+            <button key={n.t} type="button" onClick={() => onPick(n.t)} aria-expanded={isOn} className="sc-ecard"
+              aria-label={`${n.name}${n.price > 0 ? `, ${px$(n.price)}` : ''}, ${ivM ? `number ${ix + 1} by IV, ${x.toFixed(1)} times its usual, ${ivR}` : ZONE[z]}${sig}, ${pc(v)} since bought, ${pc(n.move)} today, ${plural(n.callsSold ?? 0, 'call', 'calls')} sold, delta ${dS(n)}${rangeW(n) ? `, range ${rangeW(n)}` : ''}, calls protect ${pr.v}`}
+              style={{ ...bare, ['--br' as string]: BR[n.t] ?? '#444444', boxSizing: 'border-box', flex: 'none', width: narrow ? 284 : 300, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', borderRadius: 28, overflow: 'hidden',
+                background: PTOP, boxShadow: isOn ? `0 0 0 2px ${T.ink}` : T.ring, transform: isOn ? 'translateY(-2px)' : 'none', transition: 'box-shadow .22s ease, transform .22s cubic-bezier(.2,.7,.2,1)' } as CSSProperties}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '26px 26px 22px' }}>
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <span style={{ alignSelf: 'flex-start', padding: bad ? '2px 8px' : '2px 0', borderRadius: 999, fontSize: 11, lineHeight: '14px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase',
-                    background: bad ? deep : 'transparent', color: bad ? 'var(--sc-pillfg)' : T.mu }}>{ZONE[z]}</span>
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <Status n={n} z={z} iv={ivS} />
                   <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                    {/* Nik, 18 Dec: the live share price beside the name, smaller and grey */}
+                    {/* Nik, 18 Dec: the live share price beside the name, smaller, in the card's soft shade */}
                     <span style={{ minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 8 }}>
                       <span style={{ minWidth: 0, fontSize: 26, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.name}</span>
-                      {n.price > 0 && <span style={{ flex: 'none', fontSize: 15, lineHeight: '20px', fontWeight: 500, color: T.mu, whiteSpace: 'nowrap' }}>{px$(n.price)}</span>}
+                      {n.price > 0 && <span style={{ flex: 'none', fontSize: 15, lineHeight: '20px', fontWeight: 500, color: SOFT, whiteSpace: 'nowrap' }}>{px$(n.price)}</span>}
                     </span>
                     <Logo t={n.t} size={32} />
                   </span>
@@ -588,11 +509,15 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
                   <Fact l="Calls worth now" v={has ? mask(kV(n.soldWorth ?? 0)) : 'None'} s={has ? `sold for ${mask(kV(n.soldIn ?? 0))}` : 'no calls open'} />
                 </span>
               </span>
-              <span style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', padding: '22px 26px 24px', background: 'color-mix(in srgb, var(--br) var(--sc-pbot), var(--sc-pbase))' }}>
-                <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu }}>Delta</span>
-                <span style={{ fontSize: 60, lineHeight: '60px', fontWeight: 600, letterSpacing: '-.04em', color: bad ? deep : T.ink, whiteSpace: 'nowrap' }}>{dS(n)}</span>
-                <span style={{ marginTop: 4, fontSize: 13, lineHeight: '18px', color: T.mu, whiteSpace: 'nowrap' }}>{sh ? `of ${cm(sh)} shares` : callsOnly(n) ? 'shares, from the calls' : 'shares, from the options'}</span>
-                <span style={{ marginTop: 6, fontSize: 14, lineHeight: '20px', color: T.mu, whiteSpace: 'nowrap' }}>{sh ? 'Range' : 'No range:'} <span style={{ fontWeight: 600, color: T.ink }}>{sh ? rangeW(n) : 'no shares held'}</span></span>
+              <span style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', padding: '22px 26px 24px', background: PBOT }}>
+                <span style={{ fontSize: 13, lineHeight: '18px', color: SOFT }}>{ivM ? 'IV against its usual' : 'Delta'}</span>
+                <span style={{ fontSize: 60, lineHeight: '60px', fontWeight: 600, letterSpacing: '-.04em', color: (ivM ? rich : bad) ? DEEP : T.ink, whiteSpace: 'nowrap' }}>{ivM ? `${x.toFixed(1)}×` : dS(n)}</span>
+                <span style={{ marginTop: 4, fontSize: 13, lineHeight: '18px', color: SOFT, whiteSpace: 'nowrap' }}>
+                  {ivM ? `IV ${Math.round(n.iv * 100)}% now, usual ${Math.round(n.ivUsual * 100)}%` : sh ? `of ${cm(sh)} shares` : callsOnly(n) ? 'from the calls' : 'from the options'}</span>
+                <span style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 3, fontSize: 14, lineHeight: '20px', color: SOFT, whiteSpace: 'nowrap' }}>
+                  {ivM ? <><Line l="Read" v={ivR} /><Line l="Delta" v={dS(n)} s={sh ? `of ${cm(sh)}` : 'from the calls'} /></>
+                    : <><Line l={sh ? 'Range' : 'No range:'} v={sh ? rangeW(n) : 'no shares held'} /><Line l="Calls protect" v={pr.v} vc={pr.zero ? SOFT : T.ink} s={pr.card} /></>}
+                </span>
               </span>
             </button>
           );
@@ -606,11 +531,11 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
 export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: string) => string }) {
   const n = useNY(15_000);
   const names = (d.names ?? []) as J[], rules = d.rules ?? {};
-  const [open, setOpen] = useState<string | null>(null);
-  const [so, setSo] = useState<'mv' | 'size' | 'iv' | 'dl' | 'earn'>('mv');
+  // the opened position (§8): a tap on a card opens it, the same card closes it, another swaps it; k replays the rise
+  const [op, setOp] = useState<{ t: string | null; k: number }>({ t: null, k: 0 });
   const [kbox, kw] = useWidth<HTMLDivElement>();
-  useEffect(() => setOpen(null), [d.acct]);
-  const onTog = (k: string) => setOpen((o) => (o === k ? null : k));
+  useEffect(() => setOp((o) => ({ t: null, k: o.k })), [d.acct]);
+  const gs = useMemo(() => betGroups(d), [d]);
 
   // the title: day, time, account, positions; IBKR's last good check (red when more than 20 minutes old in the session)
   const st = d.state as string, live = st === 'open';
@@ -623,50 +548,39 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
   const who = `${n.wd} ${MO[n.month - 1]} ${n.day} · ${clock12(n)} · ${d.label} · ${plural(d.positions ?? names.length, 'position', 'positions')}`;
   const sessToday = d.sess === n.date, todayW = sessToday ? 'Today' : WD[dOf(d.sess).getUTCDay()];
   const sinceW = sessToday ? 'today' : `on ${todayW.slice(0, 3)}`;
-  const lastSess = `${WD[dOf(d.sess).getUTCDay()]} ${dm(d.sess)}, the last session`;
-  const tdSub = live ? 'Live · against yesterday\'s close' : st === 'closed' ? 'Closed · moves at the close' : st === 'premarket' ? `Before the open · ${lastSess}` : st === 'holiday' ? `Market holiday · ${lastSess}` : `Weekend · ${lastSess}`;
 
   // the book: the account's card with the month day by day
   const bk = d.book ?? {}, dn = (bk.change ?? 0) < 0, mo = d.month ?? { bars: [] };
   const bars = (mo.bars ?? []) as { d: string; usd: number | null; pct: number | null }[];
   const mxU = Math.max(0.4, ...bars.map((b) => b.pct ?? 0)), mxD = Math.max(0.4, ...bars.map((b) => -(b.pct ?? 0))), HB = 104, base = (mxU / (mxU + mxD)) * HB;
 
-  // The top cards (§4.2, 17 Dec): a story in three steps on one bar scale (the value of all shares = 100%), then Real bets.
-  // 1 what is at risk with nothing in place, 2 what the puts take off, 3 what the calls pay back. Green is good news, red bad.
-  // Left to lose = max loss (floored shares down to their put strike, put cost, bought calls' cost) + shares with no put
-  // under them, which are exposed all the way down (Nik, 17 Dec: "use $449K, max loss plus no floor").
+  // The top cards (§4.2, handoff 2026-12-18-sundial): Puts bought and Calls sold side by side on one bar scale (the value of
+  // all shares = 100%), then Real bets across the full width with the names grouped by bet. No cover and the step numbers
+  // are gone (Nik: "we don't need no cover, just puts bought and calls sold"). Left to lose = max loss (floored shares down
+  // to their put strike, put cost, bought calls' cost) + shares with no put under them (Nik, 17 Dec: "max loss plus no
+  // floor"). Calls protect the book = all calls kept (open and closed) / the value of all shares, ignoring the puts (§7).
   const k = d.kpi ?? {}, ml = k.maxLoss ?? {}, pt = k.putCost ?? {}, ck = k.callsKept ?? {}, rb = k.bets ?? {}, m = d.metrics ?? {};
   const paidPct = pt.v > 0 ? Math.round((ck.v / pt.v) * 100) : null, putPL = (pt.worth ?? 0) - (pt.v ?? 0);
   const sv = m.delta?.shares ?? sum(names, (x) => x.value ?? 0), left = (ml.v ?? 0) + (m.noFloor ?? 0), cover = Math.max(0, sv - left), cin = ck.v ?? 0, carry = left - cin;
+  const bookProt = sv > 0 ? Math.max(0, (cin / sv) * 100) : 0;
   const wd = (x: number) => `${Math.max(0, Math.min(100, sv > 0 ? (x / sv) * 100 : 0)).toFixed(2)}%`;
-  type Card = { step?: string; l: string; td: number | null; tdBad: boolean; num?: boolean; big: [string, string][]; bar: [string, string, string, string, string] | null;
-    X: { l: string; v: string; s: string; c: string }[] | null; res: string; rc: string; resS: string };
+  type Card = { l: string; td: number | null; tdBad: boolean; num?: boolean; big: [string, string][]; bar: [string, string, string, string, string] | null;
+    X: { l: string; v: string; s: string; c: string }[] | null; res: string; rc: string; resS: string; bets?: boolean };
   const KP: Card[] = [
-    { step: '1', l: 'No cover', td: null, tdBad: true, big: [['With only the shares', kV(sv)]], bar: ['100%', T.gray, '0%', 'transparent', 'transparent'], X: null,
-      res: 'All of it is exposed.', rc: T.ink, resS: 'Every share, all the way down.' },
-    { step: '2', l: 'Puts bought', td: pt.worthDay ?? (pt.worth ?? 0) - (pt.worthWas ?? pt.worth ?? 0), tdBad: false, big: [['Puts cover', kV(cover)], ['Left to lose', kV(left)]],
+    { l: 'Puts bought', td: pt.worthDay ?? (pt.worth ?? 0) - (pt.worthWas ?? pt.worth ?? 0), tdBad: false, big: [['Puts cover', kV(cover)], ['Left to lose', kV(left)]],
       bar: [wd(left), T.red, '0%', 'transparent', T.soft],
       X: [{ l: 'Paid', v: kV(pt.v ?? 0), s: '', c: T.mu }, { l: 'Worth now', v: kV(pt.worth ?? 0), s: pt.v ? pc((putPL / pt.v) * 100, 0) : '', c: good(putPL) }],
       res: `Puts cover ${sv > 0 ? Math.round((cover / sv) * 100) : 0}% of it.`, rc: T.ink, resS: putPL < 0 ? `Worth ${kV(-putPL)} less than they cost.` : `Worth ${kV(putPL)} more than they cost.` },
-    // card 3's 'Sold for' is the calls still open (17 Dec), beside what they cost to buy back; 'Calls took in' is since the book began
-    { step: '3', l: 'Calls sold', td: ck.worthDay ?? (ck.worth ?? 0) - (ck.worthWas ?? ck.worth ?? 0), tdBad: true, big: [['Calls took in', kV(cin)], ['Yours to carry', kV(Math.max(0, carry))]],
+    // 'Sold for' is the calls still open (17 Dec), beside what they cost to buy back; 'Calls took in' is since the book began
+    { l: 'Calls sold', td: ck.worthDay ?? (ck.worth ?? 0) - (ck.worthWas ?? ck.worth ?? 0), tdBad: true, big: [['Calls took in', kV(cin)], ['Yours to carry', kV(Math.max(0, carry))]],
       bar: [wd(Math.max(0, carry)), T.red, wd(Math.max(0, Math.min(cin, left))), T.grn, T.soft],
       X: [{ l: 'Sold for', v: kV(ck.open ?? ck.v ?? 0), s: '', c: T.mu }, { l: 'Cost to buy back now', v: kV(ck.worth ?? 0), s: '', c: T.mu }],
-      res: carry > 0 ? `${kV(carry)} is yours to carry.` : 'The calls took in more than is left to lose.', rc: T.ink,
-      resS: `${paidPct == null ? 'No puts to pay for.' : `Calls paid for ${paidPct}% of the puts.`} ${kV(ml.gone ?? 0)} lost so far.` },
-    { l: 'Real bets', td: (rb.v ?? 0) - (rb.was ?? rb.v ?? 0), tdBad: false, num: true, big: [['Now', rb.v == null ? 'None' : rb.v.toFixed(1)], ['Yesterday', rb.was == null ? 'None' : rb.was.toFixed(1)]], bar: null, X: null,
+      res: `Calls protect the book against a ${p1(bookProt)} drop.`, rc: T.ink,
+      resS: `Ignoring the puts. ${paidPct == null ? 'There are no puts to pay for.' : paidPct <= 0 ? 'They have not paid for any of the puts yet.' : `They also paid for ${paidPct}% of the puts.`}` },
+    { l: 'Real bets', td: (rb.v ?? 0) - (rb.was ?? rb.v ?? 0), tdBad: false, num: true, big: [['Now', rb.v == null ? 'None' : rb.v.toFixed(1)], ['Yesterday', rb.was == null ? 'None' : rb.was.toFixed(1)]], bar: null, X: null, bets: true,
       res: rb.corr == null || rb.corrWas == null || A(rb.corr - rb.corrWas) < 0.005 ? 'Names are moving together as much as before.' : rb.corr > rb.corrWas ? 'Names are moving together a little more.' : 'Names are moving together a little less.', rc: T.ink,
       resS: rb.corr == null ? 'Not enough history yet.' : `Correlation ${rb.corr.toFixed(2)}, was ${(rb.corrWas ?? rb.corr).toFixed(2)}.` },
   ];
-
-  // Today: up past its own line, down past it, then every other position in one table (lines: 2 normal days a name, 17 Dec)
-  const sells = names.filter((x) => x.sell).sort((a, b) => (b.iv ?? 0) - (a.iv ?? 0) || b.move - a.move);
-  const buys = names.filter((x) => x.buy && !x.sell).sort((a, b) => a.move - b.move);
-  const rest = names.filter((x) => !x.sell && !x.buy).sort(so === 'size' ? (a, b) => (b.money ?? 0) - (a.money ?? 0) : so === 'iv' ? (a, b) => (b.iv ?? -1) - (a.iv ?? -1)
-    : so === 'dl' ? (a, b) => (a.delta?.per ?? 9) - (b.delta?.per ?? 9)   // the lowest share of its own shares first
-    : so === 'earn' ? (a, b) => (a.earnDays ?? 999) - (b.earnDays ?? 999) : (a, b) => b.move - a.move);
-  const lines = ((rules.sell ?? []) as J[]).map((r) => r.line);
-  const lineW = lines.length ? `${Math.min(...lines)}% to ${Math.max(...lines)}%` : '5% to 7%', nk = rules.k ?? 2;
 
   // Book metrics (§7)
   const cr = m.corr ?? {}, rat = m.callsRatio ?? { shares: 0, calls: 0 }, pcv = m.putCover ?? { puts: 0, shares: 0 }, bd = m.delta ?? { usd: 0, shares: 0, danger: [] };
@@ -682,30 +596,26 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
     ['Floor ends', 'Puts ending within 90 days', endBy.size ? [...endBy].map(([ex, ns]) => `${andL([...new Set(ns)])}, ${dmy(ex)}`).join('; ') : 'None'],
     ['Correlation', 'Average link · real bets at equal size · real bets by size', cr.avg == null ? 'None' : `${cr.avg.toFixed(2)} · ${cr.equal ?? 'None'} · ${cr.size ?? 'None'}`],
     ['Calls ratio', 'Calls sold per 100 shares, across the book', `${rat.calls} on ${cm(rat.shares)} shares${rat.shares ? ` (${((rat.calls * 100) / rat.shares).toFixed(1)})` : ''}`],
+    ['Calls protect', 'Premium kept on calls, open and closed, against the value of the shares. Ignores the puts.', `a ${p1(bookProt)} drop`],
     ['Delta', 'What the book moves like after its puts and calls, in shares\' worth',
-      `${kV(bd.usd ?? 0)} of ${kV(bd.shares ?? 0)} of shares${bd.shares ? ` (${Math.round(((bd.usd ?? 0) / bd.shares) * 100)}%)` : ''}${(bd.low ?? bd.danger ?? []).length ? ` · ${(bd.low ?? bd.danger ?? []).length} below range` : ''}${(bd.high ?? []).length ? ` · ${(bd.high ?? []).length} above range` : ''}${(bd.neg ?? []).length ? ` · ${(bd.neg ?? []).length} negative` : ''}`],
+      `${kV(bd.usd ?? 0)} of ${kV(bd.shares ?? 0)} of shares${bd.shares ? ` (${Math.round(((bd.usd ?? 0) / bd.shares) * 100)}%)` : ''}${(bd.low ?? bd.danger ?? []).length ? ` · ${(bd.low ?? bd.danger ?? []).length} in danger` : ''}`],
     ['Put cover', 'Puts held against shares, across the book', `${pcv.puts} puts on ${cm(pcv.shares)} shares${pcv.shares ? ` (${Math.round(((pcv.puts * 100) / pcv.shares) * 100)}%)` : ''}`],
   ];
 
   const X = narrow ? '16px' : 'max(48px, calc((100% - 1440px) / 2 + 48px))';
   const pad = narrow ? 20 : 28;
   const tone: Record<string, string> = { grn: T.grn, amb: T.amb, red: T.red, mu: T.mu };
-  const groupHead = (t: string, s: string, dot: string | null, right?: ReactNode) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '10px 16px', flexWrap: 'wrap' }}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, fontSize: 17, lineHeight: '22px', fontWeight: 600 }}>{dot && <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', background: dot }} />}{t}</span>
-      <span style={{ flex: 1, minWidth: narrow ? '100%' : 120, ...t15, color: T.mu, ...prose }}>{s}</span>
-      {right}
-    </div>
-  );
-  const big = { narrow, mask, rules, today: todayW };
-  // a card in Every position opens its position below and scrolls to it
+  const openN = op.t ? names.find((x) => x.t === op.t) ?? null : null;
+  // a tap on a card opens its position under the row (the same card closes it), and brings it into view when it is not
   const pick = (t: string) => {
-    if (rest.some((x) => x.t === t)) setOpen(t);
-    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`sc-pos-${t}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
+    const on = op.t !== t;
+    setOp((o) => ({ t: o.t === t ? null : t, k: o.k + 1 }));
+    if (on) requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`sc-pos-${t}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' })));
   };
   return (
     <div style={{ background: T.page, color: T.ink, minHeight: '100vh', paddingTop: 64, fontVariantNumeric: 'tabular-nums' }}>
-      <style>{'.sc-row{background:transparent}.sc-row:hover{background:var(--sc-hi)}.sc-card:hover{box-shadow:inset 0 0 0 1px var(--sc-hair2)!important}'}</style>
+      {/* §10: the opened position rises 6px as it fades in; nothing moves under reduced motion */}
+      <style>{'@keyframes sdRise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){[data-sd-rise]{animation:none!important}.sc-ecard{transition:none!important}}'}</style>
       <div style={{ boxSizing: 'border-box', padding: narrow ? '40px 16px 96px' : `40px ${X} 112px`, display: 'flex', flexDirection: 'column', gap: 44 }}>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -751,9 +661,9 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
           </div>
           <div ref={kbox} style={{ display: 'grid', gridTemplateColumns: kw && kw < 560 ? 'minmax(0,1fr)' : 'repeat(2,minmax(0,1fr))', gap: 12 }}>
             {KP.map((x) => (
-              <div key={x.l} style={{ boxSizing: 'border-box', minWidth: 0, borderRadius: 24, background: T.card, boxShadow: T.ring, padding: narrow ? '18px 20px' : '22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div key={x.l} style={{ gridColumn: x.bets ? '1 / -1' : 'auto', boxSizing: 'border-box', minWidth: 0, borderRadius: 24, background: T.card, boxShadow: T.ring, padding: narrow ? '18px 20px' : '22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8, ...t15, fontWeight: 600, whiteSpace: 'nowrap' }}>{x.step && <span style={{ fontSize: 12, fontWeight: 600, color: T.mu }}>{x.step}</span>}{x.l}</span>
+                  <span style={{ ...t15, fontWeight: 600, whiteSpace: 'nowrap' }}>{x.l}</span>
                   {x.td != null && <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu }}>{sinceW}<span style={{ marginLeft: 6, fontWeight: 600, color: good(x.td, x.tdBad) }}>{x.num ? `${sgn(x.td)}${A(x.td).toFixed(1)}` : mask(s$(x.td))}</span></span>}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: narrow ? 10 : 16 }}>
@@ -775,6 +685,18 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
                     ))}
                   </div>
                 )}
+                {/* Real bets, the groups (§4.2): one column per bet, largest first, On their own last; the tree map's colours */}
+                {x.bets && gs.length > 0 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: narrow || (kw && kw < 560) ? 'minmax(0,1fr)' : `repeat(${Math.min(4, gs.length)},minmax(0,1fr))`, gap: '14px 24px' }}>
+                    {gs.map((g) => (
+                      <div key={g.id} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, lineHeight: '16px', color: T.mu, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span aria-hidden="true" style={{ flex: 'none', width: 8, height: 8, borderRadius: 2, background: g.c }} />{g.own ? 'On their own' : `Moves with ${g.ms[0]?.name}`}</span>
+                        <span style={{ fontSize: 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em' }}>{p1(g.money)}</span>
+                        <span style={{ fontSize: 12, lineHeight: '16px', color: T.mu, ...prose, textWrap: 'pretty' } as CSSProperties}>{(g.own ? g.ms : g.ms.slice(1)).map((q) => q.name).join(', ') || 'No other names'}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '2px 8px', flexWrap: 'wrap', paddingTop: 12, marginTop: 'auto', borderTop: `1px solid ${T.hair}`, ...t15, ...prose }}>
                   <span style={{ fontWeight: 600, color: x.rc }}>{mask(x.res)}</span><span style={{ color: T.mu }}>{mask(x.resS)}</span>
                 </div>
@@ -783,48 +705,15 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
           </div>
         </section>
 
-        <Every names={names} narrow={narrow} mask={mask} onPick={pick} />
+        <Every names={names} narrow={narrow} mask={mask} open={op.t} onPick={pick} rules={rules} />
 
-        <section aria-label="Today" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={h2}>Today</h2><span style={{ flex: 1, ...t15, color: T.mu }}>{tdSub}</span></div>
-          {sells.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {groupHead('Up enough to sell calls', `Up ${nk} of its normal days or more. Each name has its own line, ${lineW} today. Highest volatility first.`, T.grn)}
-              {sells.map((x) => <BigCard key={x.t} n={x} kind="sell" {...big} />)}
-            </div>
-          )}
-          {buys.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {groupHead(rules.buy != null ? `Down ${rules.buy}% or more` : `Down ${nk} normal days or more`, 'A chance to buy, if the fundamentals hold.', T.red)}
-              {buys.map((x) => <BigCard key={x.t} n={x} kind="buy" {...big} />)}
-            </div>
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {groupHead(sells.length || buys.length ? `The other ${rest.length} positions` : `All ${rest.length} positions`, 'Click a row to open the position.', null,
-              <div role="group" aria-label="Sort" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: T.mu }}>Sort
-                <div style={{ display: 'inline-flex', padding: 3, borderRadius: 999, background: T.trk }}>
-                  {([['mv', 'Today'], ['size', 'Size'], ['iv', 'IV'], ['dl', 'Delta'], ['earn', 'Earnings']] as const).map(([v, l]) => (
-                    <button key={v} type="button" aria-pressed={so === v} onClick={() => setSo(v)} style={{ ...bare, boxSizing: 'border-box', padding: '7px 14px', borderRadius: 999, fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', background: so === v ? T.ink : 'transparent', color: so === v ? T.card : T.ink }}>{l}</button>
-                  ))}
-                </div>
-              </div>)}
-            {!rest.length && <span style={{ ...t15, color: T.mu, padding: '14px 0' }}>No other positions.</span>}
-            {rest.length > 0 && (
-              <div style={{ overflowX: narrow ? 'visible' : 'auto', scrollbarWidth: 'none', borderRadius: 24 }}>
-                <div style={{ minWidth: narrow ? 0 : 990, borderRadius: 24, background: T.card, boxShadow: T.ring, overflow: 'hidden' }}>
-                  {!narrow && <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: TC, gap: 16, alignItems: 'center', padding: '12px 24px', fontSize: 13, lineHeight: '18px', fontWeight: 500, color: T.mu, borderBottom: `1px solid ${T.hair}` }}>
-                    <span>Name</span><span style={{ textAlign: 'right' }}>Today</span><span style={{ textAlign: 'right' }}>Since bought</span>
-                    <span style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', margin: '0 4px' }}><span>Floor</span><span style={{ position: 'absolute', left: '38.7%', transform: 'translateX(-50%)' }}>Now</span><span>Call strikes</span></span>
-                    <span>Calls sold</span><span>Puts</span><span>Delta</span><span>IV</span><span>Earnings</span><span />
-                  </div>}
-                  {rest.map((x, i) => <Row key={x.t} n={x} open={open === x.t} onTog={onTog} last={i === rest.length - 1} {...big} />)}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
+        {openN && (
+          <section aria-label={`${openN.name}, the open position`} style={{ marginTop: -28 }}>
+            <OpenPos key={`${openN.t}-${op.k}`} n={openN} narrow={narrow} mask={mask} rules={rules} />
+          </section>
+        )}
 
-        <Allocation d={d} narrow={narrow} />
+        <Allocation d={d} gs={gs} narrow={narrow} />
 
         <section aria-label="Book metrics" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={h2}>Book metrics</h2><span style={{ ...t15, color: T.mu }}>The whole book, in plain words</span></div>

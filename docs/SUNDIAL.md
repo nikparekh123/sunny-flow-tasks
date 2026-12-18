@@ -487,3 +487,35 @@ range). Always shown, so the row never moves when a name comes back into range; 
 in its range." Web and phone.
 
 Price (Nik, 18 Dec): each card shows the live share price beside the name, 15 px grey (`SpaceX $150.72`).
+
+## The final design (18 Dec 2026, handoff-2026-12-18-sundial, build 2026-12-18.4)
+
+The top: the account's card, then **Puts bought** and **Calls sold** side by side, then **Real bets** across the full
+width with its groups (one column per bet, largest first, "On their own" last, the tree map's colours; one a row on the
+phone). No cover is gone. Calls sold now ends "Calls protect the book against a X% drop. Ignoring the puts. They also
+paid for N% of the puts." Puts bought keeps "Left to lose" = max loss + no floor (Nik, 17 Dec).
+
+The Today section (up past its line, down past it, the table / list) is gone. Every position has five chips: All, Up
+enough to sell calls, Down enough to buy, Delta outside range (the filters keep the order) and IV (the ten richest IV
+against their own usual, richest first; the card's bottom leads with "1.3×", then Read: Rich at rules.ivHigh, A little
+rich from 1.1, Normal from 0.9, else Cheap). The signals are each stock's own line (2 normal days), as since 17 Dec.
+
+A card: a status line (no pill): soft shade for In range / Calls only / No shares, the text colour for Short, Below
+range, Above range and Rich IV, then "/ Sell calls" or "/ Chance to buy" on a signal day. Labels and notes are the card's
+soft shade (`--sc-psk` / `SCBrand.soft`). Bottom: Delta, the number (deep shade out of range), "of N shares", then Range
+and Calls protect. A tap opens the position under the row (2 px ring, 2 px lift): head, the price line (web, 44 px label
+slots) or the ladder (phone), four columns with no sentences, and a foot of seven facts (Today, Delta, Calls protect,
+Earnings, IV, Fair value, Size). Its parts rise in at 0/60/100/140 ms; nothing moves under reduced motion. A chip that
+hides the open card closes it.
+
+Nik's answers, 18 Dec:
+- Short but inside its range says "Short" and is not danger. Danger is below the low end only. The server's zone is
+  unchanged ('ok' + delta.short = Short, worked out on the client), so older phones keep working.
+- **Calls protect** = the name's `kept` (calls taken in less bought back, open and closed) / (shares × price), ignoring
+  the puts. A loss shows 0.0% with "calls lost $X"; above 100% shows 100% (Netflix, whose calls are sold against bought
+  calls). The book's = kpi.callsKept / the value of all shares (5.1% on 18 Dec). Also a Book metrics row.
+- The signals keep each stock's own line, not the design's 5-7% / 10%.
+- The live price stays beside the name.
+
+Server: the read's fact "Below delta range" is now "Delta in danger"; Book metrics' Delta row ends "· N in danger".
+The page title stays Positions' size (42 px), which Nik asked for on 16 Dec, not the design's 32 px.

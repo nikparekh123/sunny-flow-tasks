@@ -2,12 +2,11 @@
 //  SundialCollarView.swift
 //  Sunny
 //
-//  Sundial as the collar page on the iPhone (handoff 2026-12-16-collar, Dec 17 final: SunnyCollar.dc.html with `app`,
-//  README §10). Top to bottom: the head (it scrolls with the page), Sundial's read (a paragraph, the facts one per line),
-//  the book (the account's card with the month day by day, then the three-step story and Real bets, one card a row),
-//  Every position (one row of cards that scrolls sideways, best since bought first; a tap opens that position below),
-//  Today (names up past their own line, names down past it, then every other position as a list; any of them shows
-//  the same position view, its price line as a ladder), Allocation (one tree map by bet, tap only) and Book metrics.
+//  Sundial as the collar page on the iPhone (handoff-2026-12-18-sundial, the 18 Dec final: SunnyCollar.dc.html with
+//  `app`). Top to bottom: the head (it scrolls with the page), Sundial's read (a paragraph, the facts one per line), the
+//  book (the account's card with the month day by day, then Puts bought, Calls sold and Real bets with its groups, one
+//  card a row), Every position (five chips, one row of cards that scrolls sideways, best since bought first, or the ten
+//  richest IV; a tap opens the position under the row), Allocation (one tree map by bet, tap only) and Book metrics.
 //  Every number is the server's; SCModel words it once per reply. Dollar amounts follow the privacy switch.
 //
 
@@ -39,12 +38,8 @@ enum SCC {
     static let bkD = S.dyn(0xFBE3E3, 0x35151A)
     /// the 2 pt band on the position line, and the ladder's rail between the put and the first call
     static let band = S.dynA(0x212121, 0.6, 0xF2F2F2, 0.62)
-    /// the band on the tiny strip
-    static let mini = S.dynA(0x212121, 0.5, 0xF2F2F2, 0.5)
     /// earlier days on the month's bars
     static let old = S.dynA(0x212121, 0.3, 0xF2F2F2, 0.34)
-    /// the ten small bars before today
-    static let g1 = S.dyn(0xB4B4B4, 0x5C5C5C)
     /// names that move with nothing else: grey tiles
     static let own = S.dyn(0xC2C2C2, 0x4A4A4A)
     static let ownfg = S.dyn(0x161616, 0xF2F2F2)
@@ -98,10 +93,6 @@ private extension View {
             .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(SCC.ring, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
     }
-    /// Where a tap on Every position scrolls to: a point a little above the card or row, clear of the top fade.
-    func scAnchor(_ t: String) -> some View {
-        background(alignment: .top) { Color.clear.frame(width: 1, height: 1).alignmentGuide(.top) { _ in 28 }.id("pos-\(t)") }
-    }
 }
 
 /// Inter for a run inside a sentence, at the phone's text size where the page follows it.
@@ -148,11 +139,6 @@ private struct SCHead: View {
     }
 }
 
-private let scEase: Animation = .timingCurve(0.3, 0.7, 0.2, 1, duration: 0.34)
-/// A row opens in place: the height grows with the caller's ease, the view fades in a little after.
-private let scOpenIn: AnyTransition = .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.25).delay(0.1)),
-                                                  removal: .opacity.animation(.easeOut(duration: 0.1)))
-
 // MARK: - The page
 
 struct SundialCollarView: View {
@@ -162,8 +148,6 @@ struct SundialCollarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.dynamicTypeSize) private var dts
     @Environment(\.sTypeScales) private var scales
-    @State private var open: String?
-    @State private var so: SCSort = .mv
 
     private var r: SCReply { m.r }
     private func M(_ s: String) -> String { scMask(s, privacy) }
@@ -181,21 +165,16 @@ struct SundialCollarView: View {
                     readCard
                 }
                 bookSection(sinceW, todayW)
-                SCEvery(m: m, privacy: privacy) { go($0, proxy) }
-                today
+                SCEvery(m: m, privacy: privacy) {
+                    // an opened position: bring the row of cards to the top, so the card and its position show together
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(60))
+                        withAnimation(reduce ? nil : .easeInOut(duration: 0.45)) { proxy.scrollTo("sc-row", anchor: .top) }
+                    }
+                }
                 SCAllocation(m: m)
                 metrics
             }
-        }
-    }
-
-    /// Every position: open that position (a list row opens; a sell or buy card is open already) and bring it up.
-    private func go(_ t: String, _ proxy: ScrollViewProxy) {
-        let inList = m.restKeys.contains(t)
-        if inList && open != t { withAnimation(reduce ? nil : scEase) { open = t } }
-        Task { @MainActor in
-            if inList { try? await Task.sleep(for: .milliseconds(380)) }
-            withAnimation(reduce ? nil : .easeInOut(duration: 0.5)) { proxy.scrollTo("pos-\(t)", anchor: .top) }
         }
     }
 
@@ -256,7 +235,7 @@ struct SundialCollarView: View {
         switch t { case "grn": SCC.grn; case "amb": SCC.amb; case "red": SCC.red; default: SCC.mu }
     }
 
-    // MARK: The book (§4): the account's card full width, then the four cards one per row
+    // MARK: The book (§4): the account's card full width, then the three cards one per row
 
     @ViewBuilder private func bookSection(_ sinceW: String, _ todayW: String) -> some View {
         let bk = r.book, chg = bk?.change ?? 0, dn = chg < 0, mo = r.month
@@ -301,93 +280,8 @@ struct SundialCollarView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(dn ? SCC.bkD : SCC.bkU))
             .accessibilityElement(children: .combine)
-            ForEach(m.cards) { c in SCStoryCard(c: c, sinceW: sinceW, privacy: privacy) }
+            ForEach(m.cards) { c in SCStoryCard(c: c, bets: c.groups ? m.bets : [], sinceW: sinceW, privacy: privacy) }
         }
-    }
-
-    // MARK: Today (§5): up past their line, down past it, then every other position as a list
-
-    private var today: some View {
-        let rest = m.rest[so] ?? []
-        let some = !m.sells.isEmpty || !m.buys.isEmpty
-        return VStack(alignment: .leading, spacing: 28) {
-            SCHead(t: "Today", s: m.todaySub)
-            if !m.sells.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    groupHead("Up enough to sell calls", "Up \(SCF.n1(r.rules?.k ?? 2)) of its normal days or more. Each name has its own line, \(m.lineW) today. Highest volatility first.", SCC.grn)
-                    ForEach(m.sells) { p in SCBig(p: p, privacy: privacy).scAnchor(p.n.t) }
-                }
-            }
-            if !m.buys.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    groupHead(r.rules?.buy.map { "Down \(SCF.n1($0))% or more" } ?? "Down \(SCF.n1(r.rules?.k ?? 2)) normal days or more", "A chance to buy, if the fundamentals hold.", SCC.red)
-                    ForEach(m.buys) { p in SCBig(p: p, privacy: privacy).scAnchor(p.n.t) }
-                }
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                groupHead(some ? "The other \(rest.count) positions" : "All \(rest.count) positions", "Tap a row to open the position.", nil)
-                sorter
-                if rest.isEmpty {
-                    Text("No other positions.").sc(15, 20, 400, SCC.mu).padding(.vertical, 14)
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(rest.enumerated()), id: \.element.id) { i, p in
-                            SCRow(p: p, open: open == p.n.t, last: i == rest.count - 1, privacy: privacy, tog: tog).scAnchor(p.n.t)
-                        }
-                    }
-                    .scCard(24)
-                    .padding(.top, 2)
-                }
-            }
-        }
-    }
-
-    private func groupHead(_ t: String, _ s: String, _ dot: Color?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 9) {
-                if let dot { Circle().fill(dot).frame(width: 9, height: 9) }
-                Text(t).sc(17, 22, 600)
-            }
-            .accessibilityAddTraits(.isHeader)
-            Text(s).scP(15, 20, 400, SCC.mu).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func tog(_ t: String) {
-        withAnimation(reduce ? nil : scEase) { open = open == t ? nil : t }
-    }
-
-    /// Sort, under the heading on the phone: Today (default), Size, IV, Delta, Earnings.
-    private var sorter: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                Text("Sort").sc(13, 18, 400, SCC.mu)
-                sortTrack(14)
-            }
-            sortTrack(10)
-            ScrollView(.horizontal) { sortTrack(10) }.scrollIndicators(.hidden)
-        }
-    }
-
-    private func sortTrack(_ pad: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            ForEach(SCSort.allCases, id: \.self) { s in
-                Button {
-                    withAnimation(reduce ? nil : .easeOut(duration: 0.2)) { so = s }
-                } label: {
-                    Text(s.label).sc(13, 18, 600, so == s ? SCC.card : SCC.ink).lineLimit(1).fixedSize()
-                        .padding(.horizontal, pad).frame(minHeight: 36)
-                        .background(Capsule().fill(so == s ? SCC.ink : .clear))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sort by \(s.label)")
-                .accessibilityAddTraits(so == s ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(Capsule().fill(SCC.trk))
-        .fixedSize()
     }
 
     // MARK: Book metrics (§7): one column on the phone
@@ -448,10 +342,12 @@ private struct SCMonthBars: View {
     }
 }
 
-/// One of the top cards (§4.2, 17 Dec): step and title with today's change, one or two big numbers, the 10 pt bar on
-/// the value of all shares, two smaller numbers, then a hairline and what they add up to. Green is good news.
+/// One of the top cards (§4.2, 18 Dec final): title with today's change, one or two big numbers, the 10 pt bar on the
+/// value of all shares, two smaller numbers, then a hairline and what they add up to. Real bets lists its groups (one a
+/// row on the phone): the bet's colour, "Moves with X", its share and the other names. Green is good news.
 private struct SCStoryCard: View {
     let c: SCCard
+    let bets: [SCModel.Bet]
     let sinceW: String
     let privacy: Bool
     @Environment(\.dynamicTypeSize) private var dts
@@ -463,11 +359,7 @@ private struct SCStoryCard: View {
         let f = SCFont(dts: dts, on: scales)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if let st = c.step { Text(st).sc(12, 16, 600, SCC.mu) }
-                    Text(c.title).sc(15, 20, 600)
-                }
-                .lineLimit(1)
+                Text(c.title).sc(15, 20, 600).lineLimit(1)
                 Spacer(minLength: 0)
                 if let td = c.td {
                     (Text(sinceW) + Text("  " + M(td)).font(f(13, 600)).foregroundStyle(col(c.tdTone, SCC.ink)))
@@ -505,6 +397,22 @@ private struct SCStoryCard: View {
                     }
                 }
             }
+            if !bets.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(bets) { b in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 8) {
+                                RoundedRectangle(cornerRadius: 2, style: .continuous).fill(SCC.bet(b.hue)).frame(width: 8, height: 8)
+                                Text(b.title).sc(12, 16, 400, SCC.mu).lineLimit(1)
+                            }
+                            Text(SCF.p1(b.money)).sc(18, 24, 600, tr: -0.015)
+                            Text(b.list.isEmpty ? "No other names" : b.list).scP(12, 16, 400, SCC.mu).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
             (Text(M(c.res)).font(f(15, 600, tab: false)).foregroundStyle(SCC.ink) + Text("  " + M(c.resS)))
                 .scP(15, 20, 400, SCC.mu)
                 .fixedSize(horizontal: false, vertical: true)
@@ -527,61 +435,99 @@ private struct SCStoryCard: View {
     }
 }
 
-// MARK: - Every position (§4.3): one row of cards, best since bought first, snapping to a card
+// MARK: - Every position (§5): five chips, one row of cards, the opened position under it
 
 private struct SCEvery: View {
     let m: SCModel
     let privacy: Bool
-    let go: (String) -> Void
-    /// Nik, 18 Dec: a filter on the cards, All or Out of range (below or above its delta range). Always shown, so the
-    /// row never moves when a name comes back into range.
-    @State private var out = false
+    /// called when a position opens, so the page can bring the row and the position into view
+    let opened: () -> Void
+    @State private var f: SCFilter = .all
+    @State private var open: String?
+    /// bumps on every open, so the opened position's parts rise in again
+    @State private var k = 0
     @Environment(\.accessibilityReduceMotion) private var reduce
+
     var body: some View {
-        let bad = m.every.filter(\.cBad), shown = out ? bad : m.every
+        let shown = m.shown(f), op = open.flatMap { t in m.every.first { $0.n.t == t } }
         VStack(alignment: .leading, spacing: 12) {
-            SCHead(t: "Every position", s: m.everySub)
-            HStack(spacing: 0) {
-                chip("All \(m.every.count)", !out) { out = false }
-                chip("Out of range \(bad.count)", out) { out = true }
+            SCHead(t: "Every position", s: f == .iv ? m.ivSub : m.everySub)
+            TodoFlow(spacing: 6) {
+                chip(.all, "All", "\(m.every.count)")
+                chip(.sell, "Up enough to sell calls", "\(m.shown(.sell).count)")
+                chip(.buy, "Down enough to buy", "\(m.shown(.buy).count)")
+                chip(.out, "Delta outside range", "\(m.shown(.out).count)")
+                chip(.iv, "IV", "richest \(m.ivList.count)")
             }
-            .padding(3)
-            .background(Capsule().fill(SCC.trk))
-            .fixedSize()
+            .id("sc-row")
             if shown.isEmpty {
-                Text("Every delta is in its range.").sc(15, 20, 400, SCC.mu).padding(.vertical, 8)
+                Text(empty).sc(15, 20, 400, SCC.mu).padding(.vertical, 14)
             } else {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 12) {
-                        ForEach(shown) { p in SCEveryCard(p: p, privacy: privacy, go: go) }
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { i, p in
+                            SCEveryCard(p: p, m: m, iv: f == .iv ? i : nil, of: shown.count, on: open == p.n.t, privacy: privacy) { pick(p.n.t) }
+                        }
                     }
+                    .padding(.vertical, 6)
                     .scrollTargetLayout()
                 }
                 .scrollIndicators(.hidden)
                 .scrollTargetBehavior(.viewAligned)
                 .contentMargins(.horizontal, 16, for: .scrollContent)
                 .padding(.horizontal, -16)
+                .padding(.vertical, -6)
             }
+            if let op {
+                SCOpen(p: op, privacy: privacy)
+                    .id("\(op.n.t)-\(k)")
+                    .padding(.top, 4)
+            }
+        }
+        .onChange(of: f) { _, nf in
+            // a chip that hides the open card closes its position too
+            if let o = open, !m.shown(nf).contains(where: { $0.n.t == o }) { open = nil }
         }
     }
 
-    private func chip(_ l: String, _ on: Bool, _ act: @escaping () -> Void) -> some View {
-        Button { withAnimation(reduce ? nil : .easeOut(duration: 0.2)) { act() } } label: {
-            Text(l).sc(13, 18, 600, on ? SCC.card : SCC.ink).lineLimit(1).fixedSize()
+    private var empty: String {
+        switch f {
+        case .all: "No positions."
+        case .sell: "Nothing is up past its line today."
+        case .buy: "Nothing is down past its line today."
+        case .out: "Every delta is in its range."
+        case .iv: "No volatility read yet."
+        }
+    }
+
+    private func pick(_ t: String) {
+        let on = open != t
+        withAnimation(reduce ? nil : .easeOut(duration: 0.22)) { open = on ? t : nil }
+        k += 1
+        if on { opened() }
+    }
+
+    /// A chip (§5.3): ink when chosen, the track colour when not; its count lighter.
+    private func chip(_ c: SCFilter, _ l: String, _ n: String) -> some View {
+        let on = f == c
+        return Button { withAnimation(reduce ? nil : .easeOut(duration: 0.2)) { f = c } } label: {
+            (Text(l) + Text("  " + n).fontWeight(.regular).foregroundStyle((on ? SCC.card : SCC.ink).opacity(0.7)))
+                .sc(13, 18, 600, on ? SCC.card : SCC.ink).lineLimit(1).fixedSize()
                 .padding(.horizontal, 14).frame(minHeight: 36)
-                .background(Capsule().fill(on ? SCC.ink : .clear))
+                .background(Capsule().fill(on ? SCC.ink : SCC.trk))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Show \(l)")
+        .accessibilityLabel("Show \(l), \(n)")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
-/// Logo colours for the Every position cards (handoff 2026-12-18 §3): the card is a pastel of the logo's main colour, its
-/// bottom a stronger shade; a delta out of range is said in a deep shade of the same colour, never red. A black or grey
-/// logo, or a name not listed, gives a neutral grey card. Add a ticker here when it joins the book (and on the web).
-private enum SCBrand {
+/// Logo colours for the Every position cards (§5.5): the card is a pastel of the logo's main colour, its bottom a stronger
+/// shade; every label and note is the soft shade (no grey on a card); a delta out of range, or rich IV, is the deep shade,
+/// never red. A black or grey logo, or a name not listed, gives a neutral grey card. Add a ticker here when it joins the
+/// book (and on the web).
+enum SCBrand {
     static let hex: [String: UInt32] = [
         "NVDA": 0x76B900, "ADBE": 0xEB1000, "INTU": 0x236CFF, "CVS": 0xCC0000, "ACN": 0xA100FF, "PYPL": 0x003087, "OXY": 0xD52B1E,
         "AVGO": 0xCC092F, "CRM": 0x00A1E0, "GOOGL": 0x4285F4, "ANT": 0xD97757, "SNDK": 0xED1C24, "CCJ": 0x0066B3, "BABA": 0xFF6A00,
@@ -595,34 +541,63 @@ private enum SCBrand {
     private static func c(_ t: String) -> UInt32 { hex[t] ?? 0x444444 }
     static func top(_ t: String) -> Color { S.dyn(mix(c(t), 0xFFFFFF, 0.10), mix(c(t), 0x141414, 0.16)) }
     static func bottom(_ t: String) -> Color { S.dyn(mix(c(t), 0xFFFFFF, 0.20), mix(c(t), 0x141414, 0.28)) }
-    static func deep(_ t: String) -> Color { S.dyn(mix(c(t), 0x101010, 0.58), mix(c(t), 0xFFFFFF, 0.50)) }
-    static let pillFg = S.dyn(0xFFFFFF, 0x141414)
+    static func deep(_ t: String) -> Color { S.dyn(mix(c(t), 0x101010, 0.58), mix(c(t), 0xFFFFFF, 0.36)) }
+    static func soft(_ t: String) -> Color { S.dyn(mix(c(t), 0x1A1A1A, 0.38), mix(c(t), 0xFFFFFF, 0.42)) }
+    static func ink(_ tone: SCTone, _ t: String) -> Color {
+        switch tone { case .ink: SCC.ink; case .deep: deep(t); case .soft: soft(t); case .good(let x): SCC.good(x) }
+    }
 }
 
-/// One position card (handoff 2026-12-18): 284 wide, taller than wide. Top: status, name and logo, four facts two by two
-/// (one number each). Bottom, a stronger shade: the share delta as the largest thing, "of N shares", the range in words.
+/// The status line (§5.5) on a card and on the opened position: plain words, no pill. A plain status is the soft shade;
+/// a callout (Short, Below range, Above range, Rich IV) the text colour. Today's signal follows a slash.
+private struct SCStatusLine: View {
+    let st: String
+    let strong: Bool
+    let sig: String?
+    let soft: Color
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(st).sc(13, 18, 600, strong ? SCC.ink : soft)
+            if let sig {
+                Text("/").sc(13, 18, 400, soft).accessibilityHidden(true)
+                Text(sig).sc(13, 18, 600)
+            }
+        }
+        .lineLimit(1)
+        .frame(minHeight: 18)
+    }
+}
+
+/// One position card (§5.5): 284 wide, taller than wide, the logo's colour. Top: status, name, price and logo, four
+/// facts two by two. Bottom: the share delta (or, in the IV view, IV against its usual) as the largest thing, then two
+/// rows: Range and Calls protect (Read and Delta in the IV view). Open: a 2 pt ring and a 2 pt lift.
 private struct SCEveryCard: View {
     let p: SCPos
+    let m: SCModel
+    /// the card's place in the IV view, or nil
+    let iv: Int?
+    let of: Int
+    let on: Bool
     let privacy: Bool
-    let go: (String) -> Void
+    let tap: () -> Void
     @Environment(\.dynamicTypeSize) private var dts
     @Environment(\.sTypeScales) private var scales
     private func M(_ s: String) -> String { scMask(s, privacy) }
     var body: some View {
-        let n = p.n, bad = p.cBad, deep = SCBrand.deep(n.t)
+        let n = p.n, soft = SCBrand.soft(n.t), deep = SCBrand.deep(n.t)
         let w: CGFloat = scales ? SDynamic.scaled(284, dts) : 284
-        Button { go(n.t) } label: {
+        let x = ((p.ivX ?? 0) * 10).rounded() / 10, rich = iv != nil && x >= m.richAt
+        let st = iv.map { "\($0 + 1) of \(of)" + (rich ? " · Rich IV" : "") } ?? p.cZone
+        Button(action: tap) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(p.cZone.uppercased()).sc(11, 14, 600, bad ? SCBrand.pillFg : SCC.mu, tr: 0.06)
-                            .padding(.horizontal, bad ? 8 : 0).padding(.vertical, 2)
-                            .background(Capsule().fill(bad ? deep : Color.clear))
+                    VStack(alignment: .leading, spacing: 12) {
+                        SCStatusLine(st: st, strong: iv == nil ? p.cCallout : rich, sig: p.cSig, soft: soft)
                         HStack(spacing: 10) {
-                            // Nik, 18 Dec: the live share price beside the name, smaller and grey
+                            // Nik, 18 Dec: the live share price beside the name, smaller, in the soft shade
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(n.name).sc(26, 32, 600, tr: -0.02).lineLimit(1).minimumScaleFactor(0.7)
-                                if n.px > 0 { Text(SCF.px(n.px)).sc(15, 20, 500, SCC.mu).lineLimit(1).fixedSize() }
+                                if n.px > 0 { Text(SCF.px(n.px)).sc(15, 20, 500, soft).lineLimit(1).fixedSize() }
                             }
                             Spacer(minLength: 0)
                             IncLogo(t: n.t, size: 32, ratio: 0.74, ring: true)
@@ -630,23 +605,31 @@ private struct SCEveryCard: View {
                     }
                     Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 16) {
                         GridRow {
-                            fact("Since bought", p.since.map { SCF.pc($0) } ?? "None", p.since.map { SCC.good($0) } ?? SCC.mu, M(p.cSinceUsd))
-                            fact("Today", SCF.pc(n.mv), SCC.good(n.mv), M(p.cTodayUsd))
+                            fact("Since bought", p.since.map { SCF.pc($0) } ?? "None", p.since.map { SCC.good($0) } ?? soft, M(p.cSinceUsd), soft)
+                            fact("Today", SCF.pc(n.mv), SCC.good(n.mv), M(p.cTodayUsd), soft)
                         }
                         GridRow {
-                            fact("Calls sold", SCF.cm(Double(n.sold)), SCC.ink, p.cCallsSub)
-                            fact("Calls worth now", M(p.cWorth), SCC.ink, M(p.cSoldFor))
+                            fact("Calls sold", SCF.cm(Double(n.sold)), SCC.ink, p.cCallsSub, soft)
+                            fact("Calls worth now", M(p.cWorth), SCC.ink, M(p.cSoldFor), soft)
                         }
                     }
                 }
                 .padding(EdgeInsets(top: 26, leading: 26, bottom: 22, trailing: 26))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Delta").sc(13, 18, 400, SCC.mu)
-                    Text(p.cDelta).sc(60, 60, 600, bad ? deep : SCC.ink, tr: -0.04).lineLimit(1).minimumScaleFactor(0.5)
-                    Text(p.cOf).sc(13, 18, 400, SCC.mu).padding(.top, 4)
-                    (Text(p.cRange == nil ? "No range: " : "Range ").foregroundStyle(SCC.mu)
-                        + Text(p.cRange ?? "no shares held").fontWeight(.semibold).foregroundStyle(SCC.ink))
-                        .sc(14, 20, 400, SCC.mu).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 6)
+                    Text(iv == nil ? "Delta" : "IV against its usual").sc(13, 18, 400, soft)
+                    Text(iv == nil ? p.cDelta : String(format: "%.1f×", x))
+                        .sc(60, 60, 600, (iv == nil ? p.cBad : rich) ? deep : SCC.ink, tr: -0.04).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(iv == nil ? p.cOf : p.ivNow).sc(13, 18, 400, soft).padding(.top, 4)
+                    VStack(spacing: 3) {
+                        if iv != nil {
+                            line("Read", m.ivRead(x), SCC.ink, "", soft)
+                            line("Delta", p.cDelta, SCC.ink, n.sh > 0 ? "of \(SCF.cm(n.sh))" : "from the calls", soft)
+                        } else {
+                            line(p.cRange == nil ? "No range:" : "Range", p.cRange ?? "no shares held", SCC.ink, "", soft)
+                            line("Calls protect", p.prot.v, p.prot.zero ? soft : SCC.ink, M(p.prot.card), soft)
+                        }
+                    }
+                    .padding(.top, 10)
                 }
                 .padding(EdgeInsets(top: 22, leading: 26, bottom: 24, trailing: 26))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -654,185 +637,107 @@ private struct SCEveryCard: View {
             }
             .frame(width: w, alignment: .leading)
             .scCard(28, fill: SCBrand.top(n.t))
+            .overlay {
+                if on { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(SCC.ink, lineWidth: 2).padding(-2) }
+            }
+            .offset(y: on ? -2 : 0)
             .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(n.name)\(n.px > 0 ? ", " + SCF.px(n.px) : ""), \(p.cZone), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, \(SCF.plural(n.sold, "call", "calls")) sold, delta \(p.cDelta)\(p.cRange.map { ", range \($0)" } ?? ""). Open the position")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(n.name)\(n.px > 0 ? ", " + SCF.px(n.px) : ""), \(iv.map { "number \($0 + 1) by IV, \(String(format: "%.1f", x)) times its usual, \(m.ivRead(x))" } ?? p.cZone)\(p.cSig.map { ", \($0)" } ?? ""), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, \(SCF.plural(n.sold, "call", "calls")) sold, delta \(p.cDelta)\(p.cRange.map { ", range \($0)" } ?? ""), calls protect \(p.prot.v). \(on ? "Close" : "Open") the position")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// One fact: a grey label, one number, a grey note.
-    private func fact(_ l: String, _ v: String, _ c: Color, _ note: String) -> some View {
+    /// One fact: a soft label, one number, a soft note.
+    private func fact(_ l: String, _ v: String, _ c: Color, _ note: String, _ soft: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(l).sc(12, 16, 400, SCC.mu)
+            Text(l).sc(12, 16, 400, soft)
             Text(v).sc(18, 24, 600, c, tr: -0.015).padding(.top, 2)
-            Text(note).sc(12, 16, 400, SCC.mu)
+            Text(note).sc(12, 16, 400, soft)
         }
         .lineLimit(1).minimumScaleFactor(0.75)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-}
 
-// MARK: - Today's parts
-
-/// A name up past its line, or down past it: logo and name left, the move right, the sentence on its own line, then
-/// the position view, always open.
-private struct SCBig: View {
-    let p: SCPos
-    let privacy: Bool
-    var body: some View {
-        let n = p.n
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 14) {
-                IncLogo(t: n.t, size: 40, ratio: 0.74, ring: true)
-                Text(n.name).sc(20, 24, 600, tr: -0.01).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 0) {
-                    HStack(spacing: 8) { SCTri(d: n.mv, s: 7); Text(SCF.pc(n.mv)).sc(22, 30, 700, tr: -0.02) }
-                    Text(SCF.px(n.px)).sc(13, 18, 400, SCC.mu)
-                }
-                .fixedSize()
-            }
-            .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 14)
-            .accessibilityElement(children: .combine)
-            if let w = n.why2, !w.isEmpty {
-                Text(w).scP(15, 20, 400, SCC.mu).fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 16).padding(.bottom, 14)
-            }
-            SCPosView(p: p, privacy: privacy)
-                .padding(.horizontal, 16).padding(.bottom, 20)
+    /// A row under the big number: the label left, the value (600) and its note right.
+    private func line(_ l: String, _ v: String, _ vc: Color, _ note: String, _ soft: Color) -> some View {
+        HStack(spacing: 10) {
+            Text(l).sc(14, 20, 400, soft)
+            Spacer(minLength: 0)
+            (Text(v).fontWeight(.semibold).foregroundStyle(vc) + Text(note.isEmpty ? "" : "  " + note).foregroundStyle(soft))
+                .sc(14, 20, 400, soft)
         }
-        .scCard(24)
+        .lineLimit(1).minimumScaleFactor(0.8)
     }
 }
 
-/// One row of the list (§10): logo, name and one grey line; the move and since bought at the right; the tiny strip under.
-/// A tap opens the position view under the row; a second tap closes it.
-private struct SCRow: View {
-    let p: SCPos
-    let open: Bool
-    let last: Bool
-    let privacy: Bool
-    let tog: (String) -> Void
-    var body: some View {
-        let n = p.n
-        VStack(spacing: 0) {
-            Button { tog(n.t) } label: {
-                VStack(spacing: 10) {
-                    HStack(spacing: 12) {
-                        IncLogo(t: n.t, size: 28, ratio: 0.74, ring: true)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(n.name).sc(15, 20, 600).lineLimit(1)
-                            (Text(p.sub) + Text(p.dz ? " · delta \(p.cDelta) · below range" : "").foregroundStyle(SCC.redT))
-                                .sc(13, 18, 400, SCC.mu).lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 8)
-                        VStack(alignment: .trailing, spacing: 0) {
-                            HStack(spacing: 6) { SCTri(d: n.mv, s: 5); Text(SCF.pc(n.mv)).sc(15, 20, 600) }
-                            Text(p.since.map { SCF.pc($0) } ?? "None").sc(13, 18, 500, p.since.map { SCC.good($0) } ?? SCC.mu)
-                        }
-                        .fixedSize()
-                    }
-                    SCMiniStrip(m: p.mini, mv: n.mv).padding(.horizontal, 2)
-                }
-                .padding(.horizontal, 16).padding(.vertical, 14)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(n.name), \(SCF.pc(n.mv)) today\(p.dz ? ", delta \(p.cDelta), below range" : ""). \(open ? "Close" : "Open") the position")
-            if open {
-                SCPosView(p: p, privacy: privacy)
-                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 22)
-                    .transition(scOpenIn)
-            }
-        }
-        .overlay(alignment: .bottom) { if !last { SCHairline() } }
-    }
-}
+// MARK: - The opened position (§8, phone): head, ladder, the four columns two by two, the foot of seven facts
 
-/// The tiny strip: the position on one shared scale (half the price to three times it, log), so every row compares at a
-/// glance. A hairline, the band from the put to the first call, rings at the strikes, the dot for now.
-private struct SCMiniStrip: View {
-    let m: SCMini?
-    let mv: Double
-    var body: some View {
-        Canvas { cx, size in
-            let W = size.width
-            cx.fill(Path(CGRect(x: 0, y: 10, width: W, height: 1)), with: .color(SCC.hair2))
-            guard let m else { return }
-            if let b = m.band {
-                cx.fill(Path(roundedRect: CGRect(x: b.lowerBound / 100 * W, y: 9.5, width: (b.upperBound - b.lowerBound) / 100 * W, height: 2), cornerRadius: 1), with: .color(SCC.mini))
-            }
-            for x in m.puts { cx.fill(Path(ellipseIn: CGRect(x: x / 100 * W - 3, y: 7.5, width: 6, height: 6)), with: .color(SCC.ink2)) }
-            for x in m.calls { cx.fill(Path(ellipseIn: CGRect(x: x / 100 * W - 3, y: 7.5, width: 6, height: 6)), with: .color(SCC.ink)) }
-            cx.fill(Path(ellipseIn: CGRect(x: m.now / 100 * W - 4, y: 6.5, width: 8, height: 8)), with: .color(mv < 0 ? SCC.red : mv > 0 ? SCC.grn : SCC.ink))
-        }
-        .frame(height: 20)
-        .accessibilityHidden(true)
-    }
-}
-
-// MARK: - The position view (§5.4, phone)
-
-private struct SCPosView: View {
+private struct SCOpen: View {
     let p: SCPos
     let privacy: Bool
-    @Environment(\.dynamicTypeSize) private var dts
-    @Environment(\.sTypeScales) private var scales
+    @State private var up = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
     private func M(_ s: String) -> String { scMask(s, privacy) }
 
     var body: some View {
-        let f = SCFont(dts: dts, on: scales), st = p.st
-        let fg = st.strong ? SCC.card : SCC.ink
-        VStack(alignment: .leading, spacing: 22) {
-            (Text(st.st).font(f(15, 600, tab: false)) + Text("  " + M(st.sub)).foregroundStyle(fg.opacity(0.72)))
-                .scP(15, 20, 400, fg)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(st.strong ? SCC.ink : SCC.trk))
-            SCLadder(p: p)
-            Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 20) {
-                GridRow { col(0); col(1) }
-                GridRow { col(2); col(3) }
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(p.ctx.enumerated()), id: \.offset) { _, c in
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        if c.dot {
-                            Circle().fill(c.red ? SCC.red : SCC.amb).frame(width: 7, height: 7)
-                                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4.5 }
-                        }
-                        (Text(c.l + "  ") + Text(c.v).font(f(15, 600)).foregroundStyle(c.red ? SCC.redT : SCC.ink)
-                         + Text(c.s.isEmpty ? "" : "  " + c.s).foregroundStyle(c.red ? SCC.redT : SCC.mu))
-                            .scP(13, 18, 400, SCC.mu)
-                            .fixedSize(horizontal: false, vertical: true)
+        let n = p.n, soft = SCBrand.soft(n.t)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 20) {
+                VStack(alignment: .leading, spacing: 10) {
+                    SCStatusLine(st: p.cZone, strong: p.cCallout, sig: p.cSig, soft: soft)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(n.name).sc(26, 32, 600, tr: -0.02).lineLimit(1).minimumScaleFactor(0.7)
+                        if let w = n.why2, !w.isEmpty { Text(w).scP(15, 20, 400, soft).fixedSize(horizontal: false, vertical: true) }
                     }
-                    .accessibilityElement(children: .combine)
                 }
-                SCTenBars(p: p).padding(.top, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                IncLogo(t: n.t, size: 44, ratio: 0.74, ring: true)
             }
-            .padding(.top, 16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { SCHairline() }
+            .padding(EdgeInsets(top: 22, leading: 16, bottom: 18, trailing: 16))
+            .accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 22) {
+                SCLadder(p: p, soft: soft).rise(up, 0.06, reduce)
+                Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 20) {
+                    GridRow { col(0, soft); col(1, soft) }
+                    GridRow { col(2, soft); col(3, soft) }
+                }
+                .rise(up, 0.10, reduce)
+                Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 20) {
+                    ForEach(0..<((p.foot.count + 1) / 2), id: \.self) { i in
+                        GridRow {
+                            foot(p.foot[2 * i], soft)
+                            if 2 * i + 1 < p.foot.count { foot(p.foot[2 * i + 1], soft) } else { Color.clear.frame(height: 1) }
+                        }
+                    }
+                }
+                .padding(EdgeInsets(top: 20, leading: 16, bottom: 22, trailing: 16))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(SCBrand.bottom(n.t))
+                .padding(EdgeInsets(top: 0, leading: -16, bottom: -20, trailing: -16))
+                .rise(up, 0.14, reduce)
+            }
+            .padding(EdgeInsets(top: 0, leading: 16, bottom: 20, trailing: 16))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .scCard(28, fill: SCBrand.top(n.t))
+        .rise(up, 0, reduce)
+        .onAppear { up = true }
     }
 
-    @ViewBuilder private func col(_ i: Int) -> some View {
+    @ViewBuilder private func col(_ i: Int, _ soft: Color) -> some View {
         if i < p.cols.count {
             let c = p.cols[i]
             VStack(alignment: .leading, spacing: 3) {
-                Text(c.l).sc(13, 18, 500, SCC.mu)
-                Text(M(c.a)).sc(17, 22, 600, tr: -0.01).fixedSize(horizontal: false, vertical: true)
+                Text(c.l).sc(12, 16, 400, soft)
+                Text(M(c.a)).sc(18, 24, 600, tr: -0.015).fixedSize(horizontal: false, vertical: true)
                 if !c.res.isEmpty {
                     HStack(spacing: 6) {
                         SCTri(d: c.x ?? 0, s: 5)
                         Text(M(c.res)).sc(15, 20, 600, c.x.map { SCC.good($0) } ?? SCC.ink).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                Text(M(c.s)).scP(13, 18, 400, SCC.mu).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -840,12 +745,33 @@ private struct SCPosView: View {
             Color.clear.frame(height: 1)
         }
     }
+
+    private func foot(_ x: SCFoot, _ soft: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(x.l).sc(12, 16, 400, soft)
+            Text(M(x.v)).sc(26, 32, 600, SCBrand.ink(x.tone, p.n.t), tr: -0.025).padding(.top, 2).minimumScaleFactor(0.7)
+            Text(M(x.s)).sc(12, 16, 400, soft)
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
 }
 
-/// The phone's position line (§10): the same levels as a ladder, highest price on top, 42 pt rows, a ring on a vertical
+private extension View {
+    /// §10: a part of the opened position rises 6 pt as it fades in, after the panel; nothing moves under reduced motion.
+    func rise(_ up: Bool, _ delay: Double, _ reduce: Bool) -> some View {
+        opacity(up || reduce ? 1 : 0)
+            .offset(y: up || reduce ? 0 : 6)
+            .animation(reduce ? nil : .timingCurve(0.2, 0.7, 0.2, 1, duration: 0.34).delay(delay), value: up)
+    }
+}
+
+/// The phone's position line (§8): the same levels as a ladder, highest price on top, 42 pt rows, a ring on a vertical
 /// rail; the rail is the band between the put and the first call, a hairline outside it. Not to scale, so nothing collides.
 private struct SCLadder: View {
     let p: SCPos
+    let soft: Color
     var body: some View {
         let nc = p.n.mv < 0 ? SCC.red : p.n.mv > 0 ? SCC.grn : SCC.ink
         VStack(spacing: 0) {
@@ -854,7 +780,7 @@ private struct SCLadder: View {
                     Color.clear.frame(width: 20, height: 1)
                     Text(m.l1).sc(m.now ? 17 : 15, 20, m.now ? 700 : 500).lineLimit(1).minimumScaleFactor(0.75)
                     Spacer(minLength: 8)
-                    Text(m.l2).scP(13, 18, 400, SCC.mu).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(m.l2).scP(13, 18, 400, soft).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(minHeight: 42)
                 .background(alignment: .leading) {
@@ -879,32 +805,6 @@ private struct SCLadder: View {
         .accessibilityLabel(p.ladderAl)
     }
     private func rail(_ k: Int) -> Color { k == 1 ? SCC.band : k == 2 ? SCC.hair2 : .clear }
-}
-
-/// Ten small bars on a baseline, one per day, today's in colour.
-private struct SCTenBars: View {
-    let p: SCPos
-    var body: some View {
-        let se = p.bars, mx = max(4, se.map { abs($0) }.max() ?? 0), H: CGFloat = 18
-        HStack(spacing: 10) {
-            Text("Last 10 days").sc(13, 18, 400, SCC.mu)
-            HStack(spacing: 3) {
-                ForEach(Array(se.enumerated()), id: \.offset) { i, x in
-                    let h = max(1.5, CGFloat(abs(x) / mx) * H)
-                    Color.clear.frame(maxWidth: .infinity)
-                        .overlay(alignment: .top) {
-                            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                                .fill(i == se.count - 1 ? (x >= 0 ? SCC.grn : SCC.red) : SCC.g1)
-                                .frame(height: h).offset(y: x >= 0 ? H - h : H)
-                        }
-                }
-            }
-            .frame(width: 128, height: 36)
-            .background(alignment: .top) { Rectangle().fill(SCC.hair2).frame(height: 1).offset(y: H) }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(p.barsAl)
-    }
 }
 
 // MARK: - Allocation (§6): one tree map by bet, 400 pt tall; a tap on a bet or a tile singles it out, nothing animates
