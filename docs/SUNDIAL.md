@@ -448,3 +448,36 @@ Worked out from `callLegs` (paid and now), the same sums as the position view's 
 Web position line: every call strike gets its full label (`$250 call × 20`, `+67% away · Jan 2028`); the short
 `$250 × 20` is used only where the full one would hit another label. Before, any name with three or more call strikes
 got short labels, so SpaceX looked different from Anthropic. The phone ladder already gave every strike a full row.
+
+## Safe delta range per stock, and the new position cards (18 Dec 2026, builds 2026-12-18.2 and .3)
+
+Nik: "Delta short in one stock can look very different to delta short in another. I'll be worried if the delta is
+really short on SpaceX, but not so worried in something like Coca Cola. Work out a safe range for each stock, and for
+every new ticker."
+
+The rule (`SAFE` in `sundial/collar.ts`, chosen by Nik at 2%):
+
+- **Big jump** = the larger of what the options price in for a month (2 x usual IV x sqrt(21/252)) and the 95th
+  percentile one-month rise over the last year of closes. 18 Dec: TLT 7%, CVS 19%, Nvidia 23%, SpaceX 33%, SanDisk 94%.
+- **Low end** = how short the share delta can go before that jump costs more than 2% of the shares' value:
+  `−0.02 x shares ÷ big jump`, always zero or below. A calm stock may go further short (CVS −11 of 100, TLT −286 of
+  1,000) than a jumpy one (SpaceX −90 of 1,500).
+- **High end** = the shares held. Only bought calls on top of the shares put a name above it (Netflix, FIS on 18 Dec).
+- Every name with shares gets one automatically, new tickers included (closes come from Theta EOD, IV from the usual).
+
+`delta` per name adds `lo`, `hi`, `zone` (`ok`, `low`, `high`, `co` calls only, `none` no shares) and `jump` (%).
+**Danger now means under the low end** (it used to mean calls sold and under half the shares). Sundial's read says
+"Below delta range"; the table, the list row and the position's Delta line say "below range" and show the range.
+`metrics.delta` lists `low` (below), `high` (above) and `neg` (any short).
+
+The Every position cards follow the 18 Dec handoff (handoff-2026-12-18-position-cards): 300 wide on web, 284 on the
+phone, a pastel of the logo's colour (table `BR` on web, `SCBrand` on the phone; unknown tickers are neutral grey), a
+status (In range, Below range, Above range, Calls only, No shares), four facts (Since bought, Today, Calls sold with
+"N× its shares", Calls worth now with "sold for"), and the delta at 60 px with "of N shares" and "Range −90 to 1,500".
+Out of range = a filled pill and the number in the deep shade of the card's colour, never red. The delta keeps its plus
+sign (Nik's 18 Dec choice). These replace the morning's "Calls sold 40 (1,500)" and "Open calls" rows.
+
+Speed (Nik: "the Sundial page is very very slow"): the page itself redraws in 5 to 15 ms; the wait was the server, about
+1.4 s, reading the database in about ten steps one after another. Both books and the calls-kept and month reads now run
+side by side (about 1.1 s). The website also keeps the last reply in the browser (per book and account, cleared on sign
+out), so the page opens on it at once and refreshes.

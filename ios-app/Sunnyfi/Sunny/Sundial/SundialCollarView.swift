@@ -537,7 +537,7 @@ private struct SCEvery: View {
         VStack(alignment: .leading, spacing: 12) {
             SCHead(t: "Every position", s: m.everySub)
             ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
                     ForEach(m.every) { p in SCEveryCard(p: p, privacy: privacy, go: go) }
                 }
                 .scrollTargetLayout()
@@ -550,6 +550,29 @@ private struct SCEvery: View {
     }
 }
 
+/// Logo colours for the Every position cards (handoff 2026-12-18 §3): the card is a pastel of the logo's main colour, its
+/// bottom a stronger shade; a delta out of range is said in a deep shade of the same colour, never red. A black or grey
+/// logo, or a name not listed, gives a neutral grey card. Add a ticker here when it joins the book (and on the web).
+private enum SCBrand {
+    static let hex: [String: UInt32] = [
+        "NVDA": 0x76B900, "ADBE": 0xEB1000, "INTU": 0x236CFF, "CVS": 0xCC0000, "ACN": 0xA100FF, "PYPL": 0x003087, "OXY": 0xD52B1E,
+        "AVGO": 0xCC092F, "CRM": 0x00A1E0, "GOOGL": 0x4285F4, "ANT": 0xD97757, "SNDK": 0xED1C24, "CCJ": 0x0066B3, "BABA": 0xFF6A00,
+        "FIS": 0x5BAE3A, "LULU": 0xD31334, "NFLX": 0xE50914, "NKE": 0x444444, "PEP": 0x004B93, "SPCX": 0x3A3F4A, "TLT": 0x444444,
+        "UBER": 0x3A3A3A, "KO": 0xF40009, "SCHW": 0x00A0DF,
+    ]
+    private static func mix(_ a: UInt32, _ b: UInt32, _ k: Double) -> UInt32 {
+        let ch = { (x: UInt32, sh: UInt32) in Double((x >> sh) & 0xFF) }
+        return [16, 8, 0].reduce(UInt32(0)) { acc, sh in acc | (UInt32((ch(a, UInt32(sh)) * k + ch(b, UInt32(sh)) * (1 - k)).rounded()) << UInt32(sh)) }
+    }
+    private static func c(_ t: String) -> UInt32 { hex[t] ?? 0x444444 }
+    static func top(_ t: String) -> Color { S.dyn(mix(c(t), 0xFFFFFF, 0.10), mix(c(t), 0x141414, 0.16)) }
+    static func bottom(_ t: String) -> Color { S.dyn(mix(c(t), 0xFFFFFF, 0.20), mix(c(t), 0x141414, 0.28)) }
+    static func deep(_ t: String) -> Color { S.dyn(mix(c(t), 0x101010, 0.58), mix(c(t), 0xFFFFFF, 0.50)) }
+    static let pillFg = S.dyn(0xFFFFFF, 0x141414)
+}
+
+/// One position card (handoff 2026-12-18): 284 wide, taller than wide. Top: status, name and logo, four facts two by two
+/// (one number each). Bottom, a stronger shade: the share delta as the largest thing, "of N shares", the range in words.
 private struct SCEveryCard: View {
     let p: SCPos
     let privacy: Bool
@@ -558,65 +581,64 @@ private struct SCEveryCard: View {
     @Environment(\.sTypeScales) private var scales
     private func M(_ s: String) -> String { scMask(s, privacy) }
     var body: some View {
-        let n = p.n, dz = p.dz
-        // 164 at the default size; wider with larger text so Today and Delta keep their numbers whole
-        let w: CGFloat = scales ? SDynamic.scaled(164, dts) : 164
+        let n = p.n, bad = p.cBad, deep = SCBrand.deep(n.t)
+        let w: CGFloat = scales ? SDynamic.scaled(284, dts) : 284
         Button { go(n.t) } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    IncLogo(t: n.t, size: 28, ratio: 0.74, ring: true)
-                    Text(n.name).sc(15, 20, 600).lineLimit(1)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Since bought").sc(12, 16, 400, SCC.mu)
-                    Text(p.since.map { SCF.pc($0) } ?? "None").sc(24, 30, 700, p.since.map { SCC.good($0) } ?? SCC.mu, tr: -0.02)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                    Text(M(p.cSinceUsd)).sc(13, 18, 400, SCC.mu).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    line(Text("Today").foregroundStyle(SCC.mu),
-                         Text(SCF.pc(n.mv)).fontWeight(.semibold).foregroundStyle(SCC.good(n.mv))
-                            + Text(p.cTodayUsd.isEmpty ? "" : "  " + M(p.cTodayUsd)).foregroundStyle(SCC.mu))
-                    .padding(.top, 10)
-                    .overlay(alignment: .top) { SCHairline() }
-                    line(Text("Delta").foregroundStyle(dz ? SCC.redT : SCC.mu),
-                         Text(p.cDelta).fontWeight(.semibold).foregroundStyle(dz ? SCC.redT : SCC.ink)
-                            + Text(p.dLow ? "  · low" : "").foregroundStyle(SCC.redT))
-                    // Nik, 18 Dec: one format, calls sold (shares held), e.g. 40 (1,500); no bracket without shares
-                    line(Text("Calls sold").foregroundStyle(SCC.mu),
-                         Text(SCF.cm(Double(n.sold))).fontWeight(.semibold).foregroundStyle(SCC.ink)
-                            + Text(n.sh > 0 ? "  (\(SCF.cm(n.sh)))" : "").foregroundStyle(SCC.mu))
-                    // open calls now: the % like Today's, then the dollars; None when no calls are sold
-                    if let op = p.cOpenPct, let ou = p.cOpenUsd {
-                        line(Text("Open calls").foregroundStyle(SCC.mu),
-                             Text(SCF.pc(op, 0)).fontWeight(.semibold).foregroundStyle(SCC.good(op))
-                                + Text("  " + M(SCF.hid(SCF.sV(ou)))).foregroundStyle(SCC.mu))
-                    } else {
-                        line(Text("Open calls").foregroundStyle(SCC.mu), Text("None").foregroundStyle(SCC.mu))
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(p.cZone.uppercased()).sc(11, 14, 600, bad ? SCBrand.pillFg : SCC.mu, tr: 0.06)
+                            .padding(.horizontal, bad ? 8 : 0).padding(.vertical, 2)
+                            .background(Capsule().fill(bad ? deep : Color.clear))
+                        HStack(spacing: 10) {
+                            Text(n.name).sc(26, 32, 600, tr: -0.02).lineLimit(1).minimumScaleFactor(0.7)
+                            Spacer(minLength: 0)
+                            IncLogo(t: n.t, size: 32, ratio: 0.74, ring: true)
+                        }
+                    }
+                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 16) {
+                        GridRow {
+                            fact("Since bought", p.since.map { SCF.pc($0) } ?? "None", p.since.map { SCC.good($0) } ?? SCC.mu, M(p.cSinceUsd))
+                            fact("Today", SCF.pc(n.mv), SCC.good(n.mv), M(p.cTodayUsd))
+                        }
+                        GridRow {
+                            fact("Calls sold", SCF.cm(Double(n.sold)), SCC.ink, p.cCallsSub)
+                            fact("Calls worth now", M(p.cWorth), SCC.ink, M(p.cSoldFor))
+                        }
                     }
                 }
-                .sc(13, 18, 400, SCC.mu)
+                .padding(EdgeInsets(top: 26, leading: 26, bottom: 22, trailing: 26))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Delta").sc(13, 18, 400, SCC.mu)
+                    Text(p.cDelta).sc(60, 60, 600, bad ? deep : SCC.ink, tr: -0.04).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(p.cOf).sc(13, 18, 400, SCC.mu).padding(.top, 4)
+                    (Text(p.cRange == nil ? "No range: " : "Range ").foregroundStyle(SCC.mu)
+                        + Text(p.cRange ?? "no shares held").fontWeight(.semibold).foregroundStyle(SCC.ink))
+                        .sc(14, 20, 400, SCC.mu).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 6)
+                }
+                .padding(EdgeInsets(top: 22, leading: 26, bottom: 24, trailing: 26))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(SCBrand.bottom(n.t))
             }
-            .padding(16)
             .frame(width: w, alignment: .leading)
-            .scCard(20)
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .scCard(28, fill: SCBrand.top(n.t))
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(n.name), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, delta \(p.cDelta)\(p.dLow ? ", low" : ""), \(SCF.plural(n.sold, "call", "calls")) sold\(n.sh > 0 ? ", \(SCF.cm(n.sh)) shares" : "")\(p.cOpenPct.map { ", open calls \(SCF.pc($0, 0))" } ?? ""). Open the position")
+        .accessibilityLabel("\(n.name), \(p.cZone), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, \(SCF.plural(n.sold, "call", "calls")) sold, delta \(p.cDelta)\(p.cRange.map { ", range \($0)" } ?? ""). Open the position")
         .accessibilityAddTraits(.isButton)
     }
 
-    /// The label left and the numbers right on one line; with larger text, the numbers drop under the label whole.
-    @ViewBuilder private func line(_ l: Text, _ v: Text) -> some View {
-        if scales && dts > .large {
-            VStack(alignment: .leading, spacing: 0) { l; v }.lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: 6) { l; Spacer(minLength: 2); v }
-                .lineLimit(1).minimumScaleFactor(0.75)
+    /// One fact: a grey label, one number, a grey note.
+    private func fact(_ l: String, _ v: String, _ c: Color, _ note: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(l).sc(12, 16, 400, SCC.mu)
+            Text(v).sc(18, 24, 600, c, tr: -0.015).padding(.top, 2)
+            Text(note).sc(12, 16, 400, SCC.mu)
         }
+        .lineLimit(1).minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -670,7 +692,7 @@ private struct SCRow: View {
                         IncLogo(t: n.t, size: 28, ratio: 0.74, ring: true)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(n.name).sc(15, 20, 600).lineLimit(1)
-                            (Text(p.sub) + Text(p.dz ? " · delta \(p.cDelta)\(p.dLow ? " · low" : "")" : "").foregroundStyle(SCC.redT))
+                            (Text(p.sub) + Text(p.dz ? " · delta \(p.cDelta) · below range" : "").foregroundStyle(SCC.redT))
                                 .sc(13, 18, 400, SCC.mu).lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -687,7 +709,7 @@ private struct SCRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(n.name), \(SCF.pc(n.mv)) today\(p.dz ? ", delta \(p.cDelta)\(p.dLow ? " low" : "")" : ""). \(open ? "Close" : "Open") the position")
+            .accessibilityLabel("\(n.name), \(SCF.pc(n.mv)) today\(p.dz ? ", delta \(p.cDelta), below range" : ""). \(open ? "Close" : "Open") the position")
             if open {
                 SCPosView(p: p, privacy: privacy)
                     .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 22)

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Session, User } from "@supabase/supabase-js";
+import { clearCollarSaved } from "./data";
 
 // Sign-in for the Sunny web (moved from src/sunnyfi/lib/auth.ts, 9 Nov 2026). Code only (Nik, 8 Nov 2026).
 
@@ -67,6 +68,7 @@ export async function isAllowed(user: User): Promise<boolean> {
 }
 
 export async function signOut(): Promise<void> {
+  clearCollarSaved();   // the last Sundial reply kept for a fast open goes with the login
   await supabase.auth.signOut();
 }
 

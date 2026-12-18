@@ -49,7 +49,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-18.1';
+const BUILD = '2026-12-18.3';
 // ⚠ SELLS OFF (Nik, 16 Dec 2026: "We won't be selling calls anymore, as agreed for all tickers. It will only be on demand,
 // like 5%"; "turn off the To do sells and alerts"). To do shows no sale, no buy and no Time to buy; the minute tick sends no room, fix,
 // drop, buy or 3:45 PM pushes. Kept: the buy-back rows and the expiry-day guard and in-the-money warnings, so calls

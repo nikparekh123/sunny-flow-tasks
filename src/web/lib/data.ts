@@ -178,9 +178,22 @@ export function useBoard2(book: BookId | null | undefined) {
 /** Sundial as the collar page (handoff 2026-12-16, sundial mode 'collar'): the book, its four numbers against yesterday,
     Today's moves, Allocation and the book metrics, for one account. Every 15 s while the market is open and the page is
     on screen, every minute otherwise. Info only: nothing on it places or sizes a trade. */
+// 18 Dec (Nik: "the Sundial page is very very slow"): the server takes about a second, so the page opens on the last reply
+// kept in this browser (per book and account, so another login never sees it; cleared on sign-out) and refreshes at once.
+const collarKey = (book: string, account: string) => `sunny.collar.${book}.${account}`;
+function collarSaved(book: BookId | null | undefined, account: string): { at: number; body: J } | undefined {
+  if (FX || !book) return undefined;
+  try { const s = localStorage.getItem(collarKey(book, account)); return s ? JSON.parse(s) : undefined; } catch { return undefined; }
+}
+export function clearCollarSaved() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('sunny.collar.')) localStorage.removeItem(k); } catch { /* private mode */ }
+}
+
 export function useCollar(book: BookId | null | undefined) {
   const account = boardAccount(book);
   return useQuery({
+    initialData: () => collarSaved(book, account)?.body,
+    initialDataUpdatedAt: () => collarSaved(book, account)?.at,
     queryKey: ['sw', 'collar', account],
     enabled: !!book,
     staleTime: 5_000,
@@ -192,7 +205,12 @@ export function useCollar(book: BookId | null | undefined) {
     refetchIntervalInBackground: true,
     refetchOnWindowFocus: true,
     placeholderData: (prev) => prev,
-    queryFn: () => (FX ? fx(`collar/collar-${account}.json`) : callFn('sundial', { mode: 'collar', account })),
+    queryFn: async () => {
+      if (FX) return fx(`collar/collar-${account}.json`);
+      const body = await callFn('sundial', { mode: 'collar', account });
+      if (book && body && !(body as J).error) try { localStorage.setItem(collarKey(book, account), JSON.stringify({ at: Date.now(), body })); } catch { /* full or private */ }
+      return body;
+    },
   });
 }
 /** A ticker's Size and Expiries (handoff 2026-12-07 §3): saved on the server at once (Nik's logins only, the server

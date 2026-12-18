@@ -32,8 +32,25 @@ export interface Ctx { day: string; mins: number; closed: Set<string>; closeMins
 const HEDGE_DAYS = 14, SOON_DAYS = 90, DROP = 0.1, JUMP = 5, SLOW_TTL = 30 * 60_000, LINK = 0.5, R = 0.04;
 /** The web page's two lines (handoff 2026-12-16 evening, README §0 and QUESTIONS Q1, Q2), set per name since 17 Dec
     (VOL below). Change them here; the reply carries them so the page can say what they are. */
-// Danger (17 Dec handoff, a setting): share delta under this share of the shares held, with calls sold taking more delta than the puts
+// Danger (17 Dec handoff, a setting): share delta under this share of the shares held, with calls sold taking more delta than the puts.
+// Retired 18 Dec for SAFE below; kept only because rules.danger still goes to phones on TestFlight 86 and older.
 const DANGER = { under: 0.5 };
+/** Each stock's safe delta range (Nik, 18 Dec: "I'll be worried if the delta is really short on SpaceX, but I won't be so
+ *  worried in something like Coca Cola ... work out what is a safe range for each stock, and for every new ticker").
+ *  The big jump = the larger of what the options price in for a month (2 x usual IV x sqrt(21/252)) and the 95th
+ *  percentile one-month rise over the last year of closes. Low end = how short the share delta can go before that jump
+ *  costs more than `loss` of the shares' value: -loss x shares / jump (always zero or below). High end = the shares held.
+ *  Below the low end is danger; above the high end (bought calls on top of the shares) shows on the cards only. */
+const SAFE = { loss: 0.02, days: 21, pct: 0.95, fallback: 0.3 };
+function bigJump(closes: number[], vol: number | null): number {
+  const priced = vol != null && vol > 0 ? 2 * vol * Math.sqrt(SAFE.days / 252) : null;
+  const ups: number[] = [];
+  for (let i = 0; i + SAFE.days < closes.length; i++) if (closes[i] > 0) ups.push(closes[i + SAFE.days] / closes[i] - 1);
+  ups.sort((x, z) => x - z);
+  const seen = ups.length >= 40 ? ups[Math.floor(SAFE.pct * ups.length)] : null;
+  const xs = [priced, seen].filter((x): x is number => x != null && x > 0);
+  return xs.length ? Math.max(...xs) : SAFE.fallback;
+}
 // Bets on the Allocation tree map: names join a group while their average link is BET_LINK or more (Nik, 17 Dec: 0.3,
 // so the groups that make Real bets low show; at 0.5 only Nvidia's and Intuit's did). LINK (0.5) stays for the old chips.
 const BET_LINK = 0.3;
@@ -102,8 +119,18 @@ async function bookOf(d: Deps, books: string[], today: string) {
   const book: Book = { st: new Map(), legs: new Map() };
   const trades: Trade[] = [];
   const asOf: Record<string, string | null> = {};
-  for (const b of books) {
+  // 18 Dec (Nik: "the Sundial page is very very slow"): the books are read side by side, not one after the other
+  const per = await Promise.all(books.map(async (b) => {
     const pos = await d.bookPositions(b);
+    const since = pos.asOf ?? addDays(today, -7);
+    const [ot, lots, sells] = await Promise.all([
+      d.dbPage(`option_trades?book_id=eq.${b}&voided_at=is.null&trade_date=gt.${since}&order=executed_at.asc.nullslast,id.asc&select=ticker,trade_date,action,option_type,direction,contracts,strike,premium,expiry`),
+      d.dbPage(`share_lots?book_id=eq.${b}&voided_at=is.null&acquired_date=gt.${since}&select=ticker,acquired_date,qty_original,cost_per_share`),
+      d.dbPage(`share_sells?book_id=eq.${b}&voided_at=is.null&trade_date=gt.${since}&select=ticker,trade_date,quantity,price`),
+    ]);
+    return { b, pos, ot, lots, sells };
+  }));
+  for (const { b, pos, ot, lots, sells } of per) {
     asOf[b] = pos.asOf;
     for (const r of pos.rows) {
       const t = String(r.underlying || r.symbol), q = Number(r.position), cost = Number(r.cost_basis_money) || 0;
@@ -113,12 +140,6 @@ async function bookOf(d: Deps, books: string[], today: string) {
       const l = book.legs.get(k) ?? { t, pc, K: Number(r.strike), ex: String(r.expiry), q: 0, cost: 0, book: b };
       l.q += q; l.cost += cost; book.legs.set(k, l);
     }
-    const since = pos.asOf ?? addDays(today, -7);
-    const [ot, lots, sells] = await Promise.all([
-      d.dbPage(`option_trades?book_id=eq.${b}&voided_at=is.null&trade_date=gt.${since}&order=executed_at.asc.nullslast,id.asc&select=ticker,trade_date,action,option_type,direction,contracts,strike,premium,expiry`),
-      d.dbPage(`share_lots?book_id=eq.${b}&voided_at=is.null&acquired_date=gt.${since}&select=ticker,acquired_date,qty_original,cost_per_share`),
-      d.dbPage(`share_sells?book_id=eq.${b}&voided_at=is.null&trade_date=gt.${since}&select=ticker,trade_date,quantity,price`),
-    ]);
     for (const r of ot) trades.push({ kind: 'opt', t: String(r.ticker), date: String(r.trade_date), book: b, pc: r.option_type === 'put' ? 'P' : 'C', K: Number(r.strike), ex: String(r.expiry),
       dq: (r.action === 'open' ? 1 : -1) * (r.direction === 'long' ? 1 : -1) * Number(r.contracts), px: Number(r.premium) || 0, short: r.direction === 'short' });
     for (const r of lots) trades.push({ kind: 'buy', t: String(r.ticker), date: String(r.acquired_date), book: b, dq: Number(r.qty_original), px: Number(r.cost_per_share) || 0 });
@@ -227,6 +248,11 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const prev = tradingBefore(sess, c.closed);
   const state = live ? 'open' : afterClose ? 'closed' : c.open ? 'premarket' : isWeekday(c.day) ? 'holiday' : 'weekend';
 
+  // read now what needs only the books and the session, so they come back while the book is built (18 Dec, speed)
+  const mStart = sess.slice(0, 8) + '01';
+  const keptP = Promise.all(books.map((b) => d.dbPage(`option_trades?book_id=eq.${b}&option_type=eq.call&direction=eq.short&voided_at=is.null&trade_date=gte.${BOOKS[b].start}&select=ticker,trade_date,action,contracts,premium`)));
+  const avdP = d.db(`account_value_daily?book_id=in.(${books.join(',')})&report_date=gte.${mStart}&report_date=lt.${sess}&select=book_id,report_date,mtm,stock,options&order=report_date.asc`).catch(() => [] as Row[]);
+  keptP.catch(() => {});   // handled where it is awaited; this only stops an early failure counting as unhandled
   const { book: now, trades } = await bookOf(d, books, c.day);
   // calls and puts that ended before the session are gone (a leg ending on the session day was alive at its open)
   for (const [k, l] of now.legs) if (l.ex < sess) now.legs.delete(k);
@@ -297,7 +323,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const markPrevFn = (S: number) => (k: string, l: Leg) => markPrev(k) ?? markOf(k)?.m ?? bs(S, l.K, tYear(l.ex, prev), slow.names[l.t]?.iv1y ?? 0.4, l.pc === 'P');
 
   // calls kept since the book began (sold less bought back), and the part done in the session
-  const kept = await Promise.all(books.map((b) => d.dbPage(`option_trades?book_id=eq.${b}&option_type=eq.call&direction=eq.short&voided_at=is.null&trade_date=gte.${BOOKS[b].start}&select=ticker,trade_date,action,contracts,premium`)));
+  const kept = await keptP;
   const keptBy = new Map<string, { all: number; sess: number }>();
   for (const r of kept.flat()) { const t = String(r.ticker), v = keptBy.get(t) ?? { all: 0, sess: 0 }, usd = (r.action === 'open' ? 1 : -1) * Number(r.premium) * Number(r.contracts) * 100; v.all += usd; if (String(r.trade_date) >= sess) v.sess += usd; keptBy.set(t, v); }
 
@@ -311,9 +337,11 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     const dOf = (l: Leg) => { const m = markOf(legKey(l.t, l.pc, l.K, l.ex)); return (m?.dl ?? delta(S, l.K, tYear(l.ex, c.day), m?.iv ?? iv1y ?? 0.4, l.pc === 'P')) * l.q * 100; };
     const legD = a.legs.reduce((s, l) => s + dOf(l), 0), netD = a.sh + legD;
     const soldD = -a.cs.reduce((s, l) => s + dOf(l), 0), putD = a.allPuts.reduce((s, l) => s + dOf(l), 0);
-    // DANGER (stand-in rule from the handoff, a setting): calls sold, and they took more delta than the puts did, and the
-    // position moves like under half its shares; or it has turned short. A low delta from the puts alone is not danger.
-    const dz = a.sh > 0 && a.csN > 0 && (netD < 0 || (netD < a.sh * DANGER.under && soldD > -putD));
+    // the safe range (SAFE above): danger is under the low end; above the high end is shown on the cards only
+    const snR = slow.names[t], jump = bigJump((snR?.closes ?? []).slice(-260).map(([, v]) => v), snR?.ivUsual ?? snR?.iv30 ?? snR?.ivLast ?? snR?.sig ?? null);
+    const dLo = a.sh > 0 ? Math.round(-SAFE.loss * a.sh / jump) : null, dHi = a.sh > 0 ? Math.round(a.sh) : null;
+    const zone = a.sh <= 0 ? (a.cbN > 0 ? 'co' : 'none') : netD < dLo! ? 'low' : netD > dHi! ? 'high' : 'ok';
+    const dz = zone === 'low';
     const dd = S * netD;
     const closes = slow.names[t]?.closes ?? [];
     const hist = closes.filter(([x]) => x < sess);   // sessions before the session
@@ -355,7 +383,8 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
       putCost: Math.round(a.putCost), putWorth: Math.round(a.putWorth), soldIn: Math.round(a.soldIn), soldWorth: Math.round(a.soldWorth),
       covered: a.sh > 0 ? r1(a.csN * 100 / a.sh * 100) : a.cbN > 0 ? r1(a.csN / a.cbN * 100) : null,
       value: Math.round(a.sh * S), why: whyOf(days, month, move, hi > 0 ? Math.round((1 - S / hi) * 100) : null),
-      delta: { shares: Math.round(netD), sold: Math.round(soldD), puts: Math.round(putD), danger: dz, short: a.sh > 0 && netD < 0, per: a.sh > 0 ? r2(netD / a.sh) : null },
+      delta: { shares: Math.round(netD), sold: Math.round(soldD), puts: Math.round(putD), danger: dz, short: a.sh > 0 && netD < 0, per: a.sh > 0 ? r2(netD / a.sh) : null,
+        lo: dLo, hi: dHi, zone, jump: r1(jump * 100) },
       days, _: { a, y, dd, S, P, keptAll: keptT.all, keptSess: keptT.sess },
     });
   }
@@ -399,8 +428,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
 
   // the month (Together card): one bar per session, IBKR's day profit (mtm) over the book's stock and options that
   // morning; a session a book has no report for yet is left empty; the session itself is the live day
-  const mStart = sess.slice(0, 8) + '01';
-  const avd = await d.db(`account_value_daily?book_id=in.(${books.join(',')})&report_date=gte.${mStart}&report_date=lt.${sess}&select=book_id,report_date,mtm,stock,options&order=report_date.asc`).catch(() => [] as Row[]);
+  const avd = await avdP;
   const monthBars: { d: string; usd: number | null; pct: number | null }[] = [];
   for (let x = mStart; x < sess; x = addDays(x, 1)) {
     if (!isTrading(x, c.closed)) continue;
@@ -501,12 +529,10 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const endN = N.map((n) => ({ n, ex: (n.putLegs as Row[]).filter((l) => daysTo(c.day, l.ex) <= RULES.putsEnd).map((l) => String(l.ex)).sort()[0] })).filter((x) => x.ex).sort((a, b) => (a.ex < b.ex ? -1 : 1));
   const shortN = N.filter((n) => n.shares > 0 && n.puts < n.putsNeed).sort((a, b) => (b.money ?? 0) - (a.money ?? 0));
   const paidPct = putCost > 0 ? Math.round(keptAll / putCost * 100) : null;
-  // 17 Dec: positions whose delta is in danger lead the facts (lowest share of its own shares first)
+  // 18 Dec: positions under their safe delta range lead the facts (furthest under first, by share of their shares)
   const dzN = N.filter((n) => n.delta.danger).sort((x, z) => (x.delta.per ?? 9) - (z.delta.per ?? 9));
   const facts: Row[] = [
-    // 18 Dec (Nik): plus or minus, and 'low' when heading to negative
-    dzN.some((n) => n.delta.shares >= 0) ? { l: 'Delta low', v: join(dzN.filter((n) => n.delta.shares >= 0).map((n) => n.name)), tone: 'red' } : null,
-    dzN.some((n) => n.delta.shares < 0) ? { l: 'Delta negative', v: join(dzN.filter((n) => n.delta.shares < 0).map((n) => n.name)), tone: 'red' } : null,
+    dzN.length ? { l: 'Below delta range', v: join(dzN.map((n) => n.name)), tone: 'red' } : null,
     { l: 'Calls sold have paid for', v: paidPct == null ? 'no puts to pay for' : `${paidPct}% of the puts bought`, tone: 'grn' },
     soonE.length ? { l: 'Earnings in the next week', v: join(soonE.map((n) => n.name)), tone: 'amb' } : { l: 'Earnings in the next week', v: 'None', tone: 'mu' },
     hiN.length ? { l: 'Volatility running high', v: join(hiN.map((n) => n.name)), tone: 'amb' } : { l: 'Volatility', v: 'Normal across the book', tone: 'mu' },
@@ -517,7 +543,8 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const lastSync = books.map((b) => sync.find((r) => r.book_id === b)?.finished_at ?? null);
   const syncAt = lastSync.some((v) => !v) ? null : lastSync.map(String).sort()[0];
   const bookD = { usd: Math.round(N.reduce((s, n) => s + n._.dd, 0)), shares: Math.round(N.reduce((s, n) => s + n.value, 0)), danger: dzN.map((n) => n.t),
-    low: dzN.filter((n) => n.delta.shares >= 0).map((n) => n.t), neg: dzN.filter((n) => n.delta.shares < 0).map((n) => n.t) };
+    low: dzN.map((n) => n.t), neg: N.filter((n) => n.shares > 0 && n.delta.shares < 0).map((n) => n.t),
+    high: N.filter((n) => n.delta.zone === 'high').map((n) => n.t) };
   for (const n of N) delete n._;
   return {
     build, at: new Date().toISOString(), day: c.day, acct, label, state, sess, prev, syncAt,
@@ -540,7 +567,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     },
     names: N.sort((a, b) => Math.abs(b.move) - Math.abs(a.move)), groups: grp, read,
     // the web page (16 Dec evening)
-    rules: { ...RULES, danger: DANGER.under, betLink: BET_LINK, k: VOL.k, outRunner: VOL.outRunner, outSlow: VOL.outSlow,
+    rules: { ...RULES, danger: DANGER.under, safeLoss: SAFE.loss, betLink: BET_LINK, k: VOL.k, outRunner: VOL.outRunner, outSlow: VOL.outSlow,
       // the old shape, for phones on TestFlight 84 and older: the lowest and highest line today, and no fixed buy line
       sell: N.length ? [{ under: 1e9, line: Math.min(...N.map((n) => n.line)) }, { under: 1e9, line: Math.max(...N.map((n) => n.line)) }] : [], buy: null }, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
     month: { label: MONTHS[Number(sess.slice(5, 7)) - 1], usd: Math.round(mUsd), pct: mBase > 0 ? r2(mUsd / mBase * 100) : null, bars: monthBars },
