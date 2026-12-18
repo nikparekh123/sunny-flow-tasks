@@ -439,8 +439,11 @@ puts and the position moves like under half its shares); `−1,490` in red below
 read splits the old fact into "Delta low" and "Delta negative"; `metrics.delta` adds `low` and `neg` (ticker lists) next
 to `danger`, and the book metric reads "· 2 low · 1 negative". Web and phone.
 
-Every position cards add a "Calls sold" row: the count sold now, or `0 · can sell N` when none are sold and the shares
-cover N (one call per 100 shares).
+Every position cards add a "Calls sold" row in one format: calls sold now, then the shares held in brackets, e.g.
+SpaceX `40 (1,500)`, Netflix `0 (100)`. No bracket for a name with no shares. Under it, "Open calls" (Nik chose open calls now over made
+since the book began): what the calls still open took in less what they cost to buy back now, as a % of taken in (green
+or red, like Today) then the dollars behind the privacy switch, e.g. SpaceX `−15%  −$2.8K`; "None" with no calls sold.
+Worked out from `callLegs` (paid and now), the same sums as the position view's "15% against you".
 
 Web position line: every call strike gets its full label (`$250 call × 20`, `+67% away · Jan 2028`); the short
 `$250 × 20` is used only where the full one would hit another label. Before, any name with three or more call strikes

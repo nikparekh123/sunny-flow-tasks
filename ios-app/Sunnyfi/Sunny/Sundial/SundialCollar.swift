@@ -207,6 +207,9 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
     let cSinceUsd: String
     let cTodayUsd: String
     let cDelta: String
+    /// open calls now (Nik, 18 Dec): taken in on the calls still open less what they cost to buy back now, and as a % of taken in
+    let cOpenUsd: Double?
+    let cOpenPct: Double?
     /// low: in danger but not below zero, so the card adds "· low" after the signed number
     let dLow: Bool
     // the list row
@@ -232,6 +235,9 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
         cTodayUsd = n.sh > 0 ? SCF.hid(SCF.sV(n.sh * S * n.mv / (100 + n.mv))) : ""
         cDelta = SCF.dS(dsh)
         dLow = dz && dsh >= 0
+        let cl = n.callLegs ?? [], tk = cl.reduce(0) { $0 + ($1.paid ?? 0) * $1.q * 100 }, nwc = cl.reduce(0) { $0 + ($1.now ?? 0) * $1.q * 100 }
+        cOpenUsd = !cl.isEmpty && tk > 0 ? tk - nwc : nil
+        cOpenPct = !cl.isEmpty && tk > 0 ? (tk - nwc) / tk * 100 : nil
         let callsW = n.sold > 0 ? "\(SCF.plural(n.sold, "call", "calls"))\(co ? " sold" : "")" : "No calls"
         sub = callsW + (dz || n.iv == nil ? "" : " · IV \(Int(((n.iv ?? 0) * 100).rounded()))%") + (dz ? "" : " · delta \(cDelta)")   // in danger the view adds it in red
 

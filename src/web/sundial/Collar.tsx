@@ -99,6 +99,11 @@ const byK = (ls: Leg[]) => { const m = new Map<number, { K: number; q: number; e
 const avgOf = (ls: Leg[], f: 'paid' | 'now') => { const q = sum(ls, (l) => l.q); return q ? sum(ls, (l) => l[f] * l.q) / q : 0; };
 const callsOnly = (n: J) => !n.shares && (n.callsBought ?? 0) > 0;
 const ivHi = (n: J, hi: number) => n.iv != null && n.ivUsual != null && n.iv > n.ivUsual * hi;
+/** Open calls now (Nik, 18 Dec): what the calls sold still open took in, against what they cost to buy back now. */
+const openCalls = (n: J) => {
+  const L = legsOf(n, 'callLegs'), tk = sum(L, (l) => (l.paid ?? 0) * l.q * 100), nw = sum(L, (l) => (l.now ?? 0) * l.q * 100);
+  return L.length && tk > 0 ? { usd: tk - nw, pct: ((tk - nw) / tk) * 100 } : null;
+};
 const paidFor = (n: J) => { const c = sum(legsOf(n, 'putLegs'), (l) => l.paid * l.q * 100); return n.callsSold && c > 0 ? Math.round((n.kept ?? 0) / c * 100) : null; };
 const perH = (n: J) => (n.shares ? (n.callsSold * 100) / n.shares : 0);
 /** Share delta (§5.5): how many shares the whole position moves like, never a decimal, always signed (Nik, 18 Dec: plus or
@@ -533,9 +538,9 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
         <span style={{ flex: 1, ...t15, color: T.mu, ...prose }}>{R.length ? `${up} up, ${R.length - up} down${narrow ? ' · swipe for the rest' : ' since bought · best first · scroll sideways for the rest'}` : ''}</span></div>
       <div style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', padding: '1px 1px 4px', margin: '0 -1px' }}>
         {R.map((n) => {
-          const co = callsOnly(n), v = sinceOf(n), td = todayUsd(n), dz = danger(n);
+          const co = callsOnly(n), v = sinceOf(n), td = todayUsd(n), dz = danger(n), oc = openCalls(n);
           return (
-            <button key={n.t} type="button" onClick={() => onPick(n.t)} aria-label={`${n.name}, ${pc(v)} since bought, ${pc(n.move)} today, delta ${dW(n)}`} className="sc-card"
+            <button key={n.t} type="button" onClick={() => onPick(n.t)} aria-label={`${n.name}, ${pc(v)} since bought, ${pc(n.move)} today, delta ${dW(n)}, ${plural(n.callsSold ?? 0, 'call', 'calls')} sold${n.shares > 0 ? `, ${cm(n.shares)} shares` : ''}${oc ? `, open calls ${pc(oc.pct, 0)}` : ''}`} className="sc-card"
               style={{ ...bare, boxSizing: 'border-box', flex: 'none', width: narrow ? 164 : 176, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', gap: 14, padding: 16, borderRadius: 20, background: T.card, boxShadow: T.ring }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Logo t={n.t} size={28} /><span style={{ ...t15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.name}</span></span>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -550,10 +555,16 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
                 <span style={{ color: dz ? T.redT : T.mu }}>Delta</span>
                 <span><span style={{ fontWeight: 600, color: dz ? T.redT : T.ink }}>{dS(n)}</span>{dLow(n) && <span style={{ marginLeft: 6, color: T.redT }}>· low</span>}</span>
               </span>
-              {/* Nik, 18 Dec: calls sold now, or how many the shares could cover (1 per 100) when none are sold */}
+              {/* Nik, 18 Dec: one format, calls sold (shares held), e.g. 40 (1,500); no bracket without shares */}
               <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: -8, fontSize: 13, lineHeight: '18px', whiteSpace: 'nowrap' }}>
                 <span style={{ color: T.mu }}>Calls sold</span>
-                <span><span style={{ fontWeight: 600, color: T.ink }}>{cm(n.callsSold ?? 0)}</span>{!n.callsSold && Math.floor((n.shares ?? 0) / 100) > 0 && <span style={{ marginLeft: 6, color: T.mu }}>· can sell {cm(Math.floor(n.shares / 100))}</span>}</span>
+                <span><span style={{ fontWeight: 600, color: T.ink }}>{cm(n.callsSold ?? 0)}</span>{(n.shares ?? 0) > 0 && <span style={{ marginLeft: 6, color: T.mu }}>({cm(n.shares)})</span>}</span>
+              </span>
+              {/* open calls now: the % like Today's, then the dollars; None when no calls are sold */}
+              <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: -8, fontSize: 13, lineHeight: '18px', whiteSpace: 'nowrap' }}>
+                <span style={{ color: T.mu }}>Open calls</span>
+                {oc ? <span><span style={{ fontWeight: 600, color: good(oc.pct) }}>{pc(oc.pct, 0)}</span><span style={{ marginLeft: 6, color: T.mu }}>{mask(s$(oc.usd))}</span></span>
+                  : <span style={{ color: T.mu }}>None</span>}
               </span>
             </button>
           );

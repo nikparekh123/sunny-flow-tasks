@@ -582,6 +582,18 @@ private struct SCEveryCard: View {
                     line(Text("Delta").foregroundStyle(dz ? SCC.redT : SCC.mu),
                          Text(p.cDelta).fontWeight(.semibold).foregroundStyle(dz ? SCC.redT : SCC.ink)
                             + Text(p.dLow ? "  · low" : "").foregroundStyle(SCC.redT))
+                    // Nik, 18 Dec: one format, calls sold (shares held), e.g. 40 (1,500); no bracket without shares
+                    line(Text("Calls sold").foregroundStyle(SCC.mu),
+                         Text(SCF.cm(Double(n.sold))).fontWeight(.semibold).foregroundStyle(SCC.ink)
+                            + Text(n.sh > 0 ? "  (\(SCF.cm(n.sh)))" : "").foregroundStyle(SCC.mu))
+                    // open calls now: the % like Today's, then the dollars; None when no calls are sold
+                    if let op = p.cOpenPct, let ou = p.cOpenUsd {
+                        line(Text("Open calls").foregroundStyle(SCC.mu),
+                             Text(SCF.pc(op, 0)).fontWeight(.semibold).foregroundStyle(SCC.good(op))
+                                + Text("  " + M(SCF.hid(SCF.sV(ou)))).foregroundStyle(SCC.mu))
+                    } else {
+                        line(Text("Open calls").foregroundStyle(SCC.mu), Text("None").foregroundStyle(SCC.mu))
+                    }
                 }
                 .sc(13, 18, 400, SCC.mu)
             }
@@ -592,7 +604,7 @@ private struct SCEveryCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(n.name), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, delta \(p.cDelta)\(p.dLow ? ", low" : ""). Open the position")
+        .accessibilityLabel("\(n.name), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, delta \(p.cDelta)\(p.dLow ? ", low" : ""), \(SCF.plural(n.sold, "call", "calls")) sold\(n.sh > 0 ? ", \(SCF.cm(n.sh)) shares" : "")\(p.cOpenPct.map { ", open calls \(SCF.pc($0, 0))" } ?? ""). Open the position")
         .accessibilityAddTraits(.isButton)
     }
 
