@@ -430,3 +430,18 @@ highest line and `rules.buy` is null, so phones on TestFlight 84 keep decoding.
 
 Card 3 (Calls sold): "Calls took in" stays the net since the book began; its small "Sold for" is now the calls still open
 (`kpi.callsKept.open`), beside what they cost to buy back now.
+
+## Delta wording, calls sold row, call labels (18 Dec 2026, build 2026-12-18.1)
+
+Nik found "Delta 72 of 100" and "Delta in danger 56" confusing. Delta is now always a signed number of shares:
+`+72` in normal ink; `+56 · low` in red when it is in danger but still above zero (calls sold take more delta than the
+puts and the position moves like under half its shares); `−1,490` in red below zero. No "of N", no "Danger". Sundial's
+read splits the old fact into "Delta low" and "Delta negative"; `metrics.delta` adds `low` and `neg` (ticker lists) next
+to `danger`, and the book metric reads "· 2 low · 1 negative". Web and phone.
+
+Every position cards add a "Calls sold" row: the count sold now, or `0 · can sell N` when none are sold and the shares
+cover N (one call per 100 shares).
+
+Web position line: every call strike gets its full label (`$250 call × 20`, `+67% away · Jan 2028`); the short
+`$250 × 20` is used only where the full one would hit another label. Before, any name with three or more call strikes
+got short labels, so SpaceX looked different from Anthropic. The phone ladder already gave every strike a full row.

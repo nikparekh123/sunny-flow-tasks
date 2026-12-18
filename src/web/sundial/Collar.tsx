@@ -83,7 +83,7 @@ function useWidth<E extends HTMLElement>(): [RefObject<E | null>, number] {
 
 /* ── one position, worded (§5.4) ── */
 interface Leg { K: number; ex: string; q: number; paid: number; now: number }
-interface Mark { v: number; row: 't' | 'b'; l1: string; l2: string; now?: boolean; lv?: number; fix?: 'c'; xp?: number; al?: string; k?: number; a1?: string; a2?: string }
+interface Mark { v: number; row: 't' | 'b'; l1: string; l2: string; now?: boolean; lv?: number; fix?: 'c'; xp?: number; al?: string; k?: number; a1?: string; a2?: string; s1?: string }
 let ruler: CanvasRenderingContext2D | null = null;
 /** A label's width in pixels: Inter at the label's size, plus a little for tabular figures and the 7px pads. */
 const tw = (s: string, font: string) => {
@@ -117,11 +117,11 @@ function pmap(n: J) {
     if (n.avgCost) mk.push({ v: n.avgCost, row: 'b', l1: `${px$(n.avgCost)} avg cost`, l2: `You are ${pc(n.since ?? 0)}` });
     for (const b of bought) mk.push({ v: b.K, row: 'b', l1: `${kS(b.K)} call bought × ${b.q}`, l2: my(b.ex) });
   }
-  const many = calls.length > 2;
-  // a1/a2: the full words for the phone's ladder, where every strike gets its own row
-  calls.forEach((k, i) => mk.push({ ...(many
-    ? { v: k.K, row: 't' as const, lv: i > 5 ? 0 : i % 2 ? 1 : 2, l1: i > 5 ? '' : `${kS(k.K)} × ${k.q}`, l2: '', fix: 'c' as const }
-    : { v: k.K, row: 't' as const, l1: `${kS(k.K)} call × ${k.q}`, l2: `${pc((k.K / S - 1) * 100, 0)} away · ${my(k.ex)}` }), a1: `${kS(k.K)} call × ${k.q}`, a2: `${pc((k.K / S - 1) * 100, 0)} · ${my(k.ex)}` }));
+  // Every call strike gets the full label (Nik, 18 Dec: SpaceX's three strikes showed only "$150 × 10" while Anthropic's one
+  // showed "+69% away · Jan 2028"); place() falls back to the short s1 only where the full one would collide. Past six
+  // strikes the dots go unlabelled. a1/a2: the full words for the phone's ladder, where every strike gets its own row.
+  calls.forEach((k, i) => mk.push({ v: k.K, row: 't' as const, l1: i > 5 ? '' : `${kS(k.K)} call × ${k.q}`, l2: i > 5 ? '' : `${pc((k.K / S - 1) * 100, 0)} away · ${my(k.ex)}`,
+    s1: `${kS(k.K)} × ${k.q}`, a1: `${kS(k.K)} call × ${k.q}`, a2: `${pc((k.K / S - 1) * 100, 0)} · ${my(k.ex)}` }));
   mk.push({ v: S, row: 't', now: true, l1: px$(S), l2: 'Now' });
   const lv = mk.map((m) => m.v).filter((v) => v > 0), lo = Math.min(...lv) * 0.76, hi = calls.length ? Math.max(...lv) * 1.24 : Math.max(...lv) * 1.5;
   const X = (v: number) => (Math.log(v / lo) / Math.log(hi / lo)) * 100;
@@ -142,23 +142,29 @@ function place(mk: Mark[], W: number, thin: boolean) {
   if (!W) return { mk: out, nt: out.some((m) => m.row === 't' && m.k === 1) ? 2 : 1, nb: 1 };
   const lvls: Record<'t' | 'b', [number, number][][]> = { t: [], b: [] };
   const order = out.filter((m) => m.l1).sort((u, w) => (u.now ? -1 : w.now ? 1 : u.xp! - w.xp!));
-  for (const m of order) {
+  const fit = (m: Mark, levels: number) => {
     const x = (m.xp! / 100) * W, w = Math.max(tw(m.l1, m.now ? '700 17px' : '500 13px'), tw(m.l2, '400 12px'));
     const span = (al: string): [number, number] => (al === 'l' ? [x + 7, x + 7 + w] : al === 'r' ? [x - 7 - w, x - 7] : [x - w / 2, x + w / 2]);
     const sides = [m.al!, ...['c', 'l', 'r'].filter((q) => q !== m.al)].filter((q) => { const [a0, a1] = span(q); return a0 >= -4 && a1 <= W + 4; });
     if (!sides.length) sides.push(m.al!);
-    let done = false;
-    for (let k = 0; k < 4 && !done; k++) {
+    for (let k = 0; k < levels; k++) {
       const L = (lvls[m.row][k] ??= []);
       for (const al of sides) {
         const [a0, a1] = span(al);
         if (L.every(([b0, b1]) => a1 + 10 <= b0 || a0 >= b1 + 10)) {
-          L.push([a0, a1]); m.al = al; m.k = k; done = true;
+          L.push([a0, a1]); m.al = al; m.k = k;
           if (m.now && thin) (lvls.t[1] ??= []).push([a0, a1]);
-          break;
+          return true;
         }
       }
     }
+    return false;
+  };
+  for (const m of order) {
+    // a call's full label gets the first two levels; failing that its short label, on any of the four
+    if (m.s1 && fit(m, 2)) continue;
+    if (m.s1) { m.l1 = m.s1; m.l2 = ''; }
+    fit(m, 4);
   }
   const used = (r: 't' | 'b') => Math.max(1, ...out.filter((m) => m.row === r && m.l1).map((m) => (m.k ?? 0) + 1));
   return { mk: out, nt: used('t'), nb: used('b') };
@@ -397,8 +403,8 @@ function Row({ n, open, onTog, last, narrow, mask, rules, today }: { n: J; open:
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
               <span style={{ ...t15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.name}</span>
               <span style={{ ...t13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {`${n.callsSold ? `${plural(n.callsSold, 'call', 'calls')}${co ? ' sold' : ''}` : co ? `${plural(n.callsBought, 'call', 'calls')} bought` : 'No calls'}${dz || n.iv == null ? '' : ` · IV ${Math.round(n.iv * 100)}%`} · delta ${dW(n)}`}
-                {dz && <span style={{ color: T.redT }}> · danger</span>}
+                {`${n.callsSold ? `${plural(n.callsSold, 'call', 'calls')}${co ? ' sold' : ''}` : co ? `${plural(n.callsBought, 'call', 'calls')} bought` : 'No calls'}${dz || n.iv == null ? '' : ` · IV ${Math.round(n.iv * 100)}%`}${dz ? '' : ` · delta ${dW(n)}`}`}
+                {dz && <span style={{ color: T.redT }}> · delta {dW(n)}</span>}
               </span>
             </span>
             <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
@@ -543,6 +549,11 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
               <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: -8, fontSize: 13, lineHeight: '18px', whiteSpace: 'nowrap' }}>
                 <span style={{ color: dz ? T.redT : T.mu }}>Delta</span>
                 <span><span style={{ fontWeight: 600, color: dz ? T.redT : T.ink }}>{dS(n)}</span>{dLow(n) && <span style={{ marginLeft: 6, color: T.redT }}>· low</span>}</span>
+              </span>
+              {/* Nik, 18 Dec: calls sold now, or how many the shares could cover (1 per 100) when none are sold */}
+              <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: -8, fontSize: 13, lineHeight: '18px', whiteSpace: 'nowrap' }}>
+                <span style={{ color: T.mu }}>Calls sold</span>
+                <span><span style={{ fontWeight: 600, color: T.ink }}>{cm(n.callsSold ?? 0)}</span>{!n.callsSold && Math.floor((n.shares ?? 0) / 100) > 0 && <span style={{ marginLeft: 6, color: T.mu }}>· can sell {cm(Math.floor(n.shares / 100))}</span>}</span>
               </span>
             </button>
           );
