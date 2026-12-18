@@ -504,7 +504,9 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   // 17 Dec: positions whose delta is in danger lead the facts (lowest share of its own shares first)
   const dzN = N.filter((n) => n.delta.danger).sort((x, z) => (x.delta.per ?? 9) - (z.delta.per ?? 9));
   const facts: Row[] = [
-    dzN.length ? { l: 'Delta in danger', v: join(dzN.map((n) => n.name)), tone: 'red' } : null,
+    // 18 Dec (Nik): plus or minus, and 'low' when heading to negative
+    dzN.some((n) => n.delta.shares >= 0) ? { l: 'Delta low', v: join(dzN.filter((n) => n.delta.shares >= 0).map((n) => n.name)), tone: 'red' } : null,
+    dzN.some((n) => n.delta.shares < 0) ? { l: 'Delta negative', v: join(dzN.filter((n) => n.delta.shares < 0).map((n) => n.name)), tone: 'red' } : null,
     { l: 'Calls sold have paid for', v: paidPct == null ? 'no puts to pay for' : `${paidPct}% of the puts bought`, tone: 'grn' },
     soonE.length ? { l: 'Earnings in the next week', v: join(soonE.map((n) => n.name)), tone: 'amb' } : { l: 'Earnings in the next week', v: 'None', tone: 'mu' },
     hiN.length ? { l: 'Volatility running high', v: join(hiN.map((n) => n.name)), tone: 'amb' } : { l: 'Volatility', v: 'Normal across the book', tone: 'mu' },
@@ -514,7 +516,8 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
 
   const lastSync = books.map((b) => sync.find((r) => r.book_id === b)?.finished_at ?? null);
   const syncAt = lastSync.some((v) => !v) ? null : lastSync.map(String).sort()[0];
-  const bookD = { usd: Math.round(N.reduce((s, n) => s + n._.dd, 0)), shares: Math.round(N.reduce((s, n) => s + n.value, 0)), danger: dzN.map((n) => n.t) };
+  const bookD = { usd: Math.round(N.reduce((s, n) => s + n._.dd, 0)), shares: Math.round(N.reduce((s, n) => s + n.value, 0)), danger: dzN.map((n) => n.t),
+    low: dzN.filter((n) => n.delta.shares >= 0).map((n) => n.t), neg: dzN.filter((n) => n.delta.shares < 0).map((n) => n.t) };
   for (const n of N) delete n._;
   return {
     build, at: new Date().toISOString(), day: c.day, acct, label, state, sess, prev, syncAt,

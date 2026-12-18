@@ -58,7 +58,7 @@ nonisolated struct SCReply: Decodable, Equatable, Sendable {
         struct Ratio: Decodable, Equatable, Sendable { let shares: Double?; let calls: Double? }
         struct Cover: Decodable, Equatable, Sendable { let puts: Double?; let shares: Double? }
         /// The book's delta in dollars, the value of all shares, and the names in danger.
-        struct BookDelta: Decodable, Equatable, Sendable { let usd: Double?; let shares: Double?; let danger: [String]? }
+        struct BookDelta: Decodable, Equatable, Sendable { let usd: Double?; let shares: Double?; let danger: [String]?; let low: [String]?; let neg: [String]? }
         let maxLoss: Double?; let noFloor: Double?; let putCost: Double?; let callsKept: Double?
         let covered: Cov?; let drop10: Double?; let floorEnds: [End]?; let corr: Corr?; let callsRatio: Ratio?; let putCover: Cover?
         let delta: BookDelta?
@@ -144,8 +144,8 @@ nonisolated enum SCF {
     static func n1(_ x: Double) -> String { let s = String(format: "%.1f", x); return s.hasSuffix(".0") ? String(s.dropLast(2)) : s }
     static func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(cm(Double(n))) \(n == 1 ? one : many)" }
     static func andL(_ xs: [String]) -> String { xs.count < 2 ? xs.joined() : xs.dropLast().joined(separator: ", ") + " and " + xs.last! }
-    /// Share delta in shares, never a decimal; a minus when short.
-    static func dS(_ v: Double) -> String { cm(v) }
+    /// Share delta in shares, never a decimal, always signed (Nik, 18 Dec: plus or minus, 'low' when heading to negative).
+    static func dS(_ v: Double) -> String { v > 0 ? "+" + cm(v) : v < 0 ? "−" + cm(-v) : "0" }
 
     /// Dollar amounts behind the privacy switch are wrapped in these two marks; the view masks or drops them.
     static let o = "\u{E000}", c = "\u{E001}"
@@ -207,7 +207,8 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
     let cSinceUsd: String
     let cTodayUsd: String
     let cDelta: String
-    let cDeltaOf: String
+    /// low: in danger but not below zero, so the card adds "· low" after the signed number
+    let dLow: Bool
     // the list row
     let sub: String
     let mini: SCMini?
@@ -230,9 +231,9 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
         cSinceUsd = n.sh > 0 ? SCF.hid(SCF.sV(n.sinceUsd ?? 0)) : "Calls only"
         cTodayUsd = n.sh > 0 ? SCF.hid(SCF.sV(n.sh * S * n.mv / (100 + n.mv))) : ""
         cDelta = SCF.dS(dsh)
-        cDeltaOf = co ? "shares" : "of \(SCF.cm(n.sh))"
+        dLow = dz && dsh >= 0
         let callsW = n.sold > 0 ? "\(SCF.plural(n.sold, "call", "calls"))\(co ? " sold" : "")" : "No calls"
-        sub = callsW + (dz || n.iv == nil ? "" : " · IV \(Int(((n.iv ?? 0) * 100).rounded()))%") + " · delta \(cDelta)"
+        sub = callsW + (dz || n.iv == nil ? "" : " · IV \(Int(((n.iv ?? 0) * 100).rounded()))%") + (dz ? "" : " · delta \(cDelta)")   // in danger the view adds it in red
 
         let puts = Self.byK(n.putLegs ?? []), calls = Self.byK(n.callLegs ?? []), bought = Self.byK(n.boughtLegs ?? [])
         // the tiny strip
@@ -355,13 +356,8 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
                 ?? SCCtx(l: "Fair value", v: "None", s: n.noFair.map { $0.prefix(1).lowercased() + $0.dropFirst() } ?? "", dot: false),
             SCCtx(l: "Size", v: n.money.map { SCF.p1($0) } ?? "No shares", s: n.money == nil ? "" : "of the book", dot: false),
         ]
-        let d = n.delta, v = SCF.dS(d?.shares ?? 0)
-        if co { X.append(SCCtx(l: "Delta", v: v, s: "shares, from the calls", dot: false)) }
-        else {
-            X.append(SCCtx(l: "Delta", v: v,
-                           s: dz ? (d?.short == true ? "shares · Danger: short" : "of \(SCF.cm(n.sh)) shares · Danger: calls take \(SCF.cm(d?.sold ?? 0))") : "of \(SCF.cm(n.sh)) shares",
-                           dot: dz, red: dz))
-        }
+        let dsh = n.delta?.shares ?? 0
+        X.append(SCCtx(l: "Delta", v: SCF.dS(dsh), s: dz && dsh >= 0 ? "low" : "", dot: dz, red: dz))
         return X
     }
 
@@ -612,7 +608,7 @@ nonisolated struct SCModel: Equatable, Sendable {
             if let i = byEx.firstIndex(where: { $0.0 == e.ex }) { if !byEx[i].1.contains(e.name) { byEx[i].1.append(e.name) } }
             else { byEx.append((e.ex, [e.name])) }
         }
-        let du = x?.delta?.usd ?? 0, dsv = x?.delta?.shares ?? 0, dz = x?.delta?.danger?.count ?? 0
+        let du = x?.delta?.usd ?? 0, dsv = x?.delta?.shares ?? 0, dLowN = (x?.delta?.low ?? x?.delta?.danger)?.count ?? 0, dNegN = x?.delta?.neg?.count ?? 0
         return [
             Metric(l: "Max loss", d: "Most the book can lose: shares down to their put strike, plus put cost, plus what the bought calls cost", v: H(SCF.kV(x?.maxLoss ?? 0))),
             Metric(l: "No floor", d: "Value of shares with no put under them", v: H(SCF.kV(x?.noFloor ?? 0))),
@@ -627,7 +623,7 @@ nonisolated struct SCModel: Equatable, Sendable {
             Metric(l: "Calls ratio", d: "Calls sold per 100 shares, across the book",
                    v: "\(Int(rc)) on \(SCF.cm(rs)) shares" + (rs > 0 ? String(format: " (%.1f)", rc * 100 / rs) : "")),
             Metric(l: "Delta", d: "What the book moves like after its puts and calls, in shares' worth",
-                   v: "\(H(SCF.kV(du))) of \(H(SCF.kV(dsv))) of shares" + (dsv > 0 ? " (\(Int((du / dsv * 100).rounded()))%)" : "") + (dz > 0 ? " · \(dz) in danger" : "")),
+                   v: "\(H(SCF.kV(du))) of \(H(SCF.kV(dsv))) of shares" + (dsv > 0 ? " (\(Int((du / dsv * 100).rounded()))%)" : "") + (dLowN > 0 ? " · \(dLowN) low" : "") + (dNegN > 0 ? " · \(dNegN) negative" : "")),
             Metric(l: "Put cover", d: "Puts held against shares, across the book",
                    v: "\(Int(pp)) puts on \(SCF.cm(ps)) shares" + (ps > 0 ? " (\(Int((pp * 100 / ps * 100).rounded()))%)" : "")),
         ]

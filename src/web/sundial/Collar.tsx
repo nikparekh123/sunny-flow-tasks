@@ -101,9 +101,12 @@ const callsOnly = (n: J) => !n.shares && (n.callsBought ?? 0) > 0;
 const ivHi = (n: J, hi: number) => n.iv != null && n.ivUsual != null && n.iv > n.ivUsual * hi;
 const paidFor = (n: J) => { const c = sum(legsOf(n, 'putLegs'), (l) => l.paid * l.q * 100); return n.callsSold && c > 0 ? Math.round((n.kept ?? 0) / c * 100) : null; };
 const perH = (n: J) => (n.shares ? (n.callsSold * 100) / n.shares : 0);
-/** Share delta (§5.5): how many shares the whole position moves like, never a decimal; a minus when short. */
-const dS = (n: J) => { const v = n.delta?.shares ?? 0; return (v < 0 ? '−' : '') + cm(A(v)); };
+/** Share delta (§5.5): how many shares the whole position moves like, never a decimal, always signed (Nik, 18 Dec: plus or
+ *  minus, and 'low' after the number when it is heading to negative). Danger (low or negative) is red. */
+const dS = (n: J) => { const v = n.delta?.shares ?? 0; return v > 0 ? `+${cm(v)}` : v < 0 ? `−${cm(A(v))}` : '0'; };
 const danger = (n: J) => !!n.delta?.danger;
+const dLow = (n: J) => danger(n) && (n.delta?.shares ?? 0) >= 0;
+const dW = (n: J) => dS(n) + (dLow(n) ? ' · low' : '');
 
 function pmap(n: J) {
   const puts = byK(legsOf(n, 'putLegs')), calls = byK(legsOf(n, 'callLegs')), bought = byK(legsOf(n, 'boughtLegs')), S = n.price as number, co = callsOnly(n);
@@ -305,8 +308,7 @@ function Context({ n, rules }: { n: J; rules: J }) {
     n.fair == null ? { l: 'Fair value', v: 'None', s: n.noFair ? n.noFair.charAt(0).toLowerCase() + n.noFair.slice(1) : '', dot: false } : { l: 'Fair value', v: `$${Math.round(n.fair)}`, s: `buy below $${Math.round(n.buyBelow)}`, dot: false },
     { l: 'Size', v: n.money == null ? 'No shares' : p1(n.money), s: n.money == null ? '' : 'of the book', dot: false },
     // §5.5: in shares; in danger the dot, the number and the note are red
-    co ? { l: 'Delta', v: dS(n), s: 'shares, from the calls', dot: false }
-      : { l: 'Delta', v: dS(n), s: dz ? (n.delta?.short ? 'shares · Danger: short' : `of ${cm(n.shares)} shares · Danger: calls take ${cm(n.delta?.sold ?? 0)}`) : `of ${cm(n.shares)} shares`, dot: dz, red: dz },
+    { l: 'Delta', v: dS(n), s: dLow(n) ? 'low' : '', dot: dz, red: dz },
   ];
   return (
     <>
@@ -384,7 +386,7 @@ const TC = 'minmax(140px,1.1fr) 84px 104px minmax(140px,1.2fr) 146px 68px 112px 
 /** One row of the table; it opens in place to the position view, under the row, inside the same card. */
 function Row({ n, open, onTog, last, narrow, mask, rules, today }: { n: J; open: boolean; onTog: (k: string) => void; last: boolean; narrow: boolean; mask: (s: string) => string; rules: J; today: string }) {
   const co = callsOnly(n), soon = n.earnDays != null && n.earnDays <= (rules?.earnSoon ?? 14), hi = ivHi(n, rules?.ivHigh ?? 1.2), shortP = !co && n.shares > 0 && n.puts < n.putsNeed, dz = danger(n);
-  const since = n.since ?? (co ? n.callsSince : null), al = `${n.name}, ${pc(n.move)} today${dz ? ', delta in danger' : ''}. ${open ? 'Close' : 'Open'} the position`;
+  const since = n.since ?? (co ? n.callsSince : null), al = `${n.name}, ${pc(n.move)} today${dz ? `, delta ${dW(n)}` : ''}. ${open ? 'Close' : 'Open'} the position`;
   return (
     <div id={`sc-pos-${n.t}`} style={{ borderBottom: last ? 0 : `1px solid ${T.hair}`, scrollMarginTop: 96 }}>
       {narrow ? (
@@ -395,7 +397,7 @@ function Row({ n, open, onTog, last, narrow, mask, rules, today }: { n: J; open:
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
               <span style={{ ...t15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.name}</span>
               <span style={{ ...t13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {`${n.callsSold ? `${plural(n.callsSold, 'call', 'calls')}${co ? ' sold' : ''}` : co ? `${plural(n.callsBought, 'call', 'calls')} bought` : 'No calls'}${dz || n.iv == null ? '' : ` · IV ${Math.round(n.iv * 100)}%`} · delta ${dS(n)}`}
+                {`${n.callsSold ? `${plural(n.callsSold, 'call', 'calls')}${co ? ' sold' : ''}` : co ? `${plural(n.callsBought, 'call', 'calls')} bought` : 'No calls'}${dz || n.iv == null ? '' : ` · IV ${Math.round(n.iv * 100)}%`} · delta ${dW(n)}`}
                 {dz && <span style={{ color: T.redT }}> · danger</span>}
               </span>
             </span>
@@ -418,7 +420,7 @@ function Row({ n, open, onTog, last, narrow, mask, rules, today }: { n: J; open:
           <span style={{ fontSize: 13, fontWeight: 400, color: T.mu }}>{co ? `${n.callsBought} bought` : n.callsSold ? `${perH(n).toFixed(1)} per 100 sh` : ''}</span>
         </span>
         <span style={{ ...t15, fontWeight: 500, color: co || (!n.puts && !n.putsNeed) ? T.mu : shortP ? T.redT : T.ink }}>{co || (!n.puts && !n.putsNeed) ? 'None' : `${n.puts} of ${n.putsNeed}`}</span>
-        <span style={{ display: 'flex', alignItems: 'baseline', gap: 6, ...t15, fontWeight: 500, whiteSpace: 'nowrap', color: dz ? T.redT : T.ink }}>{dS(n)}<span style={{ fontSize: 13, fontWeight: 400, color: dz ? T.redT : T.mu }}>{co ? '' : dz ? 'Danger' : `of ${cm(n.shares)}`}</span></span>
+        <span style={{ display: 'flex', alignItems: 'baseline', gap: 6, ...t15, fontWeight: 500, whiteSpace: 'nowrap', color: dz ? T.redT : T.ink }}>{dS(n)}<span style={{ fontSize: 13, fontWeight: 400, color: dz ? T.redT : T.mu }}>{dLow(n) ? 'low' : ''}</span></span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, ...t15, fontWeight: hi ? 600 : 500, color: n.iv == null ? T.mu : T.ink }}><Dot c={T.amb} s={7} show={hi} />{n.iv == null ? 'None' : `${Math.round(n.iv * 100)}%`}</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, ...t15, fontWeight: soon ? 600 : 500, color: n.earn ? T.ink : T.mu, whiteSpace: 'nowrap' }}><Dot c={T.amb} s={7} show={soon} />{n.earn ? dm(n.earn.d) : 'None'}</span>
         <span aria-hidden="true" style={{ justifySelf: 'end', width: 8, height: 8, boxSizing: 'border-box', borderRight: `1.5px solid ${T.mu}`, borderBottom: `1.5px solid ${T.mu}`, transform: `rotate(${open ? -135 : 45}deg)`, transition: 'transform .25s ease' }} />
@@ -527,7 +529,7 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
         {R.map((n) => {
           const co = callsOnly(n), v = sinceOf(n), td = todayUsd(n), dz = danger(n);
           return (
-            <button key={n.t} type="button" onClick={() => onPick(n.t)} aria-label={`${n.name}, ${pc(v)} since bought, ${pc(n.move)} today${dz ? ', delta in danger' : ''}`} className="sc-card"
+            <button key={n.t} type="button" onClick={() => onPick(n.t)} aria-label={`${n.name}, ${pc(v)} since bought, ${pc(n.move)} today, delta ${dW(n)}`} className="sc-card"
               style={{ ...bare, boxSizing: 'border-box', flex: 'none', width: narrow ? 164 : 176, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', gap: 14, padding: 16, borderRadius: 20, background: T.card, boxShadow: T.ring }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Logo t={n.t} size={28} /><span style={{ ...t15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.name}</span></span>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -539,8 +541,8 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
                 <span style={{ color: T.mu }}>Today</span><span><span style={{ fontWeight: 600, color: good(n.move) }}>{pc(n.move)}</span>{td != null && <span style={{ marginLeft: 6, color: T.mu }}>{mask(s$(td))}</span>}</span>
               </span>
               <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: -8, fontSize: 13, lineHeight: '18px', whiteSpace: 'nowrap' }}>
-                <span style={{ color: dz ? T.redT : T.mu }}>{dz ? 'Delta in danger' : 'Delta'}</span>
-                <span><span style={{ fontWeight: 600, color: dz ? T.redT : T.ink }}>{dS(n)}</span>{!dz && <span style={{ marginLeft: 6, color: T.mu }}>{co ? 'shares' : `of ${cm(n.shares)}`}</span>}</span>
+                <span style={{ color: dz ? T.redT : T.mu }}>Delta</span>
+                <span><span style={{ fontWeight: 600, color: dz ? T.redT : T.ink }}>{dS(n)}</span>{dLow(n) && <span style={{ marginLeft: 6, color: T.redT }}>· low</span>}</span>
               </span>
             </button>
           );
@@ -631,7 +633,7 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
     ['Correlation', 'Average link · real bets at equal size · real bets by size', cr.avg == null ? 'None' : `${cr.avg.toFixed(2)} · ${cr.equal ?? 'None'} · ${cr.size ?? 'None'}`],
     ['Calls ratio', 'Calls sold per 100 shares, across the book', `${rat.calls} on ${cm(rat.shares)} shares${rat.shares ? ` (${((rat.calls * 100) / rat.shares).toFixed(1)})` : ''}`],
     ['Delta', 'What the book moves like after its puts and calls, in shares\' worth',
-      `${kV(bd.usd ?? 0)} of ${kV(bd.shares ?? 0)} of shares${bd.shares ? ` (${Math.round(((bd.usd ?? 0) / bd.shares) * 100)}%)` : ''}${(bd.danger ?? []).length ? ` · ${(bd.danger ?? []).length} in danger` : ''}`],
+      `${kV(bd.usd ?? 0)} of ${kV(bd.shares ?? 0)} of shares${bd.shares ? ` (${Math.round(((bd.usd ?? 0) / bd.shares) * 100)}%)` : ''}${(bd.low ?? bd.danger ?? []).length ? ` · ${(bd.low ?? bd.danger ?? []).length} low` : ''}${(bd.neg ?? []).length ? ` · ${(bd.neg ?? []).length} negative` : ''}`],
     ['Put cover', 'Puts held against shares, across the book', `${pcv.puts} puts on ${cm(pcv.shares)} shares${pcv.shares ? ` (${Math.round(((pcv.puts * 100) / pcv.shares) * 100)}%)` : ''}`],
   ];
 

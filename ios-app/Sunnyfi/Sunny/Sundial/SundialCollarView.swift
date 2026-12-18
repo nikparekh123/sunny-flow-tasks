@@ -579,9 +579,9 @@ private struct SCEveryCard: View {
                             + Text(p.cTodayUsd.isEmpty ? "" : "  " + M(p.cTodayUsd)).foregroundStyle(SCC.mu))
                     .padding(.top, 10)
                     .overlay(alignment: .top) { SCHairline() }
-                    line(Text(dz ? "Delta in danger" : "Delta").foregroundStyle(dz ? SCC.redT : SCC.mu),
+                    line(Text("Delta").foregroundStyle(dz ? SCC.redT : SCC.mu),
                          Text(p.cDelta).fontWeight(.semibold).foregroundStyle(dz ? SCC.redT : SCC.ink)
-                            + Text(dz ? "" : "  " + p.cDeltaOf).foregroundStyle(SCC.mu))
+                            + Text(p.dLow ? "  · low" : "").foregroundStyle(SCC.redT))
                 }
                 .sc(13, 18, 400, SCC.mu)
             }
@@ -592,7 +592,7 @@ private struct SCEveryCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(n.name), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, delta \(p.cDelta)\(dz ? ", in danger" : ""). Open the position")
+        .accessibilityLabel("\(n.name), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, delta \(p.cDelta)\(p.dLow ? ", low" : ""). Open the position")
         .accessibilityAddTraits(.isButton)
     }
 
@@ -658,7 +658,7 @@ private struct SCRow: View {
                         IncLogo(t: n.t, size: 28, ratio: 0.74, ring: true)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(n.name).sc(15, 20, 600).lineLimit(1)
-                            (Text(p.sub) + Text(p.dz ? " · danger" : "").foregroundStyle(SCC.redT))
+                            (Text(p.sub) + Text(p.dz ? " · delta \(p.cDelta)\(p.dLow ? " · low" : "")" : "").foregroundStyle(SCC.redT))
                                 .sc(13, 18, 400, SCC.mu).lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -675,7 +675,7 @@ private struct SCRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(n.name), \(SCF.pc(n.mv)) today\(p.dz ? ", delta in danger" : ""). \(open ? "Close" : "Open") the position")
+            .accessibilityLabel("\(n.name), \(SCF.pc(n.mv)) today\(p.dz ? ", delta \(p.cDelta)\(p.dLow ? " low" : "")" : ""). \(open ? "Close" : "Open") the position")
             if open {
                 SCPosView(p: p, privacy: privacy)
                     .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 22)
