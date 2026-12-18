@@ -471,12 +471,12 @@ function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narro
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={h2}>Every position</h2><span style={{ flex: 1, ...t15, color: T.mu, ...prose }}>{sub}</span></div>
       <div role="group" aria-label="Show" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {F5.map(([k, l, c]) => (
-          <button key={k} type="button" aria-pressed={f === k} onClick={() => setF(k)} style={{ ...bare, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'baseline', gap: 6, padding: '7px 14px', minHeight: 36, borderRadius: 999,
+          <button key={k} type="button" aria-pressed={f === k} onClick={() => setF(k)} style={{ ...bare, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '7px 14px', minHeight: 36, borderRadius: 999,
             fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', background: f === k ? T.ink : T.trk, color: f === k ? T.card : T.ink }}>{l}<span style={{ fontWeight: 400, opacity: 0.7 }}>{c}</span></button>
         ))}
       </div>
       {!shown.length && <span style={{ ...t15, color: T.mu, padding: '14px 0' }}>{empty[f]}</span>}
-      <div style={{ display: shown.length ? 'flex' : 'none', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
+      <div style={{ display: shown.length ? 'flex' : 'none', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingInline: 3, padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
         {shown.map((n, ix) => {
           const v = sinceOf(n), td = todayUsd(n), z = zoneOf(n), bad = outR(z), has = (n.callsSold ?? 0) > 0, sh = n.shares ?? 0, isOn = open === n.t, pr = protW(n);
           const ivM = f === 'iv', x = ivM ? Math.round(ivX(n) * 10) / 10 : 0, rich = ivM && x >= richAt;
