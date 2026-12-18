@@ -539,7 +539,11 @@ const ZONE: Record<string, string> = { ok: 'In range', low: 'Below range', high:
 function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; mask: (s: string) => string; onPick: (t: string) => void }) {
   const sinceOf = (n: J) => (n.since ?? (callsOnly(n) ? n.callsSince : null) ?? 0) as number;
   const R = names.slice().sort((a, b) => sinceOf(b) - sinceOf(a)), up = R.filter((n) => sinceOf(n) >= 0).length;
-  const out = R.filter((n) => n.delta?.zone === 'low' || n.delta?.zone === 'high').length;
+  const isOut = (n: J) => n.delta?.zone === 'low' || n.delta?.zone === 'high', out = R.filter(isOut).length;
+  // Nik, 18 Dec: a filter on the cards, All or Out of range; always shown, so the row never moves when a name comes back
+  const [only, setOnly] = useState(false);
+  const shown = only ? R.filter(isOut) : R;
+  const chip = (on: boolean): CSSProperties => ({ ...bare, boxSizing: 'border-box', padding: '7px 14px', borderRadius: 999, fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', background: on ? T.ink : 'transparent', color: on ? T.card : T.ink });
   const todayUsd = (n: J) => (n.shares ? (n.shares * n.price * n.move) / (100 + n.move) : null);
   const lab: CSSProperties = { fontSize: 12, lineHeight: '16px', color: T.mu, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
   const num: CSSProperties = { marginTop: 2, fontSize: 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em', whiteSpace: 'nowrap' };
@@ -548,9 +552,14 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
   return (
     <section aria-label="Every position" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={h2}>Every position</h2>
-        <span style={{ flex: 1, ...t15, color: T.mu, ...prose }}>{R.length ? `${up} up, ${R.length - up} down${narrow ? '' : ' since bought · best first'} · ${out ? `${out} outside ${out === 1 ? 'its' : 'their'} delta range` : 'every delta in range'}` : ''}</span></div>
-      <div style={{ display: 'flex', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', padding: '1px 1px 6px', margin: '0 -1px' }}>
-        {R.map((n) => {
+        <span style={{ flex: 1, ...t15, color: T.mu, ...prose }}>{R.length ? `${up} up, ${R.length - up} down${narrow ? '' : ' since bought · best first'} · ${out ? `${out} outside ${out === 1 ? 'its' : 'their'} delta range` : 'every delta in range'}` : ''}</span>
+        <div role="group" aria-label="Show" style={{ display: 'inline-flex', padding: 3, borderRadius: 999, background: T.trk }}>
+          <button type="button" aria-pressed={!only} onClick={() => setOnly(false)} style={chip(!only)}>All {R.length}</button>
+          <button type="button" aria-pressed={only} onClick={() => setOnly(true)} style={chip(only)}>Out of range {out}</button>
+        </div></div>
+      {!shown.length && <span style={{ ...t15, color: T.mu, padding: '14px 0' }}>Every delta is in its range.</span>}
+      <div style={{ display: shown.length ? 'flex' : 'none', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', padding: '1px 1px 6px', margin: '0 -1px' }}>
+        {shown.map((n) => {
           const v = sinceOf(n), td = todayUsd(n), z = String(n.delta?.zone ?? (n.shares ? 'ok' : 'none')), bad = z === 'low' || z === 'high', has = (n.callsSold ?? 0) > 0, sh = n.shares ?? 0;
           const br = BR[n.t] ?? '#444444';
           const deep = 'color-mix(in srgb, var(--br) var(--sc-pdk), var(--sc-pdto))';

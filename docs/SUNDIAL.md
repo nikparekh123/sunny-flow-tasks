@@ -481,3 +481,7 @@ Speed (Nik: "the Sundial page is very very slow"): the page itself redraws in 5 
 1.4 s, reading the database in about ten steps one after another. Both books and the calls-kept and month reads now run
 side by side (about 1.1 s). The website also keeps the last reply in the browser (per book and account, cleared on sign
 out), so the page opens on it at once and refreshes.
+
+Filter (Nik, 18 Dec): a switch beside the Every position heading, `All N | Out of range M` (below or above the delta
+range). Always shown, so the row never moves when a name comes back into range; with none out it says "Every delta is
+in its range." Web and phone.

@@ -533,20 +533,48 @@ private struct SCEvery: View {
     let m: SCModel
     let privacy: Bool
     let go: (String) -> Void
+    /// Nik, 18 Dec: a filter on the cards, All or Out of range (below or above its delta range). Always shown, so the
+    /// row never moves when a name comes back into range.
+    @State private var out = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
     var body: some View {
+        let bad = m.every.filter(\.cBad), shown = out ? bad : m.every
         VStack(alignment: .leading, spacing: 12) {
             SCHead(t: "Every position", s: m.everySub)
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(m.every) { p in SCEveryCard(p: p, privacy: privacy, go: go) }
-                }
-                .scrollTargetLayout()
+            HStack(spacing: 0) {
+                chip("All \(m.every.count)", !out) { out = false }
+                chip("Out of range \(bad.count)", out) { out = true }
             }
-            .scrollIndicators(.hidden)
-            .scrollTargetBehavior(.viewAligned)
-            .contentMargins(.horizontal, 16, for: .scrollContent)
-            .padding(.horizontal, -16)
+            .padding(3)
+            .background(Capsule().fill(SCC.trk))
+            .fixedSize()
+            if shown.isEmpty {
+                Text("Every delta is in its range.").sc(15, 20, 400, SCC.mu).padding(.vertical, 8)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(shown) { p in SCEveryCard(p: p, privacy: privacy, go: go) }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollIndicators(.hidden)
+                .scrollTargetBehavior(.viewAligned)
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .padding(.horizontal, -16)
+            }
         }
+    }
+
+    private func chip(_ l: String, _ on: Bool, _ act: @escaping () -> Void) -> some View {
+        Button { withAnimation(reduce ? nil : .easeOut(duration: 0.2)) { act() } } label: {
+            Text(l).sc(13, 18, 600, on ? SCC.card : SCC.ink).lineLimit(1).fixedSize()
+                .padding(.horizontal, 14).frame(minHeight: 36)
+                .background(Capsule().fill(on ? SCC.ink : .clear))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show \(l)")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
