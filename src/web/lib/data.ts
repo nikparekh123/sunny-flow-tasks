@@ -186,6 +186,11 @@ export function useCollar(book: BookId | null | undefined) {
     staleTime: 5_000,
     gcTime: 30 * 60_000,
     refetchInterval: (q) => ((q.state.data as J)?.state === 'open' ? 15_000 : 60_000),
+    // Nik, 18 Dec: "it should update automatically". The app-wide default stops polling while the tab is hidden (Chrome on
+    // a Mac counts a fully covered window as hidden) and skips the fetch on coming back, so the page sat on old numbers
+    // until a reload. Keep polling in the background (Chrome slows it to about once a minute there) and fetch on return.
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
     placeholderData: (prev) => prev,
     queryFn: () => (FX ? fx(`collar/collar-${account}.json`) : callFn('sundial', { mode: 'collar', account })),
   });
