@@ -565,7 +565,7 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
           const deep = 'color-mix(in srgb, var(--br) var(--sc-pdk), var(--sc-pdto))';
           return (
             <button key={n.t} type="button" onClick={() => onPick(n.t)}
-              aria-label={`${n.name}, ${ZONE[z]}, ${pc(v)} since bought, ${pc(n.move)} today, ${plural(n.callsSold ?? 0, 'call', 'calls')} sold, delta ${dS(n)}${rangeW(n) ? `, range ${rangeW(n)}` : ''}`}
+              aria-label={`${n.name}${n.price > 0 ? `, ${px$(n.price)}` : ''}, ${ZONE[z]}, ${pc(v)} since bought, ${pc(n.move)} today, ${plural(n.callsSold ?? 0, 'call', 'calls')} sold, delta ${dS(n)}${rangeW(n) ? `, range ${rangeW(n)}` : ''}`}
               style={{ ...bare, ['--br' as string]: br, boxSizing: 'border-box', flex: 'none', width: narrow ? 284 : 300, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', borderRadius: 28, overflow: 'hidden',
                 background: 'color-mix(in srgb, var(--br) var(--sc-ptop), var(--sc-pbase))', boxShadow: T.ring } as CSSProperties}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '26px 26px 22px' }}>
@@ -573,7 +573,11 @@ function Every({ names, narrow, mask, onPick }: { names: J[]; narrow: boolean; m
                   <span style={{ alignSelf: 'flex-start', padding: bad ? '2px 8px' : '2px 0', borderRadius: 999, fontSize: 11, lineHeight: '14px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase',
                     background: bad ? deep : 'transparent', color: bad ? 'var(--sc-pillfg)' : T.mu }}>{ZONE[z]}</span>
                   <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                    <span style={{ minWidth: 0, fontSize: 26, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.name}</span>
+                    {/* Nik, 18 Dec: the live share price beside the name, smaller and grey */}
+                    <span style={{ minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                      <span style={{ minWidth: 0, fontSize: 26, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.name}</span>
+                      {n.price > 0 && <span style={{ flex: 'none', fontSize: 15, lineHeight: '20px', fontWeight: 500, color: T.mu, whiteSpace: 'nowrap' }}>{px$(n.price)}</span>}
+                    </span>
                     <Logo t={n.t} size={32} />
                   </span>
                 </span>

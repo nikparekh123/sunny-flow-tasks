@@ -485,3 +485,5 @@ out), so the page opens on it at once and refreshes.
 Filter (Nik, 18 Dec): a switch beside the Every position heading, `All N | Out of range M` (below or above the delta
 range). Always shown, so the row never moves when a name comes back into range; with none out it says "Every delta is
 in its range." Web and phone.
+
+Price (Nik, 18 Dec): each card shows the live share price beside the name, 15 px grey (`SpaceX $150.72`).

@@ -619,7 +619,11 @@ private struct SCEveryCard: View {
                             .padding(.horizontal, bad ? 8 : 0).padding(.vertical, 2)
                             .background(Capsule().fill(bad ? deep : Color.clear))
                         HStack(spacing: 10) {
-                            Text(n.name).sc(26, 32, 600, tr: -0.02).lineLimit(1).minimumScaleFactor(0.7)
+                            // Nik, 18 Dec: the live share price beside the name, smaller and grey
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(n.name).sc(26, 32, 600, tr: -0.02).lineLimit(1).minimumScaleFactor(0.7)
+                                if n.px > 0 { Text(SCF.px(n.px)).sc(15, 20, 500, SCC.mu).lineLimit(1).fixedSize() }
+                            }
                             Spacer(minLength: 0)
                             IncLogo(t: n.t, size: 32, ratio: 0.74, ring: true)
                         }
@@ -654,7 +658,7 @@ private struct SCEveryCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(n.name), \(p.cZone), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, \(SCF.plural(n.sold, "call", "calls")) sold, delta \(p.cDelta)\(p.cRange.map { ", range \($0)" } ?? ""). Open the position")
+        .accessibilityLabel("\(n.name)\(n.px > 0 ? ", " + SCF.px(n.px) : ""), \(p.cZone), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, \(SCF.plural(n.sold, "call", "calls")) sold, delta \(p.cDelta)\(p.cRange.map { ", range \($0)" } ?? ""). Open the position")
         .accessibilityAddTraits(.isButton)
     }
 
