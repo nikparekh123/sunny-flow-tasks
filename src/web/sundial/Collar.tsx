@@ -13,8 +13,8 @@
 // 18 Dec final (handoff-2026-12-18-sundial, replaces both earlier ones): the top is Puts bought, Calls sold and Real bets
 // with its groups; the Today section and the table are gone; Every position has five chips (one an IV view) and its cards
 // carry the day's signals; a tap opens the position under the row in the card's own colours (price line as the hero, four
-// columns, a foot of seven facts); Calls protect per position and for the book. Nik's four answers the same day: short but
-// inside the safe range is "Short", not danger; Calls protect shows 0% for a loss and stops at 100%; the signals keep each
+// columns, a foot of seven facts); Calls protect per position and for the book (open calls only, at their buy-back cost
+// now). Nik's four answers the same day: short but inside the safe range is "Short", not danger; Calls protect stops at 100%; the signals keep each
 // stock's own line (2 normal days); the live price stays beside the name.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { J } from '../lib/data';
@@ -115,15 +115,13 @@ const zoneOf = (n: J): Z => { const z = (n.delta?.zone ?? (n.shares ? 'ok' : 'no
 const ZONE: Record<Z, string> = { ok: 'In range', low: 'Below range', high: 'Above range', short: 'Short', co: 'Calls only', none: 'No shares' };
 const outR = (z: Z) => z === 'low' || z === 'high';
 const callout = (z: Z) => z === 'low' || z === 'high' || z === 'short';
-/** Calls protect (§7, Nik 18 Dec): what this name's calls have kept (taken in on the open ones plus kept on the closed
- *  ones, the server's `kept`) against the value of its shares: how far it can fall before that money is used up, ignoring
- *  the puts. Nik's choice for the edges: a loss shows 0.0% with "calls lost $X"; more than the shares' value shows 100%
- *  (Netflix, whose calls are sold against its bought calls). */
-const protW = (n: J, mask: (s: string) => string) => {
+/** Calls protect (§7, Nik 18 Dec): the calls still open, at what they would cost to buy back now (the server's
+ *  `soldWorth`, what is kept if the stock falls and they go to nothing), against the value of the shares, ignoring the
+ *  puts. Closed calls do not count (Nik: "use only current open calls"). Stops at 100%. */
+const protW = (n: J) => {
   if (callsOnly(n) || !n.shares || !(n.price > 0)) return { v: 'None', card: '', foot: 'no shares held', zero: true };
-  const kept = (n.kept ?? 0) as number, p = Math.max(0, Math.min(100, (kept / (n.shares * n.price)) * 100)), to = px$(n.price * (1 - p / 100));
-  const lost = kept < 0 ? `calls lost ${mask(kV(-kept))}` : '';
-  return { v: `${p.toFixed(1)}%`, zero: p === 0, card: lost || (p > 0 ? `to ${to}` : ''), foot: lost || (p > 0 ? `a drop to ${to}` : 'no calls sold yet') };
+  const w = Math.max(0, (n.soldWorth ?? 0) as number), p = Math.min(100, (w / (n.shares * n.price)) * 100), to = px$(n.price * (1 - p / 100));
+  return { v: `${p.toFixed(1)}%`, zero: p === 0, card: p > 0 ? `to ${to}` : '', foot: p > 0 ? `a drop to ${to}` : 'no calls open' };
 };
 /** A card's colours come from its logo (§5.5), through --br set on the card: the pastel top, the stronger bottom, the soft
  *  shade for every label and note (no grey on a card), the deep shade for a delta out of its range. Mixes in theme.css. */
@@ -307,7 +305,7 @@ function Status({ n, z, iv }: { n: J; z: Z; iv?: { st: string; rich: boolean } }
  *  moved, logo), the price line as the hero, four columns, and a foot of seven facts on the stronger shade. Parts rise in
  *  60, 100 and 140 ms after the panel (off under reduced motion). */
 function OpenPos({ n, narrow, mask, rules }: { n: J; narrow: boolean; mask: (s: string) => string; rules: J }) {
-  const z = zoneOf(n), pr = protW(n, mask), sh = n.shares ?? 0, hiR = rules?.ivHigh ?? 1.2;
+  const z = zoneOf(n), pr = protW(n), sh = n.shares ?? 0, hiR = rules?.ivHigh ?? 1.2;
   const iv = n.iv == null ? null : Math.round(n.iv * 100), us = n.ivUsual == null ? null : Math.round(n.ivUsual * 100);
   const an = (ms: number) => `sdRise .34s cubic-bezier(.2,.7,.2,1) ${ms}ms both`;
   const FT: { l: string; v: string; s: string; c?: string }[] = [
@@ -480,7 +478,7 @@ function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narro
       {!shown.length && <span style={{ ...t15, color: T.mu, padding: '14px 0' }}>{empty[f]}</span>}
       <div style={{ display: shown.length ? 'flex' : 'none', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
         {shown.map((n, ix) => {
-          const v = sinceOf(n), td = todayUsd(n), z = zoneOf(n), bad = outR(z), has = (n.callsSold ?? 0) > 0, sh = n.shares ?? 0, isOn = open === n.t, pr = protW(n, mask);
+          const v = sinceOf(n), td = todayUsd(n), z = zoneOf(n), bad = outR(z), has = (n.callsSold ?? 0) > 0, sh = n.shares ?? 0, isOn = open === n.t, pr = protW(n);
           const ivM = f === 'iv', x = ivM ? Math.round(ivX(n) * 10) / 10 : 0, rich = ivM && x >= richAt;
           const ivR = x >= richAt ? 'Rich: good to sell now' : x >= IVR.little ? 'A little rich' : x >= IVR.normal ? 'Normal' : 'Cheap: wait to sell';
           const ivS = ivM ? { st: `${ix + 1} of ${shown.length}${rich ? ' · Rich IV' : ''}`, rich } : undefined;
@@ -558,11 +556,11 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
   // all shares = 100%), then Real bets across the full width with the names grouped by bet. No cover and the step numbers
   // are gone (Nik: "we don't need no cover, just puts bought and calls sold"). Left to lose = max loss (floored shares down
   // to their put strike, put cost, bought calls' cost) + shares with no put under them (Nik, 17 Dec: "max loss plus no
-  // floor"). Calls protect the book = all calls kept (open and closed) / the value of all shares, ignoring the puts (§7).
+  // floor"). Calls protect the book = the open calls at their buy-back cost now / the value of all shares, no puts (§7).
   const k = d.kpi ?? {}, ml = k.maxLoss ?? {}, pt = k.putCost ?? {}, ck = k.callsKept ?? {}, rb = k.bets ?? {}, m = d.metrics ?? {};
   const paidPct = pt.v > 0 ? Math.round((ck.v / pt.v) * 100) : null, putPL = (pt.worth ?? 0) - (pt.v ?? 0);
   const sv = m.delta?.shares ?? sum(names, (x) => x.value ?? 0), left = (ml.v ?? 0) + (m.noFloor ?? 0), cover = Math.max(0, sv - left), cin = ck.v ?? 0, carry = left - cin;
-  const bookProt = sv > 0 ? Math.max(0, (cin / sv) * 100) : 0;
+  const bookProt = sv > 0 ? Math.max(0, ((ck.worth ?? 0) / sv) * 100) : 0;
   const wd = (x: number) => `${Math.max(0, Math.min(100, sv > 0 ? (x / sv) * 100 : 0)).toFixed(2)}%`;
   type Card = { l: string; td: number | null; tdBad: boolean; num?: boolean; big: [string, string][]; bar: [string, string, string, string, string] | null;
     X: { l: string; v: string; s: string; c: string }[] | null; res: string; rc: string; resS: string; bets?: boolean };
@@ -596,7 +594,7 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
     ['Floor ends', 'Puts ending within 90 days', endBy.size ? [...endBy].map(([ex, ns]) => `${andL([...new Set(ns)])}, ${dmy(ex)}`).join('; ') : 'None'],
     ['Correlation', 'Average link · real bets at equal size · real bets by size', cr.avg == null ? 'None' : `${cr.avg.toFixed(2)} · ${cr.equal ?? 'None'} · ${cr.size ?? 'None'}`],
     ['Calls ratio', 'Calls sold per 100 shares, across the book', `${rat.calls} on ${cm(rat.shares)} shares${rat.shares ? ` (${((rat.calls * 100) / rat.shares).toFixed(1)})` : ''}`],
-    ['Calls protect', 'Premium kept on calls, open and closed, against the value of the shares. Ignores the puts.', `a ${p1(bookProt)} drop`],
+    ['Calls protect', 'Calls still open, at what they would cost to buy back now, against the value of the shares. Ignores the puts.', `a ${p1(bookProt)} drop`],
     ['Delta', 'What the book moves like after its puts and calls, in shares\' worth',
       `${kV(bd.usd ?? 0)} of ${kV(bd.shares ?? 0)} of shares${bd.shares ? ` (${Math.round(((bd.usd ?? 0) / bd.shares) * 100)}%)` : ''}${(bd.low ?? bd.danger ?? []).length ? ` · ${(bd.low ?? bd.danger ?? []).length} in danger` : ''}`],
     ['Put cover', 'Puts held against shares, across the book', `${pcv.puts} puts on ${cm(pcv.shares)} shares${pcv.shares ? ` (${Math.round(((pcv.puts * 100) / pcv.shares) * 100)}%)` : ''}`],

@@ -299,14 +299,13 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
         ]
     }
 
-    /// Calls protect (§7, Nik 18 Dec): what this name's calls have kept (open and closed, the server's `kept`) against the
-    /// value of its shares, ignoring the puts. A loss shows 0.0% with "calls lost $X"; more than the shares' value, 100%.
+    /// Calls protect (§7, Nik 18 Dec): the calls still open, at what they would cost to buy back now (`soldWorth`, what is
+    /// kept if the stock falls and they go to nothing), against the value of the shares, ignoring the puts. Closed calls do
+    /// not count (Nik: "use only current open calls"). Stops at 100%.
     static func protect(_ n: SCReply.Name) -> SCProt {
         guard !n.callsOnly, n.sh > 0, n.px > 0 else { return SCProt(v: "None", card: "", foot: "no shares held", zero: true) }
-        let kept = n.kept ?? 0, p = max(0, min(100, kept / (n.sh * n.px) * 100)), to = SCF.px(n.px * (1 - p / 100))
-        let lost = kept < 0 ? "calls lost " + SCF.hid(SCF.kV(-kept)) : ""
-        return SCProt(v: String(format: "%.1f%%", p), card: lost.isEmpty ? (p > 0 ? "to \(to)" : "") : lost,
-                      foot: lost.isEmpty ? (p > 0 ? "a drop to \(to)" : "no calls sold yet") : lost, zero: p == 0)
+        let w = max(0, n.soldWorth ?? 0), p = min(100, w / (n.sh * n.px) * 100), to = SCF.px(n.px * (1 - p / 100))
+        return SCProt(v: String(format: "%.1f%%", p), card: p > 0 ? "to \(to)" : "", foot: p > 0 ? "a drop to \(to)" : "no calls open", zero: p == 0)
     }
 
     /// Strikes added up across expiries, lowest first.
@@ -500,12 +499,13 @@ nonisolated struct SCModel: Equatable, Sendable {
         metrics = Self.metricRows(r)
     }
 
-    /// Calls protect the book (§7): all calls kept, open and closed, against the value of all shares. Ignores the puts.
+    /// Calls protect the book (§7): the calls still open, at what they would cost to buy back now, against the value of
+    /// all shares. Ignores the puts and the closed calls.
     static func bookProt(_ r: SCReply) -> Double {
         var held: Double = 0
         for n in r.names ?? [] { held += n.sh * n.px }
-        let sv = r.metrics?.delta?.shares ?? held, cin = r.kpi?.callsKept?.v ?? 0
-        return sv > 0 ? max(0, cin / sv * 100) : 0
+        let sv = r.metrics?.delta?.shares ?? held, w = r.kpi?.callsKept?.worth ?? 0
+        return sv > 0 ? max(0, w / sv * 100) : 0
     }
 
     /// Puts bought and Calls sold on one bar scale (the value of all shares), then Real bets. No cover is gone (Nik, 18 Dec).
@@ -579,7 +579,7 @@ nonisolated struct SCModel: Equatable, Sendable {
                    v: cr?.avg.map { "\(String(format: "%.2f", $0)) · \(cr?.equal.map { SCF.n1($0) } ?? "None") · \(cr?.size.map { SCF.n1($0) } ?? "None")" } ?? "None"),
             Metric(l: "Calls ratio", d: "Calls sold per 100 shares, across the book",
                    v: "\(Int(rc)) on \(SCF.cm(rs)) shares" + (rs > 0 ? String(format: " (%.1f)", rc * 100 / rs) : "")),
-            Metric(l: "Calls protect", d: "Premium kept on calls, open and closed, against the value of the shares. Ignores the puts.",
+            Metric(l: "Calls protect", d: "Calls still open, at what they would cost to buy back now, against the value of the shares. Ignores the puts.",
                    v: "a \(SCF.p1(bookProt(r))) drop"),
             Metric(l: "Delta", d: "What the book moves like after its puts and calls, in shares' worth",
                    v: "\(H(SCF.kV(du))) of \(H(SCF.kV(dsv))) of shares" + (dsv > 0 ? " (\(Int((du / dsv * 100).rounded()))%)" : "") + (dLowN > 0 ? " · \(dLowN) in danger" : "")),

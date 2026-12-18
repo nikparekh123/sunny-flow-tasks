@@ -511,9 +511,11 @@ hides the open card closes it.
 Nik's answers, 18 Dec:
 - Short but inside its range says "Short" and is not danger. Danger is below the low end only. The server's zone is
   unchanged ('ok' + delta.short = Short, worked out on the client), so older phones keep working.
-- **Calls protect** = the name's `kept` (calls taken in less bought back, open and closed) / (shares × price), ignoring
-  the puts. A loss shows 0.0% with "calls lost $X"; above 100% shows 100% (Netflix, whose calls are sold against bought
-  calls). The book's = kpi.callsKept / the value of all shares (5.1% on 18 Dec). Also a Book metrics row.
+- **Calls protect** (changed the same evening, Nik: "use only current open calls, not the ones that are closed") = the
+  calls still open at what they would cost to buy back now (`soldWorth`: what is kept if the stock falls and they go to
+  nothing) / (shares × price), ignoring the puts. Stops at 100%. No calls open = 0.0% "no calls open". The book's =
+  kpi.callsKept.worth / the value of all shares (4.6% on 18 Dec). Also a Book metrics row. The first version used `kept`
+  (open and closed, so a name with losing closed calls showed 0% "calls lost $X"); Nik found that confusing.
 - The signals keep each stock's own line, not the design's 5-7% / 10%.
 - The live price stays beside the name.
 
