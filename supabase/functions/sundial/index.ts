@@ -2110,14 +2110,20 @@ async function controlsSave(who: { books: string[]; editor: boolean; cron: boole
 //   floor     each put rung (highest strike first), how many shares it covers, when it ends and the days left;
 //             firstEnd = the first rung that covers shares to run out
 const HEDGE_DAYS = 14, DROP = 0.1, SOON_DAYS = 90;
-async function bookPositions(b: string): Promise<{ asOf: string | null; rows: Row[] }> {
+/* ⚠ THE INDEX HEDGE (20 Dec 2026): a short in QQQ, SPY or IWM is the hedge, never a holding. It comes back apart from
+   the rows (hedge), so no card, bet, floor, max loss or share of the book ever counts it. Its trades live in
+   hedge_trades (ibkr-flex-sync), never in share_lots / share_sells. */
+const HEDGE_TICKERS = new Set(['QQQ', 'SPY', 'IWM']);
+const isHedgeRow = (r: Row) => r.asset_category === 'STK' && Number(r.position) < 0 && HEDGE_TICKERS.has(String(r.symbol || r.underlying).toUpperCase());
+async function bookPositions(b: string): Promise<{ asOf: string | null; rows: Row[]; hedge: Row[] }> {
   const top = await db(`account_positions_daily?book_id=eq.${b}&order=report_date.desc&limit=1&select=report_date`);
-  if (!top.length) return { asOf: null, rows: [] };
+  if (!top.length) return { asOf: null, rows: [], hedge: [] };
   const from = addDays(String(top[0].report_date), -7);
   const all = await dbPage(`account_positions_daily?book_id=eq.${b}&report_date=gte.${from}&order=report_date.desc,conid.asc&select=account_id,report_date,symbol,underlying,asset_category,put_call,strike,expiry,position,mark_price,cost_basis_money,multiplier`);
   const last = new Map<string, string>();
   for (const r of all) if (!last.has(r.account_id) || String(r.report_date) > last.get(r.account_id)!) last.set(r.account_id, String(r.report_date));
-  return { asOf: String(top[0].report_date), rows: all.filter((r) => String(r.report_date) === last.get(r.account_id)) };
+  const rows = all.filter((r) => String(r.report_date) === last.get(r.account_id));
+  return { asOf: String(top[0].report_date), rows: rows.filter((r) => !isHedgeRow(r)), hedge: rows.filter(isHedgeRow) };
 }
 async function callsKept(b: string): Promise<Map<string, { sold: number; back: number }>> {
   const rows = await dbPage(`option_trades?book_id=eq.${b}&option_type=eq.call&direction=eq.short&voided_at=is.null&trade_date=gte.${BOOKS[b].start}&order=id.asc&select=ticker,action,contracts,premium`);
@@ -2138,13 +2144,15 @@ async function returnsOf(t: string, day: string): Promise<Map<string, number>> {
   for (let i = 1; i < ds.length; i++) out.set(ds[i], m.get(ds[i])! / m.get(ds[i - 1])! - 1);
   return out;
 }
+// Recent days weigh more, as on the page (collar.ts LINK_HALF, 20 Dec 2026): a day 63 sessions back counts half.
 function link(a: Map<string, number>, b: Map<string, number>): number | null {
   const xs: number[] = [], ys: number[] = [];
-  for (const [d, x] of a) { const y = b.get(d); if (y != null) { xs.push(x); ys.push(y); } }
+  for (const [d, x] of [...a].sort((p, q) => (p[0] < q[0] ? -1 : 1))) { const y = b.get(d); if (y != null) { xs.push(x); ys.push(y); } }
   if (xs.length < 60) return null;
-  const mx = xs.reduce((s, v) => s + v, 0) / xs.length, my_ = ys.reduce((s, v) => s + v, 0) / ys.length;
+  const n = xs.length, w = xs.map((_, i) => 0.5 ** ((n - 1 - i) / 63)), W = w.reduce((s, v) => s + v, 0);
+  const mx = xs.reduce((s, v, i) => s + w[i] * v, 0) / W, my_ = ys.reduce((s, v, i) => s + w[i] * v, 0) / W;
   let sxy = 0, sxx = 0, syy = 0;
-  for (let i = 0; i < xs.length; i++) { sxy += (xs[i] - mx) * (ys[i] - my_); sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my_) ** 2; }
+  for (let i = 0; i < n; i++) { sxy += w[i] * (xs[i] - mx) * (ys[i] - my_); sxx += w[i] * (xs[i] - mx) ** 2; syy += w[i] * (ys[i] - my_) ** 2; }
   return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null;
 }
 async function metrics(books: string[], c: Ctx) {

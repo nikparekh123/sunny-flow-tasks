@@ -25,7 +25,7 @@ export interface Deps {
   eod(sym: string, from: string, to: string): Promise<Map<string, number>>;
   expiries(t: string): Promise<string[]>;
   quotes(t: string, ex: string): Promise<{ K: number; put: boolean; mid: number | null }[]>;
-  bookPositions(b: string): Promise<{ asOf: string | null; rows: Row[] }>;
+  bookPositions(b: string): Promise<{ asOf: string | null; rows: Row[]; hedge?: Row[] }>;
 }
 export interface Ctx { day: string; mins: number; closed: Set<string>; closeMins: number; open: boolean }
 
@@ -54,6 +54,13 @@ function bigJump(closes: number[], vol: number | null): number {
 // Bets on the Allocation tree map: names join a group while their average link is BET_LINK or more (Nik, 17 Dec: 0.3,
 // so the groups that make Real bets low show; at 0.5 only Nvidia's and Intuit's did). LINK (0.5) stays for the old chips.
 const BET_LINK = 0.3;
+/* Links weigh recent days more (Nik, 20 Dec 2026: "monitor each day how much they're moving; if they move more
+   separately it should count and tell me, and if they now move together"). Over the same year of daily returns, a day
+   LINK_HALF sessions back counts half as much as the latest. A flat year took months to show a change (on 20 Dec the
+   flat year read Real bets 3.61, the weighted one 3.48, the last 3 months alone 3.18: Lululemon and Nike had started
+   moving with Intuit, Adobe, PayPal and Netflix). BET_WEEK: the bets are compared with this many sessions back, and
+   each name that joined or left a bet is named on the Real bets card. */
+const LINK_HALF = 63, BET_WEEK = 5;
 const RULES = { ivHigh: 1.2, earnSoon: 14, putsEnd: 30 };
 /** Each name's own lines (Nik, 17 Dec, after the 5-year test in research/vol-signals): a normal day is the name's usual
     30-day volatility / sqrt(252) (its realised year, then today's volatility, when there is no usual yet). Up VOL.k normal
@@ -119,17 +126,37 @@ async function bookOf(d: Deps, books: string[], today: string) {
   const book: Book = { st: new Map(), legs: new Map() };
   const trades: Trade[] = [];
   const asOf: Record<string, string | null> = {};
+  const hedge: { t: string; book: string; shares: number; avg: number | null; opened: string | null; realized: number }[] = [];
   // 18 Dec (Nik: "the Sundial page is very very slow"): the books are read side by side, not one after the other
   const per = await Promise.all(books.map(async (b) => {
     const pos = await d.bookPositions(b);
     const since = pos.asOf ?? addDays(today, -7);
-    const [ot, lots, sells] = await Promise.all([
+    const [ot, lots, sells, hts] = await Promise.all([
       d.dbPage(`option_trades?book_id=eq.${b}&voided_at=is.null&trade_date=gt.${since}&order=executed_at.asc.nullslast,id.asc&select=ticker,trade_date,action,option_type,direction,contracts,strike,premium,expiry`),
       d.dbPage(`share_lots?book_id=eq.${b}&voided_at=is.null&acquired_date=gt.${since}&select=ticker,acquired_date,qty_original,cost_per_share`),
       d.dbPage(`share_sells?book_id=eq.${b}&voided_at=is.null&trade_date=gt.${since}&select=ticker,trade_date,quantity,price`),
+      d.dbPage(`hedge_trades?book_id=eq.${b}&voided_at=is.null&order=trade_date.asc,executed_at.asc.nullslast,id.asc&select=ticker,side,quantity,price,trade_date,realized_pl`).catch(() => [] as Row[]),
     ]);
-    return { b, pos, ot, lots, sells };
+    return { b, pos, ot, lots, sells, hts };
   }));
+  for (const { b, pos, hts } of per) {
+    /* The index hedge (20 Dec 2026): IBKR's last nightly short plus the hedge trades since, apart from the book.
+       opened = the day the short now open was put on (the last time it went from none to some). */
+    const by = new Map<string, { t: string; book: string; sh: number; cost: number; opened: string | null; realized: number }>();
+    const hOf = (t: string) => by.get(t) ?? by.set(t, { t, book: b, sh: 0, cost: 0, opened: null, realized: 0 }).get(t)!;
+    for (const r of pos.hedge ?? []) { const h = hOf(String(r.symbol || r.underlying).toUpperCase()); h.sh += -Number(r.position); h.cost += -Number(r.cost_basis_money || 0); }
+    const run = new Map<string, number>();
+    for (const r of hts as Row[]) {
+      const t = String(r.ticker).toUpperCase(), q = Number(r.quantity), h = hOf(t), was = run.get(t) ?? 0, nowQ = was + (r.side === 'short' ? q : -q);
+      if (was <= 0 && nowQ > 0) h.opened = String(r.trade_date);
+      run.set(t, nowQ);
+      if (r.side === 'cover') h.realized += Number(r.realized_pl || 0);
+      if (pos.asOf && String(r.trade_date) <= pos.asOf) continue;   // already in IBKR's nightly report
+      if (r.side === 'short') { h.sh += q; h.cost += q * Number(r.price); }
+      else if (h.sh > 0) { h.cost -= h.cost / h.sh * Math.min(q, h.sh); h.sh -= Math.min(q, h.sh); }
+    }
+    for (const h of by.values()) hedge.push({ t: h.t, book: h.book, shares: Math.round(h.sh), avg: h.sh > 0 ? Math.round(h.cost / h.sh * 100) / 100 : null, opened: h.sh > 0 ? h.opened : null, realized: Math.round(h.realized) });
+  }
   for (const { b, pos, ot, lots, sells } of per) {
     asOf[b] = pos.asOf;
     for (const r of pos.rows) {
@@ -146,22 +173,22 @@ async function bookOf(d: Deps, books: string[], today: string) {
     for (const r of sells) trades.push({ kind: 'sell', t: String(r.ticker), date: String(r.trade_date), book: b, dq: Number(r.quantity), px: Number(r.price) || 0 });
   }
   for (const x of trades) applyTrade(book, x, 1);
-  return { book, trades, asOf };
+  return { book, trades, asOf, hedge: hedge.filter((h) => h.shares > 0 || h.realized !== 0) };
 }
 
 // ── The slow half: a year of closes, links, clusters, 1-year IV ──
 interface Slow {
   key: string; at: string; sess: string; prev: string;
   names: Record<string, { closes: [string, number][]; sig: number | null; iv1y: number | null; iv30?: number | null; ivLast?: number | null; ivUsual?: number | null; ivDays?: number; earn?: { d: string; est: boolean } | null }>;
-  links: Record<string, number>; linksPrev: Record<string, number>;
+  links: Record<string, number>; linksPrev: Record<string, number>; linksWeek: Record<string, number>;
 }
 async function slowOf(d: Deps, c: Ctx, acct: string, names: string[], sess: string, prev: string, force: boolean, spot: Map<string, number>): Promise<Slow> {
-  const key = `v2|${acct}|${sess}|${[...names].sort().join(',')}`;   // v2: 30-day IV, usual IV, earnings (16 Dec evening)
+  const key = `v3|${acct}|${sess}|${[...names].sort().join(',')}`;   // v2: 30-day IV, usual IV, earnings (16 Dec evening); v3: weighted links + a week back (20 Dec)
   const hit = (await d.db(`sundial_collar_cache?key=eq.${encodeURIComponent(key)}&select=at,body`))[0];
   if (!force && hit && Date.now() - Date.parse(String(hit.at)) < SLOW_TTL) return hit.body as Slow;
   // Theta answers a year at most in one read (a 400-day ask came back empty)
   const to = sess === c.day ? addDays(sess, -1) : sess, from = addDays(to, -365);
-  const out: Slow = { key, at: new Date().toISOString(), sess, prev, names: {}, links: {}, linksPrev: {} };
+  const out: Slow = { key, at: new Date().toISOString(), sess, prev, names: {}, links: {}, linksPrev: {}, linksWeek: {} };
   const rets = new Map<string, Map<string, number>>();
   for (let i = 0; i < names.length; i += 4) {
     await Promise.all(names.slice(i, i + 4).map(async (t) => {
@@ -187,22 +214,26 @@ async function slowOf(d: Deps, c: Ctx, acct: string, names: string[], sess: stri
     const e = earn.find((r) => r.ticker === t);
     Object.assign(out.names[t], { ivLast: n ? r4(v[n - 1]) : null, ivDays: n, ivUsual: n >= 20 ? r4(n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null, earn: e ? { d: String(e.report_date), est: !!e.date_estimated } : null });
   }
-  // the links: a year of daily returns to the last close, and the same a session earlier (the "was" on Real bets)
+  // the links: a year of daily returns to the last close, recent days weighted more (LINK_HALF), the same a session
+  // earlier (the "was" on Real bets) and BET_WEEK sessions earlier (which bets changed)
   const pair = (a: string, b: string, upTo: string) => {
     const A = rets.get(a)!, B = rets.get(b)!, xs: number[] = [], ys: number[] = [];
     for (const [dt, x] of A) { if (dt > upTo) continue; const y = B.get(dt); if (y != null) { xs.push(x); ys.push(y); } }
     const n = Math.min(xs.length, 252), X = xs.slice(-n), Y = ys.slice(-n);
     if (n < 60) return null;
-    const mx = X.reduce((s, v) => s + v, 0) / n, my = Y.reduce((s, v) => s + v, 0) / n;
+    const w = X.map((_, i) => 0.5 ** ((n - 1 - i) / LINK_HALF)), W = w.reduce((s, v) => s + v, 0);
+    const mx = X.reduce((s, v, i) => s + w[i] * v, 0) / W, my = Y.reduce((s, v, i) => s + w[i] * v, 0) / W;
     let sxy = 0, sxx = 0, syy = 0;
-    for (let i = 0; i < n; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) ** 2; syy += (Y[i] - my) ** 2; }
+    for (let i = 0; i < n; i++) { sxy += w[i] * (X[i] - mx) * (Y[i] - my); sxx += w[i] * (X[i] - mx) ** 2; syy += w[i] * (Y[i] - my) ** 2; }
     return sxx > 0 && syy > 0 ? r4(sxy / Math.sqrt(sxx * syy)) : null;
   };
   const lastClose = to, before = tradingBefore(to, c.closed);
+  let weekAgo = to; for (let i = 0; i < BET_WEEK; i++) weekAgo = tradingBefore(weekAgo, c.closed);
   for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
-    const k = pk(names[i], names[j]), a = pair(names[i], names[j], lastClose), b = pair(names[i], names[j], before);
+    const k = pk(names[i], names[j]), a = pair(names[i], names[j], lastClose), b = pair(names[i], names[j], before), wk = pair(names[i], names[j], weekAgo);
     if (a != null) out.links[k] = a;
     if (b != null) out.linksPrev[k] = b;
+    if (wk != null) out.linksWeek[k] = wk;
   }
   await d.send('POST', 'sundial_collar_cache?on_conflict=key', [{ key, at: out.at, body: out }], 'resolution=merge-duplicates,return=minimal');
   return out;
@@ -253,7 +284,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const keptP = Promise.all(books.map((b) => d.dbPage(`option_trades?book_id=eq.${b}&option_type=eq.call&direction=eq.short&voided_at=is.null&trade_date=gte.${BOOKS[b].start}&select=ticker,trade_date,action,contracts,premium`)));
   const avdP = d.db(`account_value_daily?book_id=in.(${books.join(',')})&report_date=gte.${mStart}&report_date=lt.${sess}&select=book_id,report_date,mtm,stock,options&order=report_date.asc`).catch(() => [] as Row[]);
   keptP.catch(() => {});   // handled where it is awaited; this only stops an early failure counting as unhandled
-  const { book: now, trades } = await bookOf(d, books, c.day);
+  const { book: now, trades, hedge } = await bookOf(d, books, c.day);
   // calls and puts that ended before the session are gone (a leg ending on the session day was alive at its open)
   for (const [k, l] of now.legs) if (l.ex < sess) now.legs.delete(k);
   const was = cloneBook(now);
@@ -410,14 +441,19 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   // bets (web Allocation, 16 Dec evening): names that move together, from the same links as Real bets. Average linkage:
   // two groups join while the average link between their names is BET_LINK (0.3) or more. A group of one is "on its own".
   const shN = N.filter((n) => n.shares > 0);
-  let cl: string[][] = shN.map((n) => [n.t]);
+  const groupsOf = (links: Record<string, number>) => {
+    let g: string[][] = shN.map((n) => [n.t]);
+    const avg = (A: string[], B: string[]) => { let s = 0, k = 0; for (const a of A) for (const b of B) { const v = links[pk(a, b)]; if (v != null) { s += v; k++; } } return k ? s / k : -1; };
+    for (;;) {
+      let bi = -1, bj = -1, bv = BET_LINK;
+      for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) { const v = avg(g[i], g[j]); if (v >= bv) { bv = v; bi = i; bj = j; } }
+      if (bi < 0) break;
+      g = g.filter((_, k) => k !== bi && k !== bj).concat([[...g[bi], ...g[bj]]]);
+    }
+    return g;
+  };
+  const cl = groupsOf(slow.links);
   const avgL = (A: string[], B: string[]) => { let s = 0, k = 0; for (const a of A) for (const b of B) { const v = slow.links[pk(a, b)]; if (v != null) { s += v; k++; } } return k ? s / k : -1; };
-  for (;;) {
-    let bi = -1, bj = -1, bv = BET_LINK;
-    for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) { const v = avgL(cl[i], cl[j]); if (v >= bv) { bv = v; bi = i; bj = j; } }
-    if (bi < 0) break;
-    cl = cl.filter((_, k) => k !== bi && k !== bj).concat([[...cl[bi], ...cl[bj]]]);
-  }
   const moneyOf = (t: string) => N.find((n) => n.t === t)?.money ?? 0, buyOf = (t: string) => N.find((n) => n.t === t)?.moneyBuy ?? 0;
   const betList = cl.filter((g) => g.length > 1).map((g) => g.sort((a, b) => moneyOf(b) - moneyOf(a)))
     .sort((a, b) => b.reduce((s, t) => s + moneyOf(t), 0) - a.reduce((s, t) => s + moneyOf(t), 0))
@@ -425,6 +461,31 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const ownK = shN.map((n) => n.t).filter((t) => !betList.some((b) => b.names.includes(t))).sort((a, b) => moneyOf(b) - moneyOf(a));
   if (ownK.length) betList.push({ id: 'own', names: ownK, money: r1(ownK.reduce((s, t) => s + moneyOf(t), 0)), moneyBuy: r1(ownK.reduce((s, t) => s + buyOf(t), 0)), corr: 0 });
   for (const n of N) n.bet = betList.find((b) => b.names.includes(n.t))?.id ?? null;
+  /* What changed since BET_WEEK sessions back (names held now only): each bet of today against the bet of then it
+     shares most names with. Joined = in today's bet, not in that one; left = in that one, not in today's. A bet that
+     came apart says so once. Biggest names first, at most three lines. */
+  const betChanges: string[] = [];
+  if (Object.keys(slow.linksWeek ?? {}).length) {
+    const nm = (t: string) => N.find((n) => n.t === t)?.name ?? t, bySize = (a: string[]) => [...a].sort((x, y) => moneyOf(y) - moneyOf(x));
+    const and = (a: string[]) => { const b = bySize(a).map(nm); return b.length < 2 ? b.join('') : b.length > 3 ? `${b.slice(0, 2).join(', ')} and ${b.length - 2} more` : `${b.slice(0, -1).join(', ')} and ${b.at(-1)}`; };
+    const then = groupsOf(slow.linksWeek).filter((g) => g.length > 1), now = cl.filter((g) => g.length > 1), used = new Set<number>();
+    const sizeOf = (g: string[]) => g.reduce((a, t) => a + moneyOf(t), 0), overlap = (g: string[], o: string[]) => o.filter((t) => g.includes(t)).length;
+    // each bet of today, matched to the bet of then it shares most names with; a bet of then that split goes to the
+    // part keeping most of it (the primary), so the split is said once, from that side
+    const best = now.map((g) => { let bi = -1, bo = 0; then.forEach((o, i) => { const k = overlap(g, o); if (k > bo) { bo = k; bi = i; } }); return bi; });
+    const primary = new Map<number, number>();
+    best.forEach((bi, gi) => { if (bi < 0) return; const p = primary.get(bi); if (p == null || overlap(now[gi], then[bi]) > overlap(now[p], then[bi]) || (overlap(now[gi], then[bi]) === overlap(now[p], then[bi]) && sizeOf(now[gi]) > sizeOf(now[p]))) primary.set(bi, gi); });
+    for (const gi of now.map((_, i) => i).sort((a, b) => sizeOf(now[b]) - sizeOf(now[a]))) {
+      const g = now[gi], bi = best[gi];
+      if (bi < 0) { betChanges.push(`${and(g)} now move together.`); continue; }
+      used.add(bi);
+      const o = then[bi], core = g.filter((t) => o.includes(t)), joined = g.filter((t) => !o.includes(t)), left = o.filter((t) => !g.includes(t));
+      const with2 = and(bySize(core).slice(0, 2));
+      if (joined.length) betChanges.push(`${and(joined)} now ${joined.length > 1 ? 'move' : 'moves'} with ${with2}.`);
+      if (left.length && primary.get(bi) === gi) betChanges.push(`${and(left)} no longer ${left.length > 1 ? 'move' : 'moves'} with ${with2}.`);
+    }
+    then.forEach((o, i) => { if (!used.has(i)) betChanges.push(`${and(o)} no longer move together.`); });
+  }
 
   // the month (Together card): one bar per session, IBKR's day profit (mtm) over the book's stock and options that
   // morning; a session a book has no report for yet is left empty; the session itself is the live day
@@ -548,13 +609,15 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   for (const n of N) delete n._;
   return {
     build, at: new Date().toISOString(), day: c.day, acct, label, state, sess, prev, syncAt,
+    // the index hedge, apart from the book (shares = shares short now; avg = the price it was sold at)
+    hedge,
     book: { value: Math.round(value), change: Math.round(dayChg), pct: valueY > 0 ? r2(dayChg / Math.abs(valueY) * 100) : null },
     kpi: {
       maxLoss: { v: Math.round(maxLoss), was: Math.round(maxLossY), gone: Math.round(Math.max(gone, 0)), gonePct: maxLoss > 0 ? r1(Math.max(gone, 0) / maxLoss * 100) : 0 },
       putCost: { v: Math.round(putCost), was: Math.round(putCostY), worth: Math.round(putWorth), worthWas: Math.round(putWorthY), worthDay: Math.round(putWorth - putWorthY - putCash) },
       // open: what the calls still open were sold for (Nik, 17 Dec: card 3's 'Sold for' sits beside the cost to buy those back)
       callsKept: { v: Math.round(keptAll), was: Math.round(keptAll - keptSess), open: Math.round(soldOpen), worth: Math.round(soldWorth), worthWas: Math.round(soldWorthY), worthDay: Math.round(soldWorth - soldWorthY - callCash) },
-      bets: { v: bNow.size, was: bWas.size, corr: bNow.avg, corrWas: bWas.avg },
+      bets: { v: bNow.size, was: bWas.size, corr: bNow.avg, corrWas: bWas.avg, changes: betChanges.slice(0, 3), since: BET_WEEK },
     },
     metrics: {
       maxLoss: Math.round(maxLoss), noFloor: Math.round(noFloor),

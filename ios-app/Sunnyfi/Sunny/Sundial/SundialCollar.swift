@@ -49,7 +49,8 @@ nonisolated struct SCReply: Decodable, Equatable, Sendable {
         struct Worth: Decodable, Equatable, Sendable { let v: Double?; let was: Double?; let worth: Double?; let worthWas: Double?; let worthDay: Double?
             /// calls only: what the calls still open were sold for (17 Dec)
             let open: Double? }
-        struct RB: Decodable, Equatable, Sendable { let v: Double?; let was: Double?; let corr: Double?; let corrWas: Double? }
+        /// changes: a name that joined or left a bet over the last `since` sessions (20 Dec), said in a sentence each
+        struct RB: Decodable, Equatable, Sendable { let v: Double?; let was: Double?; let corr: Double?; let corrWas: Double?; let changes: [String]?; let since: Int? }
         let maxLoss: ML?; let putCost: Worth?; let callsKept: Worth?; let bets: RB?
     }
     struct Metrics: Decodable, Equatable, Sendable {
@@ -530,11 +531,16 @@ nonisolated struct SCModel: Equatable, Sendable {
         let rbTd: Double = (rb?.v ?? 0) - (rb?.was ?? rb?.v ?? 0)
         let coverPct: Int = sv > 0 ? Int((cover / sv * 100).rounded()) : 0
         let paidLine: String = paidPct == nil ? "There are no puts to pay for." : paidPct! <= 0 ? "They have not paid for any of the puts yet." : "They also paid for \(paidPct!)% of the puts."
+        // 20 Dec (Nik: "if they move more separately or now move together, it should tell me"): a name that joined or left
+        // a bet over the last week takes the foot line, as on the web; otherwise the old read of the links
+        let betCh: [String] = rb?.changes ?? []
         let corrRes: String = {
+            if !betCh.isEmpty { return betCh.joined(separator: " ") }
             guard let c = rb?.corr, let cw = rb?.corrWas, abs(c - cw) >= 0.005 else { return "Names are moving together as much as before." }
             return c > cw ? "Names are moving together a little more." : "Names are moving together a little less."
         }()
-        let corrS: String = rb?.corr.map { "Correlation \(String(format: "%.2f", $0)), was \(String(format: "%.2f", rb?.corrWas ?? $0))." } ?? "Not enough history yet."
+        let corrOnly: String = rb?.corr.map { "Correlation \(String(format: "%.2f", $0)), was \(String(format: "%.2f", rb?.corrWas ?? $0))." } ?? "Not enough history yet."
+        let corrS: String = betCh.isEmpty ? corrOnly : "Over the last \(rb?.since ?? 5) sessions." + (rb?.corr == nil ? "" : " " + corrOnly)
         let puts = SCCard(title: "Puts bought", td: H(SCF.sV(putDay)), tdTone: tone(putDay),
                           big: [SCPair(l: "Puts cover", v: H(SCF.kV(cover))), SCPair(l: "Left to lose", v: H(SCF.kV(left)))],
                           bar: SCBar(a: wd(left), ac: .red, b: 0, bc: .clear, rest: .soft),

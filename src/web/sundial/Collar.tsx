@@ -576,8 +576,12 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
       res: `Calls protect the book against a ${p1(bookProt)} drop.`, rc: T.ink,
       resS: `Ignoring the puts. ${paidPct == null ? 'There are no puts to pay for.' : paidPct <= 0 ? 'They have not paid for any of the puts yet.' : `They also paid for ${paidPct}% of the puts.`}` },
     { l: 'Real bets', td: (rb.v ?? 0) - (rb.was ?? rb.v ?? 0), tdBad: false, num: true, big: [['Now', rb.v == null ? 'None' : rb.v.toFixed(1)], ['Yesterday', rb.was == null ? 'None' : rb.was.toFixed(1)]], bar: null, X: null, bets: true,
-      res: rb.corr == null || rb.corrWas == null || A(rb.corr - rb.corrWas) < 0.005 ? 'Names are moving together as much as before.' : rb.corr > rb.corrWas ? 'Names are moving together a little more.' : 'Names are moving together a little less.', rc: T.ink,
-      resS: rb.corr == null ? 'Not enough history yet.' : `Correlation ${rb.corr.toFixed(2)}, was ${(rb.corrWas ?? rb.corr).toFixed(2)}.` },
+      // 20 Dec (Nik: "if they move more separately or now move together, it should tell me"): a name that joined or
+      // left a bet over the last week (rb.changes, server) takes the foot line; otherwise the old read of the links
+      res: (rb.changes ?? []).length ? (rb.changes as string[]).join(' ')
+        : rb.corr == null || rb.corrWas == null || A(rb.corr - rb.corrWas) < 0.005 ? 'Names are moving together as much as before.' : rb.corr > rb.corrWas ? 'Names are moving together a little more.' : 'Names are moving together a little less.', rc: T.ink,
+      resS: (rb.changes ?? []).length ? `Over the last ${rb.since ?? 5} sessions.${rb.corr == null ? '' : ` Correlation ${rb.corr.toFixed(2)}, was ${(rb.corrWas ?? rb.corr).toFixed(2)}.`}`
+        : rb.corr == null ? 'Not enough history yet.' : `Correlation ${rb.corr.toFixed(2)}, was ${(rb.corrWas ?? rb.corr).toFixed(2)}.` },
   ];
 
   // Book metrics (§7)
