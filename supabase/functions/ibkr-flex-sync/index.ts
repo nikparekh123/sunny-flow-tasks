@@ -31,6 +31,10 @@
  *                  SELL                  share_sells (realized_pl=0,
  *                                          FIFO consumed by a
  *                                          separate reconcile job)
+ *   STK hedge      QQQ/SPY/IWM short     hedge_trades (side 'short'), and its
+ *                  and its buy-back       buy-back (side 'cover', IBKR's realized
+ *                                         P&L). Never share_lots/share_sells: see
+ *                                         HEDGE_TICKERS below.
  *
  * Direction logic for options:
  *   BUY  + O  → direction='long'   (opening a long)
@@ -66,6 +70,14 @@ const BOOKS: Record<string, { token: string; tcf: () => string | undefined }> = 
   S: { token: 'IBKR_FLEX_TOKEN', tcf: () => Deno.env.get('IBKR_FLEX_QUERY_ID') },
   N: { token: 'IBKR_FLEX_TOKEN_N', tcf: () => '1691893' },
 };
+
+/* ⚠ THE INDEX HEDGE (20 Dec 2026). Nik's rule: short QQQ (about 600 shares) for 20 sessions after any day QQQ closes
+   down 3% or more. A stock short was never a path this sync knew: the sale landed in share_sells with no lots behind
+   it, and the buy-back landed in share_lots as 600 new shares he did not own. So a short in one of these index funds
+   and its buy-back go to hedge_trades instead, and every holding reader (share_lots, share_sells, positions) never
+   sees them. A plain sale of index shares he owns (SPY is held long in book S) stays a share sale: IBKR's open/close
+   code tells them apart (SELL + O opens a short, BUY + C closes one). */
+const HEDGE_TICKERS = new Set(['QQQ', 'SPY', 'IWM']);
 
 interface TradeConfirm {
   accountId: string;
@@ -362,7 +374,8 @@ Deno.serve(async (req) => {
             });
           }
         } else if (t.assetCategory === 'STK') {
-          const result = await upsertStock(supabase, t, book);
+          const hedge = await hedgeSide(supabase, t, book);
+          const result = hedge ? await upsertHedge(supabase, t, book, hedge) : await upsertStock(supabase, t, book);
           if (result === 'inserted') rowsInserted++;
           else if (result === 'updated') rowsUpdated++;
           else if (result === 'skipped') {
@@ -427,7 +440,7 @@ Deno.serve(async (req) => {
       // (rows_seen === 0 && trades.length === 0) for post-hoc debugging.
     } else {
       const reportDatesArr = Array.from(reportDates);
-      for (const table of ['option_trades', 'share_lots', 'share_sells'] as const) {
+      for (const table of ['option_trades', 'share_lots', 'share_sells', 'hedge_trades'] as const) {
         const dateColumn = table === 'share_lots' ? 'acquired_date' : 'trade_date';
         const { data: existing } = await supabase
           .from(table)
@@ -457,7 +470,9 @@ Deno.serve(async (req) => {
     // ("Today") does not, so this self-skips on the intraday cron.
     // Makes the share-position summary self-correct from IBKR's
     // authoritative holdings every night (see reconcilePositions).
-    const openPositions = parseOpenPositions(reportXml);
+    // An index short (the hedge) is not a share position: it stays out of the positions table, like its trades.
+    const openPositions = parseOpenPositions(reportXml)
+      .filter((p) => !(HEDGE_TICKERS.has(String(p.symbol).toUpperCase()) && Number(p.quantity) < 0));
     posReconcile = await reconcilePositions(supabase, openPositions, book);
 
     /* ── 7c. Audit the option book ─────────────────────────────────────
@@ -1345,6 +1360,72 @@ async function upsertOption(
   }
 
   const { error } = await supabase.from('option_trades').insert(row);
+  if (error) throw error;
+  return 'inserted';
+}
+
+/* Is this stock fill the index hedge? 'short' opens it, 'cover' buys it back, null = an ordinary share trade.
+   A fill already filed as a hedge keeps its side (the sync sees every fill again on each run, and the fallbacks below
+   would read differently once the fill itself is counted). IBKR's open/close code decides; with no code, a sale is a
+   short when the book holds none of the fund's shares, and a buy is a cover while a short is open. */
+async function hedgeSide(
+  supabase: ReturnType<typeof createClient>,
+  t: TradeConfirm,
+  book: string,
+): Promise<'short' | 'cover' | null> {
+  const tk = String(t.underlyingSymbol || t.symbol || '').toUpperCase();
+  if (!HEDGE_TICKERS.has(tk)) return null;
+  const { data: filed } = await supabase.from('hedge_trades').select('side')
+    .eq('book_id', book).eq('ibkr_trade_id', t.tradeID).maybeSingle();
+  if (filed) return (filed as any).side as 'short' | 'cover';
+  const oc = String(t.code ?? '').split(';')[0].trim().toUpperCase();
+  if (t.buySell === 'SELL') {
+    if (oc === 'O') return 'short';
+    if (oc === 'C') return null;
+    const { data: lots } = await supabase.from('share_lots').select('qty_remaining')
+      .eq('book_id', book).eq('ticker', tk).is('voided_at', null).gt('qty_remaining', 0);
+    return (lots ?? []).length ? null : 'short';
+  }
+  if (oc === 'C') return 'cover';
+  if (oc === 'O') return null;
+  const { data: rows } = await supabase.from('hedge_trades').select('side,quantity')
+    .eq('book_id', book).eq('ticker', tk).is('voided_at', null);
+  const open = (rows ?? []).reduce((s: number, r: any) => s + (r.side === 'short' ? 1 : -1) * Number(r.quantity), 0);
+  return open > 0 ? 'cover' : null;
+}
+
+async function upsertHedge(
+  supabase: ReturnType<typeof createClient>,
+  t: TradeConfirm,
+  book: string,
+  side: 'short' | 'cover',
+): Promise<'inserted' | 'updated'> {
+  // IBKR's realized P&L rides on the buy-back (Daily Flex only; the intraday TCF omits it, so a re-sync from the TCF
+  // never clears what the Daily Flex wrote).
+  const pnlRaw = t.fifoPnlRealized ?? '';
+  const pnl = pnlRaw !== '' ? Number(pnlRaw) : NaN;
+  const row = {
+    book_id: book,
+    ticker: String(t.underlyingSymbol || t.symbol).toUpperCase(),
+    side,
+    quantity: Math.abs(Number(t.quantity)),
+    price: Math.abs(Number(t.price)),
+    trade_date: ymdToDate(t.tradeDate),
+    executed_at: parseExecUtc(t.dateTime),
+    source: 'ibkr_flex',
+    ibkr_trade_id: t.tradeID,
+    last_synced_at: new Date().toISOString(),
+    voided_at: null,
+    ...(side === 'cover' && Number.isFinite(pnl) ? { realized_pl: pnl } : {}),
+  };
+  const { data: existing } = await supabase.from('hedge_trades').select('id')
+    .eq('book_id', book).eq('ibkr_trade_id', t.tradeID).maybeSingle();
+  if (existing) {
+    const { error } = await supabase.from('hedge_trades').update(row as any).eq('id', (existing as any).id);
+    if (error) throw error;
+    return 'updated';
+  }
+  const { error } = await supabase.from('hedge_trades').insert(row as any);
   if (error) throw error;
   return 'inserted';
 }

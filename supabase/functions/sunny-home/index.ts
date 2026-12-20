@@ -302,7 +302,7 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
      every ledger read here names the book being built, or one book's trades land in the other's Home. Greeks and
      marks follow option_trades by id; quotes, chains, closes and the calendar are everyone's. */
   const [trades, greeks, quotes, market, acctRows, cal, earn, seasons, closes, runs, sells, lots, savedReports, macro,
-         openChecks, divs, posAll, lmd, chainRows, savedHistory, divPast, upQuotes, rungQuotes] = await Promise.all([
+         openChecks, divs, posAllRaw, lmd, chainRows, savedHistory, divPast, upQuotes, rungQuotes] = await Promise.all([
     page(`option_trades?voided_at=is.null&book_id=${BQ}&order=id.asc&select=id,book_id,ticker,trade_date,action,option_type,`
       + 'direction,contracts,strike,premium,expiry,executed_at,commission,net_cash,realized_pl,realized_pl_source,note,created_at'),
     /* One row per leg ever marked: grows with every trade, so paged. */
@@ -342,6 +342,12 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
        3 Nov 2026 the Risk face's chains too (the next weeklies and monthlies, 0.8x to 1.8x). */
     page('option_chain_hedge?side=eq.call&select=ticker,expiry,strike,mid,delta,iv&order=ticker.asc,expiry.asc,strike.asc'),
   ]);
+  /* ⚠ THE INDEX HEDGE (20 Dec 2026). A short in QQQ, SPY or IWM is Nik's hedge, never a holding: it is set apart here,
+     so no name, part, share count, share value or brief ever counts it. Only the account's own figures (value, today,
+     market value, unrealized) carry it, since it is real money in the account. Its trades live in hedge_trades. */
+  const HEDGE_TICKERS = new Set(['QQQ', 'SPY', 'IWM']);
+  const isHedgeRow = (r: Row) => r.asset_category === 'STK' && Number(r.position) < 0 && HEDGE_TICKERS.has(String(r.symbol).toUpperCase());
+  const posAll = (posAllRaw as Row[]).filter((r) => !isHedgeRow(r)), hedgePos = (posAllRaw as Row[]).filter(isHedgeRow);
 
   step('reads');
   /* Together: IBKR's daily values add up by day (each book is one row a day in account_value_daily); a day is whole
@@ -739,6 +745,13 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
       partOf(posTicker(p), posKey(p)).today += q * m * (nowMark - was);
       posLeg(p).today += q * m * (nowMark - was);
     }
+    /* The index hedge: its move since that close counts in the account's value and today, not in any name. */
+    const hedgeD = hedgePos.filter((p) => String(p.report_date) === D);
+    let hedgeMove = 0;
+    for (const p of hedgeD) {
+      const q = Number(p.position), was = Number(p.mark_price), now = spotOf.get(String(p.symbol).toUpperCase()) ?? was;
+      hedgeMove += q * (now - was); mvNow += q * now;
+    }
     /* Fills since that close: their cash, plus what they hold now at the mark. */
     let fills = 0, cashIn = 0, commToday = 0, nFills = 0;
     for (const t of trades) {
@@ -755,7 +768,7 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
       tradeLeg(t).today += cash + qty * 100 * mk;
     }
     const navD = Number(anchor.nav);
-    const value = navD + moveHeld + fills;
+    const value = navD + moveHeld + fills + hedgeMove;
     /* "Today" is against the last close before today. On a weekend or a
        holiday that is the last session's own move. */
     const prevClose = prevTrading(today);
@@ -792,6 +805,9 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
         partsOther = navD - base - split;
       }
     } else if (D !== prevClose) stale = true;
+    /* The parts add up to today less `other`; on a trading day the hedge's move is in `other` (a day off's split
+       already leaves the hedge there, since its rows are not in the parts). */
+    if (tradingToday) partsOther += hedgeMove;
     const sum = (from: string, f: string) => acctDays
       .filter((d) => String(d.report_date) >= from && String(d.report_date) <= D)
       .reduce((s, d) => s + Number(d[f] ?? 0), 0);
@@ -814,7 +830,7 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
         tvSold += Math.max(0, m - intrinsic) * l.n * 100;
       }
     }
-    for (const p of posD) {
+    for (const p of [...posD, ...hedgeD]) {
       if (p.asset_category !== 'STK') continue;
       const spot = spotOf.get(String(p.symbol).toUpperCase()) ?? Number(p.mark_price);
       unrealized += Number(p.position) * spot - Number(p.cost_basis_money ?? 0);
