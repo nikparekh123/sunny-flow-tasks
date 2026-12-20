@@ -76,7 +76,7 @@ export default function WebLayout() {
           </defs>
         </svg>
         <Header />
-        <div className={loc.pathname.startsWith('/sundial') ? 'sw-page sw-full' : 'sw-page'}>
+        <div className={loc.pathname.startsWith('/sundial') || loc.pathname.startsWith('/positions') ? 'sw-page sw-full' : 'sw-page'}>
           <Outlet />
         </div>
         <Sheet />

@@ -22,11 +22,8 @@ export default function Sundial() {
   return (
     <div aria-busy={!q.data}>
       {q.data?.names
-        ? <Collar d={q.data} narrow={narrow} mask={mask} />
-        : <div style={{ padding: narrow ? '92px 20px' : '112px max(48px, calc((100% - 1440px) / 2 + 48px))', background: 'var(--sc-page)', minHeight: '100vh' }}>
-            <h1 style={{ margin: 0, fontSize: narrow ? 34 : 48, lineHeight: narrow ? '40px' : '52px', fontWeight: 700, letterSpacing: '-.03em' }}>Sundial</h1>
-            <p style={{ margin: '12px 0 0', fontSize: 15, lineHeight: '20px', color: 'var(--grey)' }}>{q.isError ? 'Sundial is not answering. It tries again in a minute.' : 'Loading'}</p>
-          </div>}
+        ? <Collar d={q.data} narrow={narrow} mask={mask} embed />
+        : <p style={{ margin: 0, padding: narrow ? '0 16px' : '0 max(48px, calc((100% - 1440px) / 2 + 48px))', fontSize: 15, lineHeight: '20px', color: 'var(--grey)' }}>{q.isError ? 'Sundial is not answering. It tries again in a minute.' : 'Loading'}</p>}
     </div>
   );
 }

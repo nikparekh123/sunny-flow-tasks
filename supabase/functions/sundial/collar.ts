@@ -53,14 +53,14 @@ function bigJump(closes: number[], vol: number | null): number {
 }
 // Bets on the Allocation tree map: names join a group while their average link is BET_LINK or more (Nik, 17 Dec: 0.3,
 // so the groups that make Real bets low show; at 0.5 only Nvidia's and Intuit's did). LINK (0.5) stays for the old chips.
-const BET_LINK = 0.3;
+export const BET_LINK = 0.3;
 /* Links weigh recent days more (Nik, 20 Dec 2026: "monitor each day how much they're moving; if they move more
    separately it should count and tell me, and if they now move together"). Over the same year of daily returns, a day
    LINK_HALF sessions back counts half as much as the latest. A flat year took months to show a change (on 20 Dec the
    flat year read Real bets 3.61, the weighted one 3.48, the last 3 months alone 3.18: Lululemon and Nike had started
    moving with Intuit, Adobe, PayPal and Netflix). BET_WEEK: the bets are compared with this many sessions back, and
    each name that joined or left a bet is named on the Real bets card. */
-const LINK_HALF = 63, BET_WEEK = 5;
+export const LINK_HALF = 63, BET_WEEK = 5;
 const RULES = { ivHigh: 1.2, earnSoon: 14, putsEnd: 30 };
 /** Each name's own lines (Nik, 17 Dec, after the 5-year test in research/vol-signals): a normal day is the name's usual
     30-day volatility / sqrt(252) (its realised year, then today's volatility, when there is no usual yet). Up VOL.k normal
@@ -70,7 +70,7 @@ const RULES = { ivHigh: 1.2, earnSoon: 14, putsEnd: 30 };
 const VOL = { k: 2, outRunner: 70, outSlow: 30, slow: ['FIS', 'INTU', 'PYPL', 'LULU', 'CVS', 'NKE', 'TLT'], fallback: 5 };
 const normalDay = (vol: number | null) => (vol != null && vol > 0 ? vol * 100 / Math.sqrt(252) : null);
 const lineOf = (nd: number | null) => (nd == null ? VOL.fallback : Math.round(VOL.k * nd * 10) / 10);
-const ACCT: Record<string, { books: string[]; label: string }> = { a: { books: ['S'], label: 'Sunny' }, b: { books: ['N'], label: 'Nicolay' }, ab: { books: ['S', 'N'], label: 'Together' } };
+export const ACCT: Record<string, { books: string[]; label: string }> = { a: { books: ['S'], label: 'Sunny' }, b: { books: ['N'], label: 'Nicolay' }, ab: { books: ['S', 'N'], label: 'Together' } };
 const HI = ['NVDA', 'SPCX'];
 /** Theta's closes are not split-adjusted: closes before the first day on the new count are divided (SanDisk 8-for-1, first
     traded split on 20 Nov 2026; Netflix 10-for-1 on 17 Nov 2025). A new split goes here. */
@@ -83,9 +83,9 @@ const dm = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7))
 const ORD = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
 const ord = (n: number) => ORD[n] ?? `${n}th`;
 const sg = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(1)}%`;
-const daysTo = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
-const tradingBefore = (d: string, closed: Set<string>) => { let x = addDays(d, -1); while (!isWeekday(x) || closed.has(x)) x = addDays(x, -1); return x; };
-const isTrading = (d: string, closed: Set<string>) => isWeekday(d) && !closed.has(d);
+export const daysTo = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+export const tradingBefore = (d: string, closed: Set<string>) => { let x = addDays(d, -1); while (!isWeekday(x) || closed.has(x)) x = addDays(x, -1); return x; };
+export const isTrading = (d: string, closed: Set<string>) => isWeekday(d) && !closed.has(d);
 const legKey = (t: string, pc: string, K: number, ex: string) => `${t}|${pc}|${+K}|${ex}`;
 /** Black-Scholes delta (no dividends). */
 const delta = (S: number, K: number, T: number, v: number, put: boolean) => {
@@ -238,7 +238,7 @@ async function slowOf(d: Deps, c: Ctx, acct: string, names: string[], sess: stri
   await d.send('POST', 'sundial_collar_cache?on_conflict=key', [{ key, at: out.at, body: out }], 'resolution=merge-duplicates,return=minimal');
   return out;
 }
-const pk = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+export const pk = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 /** The 1-year IV: at the money on the listed expiry nearest a year out (8 to 16 months), from the live mids. */
 async function ivYear(d: Deps, t: string, day: string, S: number): Promise<number | null> {
   if (!(S > 0)) return null;
@@ -267,7 +267,9 @@ async function iv30(d: Deps, t: string, day: string, S: number): Promise<number 
 }
 
 // ── The page ──
-export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, build: string, force = false) {
+/** keep (Forecast, 20 Dec 2026): also hand back what the page's reply leaves out, the year of closes per name (`_slow`),
+    the Real bets weights (`_rb`) and links (`_links`, `_linkAvg`). Never sent as the collar reply. */
+export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, build: string, force = false, keep = false) {
   const acct = ACCT[acctIn] ? acctIn : 'ab';
   const books = ACCT[acct].books.filter((b) => owned.includes(b));
   if (!books.length) return { build, error: 'no book' };
@@ -606,6 +608,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const bookD = { usd: Math.round(N.reduce((s, n) => s + n._.dd, 0)), shares: Math.round(N.reduce((s, n) => s + n.value, 0)), danger: dzN.map((n) => n.t),
     low: dzN.map((n) => n.t), neg: N.filter((n) => n.shares > 0 && n.delta.shares < 0).map((n) => n.t),
     high: N.filter((n) => n.delta.zone === 'high').map((n) => n.t) };
+  const keptOut = keep ? { _slow: slow.names, _rb: held.map((n) => ({ t: n.t, w: n.value + n._.a.callWorth })), _links: slow.links, _linkAvg: avgOf(slow.links) } : {};
   for (const n of N) delete n._;
   return {
     build, at: new Date().toISOString(), day: c.day, acct, label, state, sess, prev, syncAt,
@@ -634,6 +637,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
       // the old shape, for phones on TestFlight 84 and older: the lowest and highest line today, and no fixed buy line
       sell: N.length ? [{ under: 1e9, line: Math.min(...N.map((n) => n.line)) }, { under: 1e9, line: Math.max(...N.map((n) => n.line)) }] : [], buy: null }, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
     month: { label: MONTHS[Number(sess.slice(5, 7)) - 1], usd: Math.round(mUsd), pct: mBase > 0 ? r2(mUsd / mBase * 100) : null, bars: monthBars },
+    ...keptOut,
   };
 }
 const avgOf = (o: Record<string, number>) => { const v = Object.values(o); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };

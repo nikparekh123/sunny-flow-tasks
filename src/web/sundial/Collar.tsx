@@ -433,7 +433,7 @@ function Allocation({ d, gs, narrow }: { d: J; gs: Bet[]; narrow: boolean }) {
 
 /** Logo colours for the Every position cards (handoff 2026-12-18 §3: a pastel of the logo's main colour; a black or grey
  *  logo, or a name not listed, gives a neutral grey card). Add a ticker here when it joins the book. */
-const BR: Record<string, string> = { NVDA: '#76B900', ADBE: '#EB1000', INTU: '#236CFF', CVS: '#CC0000', ACN: '#A100FF', PYPL: '#003087', OXY: '#D52B1E',
+export const BR: Record<string, string> = { NVDA: '#76B900', ADBE: '#EB1000', INTU: '#236CFF', CVS: '#CC0000', ACN: '#A100FF', PYPL: '#003087', OXY: '#D52B1E',
   AVGO: '#CC092F', CRM: '#00A1E0', GOOGL: '#4285F4', ANT: '#D97757', SNDK: '#ED1C24', CCJ: '#0066B3', BABA: '#FF6A00', FIS: '#5BAE3A', LULU: '#D31334',
   NFLX: '#E50914', NKE: '#444444', PEP: '#004B93', SPCX: '#3A3F4A', TLT: '#444444', UBER: '#3A3A3A', KO: '#F40009', SCHW: '#00A0DF' };
 
@@ -526,7 +526,9 @@ function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narro
 }
 
 /* ── the page ── */
-export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: string) => string }) {
+/** `embed`: under the Sundial tab's shared header and switch (handoff 2026-12-20 §1): its own title row is hidden and
+    the header above sets the top. */
+export function Collar({ d, narrow, mask, embed = false }: { d: J; narrow: boolean; mask: (s: string) => string; embed?: boolean }) {
   const n = useNY(15_000);
   const names = (d.names ?? []) as J[], rules = d.rules ?? {};
   // the opened position (§8): a tap on a card opens it, the same card closes it, another swaps it; k replays the rise
@@ -615,14 +617,14 @@ export function Collar({ d, narrow, mask }: { d: J; narrow: boolean; mask: (s: s
     if (on) requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`sc-pos-${t}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' })));
   };
   return (
-    <div style={{ background: T.page, color: T.ink, minHeight: '100vh', paddingTop: 64, fontVariantNumeric: 'tabular-nums' }}>
+    <div style={{ background: T.page, color: T.ink, minHeight: embed ? undefined : '100vh', paddingTop: embed ? 0 : 64, fontVariantNumeric: 'tabular-nums' }}>
       {/* §10: the opened position rises 6px as it fades in; nothing moves under reduced motion */}
       <style>{'@keyframes sdRise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){[data-sd-rise]{animation:none!important}.sc-ecard{transition:none!important}}'}</style>
-      <div style={{ boxSizing: 'border-box', padding: narrow ? '40px 16px 96px' : `40px ${X} 112px`, display: 'flex', flexDirection: 'column', gap: 44 }}>
+      <div style={{ boxSizing: 'border-box', padding: narrow ? `${embed ? 0 : 40}px 16px 96px` : `${embed ? 0 : 40}px ${X} 112px`, display: 'flex', flexDirection: 'column', gap: 44 }}>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           {/* the title is Positions' title (Nik, 16 Dec): 42/48 bold, the grey line beside it on the same baseline, 104px down */}
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px 24px', flexWrap: 'wrap' }}>
+          <div style={{ display: embed ? 'none' : 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px 24px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '12px 14px' }}>
               <h1 style={{ margin: 0, fontSize: 42, lineHeight: '48px', fontWeight: 700, letterSpacing: '-.03em' }}>Sundial</h1>
               <span style={{ fontSize: 15, color: T.mu }}>{who}</span>

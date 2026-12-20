@@ -14,7 +14,11 @@ const Login = lazy(() => import('./web/pages/Login'));
 const WebLayout = lazy(() => import('./web/WebLayout'));
 const Home = lazy(page.Home);
 const Sundial = lazy(page.Sundial);
-const Positions = lazy(page.Positions);
+// The Sundial tab: one header and switch over Today, Forecast, Planner and Positions (handoff 2026-12-20 §1)
+const SundialShell = lazy(page.SundialShell);
+const ForecastView = lazy(() => page.SundialShell().then((m) => ({ default: m.ForecastView })));
+const PlannerView = lazy(() => page.SundialShell().then((m) => ({ default: m.PlannerView })));
+const PositionsView = lazy(() => page.SundialShell().then((m) => ({ default: m.PositionsView })));
 const Ticker = lazy(page.Ticker);
 const Research = lazy(page.Research);
 
@@ -35,10 +39,14 @@ export default function App() {
             <Route path="/" element={<Login />} />
             <Route element={<RequireAuth><WebLayout /></RequireAuth>}>
               <Route path="/home" element={<Home />} />
-              <Route path="/sundial" element={<Sundial />} />
+              <Route element={<SundialShell />}>
+                <Route path="/sundial" element={<Sundial />} />
+                <Route path="/sundial/forecast" element={<ForecastView />} />
+                <Route path="/sundial/planner" element={<PlannerView />} />
+                <Route path="/positions" element={<PositionsView />} />
+                <Route path="/positions/:t" element={<PositionsView />} />
+              </Route>
               <Route path="/income" element={<Navigate to="/sundial" replace />} />
-              <Route path="/positions" element={<Positions />} />
-              <Route path="/positions/:t" element={<Positions />} />
               <Route path="/overview" element={<Navigate to="/home" replace />} />
               <Route path="/t/:ticker" element={<Ticker />} />
               <Route path="/research" element={<Research />} />

@@ -213,6 +213,31 @@ export function useCollar(book: BookId | null | undefined) {
     },
   });
 }
+/** Forecast (handoff 2026-12-20, sundial mode 'forecast'): the hedge rule and the short from IBKR, the book as What if
+    needs it, Past periods and the Planner's inputs. The What if sums run on the page (sundial/forecastModel.ts). Every
+    minute while the market is open, every 5 minutes otherwise. Info only. */
+export function useForecast(book: BookId | null | undefined) {
+  const account = boardAccount(book);
+  return useQuery({
+    queryKey: ['sw', 'forecast', account],
+    enabled: !!book,
+    staleTime: 30_000,
+    gcTime: 30 * 60_000,
+    refetchInterval: (q) => ((q.state.data as J)?.state === 'open' ? 60_000 : 5 * 60_000),
+    placeholderData: (prev) => prev,
+    queryFn: () => (FX ? fx(`forecast/forecast-${account}.json`) : callFn('sundial', { mode: 'forecast', account })),
+  });
+}
+/** The Planner: matches for what is typed (US stocks and ETFs, with the last close), and one name's year of returns,
+    price and Dec 2027 put. Nothing planned is saved. */
+export async function planFind(q: string): Promise<J> {
+  if (FX) { try { return await fx(`forecast/find-${q.trim().toLowerCase()}.json`); } catch { return { q, matches: [] }; } }
+  return callFn('sundial', { mode: 'plan_find', q });
+}
+export async function planOne(t: string, name?: string | null): Promise<J> {
+  if (FX) { try { return await fx(`forecast/plan-${t.toUpperCase()}.json`); } catch { return { t, err: 'not found' }; } }
+  return callFn('sundial', { mode: 'plan', t, name: name ?? null });
+}
 /** A ticker's Size and Expiries (handoff 2026-12-07 §3): saved on the server at once (Nik's logins only, the server
     checks), which answers with the board already re-sized for this account. */
 export async function settingsSave(t: string, size: string, expiries: number, account: string): Promise<J> {

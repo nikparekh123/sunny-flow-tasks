@@ -44,7 +44,9 @@
  * No em dashes in any words written here (Nik).
  */
 import { addDays, atmCall, bookAt, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, needCalls, needShares, putSd, room, RULES, safeTo, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
-import { collar } from './collar.ts';
+import { collar, tradingBefore as tbefore } from './collar.ts';
+import { forecast, planFind, planOne } from './forecast.ts';
+const tradingBeforeDay = (c: { day: string; closed: Set<string> }) => tbefore(c.day, c.closed);
 import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
@@ -2327,6 +2329,13 @@ Deno.serve(async (req) => {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';
       return json(200, await collar({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, who.books, acct, BUILD, who.cron && body.fresh === true));
     }
+    // Forecast and Planner (handoff 2026-12-20): info only, every owner of a book; Together by default
+    if (mode === 'forecast') {
+      const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';
+      return json(200, await forecast({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, who.books, acct, BUILD));
+    }
+    if (mode === 'plan_find') return json(200, await planFind({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, String(body.q ?? ''), tradingBeforeDay(ctx)));
+    if (mode === 'plan') return json(200, await planOne({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, String(body.t ?? ''), body.name ? String(body.name) : null));
     if (mode === 'view' || !who.cron) {
       if (!who.full) return json(401, { error: 'not allowed' });   // the full workings carry the orders
       // ⚠ ONE NAME AT A TIME (10 Dec 2026): every name in one call ran out of compute (WORKER_RESOURCE_LIMIT on 7, 9

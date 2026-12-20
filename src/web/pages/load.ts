@@ -4,6 +4,7 @@ export const page = {
   Home: () => import('./Home'),
   Sundial: () => import('./Sundial'),
   Positions: () => import('./Positions'),
+  SundialShell: () => import('./SundialShell'),
   Ticker: () => import('./Ticker'),
   Research: () => import('./Research'),
   TimeValue: () => import('../sheets/TimeValueSheet'),
