@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "logo-ORCL.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

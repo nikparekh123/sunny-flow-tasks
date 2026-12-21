@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "logo-ETSY.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

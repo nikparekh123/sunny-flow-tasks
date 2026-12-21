@@ -1,0 +1,4 @@
+// The names with an SVG logo in public/logos (48 x 48, the mark on its own background, drawn to fill the disc). The 13 of
+// 17 Dec plus Nik's 56 of 21 Dec 2026 (Sunny-logos-2026-12-21: OKLO is white on black, GLD and SLV are our own drawings).
+// A name not here shows its PNG at 62%, or its ticker when there is none.
+export const SVG_LOGOS = new Set(['AAL', 'AAPL', 'ABBV', 'ACN', 'ADBE', 'AMZN', 'ANT', 'AVGO', 'BA', 'BAC', 'CAT', 'CCL', 'CHWY', 'CMI', 'COIN', 'COST', 'CRM', 'DAL', 'DECK', 'DIS', 'EBAY', 'ETSY', 'F', 'FIG', 'GE', 'GEO', 'GLD', 'GOOGL', 'HD', 'HOOD', 'INTU', 'IONQ', 'JD', 'JNJ', 'JPM', 'KO', 'LCID', 'LLY', 'LOW', 'LRCX', 'MA', 'META', 'MRK', 'MRVL', 'NIO', 'NOW', 'NVDA', 'O', 'OKLO', 'ORCL', 'PFE', 'PG', 'PLTR', 'PYPL', 'QBTS', 'QCOM', 'RIVN', 'RKLB', 'SBUX', 'SLV', 'SNAP', 'SNDK', 'T', 'TSLA', 'TSM', 'V', 'VFC', 'WMT', 'XOM']);

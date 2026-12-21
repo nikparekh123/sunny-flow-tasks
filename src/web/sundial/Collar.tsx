@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { leanSave, type J } from '../lib/data';
 import { clock12, ny, useNY } from '../lib/clock';
 import { Disc } from '../income/ui';
+import { SVG_LOGOS } from './logos';
 
 const T = {
   page: 'var(--sc-page)', card: 'var(--sc-card)', ink: 'var(--sc-ink)', ink2: 'var(--sc-ink2)', mu: 'var(--sc-mu)', hair: 'var(--sc-hair)', hair2: 'var(--sc-hair2)',
@@ -69,8 +70,7 @@ const Tri = ({ d: d0, s = 6, c }: { d: number; s?: number; c?: string }) => { co
     borderTop: d < 0 ? `${s}px solid ${c ?? T.red}` : 0, borderBottom: d < 0 ? 0 : `${s}px solid ${c ?? (d > 0 ? T.grn : T.mu)}` }} />
 ); };
 const Dot = ({ c, s = 8, show = true }: { c: string; s?: number; show?: boolean }) => (show ? <span aria-hidden="true" style={{ flex: 'none', alignSelf: 'center', width: s, height: s, borderRadius: '50%', background: c }} /> : null);
-const SVG = new Set(['ACN', 'ADBE', 'ANT', 'AVGO', 'CAT', 'CRM', 'GOOGL', 'INTU', 'KO', 'NVDA', 'PYPL', 'SNAP', 'SNDK']);
-const Logo = ({ t, size }: { t: string; size: number }) => (SVG.has(t)
+const Logo = ({ t, size }: { t: string; size: number }) => (SVG_LOGOS.has(t)
   ? <Disc t={t} size={size} fs={Math.max(7, size * 0.25)} pct={100} src={`/logos/${t}.svg`} style={{ overflow: 'hidden' }} />
   : <Disc t={t} size={size} fs={Math.max(7, size * 0.25)} pct={62} />);
 const good = (x: number, bad = false) => ((bad ? -x : x) < 0 ? T.redT : (bad ? -x : x) > 0 ? T.grnT : T.ink);

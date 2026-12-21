@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { J } from '../lib/data';
 import { Disc } from '../income/ui';
 import { A, BC, HEDGE_C, K1, LIM, TFS, $k, colourOf, cm, dm, how, rgba, sP, scenario, tint, wdm } from './fcModel';
+import { SVG_LOGOS } from './logos';
 
 export const T = {
   page: 'var(--sc-page)', card: 'var(--sc-card)', ink: 'var(--sc-ink)', mu: 'var(--sc-mu)', trk: 'var(--sc-trk)', ring: 'var(--sc-ring)',
@@ -21,8 +22,7 @@ export function useDark() {
   }, []);
   return dk;
 }
-const SVG = new Set(['ACN', 'ADBE', 'ANT', 'AVGO', 'CAT', 'CRM', 'GOOGL', 'INTU', 'KO', 'NVDA', 'PYPL', 'SNAP', 'SNDK']);
-export const Logo = ({ t, size }: { t: string; size: number }) => (SVG.has(t)
+export const Logo = ({ t, size }: { t: string; size: number }) => (SVG_LOGOS.has(t)
   ? <Disc t={t} size={size} fs={Math.max(6, size * 0.25)} pct={100} src={`/logos/${t}.svg`} style={{ overflow: 'hidden' }} />
   : <Disc t={t} size={size} fs={Math.max(6, size * 0.25)} pct={62} />);
 /** + and −, drawn (README §5: never typed). */
