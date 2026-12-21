@@ -788,6 +788,8 @@ export function Collar({ d, narrow, mask, embed = false, hedge = null }: { d: J;
 
   // the book: the account's card with the month day by day
   const bk = d.book ?? {}, dn = (bk.change ?? 0) < 0, mo = d.month ?? { bars: [] };
+  // the day's money and its parts (21 Dec: Sundial's read says why the account moved)
+  const td = d.today as J | undefined, tdLegs = (td?.legs ?? []) as J[];
   const bars = (mo.bars ?? []) as { d: string; usd: number | null; pct: number | null }[];
   const mxU = Math.max(0.4, ...bars.map((b) => b.pct ?? 0)), mxD = Math.max(0.4, ...bars.map((b) => -(b.pct ?? 0))), HB = 104, base = (mxU / (mxU + mxD)) * HB;
 
@@ -870,8 +872,13 @@ export function Collar({ d, narrow, mask, embed = false, hedge = null }: { d: J;
           </div>
           <section aria-label="Sundial's read of today" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: pad, borderRadius: 28, background: T.card, boxShadow: T.ring }}>
             <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600, color: T.mu }}>Sundial's read</span>
-            <p style={{ margin: 0, maxWidth: 1040, fontSize: narrow ? 20 : 24, lineHeight: 1.28, fontWeight: 600, letterSpacing: '-.015em', textWrap: 'pretty', ...prose } as CSSProperties}>{d.said}</p>
+            {/* 21 Dec: the server's read with money in it ({$1234} = dollars, written here and hidden by the privacy switch) */}
+            <p style={{ margin: 0, maxWidth: 1040, fontSize: narrow ? 20 : 24, lineHeight: 1.28, fontWeight: 600, letterSpacing: '-.015em', textWrap: 'pretty', ...prose } as CSSProperties}>{td?.said ? String(td.said).replace(/\{\$(\d+)\}/g, (_: string, v: string) => mask(kV(Number(v)))) : d.said}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 28px', paddingTop: 4 }}>
+              {tdLegs.length > 0 && (
+                <span style={{ display: 'flex', gap: 8, ...t15, color: T.mu, ...prose }}><span aria-hidden="true" style={{ flex: 'none', width: 6, height: 6, marginTop: 7, borderRadius: '50%', background: (td.usd ?? 0) < 0 ? tone.red : tone.grn }} />
+                  <span>{`Today by leg `}{tdLegs.map((x, i) => <span key={x.l}>{i > 0 ? ' · ' : ''}<span style={{ whiteSpace: 'nowrap' }}>{`${x.l} `}<span style={{ fontWeight: 600, color: T.ink }}>{mask(s$(x.usd))}</span></span></span>)}</span></span>
+              )}
               {((d.facts ?? []) as J[]).map((f) => (
                 <span key={f.l} style={{ display: 'flex', gap: 8, ...t15, color: T.mu, ...prose }}><span aria-hidden="true" style={{ flex: 'none', width: 6, height: 6, marginTop: 7, borderRadius: '50%', background: tone[f.tone] ?? T.mu }} /><span>{f.l} <span style={{ fontWeight: 600, color: T.ink }}>{f.v}</span></span></span>
               ))}

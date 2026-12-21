@@ -210,10 +210,20 @@ struct SundialCollarView: View {
     private var readCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Sundial's read").sc(13, 18, 600, SCC.mu)
-            Text(r.said ?? "").scP(20, 26, 600, tr: -0.015).fixedSize(horizontal: false, vertical: true)
+            // 21 Dec: the server's read with money in it (why the account moved), else the old read
+            Text(M(r.today?.saidH ?? r.said ?? "")).scP(20, 26, 600, tr: -0.015).fixedSize(horizontal: false, vertical: true)
             let facts = r.facts ?? []
-            if !facts.isEmpty {
+            let legs = r.today?.legs ?? []
+            if !facts.isEmpty || !legs.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
+                    if !legs.isEmpty {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Circle().fill((r.today?.usd ?? 0) < 0 ? SCC.red : SCC.grn).frame(width: 6, height: 6)
+                                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 5 }
+                            Text(legLine(legs)).scP(15, 20, 400, SCC.mu).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
                     ForEach(Array(facts.enumerated()), id: \.offset) { _, x in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Circle().fill(tone(x.tone)).frame(width: 6, height: 6)
@@ -235,6 +245,20 @@ struct SundialCollarView: View {
 
     private func tone(_ t: String?) -> Color {
         switch t { case "grn": SCC.grn; case "amb": SCC.amb; case "red": SCC.red; default: SCC.mu }
+    }
+
+    /// "Today by leg Shares −$3.2K · Calls bought −$2.9K · …": the labels quiet, the dollars ink and semibold
+    private func legLine(_ legs: [SCReply.Today.Leg]) -> AttributedString {
+        var out = AttributedString("Today by leg ")
+        // a leg never breaks inside itself ("Puts bought −$5.9K" stays on one line): no-break spaces, and a word joiner
+        // after the sign; lines break only at the dots
+        for (i, x) in legs.enumerated() {
+            out += AttributedString((i > 0 ? " · " : "") + x.l.replacingOccurrences(of: " ", with: "\u{00A0}") + "\u{00A0}")
+            var v = AttributedString(M(SCF.hid(SCF.sgn(x.usd) + "\u{2060}" + SCF.kV(abs(x.usd)))))
+            v.font = f(15, 600, tab: false); v.foregroundColor = SCC.ink
+            out += v
+        }
+        return out
     }
 
     // MARK: The book (§4): the account's card full width, then the three cards one per row

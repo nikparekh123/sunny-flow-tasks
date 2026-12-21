@@ -426,6 +426,38 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   keptP.catch(() => {});   // handled where it is awaited; this only stops an early failure counting as unhandled
   const { book: now, trades, hedge } = await bookOf(d, books, c.day);
   mark('book');
+  /* The day's money for Sundial's read (21 Dec 2026, Nik: "It says quiet day, but the portfolio lost like 3.5%"): IBKR
+     measures the day against the account's own money (net liquidation at the last report), not the positions, so that is
+     read here; and the index hedge's day, as IBKR counts it in the account: the short (worth now less worth at the last
+     close, plus today's cash) and its options (worth now less worth going into today less paid today). The hedge only on
+     a trading day (t0 and cash0 are counted from today). Both read while the book is built. */
+  const navP = d.db(`account_value_daily?book_id=in.(${books.join(',')})&report_date=lt.${sess}&report_date=gte.${addDays(sess, -14)}&select=book_id,report_date,nav&order=report_date.desc`)
+    .then((rs) => {
+      let s = 0;
+      for (const b of books) {
+        const r = rs.filter((x) => x.book_id === b); if (!r.length) return null;
+        const top = String(r[0].report_date); s += r.filter((x) => String(x.report_date) === top).reduce((a, x) => a + Number(x.nav || 0), 0);
+      }
+      return s > 0 ? s : null;
+    }).catch(() => null);
+  const hedgeDayP = (async () => {
+    if (!hedge.length || c.day !== sess) return null;
+    let usd = 0;
+    for (const h of hedge) {
+      const exs = [...new Set(h.opts.map((o) => o.ex))];
+      const [ql, qc, ...qs] = await Promise.all([d.db(`ticker_quotes_live?ticker=eq.${h.t}&select=spot`), d.db(`daily_closes?ticker=eq.${h.t}&date=lt.${sess}&order=date.desc&limit=1&select=date,close_price`),
+        ...exs.map((ex) => d.quotes(h.t, ex).catch(() => []))]);
+      const qN = Number(ql[0]?.spot) || 0, qP = Number(qc[0]?.close_price) || 0;
+      if ((h.shares || h.t0 || h.cash0) && !(qN > 0 && qP > 0)) return null;
+      usd += -h.shares * qN + h.t0 * qP + h.cash0;
+      for (const o of h.opts) {
+        const mid = (qs[exs.indexOf(o.ex)] as Row[] ?? []).find((x) => x.put === (o.pc === 'P') && Math.abs(x.K - o.K) < 0.01)?.mid;
+        if (mid == null) return null;
+        usd += o.q * 100 * mid - o.prev - o.cashT;
+      }
+    }
+    return Math.round(usd);
+  })().catch(() => null);
   // calls and puts that ended before the session are gone (a leg ending on the session day was alive at its open)
   for (const [k, l] of now.legs) if (l.ex < sess) now.legs.delete(k);
   const was = cloneBook(now);
@@ -492,6 +524,9 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
       soldIn: cs.reduce((a, l) => a - l.cost, 0), soldWorth: cs.reduce((a, l) => a - v(l), 0),
       maxLoss: floor + putCost + callCost, noFloor: rem * S,
       value: sh * S + legs.reduce((a, l) => a + v(l), 0),
+      // each kind of leg at its mark (sold legs count negative), for the day's split by leg
+      kv: { cb: cb.reduce((a, l) => a + v(l), 0), cs: cs.reduce((a, l) => a + v(l), 0),
+        pb: legs.filter((l) => l.pc === 'P' && l.q > 0).reduce((a, l) => a + v(l), 0), ps: legs.filter((l) => l.pc === 'P' && l.q < 0).reduce((a, l) => a + v(l), 0) },
       // what can still be lost from here: floored shares down to their strike, puts and bought calls down to nothing
       atRisk: rungs.reduce((a, g) => a + (S - g.K) * g.sh, 0) + puts.reduce((a, l) => a + v(l), 0) + cb.reduce((a, l) => a + v(l), 0),
     };
@@ -506,6 +541,19 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const keptBy = new Map<string, { all: number; sess: number }>();
   for (const r of kept.flat()) { const t = String(r.ticker), v = keptBy.get(t) ?? { all: 0, sess: 0 }, usd = (r.action === 'open' ? 1 : -1) * Number(r.premium) * Number(r.contracts) * 100; v.all += usd; if (String(r.trade_date) >= sess) v.sess += usd; keptBy.set(t, v); }
 
+  // the day's dollars for one name, split by what made them: shares, calls bought, calls sold, puts bought, puts sold.
+  // Each part = its value now less its value at yesterday's close less the cash the session's trades in it put in
+  // (21 Dec: Nik wants to see why the book moved, not only that it did). The parts add up to the book's day.
+  const dayOf = (t: string, a: Row, y: Row, S: number, P: number) => {
+    const c = { sh: 0, cb: 0, cs: 0, pb: 0, ps: 0 };
+    for (const tr of trades) {
+      if (tr.t !== t || tr.date < sess) continue;
+      if (tr.kind === 'opt') c[tr.pc === 'C' ? (tr.short ? 'cs' : 'cb') : (tr.short ? 'ps' : 'pb')] += tr.dq * tr.px * 100;
+      else c.sh += (tr.kind === 'buy' ? 1 : -1) * tr.dq * tr.px;
+    }
+    const sh = a.sh * S - y.sh * P - c.sh, cb = a.kv.cb - y.kv.cb - c.cb, cs = a.kv.cs - y.kv.cs - c.cs, pb = a.kv.pb - y.kv.pb - c.pb, ps = a.kv.ps - y.kv.ps - c.ps;
+    return { usd: Math.round(sh + cb + cs + pb + ps), sh: Math.round(sh), cb: Math.round(cb), cs: Math.round(cs), pb: Math.round(pb), ps: Math.round(ps) };
+  };
   const N: Row[] = [];
   for (const t of tick) {
     const S = priceNow(t), P = pricePrev(t), a = per(now, t, S, markNowFn(S)), y = per(was, t, P, markPrevFn(P));
@@ -574,7 +622,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
         lo: dLo, hi: dHi, zone, jump: r1(upMv * 100),
         // how the range was set: the normal week and the vol it came from, the earnings-week rise, the lean
         wk: r1(wk * 100), vol: r4(vol), earnWeek: em != null && em > wk, earnMove: em == null ? null : r1(em * 100), lean, leanPct: RANGE.lean[lean] * 100 },
-      days, _: { a, y, dd, S, P, keptAll: keptT.all, keptSess: keptT.sess },
+      days, day: dayOf(t, a, y, S, P), _: { a, y, dd, S, P, keptAll: keptT.all, keptSess: keptT.sess },
     });
   }
 
@@ -743,6 +791,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   if (sells.length === 1) said.push(`${sells[0].name} is up ${Math.abs(sells[0].move).toFixed(1)}% with ${ivS(sells[0])}.`);
   else if (sells.length) said.push(`${more(sells.map((n) => n.name))} are up past their lines.` + (sells[0].iv != null ? ` ${sells[0].name} has the highest volatility at ${Math.round(sells[0].iv * 100)}%.` : ''));
   for (const n of buys) said.push(`${n.name} is down ${Math.abs(n.move).toFixed(1)}%, ${n.buyBelow == null ? 'with no fair value to judge it by.' : n.price <= n.buyBelow ? 'now under its buy-below price.' : 'still above its buy-below price.'}`);
+  const lines = said.slice();
   if (!said.length) said.push('A quiet day. Nothing has moved past its line, up or down.');
   const soonE = N.filter((n) => n.earnDays != null && n.earnDays <= 7).sort((a, b) => a.earnDays - b.earnDays);
   const hiN = N.filter(hiIv).sort((a, b) => b.iv / b.ivUsual - a.iv / a.ivUsual).slice(0, 3);
@@ -760,6 +809,36 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     shortN.length ? { l: 'Short of puts', v: shortN.length > 3 ? `${shortN.slice(0, 3).map((n) => n.name).join(', ')} and ${shortN.length - 3} more` : join(shortN.map((n) => n.name)), tone: 'red' } : null,
   ].filter(Boolean) as Row[];
 
+  /* The read with money in it (21 Dec 2026): the day in dollars and as a share of the account's own money (what IBKR
+     shows), the name that did the most of it and which of its legs, and the hedge. Dollars go out as {$1234} for the page
+     to write and hide behind the privacy switch. Quiet = under 0.5% of the own money. The line sentences follow. */
+  const [hDay, nav] = await Promise.all([hedgeDayP, navP]);
+  const dayUsd = dayChg + (hDay ?? 0), dayPct = nav ? dayUsd / nav * 100 : null;
+  const quiet = dayPct != null ? Math.abs(dayPct) < 0.5 : Math.abs(dayUsd) < Math.abs(valueY) * 0.001;
+  const tok = (v: number) => `{$${Math.round(Math.abs(v))}}`;
+  const whenW = c.day === sess ? 'today' : `on ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(`${sess}T12:00:00Z`).getUTCDay()]}`;
+  const ofW = dayPct == null ? '' : `, ${Math.abs(dayPct).toFixed(1)}% of ${books.length > 1 ? "the two accounts'" : "the account's"} own money`;
+  const told: string[] = [];
+  if (quiet) told.push(`A quiet day, ${dayUsd < 0 ? 'down' : 'up'} ${tok(dayUsd)}${ofW}.`);
+  else {
+    told.push(`${dayUsd < 0 ? 'Down' : 'Up'} ${tok(dayUsd)} ${whenW}${ofW}.`);
+    const sg = Math.sign(dayUsd), LW: Record<string, string> = { sh: 'shares', cb: 'bought calls', cs: 'sold calls', pb: 'bought puts', ps: 'sold puts' };
+    const lead = N.filter((n) => Math.sign(n.day.usd) === sg).sort((a, b) => Math.abs(b.day.usd) - Math.abs(a.day.usd))[0];
+    if (lead && Math.abs(lead.day.usd) >= Math.abs(dayUsd) * 0.2) {
+      const top = Object.keys(LW).filter((k) => Math.sign(lead.day[k]) === sg).sort((a, b) => Math.abs(lead.day[b]) - Math.abs(lead.day[a]))[0];
+      const most = top && Math.abs(lead.day[top]) >= Math.abs(lead.day.usd) * 0.5 ? `, mostly its ${LW[top]}` : '';
+      const m = Math.abs(lead.move).toFixed(1);
+      const mv = Number(m) === 0 ? ', with the stock flat' : lead.move < 0 ? (sg < 0 ? `, on a ${m}% ${lead.move <= -2 ? 'drop' : 'dip'}` : `, with the stock down ${m}%`) : (sg > 0 ? `, on a ${m}% rise` : `, with the stock up ${m}%`);
+      told.push(`${lead.name} ${sg < 0 ? 'lost' : 'made'} ${tok(lead.day.usd)}${most}${mv}.`);
+    }
+    if (hDay != null && Math.abs(hDay) >= Math.max(500, Math.abs(dayUsd) * 0.2)) told.push(`The QQQ hedge ${hDay < 0 ? 'lost' : 'made'} ${tok(hDay)}.`);
+  }
+  const LG: [string, string][] = [['sh', 'Shares'], ['cb', 'Calls bought'], ['cs', 'Calls sold'], ['pb', 'Puts bought'], ['ps', 'Puts sold']];
+  const dayLegs = LG.map(([k, l]) => ({ l, usd: Math.round(sum((n) => n.day[k])) })).filter((x) => Math.abs(x.usd) >= 50);
+  if (hDay != null) dayLegs.push({ l: 'Hedge', usd: hDay });
+  const today = { usd: Math.round(dayUsd), pct: dayPct == null ? null : r2(dayPct), nav: nav == null ? null : Math.round(nav), hedge: hDay, when: whenW, legs: dayLegs,
+    said: [...told, ...(lines.length ? lines.slice(0, 2) : quiet ? ['Nothing has moved past its line, up or down.'] : [])].join(' ') };
+
   const lastSync = books.map((b) => sync.find((r) => r.book_id === b)?.finished_at ?? null);
   const syncAt = lastSync.some((v) => !v) ? null : lastSync.map(String).sort()[0];
   const bookD = { usd: Math.round(N.reduce((s, n) => s + n._.dd, 0)), shares: Math.round(N.reduce((s, n) => s + n.value, 0)), danger: dzN.map((n) => n.t),
@@ -770,7 +849,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   return {
     build, at: new Date().toISOString(), day: c.day, acct, label, state, sess, prev, syncAt,
     // the index hedge, apart from the book (shares = shares short now; avg = the price it was sold at)
-    hedge,
+    hedge, today,
     book: { value: Math.round(value), change: Math.round(dayChg), pct: valueY > 0 ? r2(dayChg / Math.abs(valueY) * 100) : null },
     kpi: {
       maxLoss: { v: Math.round(maxLoss), was: Math.round(maxLossY), gone: Math.round(Math.max(gone, 0)), gonePct: maxLoss > 0 ? r1(Math.max(gone, 0) / maxLoss * 100) : 0 },

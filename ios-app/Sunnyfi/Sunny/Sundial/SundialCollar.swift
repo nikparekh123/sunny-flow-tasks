@@ -39,6 +39,8 @@ nonisolated struct SCReply: Decodable, Equatable, Sendable {
     /// Sundial's read: the paragraph and the facts under it.
     let said: String?
     let facts: [Fact]?
+    /// The day's money and why (21 Dec 2026): the read with dollars in it, and the day by leg. Old servers send none.
+    let today: Today?
     let bets: [Bet]?
     let month: Month?
     let rules: Rules?
@@ -66,6 +68,30 @@ nonisolated struct SCReply: Decodable, Equatable, Sendable {
         let delta: BookDelta?
     }
     struct Fact: Decodable, Equatable, Sendable { let l: String; let v: String; let tone: String? }
+    /// The server writes dollars as {$1234}; they are turned into the privacy marks once, here, so the view only masks.
+    struct Today: Decodable, Equatable, Sendable {
+        struct Leg: Decodable, Equatable, Sendable { let l: String; let usd: Double }
+        let usd: Double?
+        let legs: [Leg]
+        /// the read, dollars wrapped in SCF.hid ("$5.8K")
+        let saidH: String
+        enum CodingKeys: String, CodingKey { case usd, legs, said }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            usd = try c.decodeIfPresent(Double.self, forKey: .usd)
+            legs = try c.decodeIfPresent([Leg].self, forKey: .legs) ?? []
+            let raw = try c.decodeIfPresent(String.self, forKey: .said) ?? ""
+            var out = "", rest = Substring(raw)
+            while let a = rest.range(of: "{$") {
+                out += rest[..<a.lowerBound]
+                let after = rest[a.upperBound...]
+                guard let b = after.firstIndex(of: "}"), let v = Double(after[..<b]) else { out += rest[a.lowerBound...]; rest = ""; break }
+                out += SCF.hid(SCF.kV(v))
+                rest = after[after.index(after: b)...]
+            }
+            saidH = out + rest
+        }
+    }
     struct Bet: Decodable, Equatable, Sendable { let id: String; let names: [String]; let money: Double?; let moneyBuy: Double? }
     struct Month: Decodable, Equatable, Sendable {
         struct Bar: Decodable, Equatable, Sendable { let d: String; let usd: Double?; let pct: Double? }
