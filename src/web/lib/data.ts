@@ -238,6 +238,12 @@ export async function planOne(t: string, name?: string | null): Promise<J> {
   if (FX) { try { return await fx(`forecast/plan-${t.toUpperCase()}.json`); } catch { return { t, err: 'not found' }; } }
   return callFn('sundial', { mode: 'plan', t, name: name ?? null });
 }
+/** A name's lean (Nik, 21 Dec 2026): less, normal or more bullish, the top of its delta range. Nik's logins only (the
+    server checks). The page reads the collar again after it, so the range moves at once. */
+export async function leanSave(t: string, lean: 'less' | 'normal' | 'more'): Promise<J> {
+  if (FX) { await new Promise((r) => setTimeout(r, 300)); return { t, lean, saved: 1 }; }
+  return callFn('sundial', { mode: 'lean_save', t, lean });
+}
 /** A ticker's Size and Expiries (handoff 2026-12-07 §3): saved on the server at once (Nik's logins only, the server
     checks), which answers with the board already re-sized for this account. */
 export async function settingsSave(t: string, size: string, expiries: number, account: string): Promise<J> {

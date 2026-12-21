@@ -33,23 +33,30 @@ const HEDGE_DAYS = 14, SOON_DAYS = 90, DROP = 0.1, JUMP = 5, SLOW_TTL = 30 * 60_
 /** The web page's two lines (handoff 2026-12-16 evening, README §0 and QUESTIONS Q1, Q2), set per name since 17 Dec
     (VOL below). Change them here; the reply carries them so the page can say what they are. */
 // Danger (17 Dec handoff, a setting): share delta under this share of the shares held, with calls sold taking more delta than the puts.
-// Retired 18 Dec for SAFE below; kept only because rules.danger still goes to phones on TestFlight 86 and older.
+// Retired 18 Dec for the delta range (RANGE below); kept only because rules.danger still goes to phones on TestFlight 86 and older.
 const DANGER = { under: 0.5 };
-/** Each stock's safe delta range (Nik, 18 Dec: "I'll be worried if the delta is really short on SpaceX, but I won't be so
- *  worried in something like Coca Cola ... work out what is a safe range for each stock, and for every new ticker").
- *  The big jump = the larger of what the options price in for a month (2 x usual IV x sqrt(21/252)) and the 95th
- *  percentile one-month rise over the last year of closes. Low end = how short the share delta can go before that jump
- *  costs more than `loss` of the shares' value: -loss x shares / jump (always zero or below). High end = the shares held.
- *  Below the low end is danger; above the high end (bought calls on top of the shares) shows on the cards only. */
-const SAFE = { loss: 0.02, days: 21, pct: 0.95, fallback: 0.3 };
-function bigJump(closes: number[], vol: number | null): number {
-  const priced = vol != null && vol > 0 ? 2 * vol * Math.sqrt(SAFE.days / 252) : null;
-  const ups: number[] = [];
-  for (let i = 0; i + SAFE.days < closes.length; i++) if (closes[i] > 0) ups.push(closes[i + SAFE.days] / closes[i] - 1);
-  ups.sort((x, z) => x - z);
-  const seen = ups.length >= 40 ? ups[Math.floor(SAFE.pct * ups.length)] : null;
-  const xs = [priced, seen].filter((x): x is number => x != null && x > 0);
-  return xs.length ? Math.max(...xs) : SAFE.fallback;
+/** Each stock's delta range (Nik, 21 Dec 2026, replacing the 18 Dec "−2% of the shares on a big month" range): "I don't
+ *  want to be panicking if Tesla jumps by 5% ... I don't want delta to turn negative ... well, I also don't want so much
+ *  delta." Every held name, new tickers too, from its own volatility, worked out on every call:
+ *    normal week  the 1-year IV (else the usual 30-day IV, else today's, else the last month's real moves) x sqrt(5/252)
+ *    bottom       how much delta a normal UP week takes off: every leg repriced (Black-Scholes, the leg's own IV) at the
+ *                 price after that rise, a week later. Above the bottom, a normal jump cannot take delta below zero.
+ *                 In an earnings week (report within `earnDays`) the rise is the larger of the normal week and what the
+ *                 options price in through the report (the first expiry after it: its ATM IV x sqrt(days to it)).
+ *    top          the most delta at which a normal DOWN week costs the lean's share of the position (shares x price):
+ *                 lean x shares / normal week, never above the shares held. The lean is Nik's per name (sundial_names.lean,
+ *                 he sets it from what he reads: less 0.5%, normal 1%, more 2%).
+ *  Below the bottom is danger; above the top is too bullish and shows on the cards. A bottom over the top means the sold
+ *  calls sit too near the price for this name's swings (further-out calls fix it). */
+export const RANGE = { lean: { less: 0.005, normal: 0.01, more: 0.02 } as Record<string, number>, week: 5, later: 7, earnDays: 7, fallback: 0.4 };
+export const leanOf = (v: unknown) => (v === 'less' || v === 'more' ? v : 'normal');
+/** The last month's real swing, a year's worth (stdev of 21 daily returns x sqrt(252)); null with under 15 returns. */
+function monthVol(closes: [string, number][] | undefined): number | null {
+  const c = (closes ?? []).slice(-22).map(([, v]) => v), r: number[] = [];
+  for (let i = 1; i < c.length; i++) if (c[i - 1] > 0) r.push(c[i] / c[i - 1] - 1);
+  if (r.length < 15) return null;
+  const mu = r.reduce((s, x) => s + x, 0) / r.length;
+  return Math.sqrt(r.reduce((s, x) => s + (x - mu) ** 2, 0) / (r.length - 1) * 252);
 }
 // Bets on the Allocation tree map: names join a group while their average link is BET_LINK or more (Nik, 17 Dec: 0.3,
 // so the groups that make Real bets low show; at 0.5 only Nvidia's and Intuit's did). LINK (0.5) stays for the old chips.
@@ -179,11 +186,12 @@ async function bookOf(d: Deps, books: string[], today: string) {
 // ── The slow half: a year of closes, links, clusters, 1-year IV ──
 interface Slow {
   key: string; at: string; sess: string; prev: string;
-  names: Record<string, { closes: [string, number][]; sig: number | null; iv1y: number | null; iv30?: number | null; ivLast?: number | null; ivUsual?: number | null; ivDays?: number; earn?: { d: string; est: boolean } | null }>;
+  names: Record<string, { closes: [string, number][]; sig: number | null; iv1y: number | null; iv30?: number | null; ivLast?: number | null; ivUsual?: number | null; ivDays?: number; earn?: { d: string; est: boolean } | null;
+    earnMove?: { ex: string; move: number; iv: number } | null }>;
   links: Record<string, number>; linksPrev: Record<string, number>; linksWeek: Record<string, number>;
 }
 async function slowOf(d: Deps, c: Ctx, acct: string, names: string[], sess: string, prev: string, force: boolean, spot: Map<string, number>): Promise<Slow> {
-  const key = `v3|${acct}|${sess}|${[...names].sort().join(',')}`;   // v2: 30-day IV, usual IV, earnings (16 Dec evening); v3: weighted links + a week back (20 Dec)
+  const key = `v4|${acct}|${sess}|${[...names].sort().join(',')}`;   // v2: 30-day IV, usual IV, earnings (16 Dec evening); v3: weighted links + a week back (20 Dec); v4: the earnings-week move (21 Dec)
   const hit = (await d.db(`sundial_collar_cache?key=eq.${encodeURIComponent(key)}&select=at,body`))[0];
   if (!force && hit && Date.now() - Date.parse(String(hit.at)) < SLOW_TTL) return hit.body as Slow;
   // Theta answers a year at most in one read (a 400-day ask came back empty)
@@ -214,6 +222,12 @@ async function slowOf(d: Deps, c: Ctx, acct: string, names: string[], sess: stri
     const e = earn.find((r) => r.ticker === t);
     Object.assign(out.names[t], { ivLast: n ? r4(v[n - 1]) : null, ivDays: n, ivUsual: n >= 20 ? r4(n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null, earn: e ? { d: String(e.report_date), est: !!e.date_estimated } : null });
   }
+  // the earnings-week move (RANGE): names reporting within RANGE.earnDays, what the options price in through the report
+  const soon = names.filter((t) => { const e = out.names[t]?.earn; if (!e) return false; const k = daysTo(c.day, e.d); return k >= 0 && k <= RANGE.earnDays; });
+  await Promise.all(soon.map(async (t) => {
+    const S0 = spot.get(t) ?? out.names[t].closes.at(-1)?.[1] ?? 0;
+    out.names[t].earnMove = await earnMoveOf(d, t, c.day, out.names[t].earn!.d, S0).catch(() => null);
+  }));
   // the links: a year of daily returns to the last close, recent days weighted more (LINK_HALF), the same a session
   // earlier (the "was" on Real bets) and BET_WEEK sessions earlier (which bets changed)
   const pair = (a: string, b: string, upTo: string) => {
@@ -253,6 +267,22 @@ async function ivYear(d: Deps, t: string, day: string, S: number): Promise<numbe
     return q ? ivFrom(q.mid!, S, q.K, T, put) : null;
   }).filter((x): x is number => x != null);
   return ivs.length ? r4(ivs.reduce((a, x) => a + x, 0) / ivs.length) : null;
+}
+/** What the options price in through an earnings report: on the first expiry after the report day (an expiry on the day
+    itself may end before an after-close report), the ATM call and put IV averaged, x sqrt(days to that expiry / 365). */
+async function earnMoveOf(d: Deps, t: string, day: string, report: string, S: number): Promise<{ ex: string; move: number; iv: number } | null> {
+  if (!(S > 0)) return null;
+  const ex = (await d.expiries(t)).filter((e) => e > report).sort()[0];
+  if (!ex || daysTo(day, ex) > 45) return null;
+  const T = Math.max(daysTo(day, ex), 1) / 365;
+  const all = (await d.quotes(t, ex)).filter((q) => q.mid);
+  const ivs = [false, true].map((put) => {
+    const q = all.filter((x) => x.put === put).sort((a, z) => Math.abs(a.K - S) - Math.abs(z.K - S))[0];
+    return q ? ivFrom(q.mid!, S, q.K, T, put) : null;
+  }).filter((x): x is number => x != null && x > 0.01 && x < 6);
+  if (!ivs.length) return null;
+  const iv = ivs.reduce((a, x) => a + x, 0) / ivs.length;
+  return { ex, iv: r4(iv), move: r4(iv * Math.sqrt(T)) };
 }
 /** The 30-day IV, read the way ticker-iv-snapshot reads it each evening (so now and usual compare like with like): the
     expiry nearest 30 days (16 to 44), the call at the strike nearest the price, from the live mid. */
@@ -370,9 +400,17 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     const dOf = (l: Leg) => { const m = markOf(legKey(l.t, l.pc, l.K, l.ex)); return (m?.dl ?? delta(S, l.K, tYear(l.ex, c.day), m?.iv ?? iv1y ?? 0.4, l.pc === 'P')) * l.q * 100; };
     const legD = a.legs.reduce((s, l) => s + dOf(l), 0), netD = a.sh + legD;
     const soldD = -a.cs.reduce((s, l) => s + dOf(l), 0), putD = a.allPuts.reduce((s, l) => s + dOf(l), 0);
-    // the safe range (SAFE above): danger is under the low end; above the high end is shown on the cards only
-    const snR = slow.names[t], jump = bigJump((snR?.closes ?? []).slice(-260).map(([, v]) => v), snR?.ivUsual ?? snR?.iv30 ?? snR?.ivLast ?? snR?.sig ?? null);
-    const dLo = a.sh > 0 ? Math.round(-SAFE.loss * a.sh / jump) : null, dHi = a.sh > 0 ? Math.round(a.sh) : null;
+    // the delta range (RANGE above): danger is under the bottom; over the top shows on the cards
+    const snR = slow.names[t], lean = leanOf(info.get(t)?.lean);
+    const vol = [snR?.iv1y, snR?.ivUsual, snR?.iv30, snR?.ivLast, monthVol(snR?.closes), snR?.sig].find((x): x is number => x != null && x > 0) ?? RANGE.fallback;
+    const wk = vol * Math.sqrt(RANGE.week / 252);
+    const eDays = snR?.earn ? daysTo(c.day, snR.earn.d) : null;
+    const em = eDays != null && eDays >= 0 && eDays <= RANGE.earnDays ? snR?.earnMove?.move ?? null : null;
+    const upMv = Math.max(wk, em ?? 0);
+    const legIv = (l: Leg) => { const v = markOf(legKey(l.t, l.pc, l.K, l.ex))?.iv; return v != null && v > 0 ? v : vol; };
+    const bsNet = (Sx: number, later: number) => a.sh + a.legs.reduce((s, l) => s + delta(Sx, l.K, Math.max(daysTo(c.day, l.ex) - later, 0) / 365, legIv(l), l.pc === 'P') * l.q * 100, 0);
+    const lost = a.sh > 0 ? Math.max(0, bsNet(S, 0) - bsNet(S * (1 + upMv), RANGE.later)) : 0;
+    const dLo = a.sh > 0 ? Math.round(lost) : null, dHi = a.sh > 0 ? Math.min(Math.round(a.sh), Math.round(RANGE.lean[lean] * a.sh / wk)) : null;
     const zone = a.sh <= 0 ? (a.cbN > 0 ? 'co' : 'none') : netD < dLo! ? 'low' : netD > dHi! ? 'high' : 'ok';
     const dz = zone === 'low';
     const dd = S * netD;
@@ -417,7 +455,9 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
       covered: a.sh > 0 ? r1(a.csN * 100 / a.sh * 100) : a.cbN > 0 ? r1(a.csN / a.cbN * 100) : null,
       value: Math.round(a.sh * S), why: whyOf(days, month, move, hi > 0 ? Math.round((1 - S / hi) * 100) : null),
       delta: { shares: Math.round(netD), sold: Math.round(soldD), puts: Math.round(putD), danger: dz, short: a.sh > 0 && netD < 0, per: a.sh > 0 ? r2(netD / a.sh) : null,
-        lo: dLo, hi: dHi, zone, jump: r1(jump * 100) },
+        lo: dLo, hi: dHi, zone, jump: r1(upMv * 100),
+        // how the range was set: the normal week and the vol it came from, the earnings-week rise, the lean
+        wk: r1(wk * 100), vol: r4(vol), earnWeek: em != null && em > wk, earnMove: em == null ? null : r1(em * 100), lean, leanPct: RANGE.lean[lean] * 100 },
       days, _: { a, y, dd, S, P, keptAll: keptT.all, keptSess: keptT.sess },
     });
   }
@@ -633,7 +673,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     },
     names: N.sort((a, b) => Math.abs(b.move) - Math.abs(a.move)), groups: grp, read,
     // the web page (16 Dec evening)
-    rules: { ...RULES, danger: DANGER.under, safeLoss: SAFE.loss, betLink: BET_LINK, k: VOL.k, outRunner: VOL.outRunner, outSlow: VOL.outSlow,
+    rules: { ...RULES, danger: DANGER.under, range: { lean: RANGE.lean, week: RANGE.week, later: RANGE.later, earnDays: RANGE.earnDays }, betLink: BET_LINK, k: VOL.k, outRunner: VOL.outRunner, outSlow: VOL.outSlow,
       // the old shape, for phones on TestFlight 84 and older: the lowest and highest line today, and no fixed buy line
       sell: N.length ? [{ under: 1e9, line: Math.min(...N.map((n) => n.line)) }, { under: 1e9, line: Math.max(...N.map((n) => n.line)) }] : [], buy: null }, positions: N.length, bets: betList, said: said.slice(0, 3).join(' '), facts,
     month: { label: MONTHS[Number(sess.slice(5, 7)) - 1], usd: Math.round(mUsd), pct: mBase > 0 ? r2(mUsd / mBase * 100) : null, bars: monthBars },

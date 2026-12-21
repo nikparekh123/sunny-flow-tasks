@@ -32,6 +32,8 @@
  *                       its four values, their steps and words, the next sale and the last five changes.
  *   'controls_preview'  { t, values }: one line a changed value, what it does at the next sale (the engine itself).
  *   'controls_save'     { t, values } (Nik's logins only, an owner of book S): checks, stores, logs, returns the name.
+ *   'collar' { account } (any owner) the Sundial page; 'lean_save' { t, lean: less|normal|more } (Nik's logins only) sets
+ *           a name's lean, the top of its delta range (collar.ts RANGE, 21 Dec 2026).
  *   'metrics' (any owner; backend only, Nik 15 Dec 2026) the book's five metrics a name and in total: Correlation, Max
  *           loss (+ the no-floor line), Put cost, Calls sold kept, Covered; each book the login owns and Together.
  *           Plus five more the same day: gain so far (shares, puts, bought calls), room before the put takes over, a 10%
@@ -51,7 +53,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-18.4';
+const BUILD = '2026-12-21.1';
 // ⚠ SELLS OFF (Nik, 16 Dec 2026: "We won't be selling calls anymore, as agreed for all tickers. It will only be on demand,
 // like 5%"; "turn off the To do sells and alerts"). To do shows no sale, no buy and no Time to buy; the minute tick sends no room, fix,
 // drop, buy or 3:45 PM pushes. Kept: the buy-back rows and the expiry-day guard and in-the-money warnings, so calls
@@ -2060,6 +2062,24 @@ async function controlsPreview(t: string, want: Partial<Vals>, c: Ctx) {
 }
 
 /** Save (Nik's logins only): check every value against its steps, store the row, log each change, return the name. */
+/** A name's lean (Nik, 21 Dec 2026): how bullish he wants to be on it, from what he reads about it. It sets the top of the
+    delta range (collar.ts RANGE): less 0.5%, normal 1%, more 2% of the position lost in a normal down week. Nik's logins
+    only; stored on sundial_names (a new ticker gets a row named by its ticker), logged in sundial_control_log. */
+async function leanSave(who: { editor: boolean; cron: boolean; uid: string | null }, t: string, lean: string) {
+  if (!who.editor) return { status: 403, body: { error: 'View only. Owners change the lean.' } };
+  if (!/^[A-Z][A-Z0-9.]{0,9}$/.test(t)) return { status: 400, body: { error: 'no such name' } };
+  if (!['less', 'normal', 'more'].includes(lean)) return { status: 400, body: { error: 'lean is less, normal or more' } };
+  const cur = (await db(`sundial_names?ticker=eq.${encodeURIComponent(t)}&select=ticker,lean`))[0];
+  const was = String(cur?.lean ?? 'normal');
+  if (was === lean) return { status: 200, body: { build: BUILD, t, lean, saved: 0 } };
+  const ok = cur
+    ? await send('PATCH', `sundial_names?ticker=eq.${encodeURIComponent(t)}`, { lean, lean_at: new Date().toISOString(), lean_by: who.uid })
+    : await send('POST', 'sundial_names', [{ ticker: t, name: t, lean, lean_at: new Date().toISOString(), lean_by: who.uid }]);
+  if (!ok) return { status: 500, body: { error: 'the save did not go through' } };
+  await send('POST', 'sundial_control_log', [{ ticker: t, book_id: 'S', control: 'Lean', was, now_is: lean, by_user: who.uid, by_name: who.cron ? 'Scheduler' : 'Nik' }]);
+  return { status: 200, body: { build: BUILD, t, lean, saved: 1 } };
+}
+
 async function controlsSave(who: { books: string[]; editor: boolean; cron: boolean; uid: string | null }, t: string, want: Partial<Vals>, c: Ctx) {
   if (!who.editor) return { status: 403, body: { error: 'View only. Owners change controls.' } };
   const base = [...BASE, ...SOON].find((x) => x.t === t);
@@ -2327,8 +2347,9 @@ Deno.serve(async (req) => {
     // The collar page (handoff 2026-12-16): info only, every owner of a book; Together by default
     if (mode === 'collar') {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';
-      return json(200, await collar({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, who.books, acct, BUILD, who.cron && body.fresh === true));
+      return json(200, { ...await collar({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, who.books, acct, BUILD, who.cron && body.fresh === true), editor: who.editor });
     }
+    if (mode === 'lean_save') { const r = await leanSave(who, String(body.t ?? ''), String(body.lean ?? '')); return json(r.status, r.body); }
     // Forecast and Planner (handoff 2026-12-20): info only, every owner of a book; Together by default
     if (mode === 'forecast') {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';

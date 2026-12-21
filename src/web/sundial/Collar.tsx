@@ -17,7 +17,8 @@
 // now). Nik's four answers the same day: short but inside the safe range is "Short", not danger; Calls protect stops at 100%; the signals keep each
 // stock's own line (2 normal days); the live price stays beside the name.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import type { J } from '../lib/data';
+import { useQueryClient } from '@tanstack/react-query';
+import { leanSave, type J } from '../lib/data';
 import { clock12, ny, useNY } from '../lib/clock';
 import { Disc } from '../income/ui';
 
@@ -304,7 +305,7 @@ function Status({ n, z, iv }: { n: J; z: Z; iv?: { st: string; rich: boolean } }
 /** The opened position (§8): a tap on a card opens it under the row, in that card's colours. Head (status, name, why it
  *  moved, logo), the price line as the hero, four columns, and a foot of seven facts on the stronger shade. Parts rise in
  *  60, 100 and 140 ms after the panel (off under reduced motion). */
-function OpenPos({ n, narrow, mask, rules }: { n: J; narrow: boolean; mask: (s: string) => string; rules: J }) {
+function OpenPos({ n, narrow, mask, rules, editor }: { n: J; narrow: boolean; mask: (s: string) => string; rules: J; editor: boolean }) {
   const z = zoneOf(n), pr = protW(n), sh = n.shares ?? 0, hiR = rules?.ivHigh ?? 1.2;
   const iv = n.iv == null ? null : Math.round(n.iv * 100), us = n.ivUsual == null ? null : Math.round(n.ivUsual * 100);
   const an = (ms: number) => `sdRise .34s cubic-bezier(.2,.7,.2,1) ${ms}ms both`;
@@ -332,8 +333,9 @@ function OpenPos({ n, narrow, mask, rules }: { n: J; narrow: boolean; mask: (s: 
       <div style={{ padding: narrow ? '0 16px 20px' : '0 26px 26px', display: 'flex', flexDirection: 'column', gap: 22 }}>
         <div data-sd-rise style={{ animation: an(60) }}>{narrow ? <Ladder n={n} /> : <PosLine n={n} />}</div>
         <div data-sd-rise style={{ animation: an(100) }}><Columns n={n} narrow={narrow} mask={mask} /></div>
-        <div data-sd-rise style={{ animation: an(140), display: 'grid', gridTemplateColumns: narrow ? 'repeat(2,minmax(0,1fr))' : 'repeat(auto-fit,minmax(128px,1fr))', gap: '20px 24px',
+        <div data-sd-rise style={{ animation: an(140), display: 'flex', flexDirection: 'column', gap: 22,
           margin: narrow ? '0 -16px -20px' : '0 -26px -26px', padding: narrow ? '20px 16px 22px' : '24px 26px 26px', background: PBOT }}>
+          <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'repeat(2,minmax(0,1fr))' : 'repeat(auto-fit,minmax(128px,1fr))', gap: '20px 24px' }}>
           {FT.map((c) => (
             <div key={c.l} style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
               <span style={{ fontSize: 12, lineHeight: '16px', color: SOFT, whiteSpace: 'nowrap' }}>{c.l}</span>
@@ -341,8 +343,55 @@ function OpenPos({ n, narrow, mask, rules }: { n: J; narrow: boolean; mask: (s: 
               <span style={{ fontSize: 12, lineHeight: '16px', color: SOFT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.s}</span>
             </div>
           ))}
+          </div>
+          <LeanRow n={n} editor={editor} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The lean (Nik, 21 Dec 2026): how bullish he wants to be on a name, from what he reads about it. It sets the top of the
+ *  delta range (server RANGE): the most delta at which a normal down week costs less 0.5%, normal 1% or more 2% of the
+ *  position. The bottom is what a normal up week (in an earnings week, the rise the options price through the report)
+ *  takes off delta. Nik's logins pick it here; everyone else sees it. Saved at once; the page reads the range again. */
+const LEANS: [string, string][] = [['less', 'Less'], ['normal', 'Normal'], ['more', 'More']];
+function LeanRow({ n, editor }: { n: J; editor: boolean }) {
+  const qc = useQueryClient();
+  const [want, setWant] = useState<string | null>(null), [err, setErr] = useState('');
+  const d = n.delta ?? {};
+  if (!n.shares || d.lo == null || d.hi == null) return null;
+  const cur = String(d.lean ?? 'normal'), shown = want ?? cur;
+  const set = async (v: string) => {
+    if (v === shown || want) return;
+    setWant(v); setErr('');
+    try {
+      const r = await leanSave(n.t, v as 'less' | 'normal' | 'more');
+      if (!r || r.error) throw new Error(String(r?.error ?? 'no reply'));
+      await qc.invalidateQueries({ queryKey: ['sw', 'collar'] });
+    } catch { setErr('Not saved. Try again.'); } finally { setWant(null); }
+  };
+  const wk = p1(d.wk ?? 0);
+  const lines = [
+    d.earnWeek ? `Bottom ${cm(d.lo)}: the ${p1(d.jump ?? 0)} rise the options price through earnings leaves delta above 0.` : `Bottom ${cm(d.lo)}: a normal ${wk} up week leaves delta above 0.`,
+    `Top ${cm(d.hi)}: a normal ${wk} down week costs at most ${d.leanPct ?? 1}% of the position.`,
+    d.lo > d.hi ? 'The bottom is over the top: the calls sold sit too near the price for its swings.' : '',
+  ].filter(Boolean);
+  const pill = (on: boolean): CSSProperties => ({ ...bare, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 32, padding: '6px 14px', borderRadius: 999,
+    fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', background: on ? T.ink : PTOP, color: on ? T.card : T.ink, cursor: editor ? 'pointer' : 'default' });
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px 18px', flexWrap: 'wrap' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span style={{ fontSize: 12, lineHeight: '16px', color: SOFT }}>Lean</span>
+        {editor ? (
+          <span role="group" aria-label={`${n.name} lean`} style={{ display: 'flex', gap: 6 }}>
+            {LEANS.map(([k, l]) => <button key={k} type="button" aria-pressed={shown === k} disabled={!!want} onClick={() => set(k)} style={pill(shown === k)}>{l}</button>)}
+          </span>
+        ) : <span style={pill(true)}>{LEANS.find(([k]) => k === cur)?.[1] ?? 'Normal'}</span>}
+      </span>
+      <span style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', fontSize: 12, lineHeight: '16px', color: err ? T.red : SOFT, ...prose, textWrap: 'pretty' } as CSSProperties}>
+        {err ? <span>{err}</span> : lines.map((x) => <span key={x}>{x}</span>)}
+      </span>
     </div>
   );
 }
@@ -713,7 +762,7 @@ export function Collar({ d, narrow, mask, embed = false }: { d: J; narrow: boole
 
         {openN && (
           <section aria-label={`${openN.name}, the open position`} style={{ marginTop: -28 }}>
-            <OpenPos key={`${openN.t}-${op.k}`} n={openN} narrow={narrow} mask={mask} rules={rules} />
+            <OpenPos key={`${openN.t}-${op.k}`} n={openN} narrow={narrow} mask={mask} rules={rules} editor={!!d.editor} />
           </section>
         )}
 
