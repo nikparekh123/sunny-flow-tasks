@@ -200,6 +200,11 @@ nonisolated enum SCTone: Equatable, Sendable { case ink, deep, soft, good(Double
 nonisolated struct SCFoot: Equatable, Sendable { let l: String; let v: String; let s: String; let tone: SCTone }
 /// Calls protect (§7): the share of the shares' value the calls have kept; the card's note, the foot's note.
 nonisolated struct SCProt: Equatable, Sendable { let v: String; let card: String; let foot: String; let zero: Bool }
+/// Nearest call (Nik, 21 Dec): how far the price is from the lowest call sold; calls sold within 20% of the price must be
+/// covered by shares (100 a call) and calls bought. st: Safe (none that close), Covered, or Need to act (add `add` shares).
+nonisolated struct SCNear: Equatable, Sendable {
+    let away: String; let k: Double; let days: Int; let st: String; let act: Bool; let add: Int
+}
 
 nonisolated struct SCPos: Equatable, Sendable, Identifiable {
     let n: SCReply.Name
@@ -227,6 +232,8 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
     let cWorth: String
     let cSoldFor: String
     let prot: SCProt
+    /// the lowest call sold and whether the calls near the price are covered; nil when no calls are sold
+    let near: SCNear?
     /// IV against its own usual (unrounded), and the line under it in the IV view
     let ivX: Double?
     let ivNow: String
@@ -256,6 +263,7 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
         cWorth = n.sold > 0 ? SCF.hid(SCF.kV(n.soldWorth ?? 0)) : "None"
         cSoldFor = n.sold > 0 ? "sold for " + SCF.hid(SCF.kV(n.soldIn ?? 0)) : "no calls open"
         prot = Self.protect(n)
+        near = Self.nearest(n)
         let iv = n.iv.map { Int(($0 * 100).rounded()) }, us = n.ivUsual.map { Int(($0 * 100).rounded()) }
         if let i = n.iv, let u = n.ivUsual, i > 0, u > 0 { ivX = i / u } else { ivX = nil }
         ivNow = "IV \(iv ?? 0)% now, usual \(us ?? 0)%"
@@ -298,6 +306,8 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
             SCFoot(l: "Today", v: SCF.pc(n.mv), s: SCF.px(S), tone: .good(n.mv)),
             SCFoot(l: "Delta", v: cDelta, s: co ? "from the calls" : n.sh <= 0 ? "no shares held" : "range \(cRange ?? "")", tone: cBad ? .deep : .ink),
             SCFoot(l: "Calls protect", v: prot.v, s: prot.foot, tone: prot.zero ? .soft : .ink),
+            near.map { SCFoot(l: "Nearest call", v: $0.away, s: "\(SCF.kS($0.k)) · \($0.days)d · \($0.act ? "add \(SCF.cm(Double($0.add))) sh" : $0.st)", tone: $0.act ? .deep : .ink) }
+                ?? SCFoot(l: "Nearest call", v: "None", s: "no calls sold", tone: .soft),
             n.earn.map { SCFoot(l: "Earnings", v: SCF.dm($0.d), s: "in \(SCF.plural(ed, "day", "days"))\($0.est == true ? ", expected" : "")", tone: .ink) }
                 ?? SCFoot(l: "Earnings", v: "None", s: "", tone: .ink),
             SCFoot(l: "IV", v: iv.map { "\($0)%" } ?? "None", s: iv == nil ? "" : us == nil ? "no usual level yet" : "usual \(us!)%\(ivHigh ? " · high" : ivLow ? " · low" : "")", tone: .ink),
@@ -314,6 +324,19 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
         guard !n.callsOnly, n.sh > 0, n.px > 0 else { return SCProt(v: "None", card: "", foot: "no shares held", zero: true) }
         let w = max(0, n.soldWorth ?? 0), p = min(100, w / (n.sh * n.px) * 100), to = SCF.px(n.px * (1 - p / 100))
         return SCProt(v: String(format: "%.1f%%", p), card: p > 0 ? "to \(to)" : "", foot: p > 0 ? "a drop to \(to)" : "no calls open", zero: p == 0)
+    }
+
+    static let nearBand = 0.2
+    static func nearest(_ n: SCReply.Name) -> SCNear? {
+        let calls = n.callLegs ?? [], S = n.px
+        guard !calls.isEmpty, S > 0, let k = calls.map(\.K).min(), let ex = calls.filter({ $0.K == k }).map(\.ex).min() else { return nil }
+        let close = calls.filter { $0.K <= S * (1 + nearBand) }.reduce(0) { $0 + $1.q }
+        let bq = (n.boughtLegs ?? []).reduce(0) { $0 + $1.q }
+        let add = max(0, Int((close * 100 - n.sh - bq * 100 - 1e-6).rounded(.up)))
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+        let f = DateFormatter(); f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let days = f.date(from: ex).map { max(0, cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: $0).day ?? 0) } ?? 0
+        return SCNear(away: SCF.pc((k / S - 1) * 100, 0), k: k, days: days, st: close == 0 ? "Safe" : add == 0 ? "Covered" : "Need to act", act: add > 0, add: add)
     }
 
     /// Strikes added up across expiries, lowest first.

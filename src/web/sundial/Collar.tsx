@@ -17,6 +17,7 @@
 // now). Nik's four answers the same day: short but inside the safe range is "Short", not danger; Calls protect stops at 100%; the signals keep each
 // stock's own line (2 normal days); the live price stays beside the name.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { leanSave, type J } from '../lib/data';
 import { clock12, ny, useNY } from '../lib/clock';
@@ -124,6 +125,73 @@ const protW = (n: J) => {
   const w = Math.max(0, (n.soldWorth ?? 0) as number), p = Math.min(100, (w / (n.shares * n.price)) * 100), to = px$(n.price * (1 - p / 100));
   return { v: `${p.toFixed(1)}%`, zero: p === 0, card: p > 0 ? `to ${to}` : '', foot: p > 0 ? `a drop to ${to}` : 'no calls open' };
 };
+/** Nearest call (Nik, 21 Dec): how far the price is from the lowest call sold. Calls sold at strikes within 20% of the
+ *  price must be covered by shares (100 a call) and calls bought; if they are, "Covered", if none are that close, "Safe",
+ *  else "Need to act" and the shares to add. Calls bought count whatever their strike or expiry (kept simple). */
+const NEAR = 0.2;
+const nearW = (n: J) => {
+  const calls = legsOf(n, 'callLegs'), S = n.price as number;
+  if (!calls.length || !(S > 0)) return null;
+  const k = Math.min(...calls.map((c) => c.K)), atK = calls.filter((c) => c.K === k);
+  const ex = atK.map((c) => c.ex).sort()[0], q = atK.reduce((s, c) => s + c.q, 0);
+  const close = calls.filter((c) => c.K <= S * (1 + NEAR)).reduce((s, c) => s + c.q, 0);
+  const sh = (n.shares ?? 0) as number, bq = legsOf(n, 'boughtLegs').reduce((s, b) => s + b.q, 0);
+  const add = Math.max(0, Math.ceil(close * 100 - sh - bq * 100 - 1e-6));
+  const days = Math.max(0, Math.round((Date.parse(ex + 'T12:00:00Z') - Date.parse(ny().date + 'T12:00:00Z')) / 864e5));
+  const st = close === 0 ? 'Safe' : add === 0 ? 'Covered' : 'Need to act', by = bq ? 'shares and calls bought' : 'shares';
+  const say = close === 0 ? `No call sold is within ${NEAR * 100}% of the price.`
+    : add === 0 ? `The ${plural(close, 'call', 'calls')} within ${NEAR * 100}% ${close === 1 ? 'is' : 'are'} covered by your ${by}.`
+    : `Add ${cm(add)} shares: ${plural(close, 'call', 'calls')} within ${NEAR * 100}%, your ${by} cover ${cm(Math.floor(sh / 100) + bq)}.`;
+  return { away: pc((k / S - 1) * 100, 0), k, q, all: calls.reduce((s, c) => s + c.q, 0), ex, days, close, cover: Math.floor(sh / 100) + bq, bq, add, st, act: add > 0, say };
+};
+type Near = NonNullable<ReturnType<typeof nearW>>;
+
+/** The ⓘ beside Calls sold (Nik, 21 Dec), in the old Sundial book list's look (Queue.tsx: the ⓘ beside "Safe to", its
+ *  pop-up card): hover or keyboard focus shows the nearest call sold; a click pins it. The pop-up goes to the page body so
+ *  the card's rounded clip and the scrolling row cannot cut it; it closes on any scroll. Deep shade when it needs you. */
+function NearInfo({ n, nr, tone }: { n: J; nr: Near; tone: string }) {
+  const ref = useRef<HTMLSpanElement>(null), pop = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ l: number; t?: number; b?: number; ff: string } | null>(null);
+  const [pin, setPin] = useState(false);
+  const open = () => {
+    const el = ref.current, r = el?.getBoundingClientRect(); if (!el || !r) return;
+    // the page body is not in the app's font: carry the card's font over to the pop-up
+    const W = 288, l = Math.min(Math.max(12, r.left + r.width / 2 - W / 2), window.innerWidth - W - 12), ff = getComputedStyle(el).fontFamily;
+    setAt(window.innerHeight - r.bottom > 300 ? { l, t: r.bottom + 8, ff } : { l, b: window.innerHeight - r.top + 8, ff });
+  };
+  const shut = () => { setAt(null); setPin(false); };
+  useEffect(() => {
+    if (!at) return;
+    const away = (e: Event) => { const x = e.target as Node; if (!ref.current?.contains(x) && !pop.current?.contains(x)) shut(); };
+    window.addEventListener('scroll', shut, true); window.addEventListener('resize', shut); document.addEventListener('mousedown', away);
+    return () => { window.removeEventListener('scroll', shut, true); window.removeEventListener('resize', shut); document.removeEventListener('mousedown', away); };
+  }, [at]);
+  const row = (l: string, v: string, c?: string) => (
+    <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, lineHeight: '18px' }}><span style={{ color: T.mu }}>{l}</span><span style={{ fontWeight: 600, color: c ?? T.ink, whiteSpace: 'nowrap' }}>{v}</span></span>);
+  const exW = `${dm(nr.ex)} ${dOf(nr.ex).getUTCFullYear()}`;
+  return (
+    <span ref={ref} aria-hidden="true" onMouseEnter={() => { if (!pin) open(); }} onMouseLeave={() => { if (!pin) setAt(null); }}
+      onClick={(e) => { e.stopPropagation(); if (pin) shut(); else { open(); setPin(true); } }}
+      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22, height: 22, margin: '-3px 0 -3px 2px', borderRadius: '50%', color: tone, cursor: 'default', verticalAlign: 'middle' }}>
+      <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.4 }} /><path d="M7 6.3v3.6" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }} /><circle cx="7" cy="4.2" r=".9" style={{ fill: 'currentColor' }} /></svg>
+      {at && createPortal(
+        <div ref={pop} role="tooltip" onClick={(e) => e.stopPropagation()} onMouseLeave={() => { if (!pin) setAt(null); }}
+          style={{ position: 'fixed', left: at.l, top: at.t, bottom: at.b, zIndex: 60, boxSizing: 'border-box', width: 288, borderRadius: 18, background: 'var(--sq-pop)', boxShadow: 'var(--sq-pops)', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'left', whiteSpace: 'normal', fontFamily: at.ff, fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 15, lineHeight: '20px', fontWeight: 600, color: T.ink }}><span>Nearest call · {n.name}</span><span>{nr.st}</span></span>
+            <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu }}>{kS(nr.k)} · {nr.q < nr.all ? `${cm(nr.q)} of ${plural(nr.all, 'call', 'calls')}` : plural(nr.q, 'call', 'calls')} · {exW}</span>
+          </span>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 8, borderTop: `1px solid ${T.hair}` }}>
+            {row('Away', nr.away)}
+            {row('Days left', nr.days === 0 ? 'Expires today' : cm(nr.days))}
+            {row(`Calls within ${NEAR * 100}%`, nr.close ? cm(nr.close) : 'None')}
+            {row(nr.bq ? 'Shares and calls bought cover' : 'Shares cover', plural(nr.cover, 'call', 'calls'))}
+          </span>
+          <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: nr.act ? 600 : 400, color: nr.act ? T.ink : T.mu, textWrap: 'pretty' } as CSSProperties}>{nr.say}</span>
+        </div>, document.body)}
+    </span>
+  );
+}
 /** A card's colours come from its logo (§5.5), through --br set on the card: the pastel top, the stronger bottom, the soft
  *  shade for every label and note (no grey on a card), the deep shade for a delta out of its range. Mixes in theme.css. */
 const PTOP = 'color-mix(in srgb, var(--br) var(--sc-ptop), var(--sc-pbase))';
@@ -303,9 +371,12 @@ function Columns({ n, narrow, mask }: { n: J; narrow: boolean; mask: (s: string)
 /** The status line (§5.5), on a card and on the opened position: plain words, no pill, no capitals. A plain status is the
  *  soft shade; a callout (Short, Below range, Above range, Rich IV) is the text colour. Today's signal follows a slash. */
 function Status({ n, z, iv }: { n: J; z: Z; iv?: { st: string; rich: boolean } }) {
-  const st = iv ? iv.st : ZONE[z], strong = iv ? iv.rich : callout(z), sig = n.sell ? 'Sell calls' : n.buy ? 'Chance to buy' : '';
+  // Need to act (a call sold within 20% that the shares do not cover) leads the line and stands in for the day's signal
+  const act = !iv && !!nearW(n)?.act;
+  const st = iv ? iv.st : ZONE[z], strong = iv ? iv.rich : callout(z), sig = act ? '' : n.sell ? 'Sell calls' : n.buy ? 'Chance to buy' : '';
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 18, whiteSpace: 'nowrap', fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>
+      {act && <><span style={{ color: DEEP }}>Need to act</span><span aria-hidden="true" style={{ fontWeight: 400, color: SOFT }}>/</span></>}
       <span style={{ color: strong ? T.ink : SOFT }}>{st}</span>
       {sig && <><span aria-hidden="true" style={{ fontWeight: 400, color: SOFT }}>/</span><span style={{ color: T.ink }}>{sig}</span></>}
     </span>
@@ -316,13 +387,15 @@ function Status({ n, z, iv }: { n: J; z: Z; iv?: { st: string; rich: boolean } }
  *  moved, logo), the price line as the hero, four columns, and a foot of seven facts on the stronger shade. Parts rise in
  *  60, 100 and 140 ms after the panel (off under reduced motion). */
 function OpenPos({ n, narrow, mask, rules, editor }: { n: J; narrow: boolean; mask: (s: string) => string; rules: J; editor: boolean }) {
-  const z = zoneOf(n), pr = protW(n), sh = n.shares ?? 0, hiR = rules?.ivHigh ?? 1.2;
+  const z = zoneOf(n), pr = protW(n), nr = nearW(n), sh = n.shares ?? 0, hiR = rules?.ivHigh ?? 1.2;
   const iv = n.iv == null ? null : Math.round(n.iv * 100), us = n.ivUsual == null ? null : Math.round(n.ivUsual * 100);
   const an = (ms: number) => `sdRise .34s cubic-bezier(.2,.7,.2,1) ${ms}ms both`;
   const FT: { l: string; v: string; s: string; c?: string }[] = [
     { l: 'Today', v: pc(n.move), s: px$(n.price), c: good(n.move) },
     { l: 'Delta', v: dS(n), s: callsOnly(n) ? 'from the calls' : !sh ? 'no shares held' : `range ${rangeW(n)}`, c: outR(z) ? DEEP : T.ink },
     { l: 'Calls protect', v: pr.v, s: pr.foot, c: pr.zero ? SOFT : T.ink },
+    nr ? { l: 'Nearest call', v: nr.away, s: `${kS(nr.k)} · ${cm(nr.days)}d · ${nr.act ? `add ${cm(nr.add)} sh` : nr.st}`, c: nr.act ? DEEP : T.ink }
+      : { l: 'Nearest call', v: 'None', s: 'no calls sold', c: SOFT },
     n.earn ? { l: 'Earnings', v: dm(n.earn.d), s: `in ${plural(n.earnDays, 'day', 'days')}${n.earn.est ? ', expected' : ''}` } : { l: 'Earnings', v: 'None', s: '' },
     { l: 'IV', v: iv == null ? 'None' : `${iv}%`, s: iv == null ? '' : us == null ? 'no usual level yet' : `usual ${us}%${ivHi(n, hiR) ? ' · high' : n.iv < n.ivUsual * 0.9 ? ' · low' : ''}` },
     n.fair == null ? { l: 'Fair value', v: 'None', s: n.noFair ? n.noFair.charAt(0).toLowerCase() + n.noFair.slice(1) : '' } : { l: 'Fair value', v: `$${Math.round(n.fair)}`, s: `buy below $${Math.round(n.buyBelow)}` },
@@ -521,30 +594,30 @@ function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narro
   const todayUsd = (n: J) => (n.shares ? (n.shares * n.price * n.move) / (100 + n.move) : null);
   const lab: CSSProperties = { fontSize: 12, lineHeight: '16px', color: SOFT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
   const num: CSSProperties = { marginTop: 2, fontSize: 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em', whiteSpace: 'nowrap' };
-  const Fact = ({ l, v, c, s: sub2 }: { l: string; v: string; c?: string; s: string }) => (
-    <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><span style={lab}>{l}</span><span style={{ ...num, color: c ?? T.ink }}>{v}</span><span style={lab}>{sub2}</span></span>);
+  const Fact = ({ l, v, c, s: sub2, i }: { l: string; v: string; c?: string; s: string; i?: ReactNode }) => (
+    <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><span style={{ ...lab, display: 'flex', alignItems: 'center' }}>{l}{i}</span><span style={{ ...num, color: c ?? T.ink }}>{v}</span><span style={lab}>{sub2}</span></span>);
   const Line = ({ l, v, vc, s: sub2 }: { l: string; v: string; vc?: string; s?: string }) => (
     <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{l}</span><span><span style={{ fontWeight: 600, color: vc ?? T.ink }}>{v}</span>{sub2 && <span style={{ marginLeft: 6 }}>{sub2}</span>}</span></span>);
   return (
     <section aria-label="Every position" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={h2}>Every position</h2><span style={{ flex: 1, ...t15, color: T.mu, ...prose }}>{sub}</span></div>
-      <div role="group" aria-label="Show" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div role="group" aria-label="Show" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
         {F5.map(([k, l, c]) => (
           <button key={k} type="button" aria-pressed={f === k} onClick={() => setF(k)} style={{ ...bare, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '7px 14px', minHeight: 36, borderRadius: 999,
             fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', background: f === k ? T.ink : T.trk, color: f === k ? T.card : T.ink }}>{l}<span style={{ fontWeight: 400, opacity: 0.7 }}>{c}</span></button>
         ))}
       </div>
       {!shown.length && <span style={{ ...t15, color: T.mu, padding: '14px 0' }}>{empty[f]}</span>}
-      <div style={{ display: shown.length ? 'flex' : 'none', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingInline: 3, padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
+      <div style={{ display: shown.length ? 'flex' : 'none', gap: 20, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingInline: 3, padding: '5px 3px 8px', margin: '7px -3px 0' }}>
         {shown.map((n, ix) => {
-          const v = sinceOf(n), td = todayUsd(n), z = zoneOf(n), bad = outR(z), has = (n.callsSold ?? 0) > 0, sh = n.shares ?? 0, isOn = open === n.t, pr = protW(n);
+          const v = sinceOf(n), td = todayUsd(n), z = zoneOf(n), bad = outR(z), has = (n.callsSold ?? 0) > 0, sh = n.shares ?? 0, isOn = open === n.t, pr = protW(n), nr = nearW(n);
           const ivM = f === 'iv', x = ivM ? Math.round(ivX(n) * 10) / 10 : 0, rich = ivM && x >= richAt;
           const ivR = x >= richAt ? 'Rich: good to sell now' : x >= IVR.little ? 'A little rich' : x >= IVR.normal ? 'Normal' : 'Cheap: wait to sell';
           const ivS = ivM ? { st: `${ix + 1} of ${shown.length}${rich ? ' · Rich IV' : ''}`, rich } : undefined;
           const sig = n.sell ? ', up enough to sell calls' : n.buy ? ', down enough to buy' : '';
           return (
             <button key={n.t} type="button" onClick={() => onPick(n.t)} aria-expanded={isOn} className="sc-ecard"
-              aria-label={`${n.name}${n.price > 0 ? `, ${px$(n.price)}` : ''}, ${ivM ? `number ${ix + 1} by IV, ${x.toFixed(1)} times its usual, ${ivR}` : ZONE[z]}${sig}, ${pc(v)} since bought, ${pc(n.move)} today, ${plural(n.callsSold ?? 0, 'call', 'calls')} sold, delta ${dS(n)}${rangeW(n) ? `, range ${rangeW(n)}` : ''}, calls protect ${pr.v}`}
+              aria-label={`${n.name}${n.price > 0 ? `, ${px$(n.price)}` : ''}, ${ivM ? `number ${ix + 1} by IV, ${x.toFixed(1)} times its usual, ${ivR}` : ZONE[z]}${sig}, ${pc(v)} since bought, ${pc(n.move)} today, ${plural(n.callsSold ?? 0, 'call', 'calls')} sold, delta ${dS(n)}${rangeW(n) ? `, range ${rangeW(n)}` : ''}, calls protect ${pr.v}${nr ? `, nearest call sold ${kS(nr.k)}, ${nr.away} away, ${nr.days} days left, ${nr.act ? `need to act: add ${cm(nr.add)} shares` : nr.st}` : ''}`}
               style={{ ...bare, ['--br' as string]: BR[n.t] ?? '#444444', boxSizing: 'border-box', flex: 'none', width: narrow ? 284 : 300, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', borderRadius: 28, overflow: 'hidden',
                 background: PTOP, boxShadow: isOn ? `0 0 0 2px ${T.ink}` : T.ring, transform: isOn ? 'translateY(-2px)' : 'none', transition: 'box-shadow .22s ease, transform .22s cubic-bezier(.2,.7,.2,1)' } as CSSProperties}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '26px 26px 22px' }}>
@@ -562,7 +635,7 @@ function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narro
                 <span style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px 14px' }}>
                   <Fact l="Since bought" v={pc(v)} c={good(v)} s={sh ? mask(s$(n.sinceUsd ?? 0)) : 'no shares'} />
                   <Fact l="Today" v={pc(n.move)} c={good(n.move)} s={td != null ? mask(s$(td)) : 'no shares'} />
-                  <Fact l="Calls sold" v={cm(n.callsSold ?? 0)} s={!has ? 'none yet' : !sh ? 'no shares under them' : `${((n.callsSold * 100) / sh).toFixed(1)}× its shares`} />
+                  <Fact l="Calls sold" i={nr ? <NearInfo n={n} nr={nr} tone={nr.act ? DEEP : SOFT} /> : undefined} v={cm(n.callsSold ?? 0)} s={!has ? 'none yet' : !sh ? 'no shares under them' : `${((n.callsSold * 100) / sh).toFixed(1)}× its shares`} />
                   <Fact l="Calls worth now" v={has ? mask(kV(n.soldWorth ?? 0)) : 'None'} s={has ? `sold for ${mask(kV(n.soldIn ?? 0))}` : 'no calls open'} />
                 </span>
               </span>

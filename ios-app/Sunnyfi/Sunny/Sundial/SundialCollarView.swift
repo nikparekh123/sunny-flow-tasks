@@ -555,10 +555,16 @@ private struct SCStatusLine: View {
     let strong: Bool
     let sig: String?
     let soft: Color
+    /// Need to act leads the line in the card's deep shade and stands in for the day's signal
+    var act: Color? = nil
     var body: some View {
         HStack(spacing: 8) {
+            if let act {
+                Text("Need to act").sc(13, 18, 600, act)
+                Text("/").sc(13, 18, 400, soft).accessibilityHidden(true)
+            }
             Text(st).sc(13, 18, 600, strong ? SCC.ink : soft)
-            if let sig {
+            if act == nil, let sig {
                 Text("/").sc(13, 18, 400, soft).accessibilityHidden(true)
                 Text(sig).sc(13, 18, 600)
             }
@@ -592,7 +598,7 @@ private struct SCEveryCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 12) {
-                        SCStatusLine(st: st, strong: iv == nil ? p.cCallout : rich, sig: p.cSig, soft: soft)
+                        SCStatusLine(st: st, strong: iv == nil ? p.cCallout : rich, sig: p.cSig, soft: soft, act: iv == nil && p.near?.act == true ? deep : nil)
                         HStack(spacing: 10) {
                             // Nik, 18 Dec: the live share price beside the name, smaller, in the soft shade
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -645,7 +651,7 @@ private struct SCEveryCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(n.name)\(n.px > 0 ? ", " + SCF.px(n.px) : ""), \(iv.map { "number \($0 + 1) by IV, \(String(format: "%.1f", x)) times its usual, \(m.ivRead(x))" } ?? p.cZone)\(p.cSig.map { ", \($0)" } ?? ""), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, \(SCF.plural(n.sold, "call", "calls")) sold, delta \(p.cDelta)\(p.cRange.map { ", range \($0)" } ?? ""), calls protect \(p.prot.v). \(on ? "Close" : "Open") the position")
+        .accessibilityLabel("\(n.name)\(n.px > 0 ? ", " + SCF.px(n.px) : ""), \(iv.map { "number \($0 + 1) by IV, \(String(format: "%.1f", x)) times its usual, \(m.ivRead(x))" } ?? p.cZone)\(p.cSig.map { ", \($0)" } ?? ""), \(p.since.map { SCF.pc($0) } ?? "none") since bought, \(SCF.pc(n.mv)) today, \(SCF.plural(n.sold, "call", "calls")) sold, delta \(p.cDelta)\(p.cRange.map { ", range \($0)" } ?? ""), calls protect \(p.prot.v), \(p.near.map { "nearest call sold \(SCF.kS($0.k)), \($0.away) away, \($0.days) days left, \($0.act ? "need to act: add \($0.add) shares" : $0.st)" } ?? "no calls sold"). \(on ? "Close" : "Open") the position")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -686,7 +692,7 @@ private struct SCOpen: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 20) {
                 VStack(alignment: .leading, spacing: 10) {
-                    SCStatusLine(st: p.cZone, strong: p.cCallout, sig: p.cSig, soft: soft)
+                    SCStatusLine(st: p.cZone, strong: p.cCallout, sig: p.cSig, soft: soft, act: p.near?.act == true ? SCBrand.deep(p.n.t) : nil)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(n.name).sc(26, 32, 600, tr: -0.02).lineLimit(1).minimumScaleFactor(0.7)
                         if let w = n.why2, !w.isEmpty { Text(w).scP(15, 20, 400, soft).fixedSize(horizontal: false, vertical: true) }

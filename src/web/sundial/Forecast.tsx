@@ -154,7 +154,9 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
   const [tf, setTf] = useState('d');
   const [am, setAm] = useState<Record<string, number>>({});
   const D = drivers.find((x) => x.id === dr) ?? drivers[0];
-  const mx = D.mx ?? 20, stp = D.step ?? 1, amt = am[D.id] ?? D.at;
+  // Nik, 21 Dec: bets, the whole book and the indexes go to 50% each way (the server still sends 20); the factors (the
+  // dollar, gold, oil, rates) keep their own limit, a 50% move in the dollar means nothing
+  const mx = D.kind === 'factor' ? (D.mx ?? 20) : Math.max(D.mx ?? 20, 50), stp = D.step ?? 1, amt = am[D.id] ?? D.at;
   const T0 = TFS.find((x) => x[0] === tf) ?? TFS[0], days = T0[2];
   const s = useMemo(() => scenario(fc, D, amt, days), [fc, D, amt, days]);
   const pts = !!D.pts, aT = (v: number) => (v < 0 ? '−' : v > 0 ? '+' : '') + (pts ? A(v).toFixed(2) : A(v)) + (pts ? ' pt' : '%');
@@ -267,7 +269,7 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
     { t: 'The market', C: drivers.filter((x) => x.kind === 'index'), w: 132 },
     { t: 'Factors', C: drivers.filter((x) => x.kind === 'factor'), w: 132 },
   ];
-  const tks = pts ? [-1, -0.5, 0, 0.5, 1] : [-20, -10, 0, 10, 20];
+  const tks = pts ? [-1, -0.5, 0, 0.5, 1] : [-mx, -mx / 2, 0, mx / 2, mx];
   const roundBtn: CSSProperties = { ...bare, flex: 'none', width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: T.trk, color: T.ink };
 
   return (
@@ -300,7 +302,7 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
         {groups.map((g) => (
           <div key={g.t} role="group" aria-label={g.t} style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, scrollSnapAlign: 'start' }}>
             <span style={{ fontSize: 12, lineHeight: '16px', color: T.mu }}>{g.t}</span>
-            <div style={{ flex: 1, display: 'flex', gap: 12, alignItems: 'stretch' }}>{g.C.map((d) => <Pick key={d.id} d={d} w={g.w} />)}</div>
+            <div style={{ flex: 1, display: 'flex', gap: 20, alignItems: 'stretch' }}>{g.C.map((d) => <Pick key={d.id} d={d} w={g.w} />)}</div>
           </div>
         ))}
       </div>
