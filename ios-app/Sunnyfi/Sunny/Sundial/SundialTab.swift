@@ -65,7 +65,7 @@ struct SundialTab: View {
     @ViewBuilder private var page: some View {
         if let m = store.model(acct) {
             // the collar page (handoff 2026-12-16); one view per account so a switch starts clean
-            SundialCollarView(m: m, acct: acct).id(acct)
+            SundialCollarView(m: m, acct: acct, hedge: store.hedge(acct)).id(acct)
         } else if store.failed.contains(acct) {
             VStack(alignment: .leading, spacing: 18) {
                 Self.title

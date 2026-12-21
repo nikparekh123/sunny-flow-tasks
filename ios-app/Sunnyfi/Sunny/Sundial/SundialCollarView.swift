@@ -144,6 +144,8 @@ private struct SCHead: View {
 struct SundialCollarView: View {
     let m: SCModel
     let acct: String
+    /// the QQQ hedge's slot at the front of Every position (nil = nothing open)
+    var hedge: SCHedgeCard? = nil
     @AppStorage(BriefPrivacy.key) private var privacy = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.dynamicTypeSize) private var dts
@@ -165,7 +167,7 @@ struct SundialCollarView: View {
                     readCard
                 }
                 bookSection(sinceW, todayW)
-                SCEvery(m: m, privacy: privacy) {
+                SCEvery(m: m, hedge: hedge, privacy: privacy) {
                     // an opened position: bring the row of cards to the top, so the card and its position show together
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(60))
@@ -439,6 +441,7 @@ private struct SCStoryCard: View {
 
 private struct SCEvery: View {
     let m: SCModel
+    let hedge: SCHedgeCard?
     let privacy: Bool
     /// called when a position opens, so the page can bring the row and the position into view
     let opened: () -> Void
@@ -462,13 +465,17 @@ private struct SCEvery: View {
             .id("sc-row")
             if shown.isEmpty {
                 Text(empty).sc(15, 20, 400, SCC.mu).padding(.vertical, 14)
-            } else {
+            }
+            if !shown.isEmpty || hedge != nil {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 12) {
+                        // the QQQ hedge leads the row whatever chip is picked; it stretches to the tallest card's height
+                        if let hedge { SCHedgeSlot(h: hedge, privacy: privacy) }
                         ForEach(Array(shown.enumerated()), id: \.element.id) { i, p in
                             SCEveryCard(p: p, m: m, iv: f == .iv ? i : nil, of: shown.count, on: open == p.n.t, privacy: privacy) { pick(p.n.t) }
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 6)
                     .scrollTargetLayout()
                 }
@@ -520,6 +527,191 @@ private struct SCEvery: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Show \(l), \(n)")
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// The QQQ hedge's slot at the front of Every position (design 2026-12-21, "Sundial hedge card", looks F, F1, F2; the
+/// web's HedgeSlot): one flat blue in light and dark, one position card wide and as tall as the row. Short and calls open
+/// = two small cards stacked, the short on top; one leg = one full card laid out like a position card so the big Delta
+/// lines up. It only shows: no tap, counts in no chip, bet, max loss or range.
+private struct SCHedgeSlot: View {
+    let h: SCHedgeCard
+    let privacy: Bool
+    @Environment(\.dynamicTypeSize) private var dts
+    @Environment(\.sTypeScales) private var scales
+    private func M(_ s: String) -> String { scMask(s, privacy) }
+    private static let blue = S.dyn(0x2B63F0, 0x2B63F0), white = S.dyn(0xFFFFFF, 0xFFFFFF)
+    private static let mu = white.opacity(0.74), hl = white.opacity(0.26), seg = white.opacity(0.28)
+    private static let gain = S.dyn(0xBFF5CF, 0xBFF5CF), loss = S.dyn(0xFFC2C2, 0xFFC2C2)
+    private static func res(_ v: Double?) -> Color { guard let v, v != 0 else { return white }; return v > 0 ? gain : loss }
+
+    var body: some View {
+        // the row is as tall as its tallest card (the slot's parts give way first); at larger text, if the pair needs
+        // more, the row grows rather than the slot spilling under it
+        slot(scales ? SDynamic.scaled(284, dts) : 284)
+    }
+
+    private func slot(_ w: CGFloat) -> some View {
+        Group {
+            switch h.kind {
+            case .pair:
+                VStack(spacing: 8) {
+                    small(h.st, h.st2, strip: true, "QQQ short", down: true,
+                          (fact("Short", "\(h.shares) shares", h.at), fact("Since opened", M(h.sSince), "today \(M(h.sToday))", Self.res(h.sSinceV))),
+                          h.sDelta, "Ends", h.end)
+                    small("\(h.kindC) held with it", "expire \(h.exW)", strip: false, "QQQ \(h.kindW)", down: !h.up,
+                          (fact(h.kindC, "\(h.nC) at \(h.kW)", "worth \(M(h.worth))"), fact("Since opened", M(h.cSince), "paid \(M(h.paid))", Self.res(h.cSinceV))),
+                          h.cDelta, "Together", h.together)
+                }
+            case .short:
+                full(h.st, h.st2, strip: true, "QQQ short", down: true,
+                     [fact("Since opened", M(h.sSince), h.sSinceW, Self.res(h.sSinceV)), fact("Today", M(h.sToday), h.move, Self.res(h.sTodayV)),
+                      fact("Short", h.shares, h.at), fact("QQQ now", h.qNow, h.rule)],
+                     h.sDelta, "shares short", [("Ends", h.end, h.endNote), ("Calls held with it", "None", "")])
+            case .calls:
+                full("\(h.kindC) only", "expire \(h.exW)", strip: false, "QQQ \(h.kindW)", down: !h.up,
+                     [fact("Since opened", M(h.cSince), h.cSinceW, Self.res(h.cSinceV)), fact("Today", M(h.cToday), h.move, Self.res(h.cTodayV)),
+                      fact("\(h.kindC) held", h.nC, h.heldNote), fact("Worth", M(h.worth), "paid \(M(h.paid))")],
+                     h.cDelta, "shares, from the \(h.nC) \(h.kindW)", [("Expire", h.exW, h.exNote), ("Short", "None", " open")])
+            }
+        }
+        .frame(width: w)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(M(h.aria))
+    }
+
+    private struct Fact { let l: String, v: String, note: String, c: Color }
+    private func fact(_ l: String, _ v: String, _ note: String, _ c: Color = SCHedgeSlot.white) -> Fact { Fact(l: l, v: v, note: note, c: c) }
+
+    private func status(_ a: String, _ b: String) -> some View {
+        (Text(a) + Text(" / ").fontWeight(.regular).foregroundStyle(Self.mu) + Text(b).foregroundStyle(Self.mu))
+            .sc(13, 18, 600, Self.white).lineLimit(1).minimumScaleFactor(0.8)
+    }
+    /// the rule's 20 sessions: gone ones white; on a calls-only card the space stays, empty
+    private func strip(_ show: Bool) -> some View {
+        HStack(spacing: 3) {
+            ForEach(0..<SCHedgeCard.days, id: \.self) { i in Capsule().fill(i < h.gone ? Self.white : Self.seg).frame(height: 6) }
+        }
+        .opacity(show ? 1 : 0)
+    }
+    private func name(_ nm: String, down: Bool, big: Bool) -> some View {
+        let d: CGFloat = big ? 36 : 32, s: CGFloat = big ? 18 : 16
+        return HStack(spacing: 12) {
+            Text(nm).sc(big ? 26 : 24, 32, 600, Self.white, tr: -0.02).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            Circle().fill(Self.white).frame(width: d, height: d)
+                .overlay {
+                    SCArrow(down: down).stroke(Self.blue, style: StrokeStyle(lineWidth: (big ? 2.2 : 2.4) * s / 24, lineCap: .round, lineJoin: .round))
+                        .frame(width: s, height: s)
+                }
+                .accessibilityHidden(true)
+        }
+    }
+    /// a fact as on a position card: label, value, note
+    private func factView(_ f: Fact) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(f.l).sc(12, 16, 400, Self.mu)
+            Text(f.v).sc(18, 24, 600, f.c, tr: -0.015).padding(.top, 2)
+            Text(f.note).sc(12, 16, 400, Self.mu)
+        }
+        .lineLimit(1).minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func card(_ r: CGFloat) -> some View { RoundedRectangle(cornerRadius: r, style: .continuous).fill(Self.blue) }
+
+    /// One of the pair: status, name, two facts, then Delta and one more figure on a line. The phone's position card is
+    /// about 448 pt tall (the web's 478), so the pair sits a little tighter than the design (16/14 in, 10 between parts)
+    /// to stay one card tall; what is left over goes above the line.
+    private func small(_ a: String, _ b: String, strip withStrip: Bool, _ nm: String, down: Bool, _ fs: (Fact, Fact), _ d: String, _ rl: String, _ rv: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 6) {
+                    status(a, b)
+                    if withStrip { strip(true) }
+                }
+                name(nm, down: down, big: false)
+                HStack(alignment: .top, spacing: 14) { factView(fs.0); factView(fs.1) }
+            }
+            Spacer(minLength: 8)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Delta").sc(13, 18, 400, Self.mu)
+                    Text(d).sc(26, 32, 600, Self.white, tr: -0.03)
+                }
+                Spacer(minLength: 0)
+                (Text(rl + " ").foregroundStyle(Self.mu) + Text(rv).fontWeight(.semibold)).sc(14, 20, 400, Self.white)
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .padding(.top, 8)
+            .overlay(alignment: .top) { Rectangle().fill(Self.hl).frame(height: 1) }
+        }
+        .padding(EdgeInsets(top: 16, leading: 26, bottom: 14, trailing: 26))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(card(24))
+    }
+
+    /// One leg alone: a full card laid out on the phone's position card (26 in, status and name 12 apart, 16 to the facts,
+    /// the line where the card's lower block starts, 22 to Delta, rows 10 below), so the big Delta lines up beside it.
+    private func full(_ a: String, _ b: String, strip withStrip: Bool, _ nm: String, down: Bool, _ fs: [Fact], _ d: String, _ ds: String, _ rows: [(String, String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        status(a, b)
+                        strip(withStrip)
+                    }
+                    name(nm, down: down, big: true)
+                }
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 16) {
+                    GridRow { factView(fs[0]); factView(fs[1]) }
+                    GridRow { factView(fs[2]); factView(fs[3]) }
+                }
+            }
+            // 4 to the line (the card has 22, but the strip and the 36 pt mark sit 18 taller than its status and logo)
+            .padding(EdgeInsets(top: 26, leading: 26, bottom: 4, trailing: 26))
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Delta").sc(13, 18, 400, Self.mu)
+                Text(d).sc(60, 60, 600, Self.white, tr: -0.04).lineLimit(1).minimumScaleFactor(0.5)
+                Text(ds).sc(13, 18, 400, Self.mu).lineLimit(1).padding(.top, 4)
+                VStack(spacing: 3) {
+                    ForEach(rows, id: \.0) { r in
+                        HStack(spacing: 10) {
+                            Text(r.0).sc(14, 20, 400, Self.mu)
+                            Spacer(minLength: 0)
+                            (Text(r.1).fontWeight(.semibold) + Text(r.2).foregroundStyle(Self.mu)).sc(14, 20, 400, Self.white)
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+                .padding(.top, 10)
+            }
+            .padding(.top, 22)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) { Rectangle().fill(Self.hl).frame(height: 1) }
+            .padding(EdgeInsets(top: 0, leading: 26, bottom: 24, trailing: 26))
+            // a taller row's spare room goes under the rows, so the line and the big Delta stay level with the cards
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(card(28))
+    }
+}
+
+/// The hedge's mark, drawn on a 24 grid: down-right for the short, up-right for calls.
+private struct SCArrow: Shape {
+    let down: Bool
+    func path(in r: CGRect) -> Path {
+        let k = r.width / 24, P = { (x: CGFloat, y: CGFloat) in CGPoint(x: r.minX + x * k, y: r.minY + y * k) }
+        var p = Path()
+        if down {
+            p.move(to: P(7, 7)); p.addLine(to: P(17, 17))
+            p.move(to: P(17, 9)); p.addLine(to: P(17, 17)); p.addLine(to: P(9, 17))
+        } else {
+            p.move(to: P(7, 17)); p.addLine(to: P(17, 7))
+            p.move(to: P(9, 7)); p.addLine(to: P(17, 7)); p.addLine(to: P(17, 15))
+        }
+        return p
     }
 }
 

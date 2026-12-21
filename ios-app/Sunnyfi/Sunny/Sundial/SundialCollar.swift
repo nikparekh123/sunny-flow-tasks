@@ -652,6 +652,123 @@ nonisolated struct SCModel: Equatable, Sendable {
     }
 }
 
+// MARK: - The QQQ hedge (21 Dec 2026)
+
+/// The `hedge` mode's reply: Forecast's hedge block alone (the web's Forecast reply, without its bars and days).
+nonisolated struct SCHedgeReply: Decodable, Sendable {
+    let day: String?
+    let hedge: SCHedge?
+}
+nonisolated struct SCHedge: Decodable, Equatable, Sendable {
+    /// run, start, close, none
+    let state: String?
+    let sizeRule: Double?
+    /// QQQ's last close and QQQ now
+    let Q: Double?
+    let S: Double?
+    let gone: Int?
+    let left: Int?
+    let end: String?
+    let short: Short?
+    let held: Held?
+    struct Short: Decodable, Equatable, Sendable {
+        let shares: Double
+        let avg: Double?
+        let opened: String?
+        let since: Double?
+        let today: Double?
+    }
+    struct Held: Decodable, Equatable, Sendable {
+        let legs: [Leg]
+        let n: Double
+        let paid: Double
+        let now: Double?
+        let net: Double?
+        let S: Double?
+        let delta: Double?
+        let today: Double?
+        let opened: String?
+    }
+    struct Leg: Decodable, Equatable, Sendable {
+        let n: Double
+        let put: Bool
+        let K: Double
+        let ex: String
+    }
+}
+
+/// The hedge's slot at the front of Every position, worded once per reply (design 2026-12-21, "Sundial hedge card",
+/// looks F, F1, F2; the web's HedgeSlot in Collar.tsx). nil = nothing open, so no slot. Dollar amounts are marked for
+/// the privacy switch.
+nonisolated struct SCHedgeCard: Equatable, Sendable {
+    enum Kind: Equatable, Sendable { case pair, short, calls }
+    static let days = 20
+    let kind: Kind
+    // the short
+    let st: String, st2: String, gone: Int
+    let shares: String, at: String, sDelta: String, end: String, endNote: String
+    let sSince: String, sSinceV: Double?, sToday: String, sTodayV: Double?, sSinceW: String
+    let qNow: String, rule: String
+    // the options held with it
+    let kindW: String, kindC: String, up: Bool
+    let nC: String, kW: String, exW: String, worth: String, paid: String
+    let cSince: String, cSinceV: Double?, cToday: String, cTodayV: Double?, cSinceW: String
+    let cDelta: String, together: String, heldNote: String, exNote: String
+    // both
+    let move: String
+    let aria: String
+
+    init?(_ h: SCHedge, day: String?) {
+        let sh = h.short?.shares ?? 0, hd = (h.held?.legs.isEmpty ?? true) ? nil : h.held
+        guard sh > 0 || hd != nil else { return nil }
+        kind = sh > 0 && hd != nil ? .pair : sh > 0 ? .short : .calls
+        let S = h.S ?? hd?.S ?? h.Q ?? 0, Q = h.Q ?? S, avg = h.short?.avg ?? S
+        let usd = { (v: Double?) -> String in v.map { SCF.hid(SCF.sV($0)) } ?? "No price" }
+        let since = { (d: String?) -> String in d.map { "since \(SCF.dm($0))" } ?? "since opened" }
+        move = "QQQ \(Q > 0 && S > 0 ? SCF.pc((S / Q - 1) * 100) : "0.0%")"
+        // the short
+        let on = h.state == "run"
+        gone = on ? (h.gone ?? 0) : Self.days
+        st = on ? "Hedge on" : "Close the hedge"
+        st2 = on ? "\(h.left ?? 0) sessions left" : "its \(Self.days) sessions are up"
+        shares = SCF.cm(sh); at = "at \(SCF.px(avg))"; sDelta = SCF.dS(-sh)
+        end = h.end.map { SCF.dm($0) } ?? "not set"
+        endNote = (h.left ?? 0) > 0 ? " · \(h.left ?? 0) sessions" : ""
+        let ss = h.short?.since ?? (S > 0 ? -sh * (S - avg) : nil)
+        let st0 = h.short?.today ?? (h.short?.opened == day ? ss : S > 0 && Q > 0 ? -sh * (S - Q) : nil)
+        sSince = usd(ss); sSinceV = ss; sToday = usd(st0); sTodayV = st0; sSinceW = since(h.short?.opened)
+        qNow = S > 0 ? SCF.px(S) : "No price"
+        rule = h.sizeRule.map { "the rule says \(SCF.cm($0))" } ?? ""
+        // the options
+        let ls = hd?.legs ?? []
+        let calls = ls.allSatisfy { !$0.put }, puts = ls.allSatisfy { $0.put }
+        kindW = calls ? "calls" : puts ? "puts" : "options"
+        kindC = kindW.prefix(1).uppercased() + kindW.dropFirst()
+        up = !puts
+        let n = abs(hd?.n ?? 0)
+        nC = SCF.cm(n)
+        let ex = ls.map(\.ex).sorted().first
+        exW = ex.map { SCF.dm($0) } ?? ""
+        kW = ls.count == 1 ? SCF.kS(ls[0].K) : "\(ls.count) strikes"
+        worth = hd?.now.map { SCF.hid(SCF.kV($0)) } ?? "No price"
+        paid = SCF.hid(SCF.kV(hd?.paid ?? 0))
+        let cs = hd.flatMap { d in d.now.map { $0 - d.paid } }
+        let ct = hd?.today ?? (hd?.opened == day ? cs : nil)
+        cSince = usd(cs); cSinceV = cs; cToday = usd(ct); cTodayV = ct; cSinceW = since(hd?.opened ?? h.short?.opened)
+        let cd = hd.map { $0.delta ?? (($0.net ?? 0) + sh) } ?? 0
+        cDelta = SCF.dS(cd); together = SCF.dS(-sh + cd)
+        heldNote = ls.count == 1 ? "\(SCF.kS(ls[0].K)) · \(exW)" : "\(ls.count) strikes · \(exW)"
+        exNote = ls.count == 1 ? " · \(SCF.kS(ls[0].K)) strike" : ""
+        let shortW = "Short \(shares) QQQ \(at), \(sSince) since opened, \(sToday) today, delta \(sDelta) shares, ends \(end)."
+        let heldW = "\(kindC) held with it: \(nC) at \(kW), expire \(exW), worth \(worth), \(cSince) since opened, \(cToday) today, delta \(cDelta) shares."
+        switch kind {
+        case .pair: aria = "The QQQ hedge. \(st), \(st2). \(shortW) \(heldW) Together \(together) shares."
+        case .short: aria = "The QQQ hedge. \(st), \(st2). \(shortW) No calls held with it. QQQ now \(qNow), \(rule)."
+        case .calls: aria = "The QQQ hedge, \(kindW) only. \(heldW) No short open."
+        }
+    }
+}
+
 // MARK: - The store (one reply per account, kept for the session)
 
 @MainActor
@@ -660,16 +777,31 @@ final class SundialCollarStore {
     static let shared = SundialCollarStore()
     private(set) var models: [String: SCModel] = [:]
     private(set) var failed: Set<String> = []
+    /// the QQQ hedge's slot per account (none = nothing open); asked every 60 s while the market is open, 5 min shut (the web's)
+    private(set) var hedges: [String: SCHedgeCard] = [:]
+    private var hedgeAt: [String: Date] = [:]
 
     func model(_ acct: String) -> SCModel? { models[acct] }
+    func hedge(_ acct: String) -> SCHedgeCard? { hedges[acct] }
     static func every(_ m: SCModel?) -> Duration { m?.r.state == "open" ? .seconds(15) : .seconds(60) }
 
     func load(_ acct: String) async {
+        // the hedge is asked beside the page and lands with it, so the slot never pops in ahead of cards already showing
+        let gap: TimeInterval = models[acct]?.r.state == "open" ? 55 : 295
+        let due = hedgeAt[acct].map { Date().timeIntervalSince($0) >= gap } ?? true
+        let ht: Task<Result<SCHedgeCard?, Error>, Never>? = due ? Task {
+            do { return .success(try await Self.fetchHedge(acct)) } catch { return .failure(error) }
+        } : nil
         do {
             let m = try await Self.fetch(acct)
+            if let ht, case .success(let h) = await ht.value {
+                hedgeAt[acct] = Date()
+                if hedges[acct] != h { hedges[acct] = h }
+            }
             if models[acct] != m { models[acct] = m }
             failed.remove(acct)
         } catch {
+            ht?.cancel()
             if !(error is CancellationError) { failed.insert(acct) }
         }
     }
@@ -697,6 +829,31 @@ final class SundialCollarStore {
         let (d, resp) = try await URLSession.shared.data(for: r)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try await decode(d)
+    }
+    /// The hedge card: {"mode":"hedge"}, a few hundred bytes. A saved reply in the simulator: <dir>/hedge-<acct>.json (none = no hedge).
+    private static func fetchHedge(_ acct: String) async throws -> SCHedgeCard? {
+        #if DEBUG && targetEnvironment(simulator)
+        if let dir = fixtureDir {
+            guard let d = try? Data(contentsOf: dir.appendingPathComponent("hedge-\(acct).json")) else { return nil }
+            return try await decodeHedge(d)
+        }
+        #endif
+        var r = URLRequest(url: URL(string: Secrets.supabaseURL + "/functions/v1/sundial")!, timeoutInterval: 40)
+        r.httpMethod = "POST"
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.setValue(Secrets.supabasePublishableKey, forHTTPHeaderField: "apikey")
+        let token = try await SupabaseService.client.auth.session.accessToken
+        r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        r.httpBody = try JSONSerialization.data(withJSONObject: ["mode": "hedge", "account": acct])
+        let (d, resp) = try await URLSession.shared.data(for: r)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try await decodeHedge(d)
+    }
+    nonisolated private static func decodeHedge(_ data: Data) async throws -> SCHedgeCard? {
+        try await Task.detached(priority: .userInitiated) {
+            let r = try JSONDecoder().decode(SCHedgeReply.self, from: data)
+            return r.hedge.flatMap { SCHedgeCard($0, day: r.day) }
+        }.value
     }
     nonisolated private static func decode(_ data: Data) async throws -> SCModel {
         try await Task.detached(priority: .userInitiated) { SCModel(try JSONDecoder().decode(SCReply.self, from: data)) }.value

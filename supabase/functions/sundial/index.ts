@@ -53,7 +53,7 @@ import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-21.4';
+const BUILD = '2026-12-21.5';
 // ⚠ SELLS OFF (Nik, 16 Dec 2026: "We won't be selling calls anymore, as agreed for all tickers. It will only be on demand,
 // like 5%"; "turn off the To do sells and alerts"). To do shows no sale, no buy and no Time to buy; the minute tick sends no room, fix,
 // drop, buy or 3:45 PM pushes. Kept: the buy-back rows and the expiry-day guard and in-the-money warnings, so calls
@@ -2361,6 +2361,15 @@ Deno.serve(async (req) => {
     if (mode === 'forecast') {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';
       return json(200, await forecast({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, who.books, acct, BUILD));
+    }
+    /* the hedge card only (the phone's Every position, 21 Dec 2026): Forecast's hedge block without its bars and days,
+       so the app reads a few hundred bytes, not the whole Forecast */
+    if (mode === 'hedge') {
+      const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';
+      const f = await forecast({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, who.books, acct, BUILD) as Row;
+      if (f.error) return json(200, f);
+      const { bars: _b, days: _d, ...h } = (f.hedge ?? {}) as Row;
+      return json(200, { build: f.build, at: f.at, day: f.day, acct: f.acct, hedge: f.hedge ? h : null });
     }
     if (mode === 'plan_find') return json(200, await planFind({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, String(body.q ?? ''), tradingBeforeDay(ctx)));
     if (mode === 'plan') return json(200, await planOne({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, String(body.t ?? ''), body.name ? String(body.name) : null));
