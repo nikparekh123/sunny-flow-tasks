@@ -138,38 +138,56 @@ async function bookOf(d: Deps, books: string[], today: string) {
   const book: Book = { st: new Map(), legs: new Map() };
   const trades: Trade[] = [];
   const asOf: Record<string, string | null> = {};
-  type HOpt = { pc: 'P' | 'C'; K: number; ex: string; q: number; cost: number };
-  const hedge: { t: string; book: string; shares: number; avg: number | null; opened: string | null; realized: number; opts: HOpt[] }[] = [];
+  /* prev = the contract's value going into today (IBKR's last nightly mark, fills since at their price); cashT = paid today
+     (negative = taken in); opened = the day the contracts now open were first bought or sold (21 Dec 2026, the hedge card) */
+  type HOpt = { pc: 'P' | 'C'; K: number; ex: string; q: number; cost: number; prev: number; cashT: number; opened: string | null };
+  /* t0 = the short going into today; cash0 = the cash from today's hedge trades (in for a short, out for a cover) */
+  const hedge: { t: string; book: string; shares: number; avg: number | null; opened: string | null; realized: number; t0: number; cash0: number; opts: HOpt[] }[] = [];
   // 18 Dec (Nik: "the Sundial page is very very slow"): the books are read side by side, not one after the other
   const per = await Promise.all(books.map(async (b) => {
     const pos = await d.bookPositions(b);
     const since = pos.asOf ?? addDays(today, -7);
-    const [ot, lots, sells, hts] = await Promise.all([
+    const [ot, lots, sells, hts, hot] = await Promise.all([
       d.dbPage(`option_trades?book_id=eq.${b}&voided_at=is.null&trade_date=gt.${since}&order=executed_at.asc.nullslast,id.asc&select=ticker,trade_date,action,option_type,direction,contracts,strike,premium,expiry`),
       d.dbPage(`share_lots?book_id=eq.${b}&voided_at=is.null&acquired_date=gt.${since}&select=ticker,acquired_date,qty_original,cost_per_share`),
       d.dbPage(`share_sells?book_id=eq.${b}&voided_at=is.null&trade_date=gt.${since}&select=ticker,trade_date,quantity,price`),
       d.dbPage(`hedge_trades?book_id=eq.${b}&voided_at=is.null&order=trade_date.asc,executed_at.asc.nullslast,id.asc&select=ticker,side,quantity,price,trade_date,realized_pl`).catch(() => [] as Row[]),
+      // every trade in the hedge's options, for the day each contract now open was opened
+      d.dbPage(`option_trades?book_id=eq.${b}&voided_at=is.null&ticker=in.(${[...HEDGE_OPT].join(',')})&order=trade_date.asc,executed_at.asc.nullslast,id.asc&select=ticker,trade_date,action,option_type,direction,contracts,strike,expiry`).catch(() => [] as Row[]),
     ]);
-    return { b, pos, ot, lots, sells, hts };
+    return { b, pos, ot, lots, sells, hts, hot };
   }));
-  for (const { b, pos, hts, ot } of per) {
+  for (const { b, pos, hts, ot, hot } of per) {
     /* The index hedge (20 Dec 2026): IBKR's last nightly short plus the hedge trades since, apart from the book.
        opened = the day the short now open was put on (the last time it went from none to some). */
-    const by = new Map<string, { t: string; book: string; sh: number; cost: number; opened: string | null; realized: number; opts: Map<string, HOpt> }>();
-    const hOf = (t: string) => by.get(t) ?? by.set(t, { t, book: b, sh: 0, cost: 0, opened: null, realized: 0, opts: new Map() }).get(t)!;
+    const by = new Map<string, { t: string; book: string; sh: number; cost: number; opened: string | null; realized: number; t0: number; cash0: number; opts: Map<string, HOpt> }>();
+    const hOf = (t: string) => by.get(t) ?? by.set(t, { t, book: b, sh: 0, cost: 0, opened: null, realized: 0, t0: 0, cash0: 0, opts: new Map() }).get(t)!;
     // the hedge's options (HEDGE_OPT): IBKR's nightly rows plus the trades since, one entry a contract
-    const opt = (t: string, pc: 'P' | 'C', K: number, ex: string, q: number, cost: number) => {
-      const m = hOf(t).opts, k = `${pc}|${K}|${ex}`, o = m.get(k) ?? m.set(k, { pc, K, ex, q: 0, cost: 0 }).get(k)!;
-      o.q += q; o.cost += cost;
+    const opt = (t: string, pc: 'P' | 'C', K: number, ex: string, q: number, cost: number, prev: number, cashT: number) => {
+      const m = hOf(t).opts, k = `${pc}|${K}|${ex}`, o = m.get(k) ?? m.set(k, { pc, K, ex, q: 0, cost: 0, prev: 0, cashT: 0, opened: null }).get(k)!;
+      o.q += q; o.cost += cost; o.prev += prev; o.cashT += cashT;
     };
     for (const r of pos.hedge ?? []) {
-      if (r.asset_category === 'OPT') { opt(String(r.underlying).toUpperCase().trim(), r.put_call === 'P' ? 'P' : 'C', Number(r.strike), String(r.expiry), Number(r.position), Number(r.cost_basis_money) || 0); continue; }
-      const h = hOf(String(r.symbol || r.underlying).toUpperCase()); h.sh += -Number(r.position); h.cost += -Number(r.cost_basis_money || 0);
+      if (r.asset_category === 'OPT') {
+        const q = Number(r.position);
+        opt(String(r.underlying).toUpperCase().trim(), r.put_call === 'P' ? 'P' : 'C', Number(r.strike), String(r.expiry), q, Number(r.cost_basis_money) || 0, q * (Number(r.mark_price) || 0) * (Number(r.multiplier) || 100), 0);
+        continue;
+      }
+      const h = hOf(String(r.symbol || r.underlying).toUpperCase()); h.sh += -Number(r.position); h.cost += -Number(r.cost_basis_money || 0); h.t0 += -Number(r.position);
     }
     for (const r of ot) {
       const t = String(r.ticker).toUpperCase(); if (!HEDGE_OPT.has(t)) continue;
-      const q = (r.action === 'open' ? 1 : -1) * (r.direction === 'long' ? 1 : -1) * Number(r.contracts);
-      opt(t, r.option_type === 'put' ? 'P' : 'C', Number(r.strike), String(r.expiry), q, q * (Number(r.premium) || 0) * 100);
+      const q = (r.action === 'open' ? 1 : -1) * (r.direction === 'long' ? 1 : -1) * Number(r.contracts), usd = q * (Number(r.premium) || 0) * 100, td = String(r.trade_date) === today;
+      opt(t, r.option_type === 'put' ? 'P' : 'C', Number(r.strike), String(r.expiry), q, usd, td ? 0 : usd, td ? usd : 0);
+    }
+    // the day each open contract was opened: the last time it went from none to some
+    const oq = new Map<string, number>();
+    for (const r of hot) {
+      const t = String(r.ticker).toUpperCase(), pc = r.option_type === 'put' ? 'P' : 'C', k = `${t}|${pc}|${Number(r.strike)}|${String(r.expiry)}`;
+      const was = oq.get(k) ?? 0, nowQ = was + (r.action === 'open' ? 1 : -1) * (r.direction === 'long' ? 1 : -1) * Number(r.contracts);
+      oq.set(k, nowQ);
+      const o = by.get(t)?.opts.get(`${pc}|${Number(r.strike)}|${String(r.expiry)}`);
+      if (o && Math.round(was) === 0 && Math.round(nowQ) !== 0) o.opened = String(r.trade_date);
     }
     const run = new Map<string, number>();
     for (const r of hts as Row[]) {
@@ -178,11 +196,14 @@ async function bookOf(d: Deps, books: string[], today: string) {
       run.set(t, nowQ);
       if (r.side === 'cover') h.realized += Number(r.realized_pl || 0);
       if (pos.asOf && String(r.trade_date) <= pos.asOf) continue;   // already in IBKR's nightly report
+      if (String(r.trade_date) === today) h.cash0 += (r.side === 'short' ? 1 : -1) * q * Number(r.price);
+      else h.t0 += r.side === 'short' ? q : -q;
       if (r.side === 'short') { h.sh += q; h.cost += q * Number(r.price); }
       else if (h.sh > 0) { h.cost -= h.cost / h.sh * Math.min(q, h.sh); h.sh -= Math.min(q, h.sh); }
     }
     for (const h of by.values()) hedge.push({ t: h.t, book: h.book, shares: Math.round(h.sh), avg: h.sh > 0 ? Math.round(h.cost / h.sh * 100) / 100 : null, opened: h.sh > 0 ? h.opened : null, realized: Math.round(h.realized),
-      opts: [...h.opts.values()].filter((o) => Math.round(o.q) !== 0).map((o) => ({ ...o, q: Math.round(o.q), cost: Math.round(o.cost) })) });
+      t0: Math.round(h.t0), cash0: Math.round(h.cash0),
+      opts: [...h.opts.values()].filter((o) => Math.round(o.q) !== 0).map((o) => ({ ...o, q: Math.round(o.q), cost: Math.round(o.cost), prev: Math.round(o.prev), cashT: Math.round(o.cashT) })) });
   }
   for (const { b, pos, ot, lots, sells } of per) {
     asOf[b] = pos.asOf;

@@ -576,9 +576,110 @@ export const BR: Record<string, string> = { NVDA: '#76B900', ADBE: '#EB1000', IN
  *  first ten and leads the card's bottom with that multiple. A card is the logo's colour: top, status, name, price (Nik's
  *  ask, 18 Dec) and logo, four facts; bottom, the share delta, its range and Calls protect. Out of its range the number is
  *  the deep shade, never red. A tap opens the position under the row (a ring and a 2px lift); a second tap closes it. */
+/* The QQQ hedge's slot at the front of Every position (design 2026-12-21, "Sundial hedge card", looks F, F1, F2): one
+   flat blue in both themes, the width of one position card, first whatever chip is picked. Short and calls open = two
+   small cards stacked, short on top; one leg = one full card; nothing open = no slot. It only shows: it counts in no chip,
+   bet, max loss or range, places nothing and opens nothing. Numbers from Forecast's hedge reply. */
+const HB = '#2B63F0', HW = '#FFFFFF', HMU = 'rgba(255,255,255,.74)', HHL = 'rgba(255,255,255,.26)', HUP = '#BFF5CF', HDN = '#FFC2C2';
+const HIC = { down: 'M7 7l10 10M17 9v8H9', up: 'M7 17L17 7M9 7h8v8' }, HDAYS = 20;
+const dmOf = (x?: string | null) => (x ? `${Number(String(x).slice(8, 10))} ${MO[Number(String(x).slice(5, 7)) - 1]}` : '');
+const hedgeOpen = (h?: J | null) => !!h && ((h.short?.shares ?? 0) > 0 || (h.held?.legs?.length ?? 0) > 0);
+function HedgeSlot({ h, narrow, mask }: { h: J; narrow: boolean; mask: (s: string) => string }) {
+  const sh = (h.short?.shares ?? 0) as number, hd = h.held?.legs?.length ? h.held : null;
+  if (!sh && !hd) return null;
+  const S = h.S || hd?.S || h.Q || 0, Q = h.Q || S, avg = h.short?.avg ?? S, W = narrow ? 284 : 300;
+  const res = (v: number | null) => (v == null || v === 0 ? HW : v > 0 ? HUP : HDN);
+  const usd = (v: number | null) => (v == null ? 'No price' : mask(s$(v)));
+  const dS = (v: number) => (Math.round(v) === 0 ? '0' : `${v < 0 ? '−' : '+'}${cm(A(Math.round(v)))}`);
+  const move = Q > 0 && S > 0 ? (S / Q - 1) * 100 : 0;
+  // the short
+  const sSince = h.short?.since ?? (S ? -sh * (S - avg) : null);
+  const sToday = h.short?.today ?? (h.short?.opened === h.day ? sSince : S && Q ? -sh * (S - Q) : null);
+  const on = h.state === 'run', gone = on ? (h.gone ?? 0) : HDAYS, end = dmOf(h.end);
+  const sSt: [string, string] = on ? ['Hedge on', `${h.left} sessions left`] : ['Close the hedge', `its ${HDAYS} sessions are up`];
+  // the options held with it
+  const ls = (hd?.legs ?? []) as J[], kind = ls.every((l) => !l.put) ? 'calls' : ls.every((l) => l.put) ? 'puts' : 'options';
+  const Kind = kind[0].toUpperCase() + kind.slice(1), nC = A(hd?.n ?? 0);
+  const ex = ls.map((l) => String(l.ex)).sort()[0], exW = dmOf(ex), kW = ls.length === 1 ? `$${cm(ls[0].K)}` : `${ls.length} strikes`;
+  const cDelta = hd ? (hd.delta ?? hd.net + sh) : 0, cSince = hd && hd.now != null ? hd.now - hd.paid : null;
+  const cToday = hd ? (hd.today ?? (hd.opened === h.day ? cSince : null)) : null, cOpened = hd?.opened ?? h.short?.opened ?? null;
+  const together = -sh + cDelta;
+
+  const status = (a: string, b: string) => (
+    <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap' }}>{a}<span style={{ fontWeight: 400, color: HMU }}> / </span><span style={{ color: HMU }}>{b}</span></span>);
+  const strip = (show: boolean) => (
+    <span role={show ? 'img' : undefined} aria-label={show ? `${gone} of ${HDAYS} sessions gone` : undefined} aria-hidden={show ? undefined : true} style={{ display: 'flex', gap: 3, opacity: show ? 1 : 0 }}>
+      {Array.from({ length: HDAYS }, (_, i) => <span key={i} style={{ flex: '1 1 0', height: 6, borderRadius: 3, background: i < gone ? HW : 'rgba(255,255,255,.28)' }} />)}
+    </span>);
+  const name = (nm: string, ic: string, big: boolean) => (
+    <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <span style={{ fontSize: big ? 26 : 24, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>{nm}</span>
+      <span aria-hidden="true" style={{ flex: 'none', width: big ? 36 : 32, height: big ? 36 : 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: HW, color: HB }}>
+        <svg width={big ? 18 : 16} height={big ? 18 : 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={big ? 2.2 : 2.4} strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block' }}><path d={ic} /></svg>
+      </span>
+    </span>);
+  const fact = (l: string, v: string, sub: string, c = HW) => (
+    <span key={l} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+      <span style={{ fontSize: 12, lineHeight: '16px', whiteSpace: 'nowrap', color: HMU }}>{l}</span>
+      <span style={{ fontSize: 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em', whiteSpace: 'nowrap', color: c }}>{v}</span>
+      <span style={{ fontSize: 12, lineHeight: '16px', whiteSpace: 'nowrap', color: HMU }}>{sub}</span>
+    </span>);
+  // the first column never clips its value (at 284 wide, "1,000 shares" needs 112 of the pair's 108)
+  const grid = (gap: string, kids: ReactNode) => <span style={{ display: 'grid', gridTemplateColumns: 'minmax(max-content, 1fr) minmax(0, 1fr)', gap }}>{kids}</span>;
+  const card: CSSProperties = { boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: HB, color: HW };
+  const sinceW = (d?: string | null) => (d ? `since ${dmOf(d)}` : 'since opened');
+
+  // both open: two small cards in one slot, the short on top
+  if (sh && hd) {
+    const small = (st: [string, string], withStrip: boolean, nm: string, ic: string, facts: ReactNode, d: number, rl: string, rv: string) => (
+      <div style={{ ...card, flex: '1 1 0', gap: 12, padding: '20px 26px 18px', borderRadius: 24 }}>
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{status(...st)}{withStrip && strip(true)}</span>
+        {name(nm, ic, false)}
+        {grid('16px', facts)}
+        <span style={{ marginTop: 'auto', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, paddingTop: 10, borderTop: `1px solid ${HHL}`, whiteSpace: 'nowrap' }}>
+          <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 13, lineHeight: '18px', color: HMU }}>Delta</span><span style={{ fontSize: 26, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.03em' }}>{dS(d)}</span></span>
+          <span style={{ fontSize: 14, lineHeight: '20px' }}><span style={{ color: HMU }}>{rl} </span><span style={{ fontWeight: 600 }}>{rv}</span></span>
+        </span>
+      </div>);
+    return (
+      <div role="group" aria-label={`The QQQ hedge. ${sSt[0]}, ${sSt[1]}. Short ${cm(sh)} QQQ at ${px$(avg)}, ${usd(sSince)} since opened, delta ${dS(-sh)}, ends ${end}. ${Kind} held with it: ${cm(nC)} at ${kW}, expire ${exW}, worth ${hd.now != null ? mask(kV(hd.now)) : 'no price'}, ${usd(cSince)} since opened, delta ${dS(cDelta)}. Together ${dS(together)} shares.`}
+        style={{ flex: 'none', width: W, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {small(sSt, true, 'QQQ short', HIC.down, <>{fact('Short', `${cm(sh)} shares`, `at ${px$(avg)}`)}{fact('Since opened', usd(sSince), `today ${usd(sToday)}`, res(sSince))}</>, -sh, 'Ends', end || 'not set')}
+        {small([`${Kind} held with it`, `expire ${exW}`], false, `QQQ ${kind}`, kind === 'puts' ? HIC.down : HIC.up,
+          <>{fact(Kind, `${cm(nC)} at ${kW}`, `worth ${hd.now != null ? mask(kV(hd.now)) : 'no price'}`)}{fact('Since opened', usd(cSince), `paid ${mask(kV(hd.paid))}`, res(cSince))}</>, cDelta, 'Together', dS(together))}
+      </div>);
+  }
+
+  // one leg: one full card, laid out like a position card so the big Delta lines up
+  const row = (l: string, v: string, sub = '') => (
+    <span key={l} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span style={{ color: HMU }}>{l}</span><span><span style={{ fontWeight: 600 }}>{v}</span><span style={{ color: HMU }}>{sub}</span></span></span>);
+  const full = (st: [string, string], withStrip: boolean, nm: string, ic: string, facts: ReactNode, d: number, ds: string, rows: ReactNode, aria: string) => (
+    <div role="group" aria-label={aria} style={{ ...card, flex: 'none', width: W, scrollSnapAlign: 'start', gap: 18, padding: '26px 26px 24px', borderRadius: 28 }}>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{status(...st)}{strip(withStrip)}</span>
+      {name(nm, ic, true)}
+      {grid('18px 16px', facts)}
+      <span style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', paddingTop: 18, borderTop: `1px solid ${HHL}` }}>
+        <span style={{ fontSize: 13, lineHeight: '18px', color: HMU }}>Delta</span>
+        <span style={{ fontSize: 60, lineHeight: '62px', fontWeight: 600, letterSpacing: '-.04em', whiteSpace: 'nowrap' }}>{dS(d)}</span>
+        <span style={{ marginTop: 4, fontSize: 13, lineHeight: '18px', color: HMU, whiteSpace: 'nowrap' }}>{ds}</span>
+        <span style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14, lineHeight: '20px', whiteSpace: 'nowrap' }}>{rows}</span>
+      </span>
+    </div>);
+  if (sh) return full(sSt, true, 'QQQ short', HIC.down,
+    <>{fact('Since opened', usd(sSince), sinceW(h.short?.opened), res(sSince))}{fact('Today', usd(sToday), `QQQ ${pc(move)}`, res(sToday))}
+      {fact('Short', cm(sh), `at ${px$(avg)}`)}{fact('QQQ now', S ? px$(S) : 'No price', h.sizeRule != null ? `the rule says ${cm(h.sizeRule)}` : '')}</>,
+    -sh, 'shares short', <>{row('Ends', end || 'not set', h.left ? ` · ${h.left} sessions` : '')}{row('Calls held with it', 'None')}</>,
+    `The QQQ hedge. ${sSt[0]}, ${sSt[1]}. Short ${cm(sh)} QQQ at ${px$(avg)}, ${usd(sSince)} since opened, ${usd(sToday)} today. Delta ${dS(-sh)} shares, ends ${end}. No calls held with it.`);
+  return full([`${Kind} only`, `expire ${exW}`], false, `QQQ ${kind}`, kind === 'puts' ? HIC.down : HIC.up,
+    <>{fact('Since opened', usd(cSince), sinceW(cOpened), res(cSince))}{fact('Today', usd(cToday), `QQQ ${pc(move)}`, res(cToday))}
+      {fact(`${Kind} held`, cm(nC), ls.length === 1 ? `$${cm(ls[0].K)} · ${exW}` : `${ls.length} strikes · ${exW}`)}{fact('Worth', hd!.now != null ? mask(kV(hd!.now)) : 'No price', `paid ${mask(kV(hd!.paid))}`)}</>,
+    cDelta, `shares, from the ${cm(nC)} ${kind}`, <>{row('Expire', exW, ls.length === 1 ? ` · $${cm(ls[0].K)} strike` : '')}{row('Short', 'None', ' open')}</>,
+    `The QQQ hedge, ${kind} only. ${cm(nC)} at ${kW}, expire ${exW}, ${usd(cSince)} since opened, ${usd(cToday)} today, worth ${hd!.now != null ? mask(kV(hd!.now)) : 'no price'}. Delta ${dS(cDelta)} shares. No short open.`);
+}
+
 type F = 'all' | 'sell' | 'buy' | 'out' | 'iv';
 const IVR = { little: 1.1, normal: 0.9 };   // the IV read's cut-offs (§5.4), on the multiple rounded to one decimal; rich = rules.ivHigh
-function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narrow: boolean; mask: (s: string) => string; open: string | null; onPick: (t: string) => void; rules: J }) {
+function Every({ names, narrow, mask, open, onPick, rules, hedge }: { names: J[]; narrow: boolean; mask: (s: string) => string; open: string | null; onPick: (t: string) => void; rules: J; hedge?: J | null }) {
   const [f, setF] = useState<F>('all');
   const sinceOf = (n: J) => (n.since ?? (callsOnly(n) ? n.callsSince : null) ?? 0) as number;
   const R = names.slice().sort((a, b) => sinceOf(b) - sinceOf(a)), up = R.filter((n) => sinceOf(n) >= 0).length;
@@ -600,6 +701,7 @@ function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narro
     <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><span style={{ ...lab, display: 'flex', alignItems: 'center' }}>{l}{i}</span><span style={{ ...num, color: c ?? T.ink }}>{v}</span><span style={lab}>{sub2}</span></span>);
   const Line = ({ l, v, vc, s: sub2 }: { l: string; v: string; vc?: string; s?: string }) => (
     <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{l}</span><span><span style={{ fontWeight: 600, color: vc ?? T.ink }}>{v}</span>{sub2 && <span style={{ marginLeft: 6 }}>{sub2}</span>}</span></span>);
+  const hc = hedge && hedgeOpen(hedge) ? <HedgeSlot h={hedge} narrow={narrow} mask={mask} /> : null;
   return (
     <section aria-label="Every position" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={h2}>Every position</h2><span style={{ flex: 1, ...t15, color: T.mu, ...prose }}>{sub}</span></div>
@@ -610,7 +712,8 @@ function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narro
         ))}
       </div>
       {!shown.length && <span style={{ ...t15, color: T.mu, padding: '14px 0' }}>{empty[f]}</span>}
-      <div style={{ display: shown.length ? 'flex' : 'none', gap: 20, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingInline: 3, padding: '5px 3px 8px', margin: '7px -3px 0' }}>
+      <div style={{ display: shown.length || hc ? 'flex' : 'none', gap: 20, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingInline: 3, padding: '5px 3px 8px', margin: '7px -3px 0' }}>
+        {hc}
         {shown.map((n, ix) => {
           const v = sinceOf(n), td = todayUsd(n), z = zoneOf(n), bad = outR(z), has = (n.callsSold ?? 0) > 0, sh = n.shares ?? 0, isOn = open === n.t, pr = protW(n), nr = nearW(n);
           const ivM = f === 'iv', x = ivM ? Math.round(ivX(n) * 10) / 10 : 0, rich = ivM && x >= richAt;
@@ -662,7 +765,7 @@ function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narro
 /* ── the page ── */
 /** `embed`: under the Sundial tab's shared header and switch (handoff 2026-12-20 §1): its own title row is hidden and
     the header above sets the top. */
-export function Collar({ d, narrow, mask, embed = false }: { d: J; narrow: boolean; mask: (s: string) => string; embed?: boolean }) {
+export function Collar({ d, narrow, mask, embed = false, hedge = null }: { d: J; narrow: boolean; mask: (s: string) => string; embed?: boolean; hedge?: J | null }) {
   const n = useNY(15_000);
   const names = (d.names ?? []) as J[], rules = d.rules ?? {};
   // the opened position (§8): a tap on a card opens it, the same card closes it, another swaps it; k replays the rise
@@ -843,7 +946,7 @@ export function Collar({ d, narrow, mask, embed = false }: { d: J; narrow: boole
           </div>
         </section>
 
-        <Every names={names} narrow={narrow} mask={mask} open={op.t} onPick={pick} rules={rules} />
+        <Every names={names} narrow={narrow} mask={mask} open={op.t} onPick={pick} rules={rules} hedge={hedge} />
 
         {openN && (
           <section aria-label={`${openN.name}, the open position`} style={{ marginTop: -28 }}>

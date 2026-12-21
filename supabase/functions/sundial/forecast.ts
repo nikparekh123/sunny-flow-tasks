@@ -141,12 +141,14 @@ export function bookMove(names: Row[], mv: (t: string) => number, D: number) {
 // ── the page ──
 /** The options held with the hedge (HEDGE_OPT in collar.ts; Nik, 21 Dec 2026: his 12 QQQ calls bought with the short show
     "with the hedge only"). Each contract at its live mid, with its delta from that mid; net = the short and the options
-    together, in shares (negative = short). Paid = IBKR's cost for last night's rows plus the fills since. */
+    together, in shares (negative = short). Paid = IBKR's cost for last night's rows plus the fills since. today = worth now
+    less worth going into today and less paid today (the hedge card, 21 Dec 2026); opened = the earliest open day. */
 async function heldOf(d: Deps, c: Ctx, hq: Row[], short: number): Promise<Row | null> {
   const m = new Map<string, Row>();
   for (const h of hq) for (const o of (h.opts ?? []) as Row[]) {
-    const k = `${o.pc}|${o.K}|${o.ex}`, x = m.get(k) ?? m.set(k, { pc: o.pc, K: Number(o.K), ex: String(o.ex), q: 0, cost: 0 }).get(k)!;
-    x.q += Number(o.q); x.cost += Number(o.cost);
+    const k = `${o.pc}|${o.K}|${o.ex}`, x = m.get(k) ?? m.set(k, { pc: o.pc, K: Number(o.K), ex: String(o.ex), q: 0, cost: 0, prev: 0, cashT: 0, opened: null }).get(k)!;
+    x.q += Number(o.q); x.cost += Number(o.cost); x.prev += Number(o.prev || 0); x.cashT += Number(o.cashT || 0);
+    if (o.opened && (!x.opened || String(o.opened) < x.opened)) x.opened = String(o.opened);
   }
   const ls = [...m.values()].filter((o) => o.q !== 0).sort((a, b) => (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : a.K - b.K));
   if (!ls.length) return null;
@@ -160,9 +162,13 @@ async function heldOf(d: Deps, c: Ctx, hq: Row[], short: number): Promise<Row | 
     const d1 = S > 0 ? (Math.log(S / o.K) + (0.04 + iv * iv / 2) * T) / (iv * Math.sqrt(T)) : 0, dl = S > 0 ? (put ? N(d1) - 1 : N(d1)) : 0;
     net += o.q * 100 * dl;
     if (mid == null) have = false; else now += o.q * 100 * mid;
-    return { n: o.q, put, K: o.K, ex: o.ex, d: dd, mid: mid == null ? null : r2(mid), iv: r4(iv), delta: r4(dl), paid: Math.round(o.cost), now: mid == null ? null : Math.round(o.q * 100 * mid) };
+    const nowV = mid == null ? null : o.q * 100 * mid;
+    return { n: o.q, put, K: o.K, ex: o.ex, d: dd, mid: mid == null ? null : r2(mid), iv: r4(iv), delta: r4(dl), paid: Math.round(o.cost), now: nowV == null ? null : Math.round(nowV),
+      today: nowV == null ? null : Math.round(nowV - o.prev - o.cashT), opened: o.opened };
   });
-  return { legs, n: ls.reduce((a, o) => a + o.q, 0), paid: Math.round(ls.reduce((a, o) => a + o.cost, 0)), now: have ? Math.round(now) : null, net: Math.round(net), S: r2(S) };
+  const opened = ls.map((o) => o.opened).filter(Boolean).sort()[0] ?? null;
+  return { legs, n: ls.reduce((a, o) => a + o.q, 0), paid: Math.round(ls.reduce((a, o) => a + o.cost, 0)), now: have ? Math.round(now) : null, net: Math.round(net), S: r2(S),
+    delta: Math.round(net + short), today: have ? legs.reduce((a, l) => a + (l.today ?? 0), 0) : null, opened };
 }
 
 export async function forecast(d: Deps, c: Ctx, owned: string[], acctIn: string, build: string) {
@@ -232,7 +238,10 @@ export async function forecast(d: Deps, c: Ctx, owned: string[], acctIn: string,
   const hs = hSh > 0 ? {
     shares: hSh, avg: r2(hq.reduce((a, h) => a + Number(h.shares || 0) * Number(h.avg || 0), 0) / hSh),
     opened: hq.filter((h) => h.shares > 0 && h.opened).map((h) => String(h.opened)).sort()[0] ?? null,
+    t0: hq.reduce((a, h) => a + Number(h.t0 || 0), 0), cash0: hq.reduce((a, h) => a + Number(h.cash0 || 0), 0),
   } : null;
+  // QQQ now, for the hedge card's results (the short's today = worth now less worth at the last close, plus today's cash)
+  const qNowP = d.db('ticker_quotes_live?ticker=eq.QQQ&select=spot').then((r) => Number(r[0]?.spot) || 0).catch(() => 0);
   const heldP = heldOf(d, c, hq, hSh);
   heldP.catch(() => {});
   const qs = qcl.map(([dd, v], i) => ({ d: dd, q: i ? v / qcl[i - 1][1] - 1 : 0 }));
@@ -350,14 +359,16 @@ export async function forecast(d: Deps, c: Ctx, owned: string[], acctIn: string,
   }
 
   // ── the Planner's inputs: a year of each name's returns on one calendar, the Real bets weights and links ──
-  const yr = year.slice(-YEAR);
+  const yr = year.slice(-YEAR), qNow = await qNowP;
   return {
     build, at: new Date().toISOString(), day: c.day, sess, acct, label: col.label, state: col.state,
     book: { value: col.book?.value ?? 0 },
     hedge: {
       state, lim: HEDGE.lim, sizeLim: HEDGE.sizeLim, size: H, sizeRule: rule.h, sizeOk: rule.ok, Q: r2(Q), qAt: qcl.at(-1)?.[0] ?? null,
       trig: ti >= 0 ? { d: qs[ti].d, q: r2(qs[ti].q * 100) } : null, gone, left: active ? HEDGE.days - gone! : 0, end, quiet: ti < 0 ? L : gone,
-      short: hs ? { shares: hs.shares, avg: hs.avg, opened: hs.opened } : null, calls, held: await heldP.catch(() => null),
+      S: r2(qNow), short: hs ? { shares: hs.shares, avg: hs.avg, opened: hs.opened, since: qNow > 0 ? Math.round(-hs.shares * (qNow - hs.avg)) : null,
+        today: qNow > 0 && Q > 0 ? Math.round(-hs.shares * qNow + hs.t0 * Q + hs.cash0) : null } : null,
+      calls, held: await heldP.catch(() => null),
       bars, trI: recent ? HEDGE.before : -1, todayI: L - s0, endI: recent ? HEDGE.before + HEDGE.days : -1, days,
     },
     drivers, names,
