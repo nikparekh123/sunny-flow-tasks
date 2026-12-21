@@ -153,15 +153,19 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
   const [hg, setHg] = useState(true);
   const [tf, setTf] = useState('d');
   const [am, setAm] = useState<Record<string, number>>({});
+  // Nik, 21 Dec: the amount stays put when another card is picked. One % amount for every card that moves in %; a card
+  // with a smaller limit (the factors, 20%) shows it cut to its limit and leaves the shared amount alone until slid.
+  // Rates move in points, a different unit, so each keeps its own.
+  const [pct, setPct] = useState<number>(() => (drivers.find((x) => x.id === dr) ?? drivers[0])?.at ?? -10);
   const D = drivers.find((x) => x.id === dr) ?? drivers[0];
   // Nik, 21 Dec: bets, the whole book and the indexes go to 50% each way (the server still sends 20); the factors (the
   // dollar, gold, oil, rates) keep their own limit, a 50% move in the dollar means nothing
-  const mx = D.kind === 'factor' ? (D.mx ?? 20) : Math.max(D.mx ?? 20, 50), stp = D.step ?? 1, amt = am[D.id] ?? D.at;
+  const mx = D.kind === 'factor' ? (D.mx ?? 20) : Math.max(D.mx ?? 20, 50), stp = D.step ?? 1, amt = D.pts ? am[D.id] ?? D.at : Math.max(-mx, Math.min(mx, pct));
   const T0 = TFS.find((x) => x[0] === tf) ?? TFS[0], days = T0[2];
   const s = useMemo(() => scenario(fc, D, amt, days), [fc, D, amt, days]);
   const pts = !!D.pts, aT = (v: number) => (v < 0 ? '−' : v > 0 ? '+' : '') + (pts ? A(v).toFixed(2) : A(v)) + (pts ? ' pt' : '%');
   const clampA = (v: number) => Math.max(-mx, Math.min(mx, Math.round(v * 100) / 100));
-  const setAmt = (v: number) => setAm((o) => ({ ...o, [D.id]: clampA(v) }));
+  const setAmt = (v: number) => (D.pts ? setAm((o) => ({ ...o, [D.id]: clampA(v) })) : setPct(clampA(v)));
   const colOf = (d: J) => colourOf(d, bets);
   const wcol = colOf(D), wc = tint(wcol, dk), hgc = tint(BC.hedge, dk);
   const bookV = fc.book?.value ?? 0, H = fc.hedge.size ?? 0, calls = fc.hedge.calls as J | null;

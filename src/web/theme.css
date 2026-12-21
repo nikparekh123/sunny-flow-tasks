@@ -96,6 +96,8 @@
   --sc-soft: rgba(76, 187, 108, .30); --sc-gray: #5A5A5A;
   /* Every position cards (handoff 2026-12-18 §3): the logo colour as a pastel on this base, and its deep shade for a delta out of range */
   --sc-pbase: #141414; --sc-ptop: 16%; --sc-pbot: 28%; --sc-pdto: #FFFFFF; --sc-pdk: 36%; --sc-pillfg: #141414;
+  /* the Calls sold pop-up (21 Dec): the card's bottom shade taken darker, so it stands off the card behind */
+  --sc-popk: 58%; --sc-popto: #000000;
   --sc-psto: #FFFFFF; --sc-psk: 42%; --sc-phl: rgba(255,255,255,.10); --sc-pax: rgba(255,255,255,.14);
   /* heat-map tiles (Your names, the sector maps): the app's heatTile/heatInk (STokens), four steps by the size of the
      move (under 0.5%, 1.5%, 3%, then more); the word in the tile's own colour, every pair 4.5:1 or better */
@@ -182,6 +184,7 @@
   --sc-amb: #B87A00; --sc-band: rgba(33, 33, 33, .6); --sc-mini: rgba(33, 33, 33, .5); --sc-hi: rgba(33, 33, 33, .03); --sc-own: #C2C2C2; --sc-ownfg: #161616; --sc-old: rgba(33, 33, 33, .3);
   --sc-soft: rgba(47, 158, 91, .26); --sc-gray: #B4B4B4;
   --sc-pbase: #FFFFFF; --sc-ptop: 10%; --sc-pbot: 20%; --sc-pdto: #101010; --sc-pdk: 58%; --sc-pillfg: #FFFFFF;
+  --sc-popk: 93%; --sc-popto: #000000;
   --sc-psto: #1A1A1A; --sc-psk: 38%; --sc-phl: rgba(0,0,0,.08); --sc-pax: rgba(0,0,0,.12);
   /* light tints, the word a dark shade of the tile's own colour (README §2; the deepest step keeps a pale word) */
   --hu0: #E2F2E0; --hu1: #C2E4BE; --hu2: #8FCF89; --hu3: #2B7330;

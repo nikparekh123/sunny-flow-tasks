@@ -167,7 +167,7 @@ function NearInfo({ n, nr, tone }: { n: J; nr: Near; tone: string }) {
     return () => { window.removeEventListener('scroll', shut, true); window.removeEventListener('resize', shut); document.removeEventListener('mousedown', away); };
   }, [at]);
   const row = (l: string, v: string, c?: string) => (
-    <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, lineHeight: '18px' }}><span style={{ color: T.mu }}>{l}</span><span style={{ fontWeight: 600, color: c ?? T.ink, whiteSpace: 'nowrap' }}>{v}</span></span>);
+    <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, lineHeight: '18px' }}><span style={{ color: SOFT }}>{l}</span><span style={{ fontWeight: 600, color: c ?? T.ink, whiteSpace: 'nowrap' }}>{v}</span></span>);
   const exW = `${dm(nr.ex)} ${dOf(nr.ex).getUTCFullYear()}`;
   return (
     <span ref={ref} aria-hidden="true" onMouseEnter={() => { if (!pin) open(); }} onMouseLeave={() => { if (!pin) setAt(null); }}
@@ -176,18 +176,20 @@ function NearInfo({ n, nr, tone }: { n: J; nr: Near; tone: string }) {
       <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.4 }} /><path d="M7 6.3v3.6" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }} /><circle cx="7" cy="4.2" r=".9" style={{ fill: 'currentColor' }} /></svg>
       {at && createPortal(
         <div ref={pop} role="tooltip" onClick={(e) => e.stopPropagation()} onMouseLeave={() => { if (!pin) setAt(null); }}
-          style={{ position: 'fixed', left: at.l, top: at.t, bottom: at.b, zIndex: 60, boxSizing: 'border-box', width: 288, borderRadius: 18, background: 'var(--sq-pop)', boxShadow: 'var(--sq-pops)', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'left', whiteSpace: 'normal', fontFamily: at.ff, fontVariantNumeric: 'tabular-nums' }}>
+          style={{ ['--br' as string]: BR[n.t] ?? '#444444', position: 'fixed', left: at.l, top: at.t, bottom: at.b, zIndex: 60, boxSizing: 'border-box', width: 288, borderRadius: 18,
+            // Nik, 21 Dec: the card's own colour, its bottom shade taken darker so it does not blend into the card behind
+            background: `color-mix(in srgb, ${PBOT} var(--sc-popk), var(--sc-popto))`, boxShadow: `0 0 0 1px color-mix(in srgb, ${SOFT} 30%, transparent), 0 18px 44px rgba(0, 0, 0, .32)`, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'left', whiteSpace: 'normal', fontFamily: at.ff, fontVariantNumeric: 'tabular-nums' }}>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 15, lineHeight: '20px', fontWeight: 600, color: T.ink }}><span>Nearest call · {n.name}</span><span>{nr.st}</span></span>
-            <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu }}>{kS(nr.k)} · {nr.q < nr.all ? `${cm(nr.q)} of ${plural(nr.all, 'call', 'calls')}` : plural(nr.q, 'call', 'calls')} · {exW}</span>
+            <span style={{ fontSize: 13, lineHeight: '18px', color: SOFT }}>{kS(nr.k)} · {nr.q < nr.all ? `${cm(nr.q)} of ${plural(nr.all, 'call', 'calls')}` : plural(nr.q, 'call', 'calls')} · {exW}</span>
           </span>
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 8, borderTop: `1px solid ${T.hair}` }}>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 8, borderTop: `1px solid color-mix(in srgb, ${SOFT} 25%, transparent)` }}>
             {row('Away', nr.away)}
             {row('Days left', nr.days === 0 ? 'Expires today' : cm(nr.days))}
             {row(`Calls within ${NEAR * 100}%`, nr.close ? cm(nr.close) : 'None')}
             {row(nr.bq ? 'Shares and calls bought cover' : 'Shares cover', plural(nr.cover, 'call', 'calls'))}
           </span>
-          <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: nr.act ? 600 : 400, color: nr.act ? T.ink : T.mu, textWrap: 'pretty' } as CSSProperties}>{nr.say}</span>
+          <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: nr.act ? 600 : 400, color: nr.act ? T.ink : SOFT, textWrap: 'pretty' } as CSSProperties}>{nr.say}</span>
         </div>, document.body)}
     </span>
   );
