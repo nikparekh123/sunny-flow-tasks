@@ -10,7 +10,7 @@
 // down 3% or more, for the next 20 sessions; a new -3% day starts the 20 again; off = buy the whole short back. Size =
 // the smallest short in hundreds that keeps every replayed day of today's book under a $22.5K loss (the limit is $25K).
 // Weekly calls while it is on, one per 100 shares short, 3% above, the next weekly expiry (Nik can switch them off).
-import { addDays, bs, ivFrom } from '../_shared/sundial.ts';
+import { addDays, bs, ivFrom, N } from '../_shared/sundial.ts';
 import { collar, daysTo, isTrading, keptRows, LINK_HALF, sessOf, tradingBefore, type Ctx, type Deps } from './collar.ts';
 
 type Row = Record<string, any>;
@@ -139,6 +139,32 @@ export function bookMove(names: Row[], mv: (t: string) => number, D: number) {
 }
 
 // ── the page ──
+/** The options held with the hedge (HEDGE_OPT in collar.ts; Nik, 21 Dec 2026: his 12 QQQ calls bought with the short show
+    "with the hedge only"). Each contract at its live mid, with its delta from that mid; net = the short and the options
+    together, in shares (negative = short). Paid = IBKR's cost for last night's rows plus the fills since. */
+async function heldOf(d: Deps, c: Ctx, hq: Row[], short: number): Promise<Row | null> {
+  const m = new Map<string, Row>();
+  for (const h of hq) for (const o of (h.opts ?? []) as Row[]) {
+    const k = `${o.pc}|${o.K}|${o.ex}`, x = m.get(k) ?? m.set(k, { pc: o.pc, K: Number(o.K), ex: String(o.ex), q: 0, cost: 0 }).get(k)!;
+    x.q += Number(o.q); x.cost += Number(o.cost);
+  }
+  const ls = [...m.values()].filter((o) => o.q !== 0).sort((a, b) => (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : a.K - b.K));
+  if (!ls.length) return null;
+  const S = Number((await d.db('ticker_quotes_live?ticker=eq.QQQ&select=spot'))[0]?.spot) || 0;
+  const qs = new Map(await Promise.all([...new Set(ls.map((o) => o.ex))].map(async (ex) => [ex, await d.quotes('QQQ', ex).catch(() => [])] as const)));
+  let net = -short, now = 0, have = true;
+  const legs = ls.map((o) => {
+    const put = o.pc === 'P', dd = Math.max(daysTo(c.day, o.ex), 1), T = dd / 365;
+    const mid = (qs.get(o.ex) ?? []).find((x) => x.put === put && Math.abs(x.K - o.K) < 0.01)?.mid ?? null;
+    const iv0 = mid != null && S > 0 ? ivFrom(mid, S, o.K, T, put) : null, iv = iv0 != null && iv0 > 0.01 ? iv0 : 0.2;
+    const d1 = S > 0 ? (Math.log(S / o.K) + (0.04 + iv * iv / 2) * T) / (iv * Math.sqrt(T)) : 0, dl = S > 0 ? (put ? N(d1) - 1 : N(d1)) : 0;
+    net += o.q * 100 * dl;
+    if (mid == null) have = false; else now += o.q * 100 * mid;
+    return { n: o.q, put, K: o.K, ex: o.ex, d: dd, mid: mid == null ? null : r2(mid), iv: r4(iv), delta: r4(dl), paid: Math.round(o.cost), now: mid == null ? null : Math.round(o.q * 100 * mid) };
+  });
+  return { legs, n: ls.reduce((a, o) => a + o.q, 0), paid: Math.round(ls.reduce((a, o) => a + o.cost, 0)), now: have ? Math.round(now) : null, net: Math.round(net), S: r2(S) };
+}
+
 export async function forecast(d: Deps, c: Ctx, owned: string[], acctIn: string, build: string) {
   /* 21 Dec 2026 (speed): what needs only the session is read while the book is built: the kept indexes and factors (kept
      rows as on Today, collar.ts keptRows: one row for every account with the indexes' and factors' year and QQQ's side of
@@ -200,7 +226,15 @@ export async function forecast(d: Deps, c: Ctx, owned: string[], acctIn: string,
   const rule = sizeOf(Pd, qd, Q);
 
   // ── the hedge: the rule on QQQ's closes, the short from IBKR ──
-  const hs = ((col.hedge ?? []) as Row[]).find((h) => h.t === 'QQQ' && h.shares > 0) ?? null;
+  // Together adds both books' QQQ short (shares, cost, the earliest open day) and their QQQ options (21 Dec 2026)
+  const hq = ((col.hedge ?? []) as Row[]).filter((h) => h.t === 'QQQ');
+  const hSh = hq.reduce((a, h) => a + Number(h.shares || 0), 0);
+  const hs = hSh > 0 ? {
+    shares: hSh, avg: r2(hq.reduce((a, h) => a + Number(h.shares || 0) * Number(h.avg || 0), 0) / hSh),
+    opened: hq.filter((h) => h.shares > 0 && h.opened).map((h) => String(h.opened)).sort()[0] ?? null,
+  } : null;
+  const heldP = heldOf(d, c, hq, hSh);
+  heldP.catch(() => {});
   const qs = qcl.map(([dd, v], i) => ({ d: dd, q: i ? v / qcl[i - 1][1] - 1 : 0 }));
   const L = qs.length - 1;
   let ti = -1; for (let i = L; i >= 1; i--) if (qs[i].q <= HEDGE.drop) { ti = i; break; }
@@ -323,7 +357,7 @@ export async function forecast(d: Deps, c: Ctx, owned: string[], acctIn: string,
     hedge: {
       state, lim: HEDGE.lim, sizeLim: HEDGE.sizeLim, size: H, sizeRule: rule.h, sizeOk: rule.ok, Q: r2(Q), qAt: qcl.at(-1)?.[0] ?? null,
       trig: ti >= 0 ? { d: qs[ti].d, q: r2(qs[ti].q * 100) } : null, gone, left: active ? HEDGE.days - gone! : 0, end, quiet: ti < 0 ? L : gone,
-      short: hs ? { shares: hs.shares, avg: hs.avg, opened: hs.opened } : null, calls,
+      short: hs ? { shares: hs.shares, avg: hs.avg, opened: hs.opened } : null, calls, held: await heldP.catch(() => null),
       bars, trI: recent ? HEDGE.before : -1, todayI: L - s0, endI: recent ? HEDGE.before + HEDGE.days : -1, days,
     },
     drivers, names,

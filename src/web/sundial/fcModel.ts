@@ -76,7 +76,11 @@ export function scenario(fc: J, d: J, amt: number, days: number) {
   const h = fc.hedge, H = h.size ?? 0, Q = h.Q ?? 0, q = ix.QQQ / 100, c = h.calls as J | null;
   const short = -H * Q * q;
   let calls = 0, weeks = 0, callCost = 0;
-  if (c && H > 0) {
+  const held = (h.held?.legs ?? []) as J[];
+  if (held.length) {
+    // the options actually held with the hedge (21 Dec 2026), repriced with less time left; no weekly calls bought
+    for (const l of held) calls += l.n * 100 * (bs(Q * (1 + q), l.K, Math.max(0, l.d - D) / 365, l.iv, l.put) - bs(Q, l.K, l.d / 365, l.iv, l.put));
+  } else if (c && H > 0) {
     if (days < 5) calls = c.n * 100 * (bs(Q * (1 + q), c.K, Math.max(0, c.d - D) / 365, c.iv, false) - bs(Q, c.K, c.d / 365, c.iv, false));
     else {
       weeks = Math.max(1, Math.round(days / 5)); callCost = weeks * c.cost;

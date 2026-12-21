@@ -30,6 +30,10 @@ export interface Deps {
 }
 export interface Ctx { day: string; mins: number; closed: Set<string>; closeMins: number; open: boolean }
 
+/** Options on these funds are the index hedge's, never a name (Nik, 21 Dec 2026: the QQQ calls bought with the short show
+    "with the hedge only", on Forecast's hedge card and pill; never in bets, Positions, Home, Search or a delta range).
+    SPY is held as a name, so SPY options stay with it. sunny-home and sunny-search keep the same list. */
+export const HEDGE_OPT = new Set(['QQQ']);
 const HEDGE_DAYS = 14, SOON_DAYS = 90, DROP = 0.1, JUMP = 5, SLOW_TTL = 30 * 60_000, LINK = 0.5, R = 0.04;
 /** The web page's two lines (handoff 2026-12-16 evening, README §0 and QUESTIONS Q1, Q2), set per name since 17 Dec
     (VOL below). Change them here; the reply carries them so the page can say what they are. */
@@ -134,7 +138,8 @@ async function bookOf(d: Deps, books: string[], today: string) {
   const book: Book = { st: new Map(), legs: new Map() };
   const trades: Trade[] = [];
   const asOf: Record<string, string | null> = {};
-  const hedge: { t: string; book: string; shares: number; avg: number | null; opened: string | null; realized: number }[] = [];
+  type HOpt = { pc: 'P' | 'C'; K: number; ex: string; q: number; cost: number };
+  const hedge: { t: string; book: string; shares: number; avg: number | null; opened: string | null; realized: number; opts: HOpt[] }[] = [];
   // 18 Dec (Nik: "the Sundial page is very very slow"): the books are read side by side, not one after the other
   const per = await Promise.all(books.map(async (b) => {
     const pos = await d.bookPositions(b);
@@ -147,12 +152,25 @@ async function bookOf(d: Deps, books: string[], today: string) {
     ]);
     return { b, pos, ot, lots, sells, hts };
   }));
-  for (const { b, pos, hts } of per) {
+  for (const { b, pos, hts, ot } of per) {
     /* The index hedge (20 Dec 2026): IBKR's last nightly short plus the hedge trades since, apart from the book.
        opened = the day the short now open was put on (the last time it went from none to some). */
-    const by = new Map<string, { t: string; book: string; sh: number; cost: number; opened: string | null; realized: number }>();
-    const hOf = (t: string) => by.get(t) ?? by.set(t, { t, book: b, sh: 0, cost: 0, opened: null, realized: 0 }).get(t)!;
-    for (const r of pos.hedge ?? []) { const h = hOf(String(r.symbol || r.underlying).toUpperCase()); h.sh += -Number(r.position); h.cost += -Number(r.cost_basis_money || 0); }
+    const by = new Map<string, { t: string; book: string; sh: number; cost: number; opened: string | null; realized: number; opts: Map<string, HOpt> }>();
+    const hOf = (t: string) => by.get(t) ?? by.set(t, { t, book: b, sh: 0, cost: 0, opened: null, realized: 0, opts: new Map() }).get(t)!;
+    // the hedge's options (HEDGE_OPT): IBKR's nightly rows plus the trades since, one entry a contract
+    const opt = (t: string, pc: 'P' | 'C', K: number, ex: string, q: number, cost: number) => {
+      const m = hOf(t).opts, k = `${pc}|${K}|${ex}`, o = m.get(k) ?? m.set(k, { pc, K, ex, q: 0, cost: 0 }).get(k)!;
+      o.q += q; o.cost += cost;
+    };
+    for (const r of pos.hedge ?? []) {
+      if (r.asset_category === 'OPT') { opt(String(r.underlying).toUpperCase().trim(), r.put_call === 'P' ? 'P' : 'C', Number(r.strike), String(r.expiry), Number(r.position), Number(r.cost_basis_money) || 0); continue; }
+      const h = hOf(String(r.symbol || r.underlying).toUpperCase()); h.sh += -Number(r.position); h.cost += -Number(r.cost_basis_money || 0);
+    }
+    for (const r of ot) {
+      const t = String(r.ticker).toUpperCase(); if (!HEDGE_OPT.has(t)) continue;
+      const q = (r.action === 'open' ? 1 : -1) * (r.direction === 'long' ? 1 : -1) * Number(r.contracts);
+      opt(t, r.option_type === 'put' ? 'P' : 'C', Number(r.strike), String(r.expiry), q, q * (Number(r.premium) || 0) * 100);
+    }
     const run = new Map<string, number>();
     for (const r of hts as Row[]) {
       const t = String(r.ticker).toUpperCase(), q = Number(r.quantity), h = hOf(t), was = run.get(t) ?? 0, nowQ = was + (r.side === 'short' ? q : -q);
@@ -163,25 +181,26 @@ async function bookOf(d: Deps, books: string[], today: string) {
       if (r.side === 'short') { h.sh += q; h.cost += q * Number(r.price); }
       else if (h.sh > 0) { h.cost -= h.cost / h.sh * Math.min(q, h.sh); h.sh -= Math.min(q, h.sh); }
     }
-    for (const h of by.values()) hedge.push({ t: h.t, book: h.book, shares: Math.round(h.sh), avg: h.sh > 0 ? Math.round(h.cost / h.sh * 100) / 100 : null, opened: h.sh > 0 ? h.opened : null, realized: Math.round(h.realized) });
+    for (const h of by.values()) hedge.push({ t: h.t, book: h.book, shares: Math.round(h.sh), avg: h.sh > 0 ? Math.round(h.cost / h.sh * 100) / 100 : null, opened: h.sh > 0 ? h.opened : null, realized: Math.round(h.realized),
+      opts: [...h.opts.values()].filter((o) => Math.round(o.q) !== 0).map((o) => ({ ...o, q: Math.round(o.q), cost: Math.round(o.cost) })) });
   }
   for (const { b, pos, ot, lots, sells } of per) {
     asOf[b] = pos.asOf;
     for (const r of pos.rows) {
       const t = String(r.underlying || r.symbol), q = Number(r.position), cost = Number(r.cost_basis_money) || 0;
       if (r.asset_category === 'STK') { const s = book.st.get(t) ?? { sh: 0, cost: 0 }; s.sh += q; s.cost += cost; book.st.set(t, s); continue; }
-      if (r.asset_category !== 'OPT' || !q) continue;
+      if (r.asset_category !== 'OPT' || !q || HEDGE_OPT.has(t.toUpperCase().trim())) continue;
       const pc = r.put_call === 'P' ? 'P' : 'C', k = legKey(t, pc, Number(r.strike), String(r.expiry)) + '|' + b;
       const l = book.legs.get(k) ?? { t, pc, K: Number(r.strike), ex: String(r.expiry), q: 0, cost: 0, book: b };
       l.q += q; l.cost += cost; book.legs.set(k, l);
     }
-    for (const r of ot) trades.push({ kind: 'opt', t: String(r.ticker), date: String(r.trade_date), book: b, pc: r.option_type === 'put' ? 'P' : 'C', K: Number(r.strike), ex: String(r.expiry),
+    for (const r of ot) if (!HEDGE_OPT.has(String(r.ticker).toUpperCase())) trades.push({ kind: 'opt', t: String(r.ticker), date: String(r.trade_date), book: b, pc: r.option_type === 'put' ? 'P' : 'C', K: Number(r.strike), ex: String(r.expiry),
       dq: (r.action === 'open' ? 1 : -1) * (r.direction === 'long' ? 1 : -1) * Number(r.contracts), px: Number(r.premium) || 0, short: r.direction === 'short' });
     for (const r of lots) trades.push({ kind: 'buy', t: String(r.ticker), date: String(r.acquired_date), book: b, dq: Number(r.qty_original), px: Number(r.cost_per_share) || 0 });
     for (const r of sells) trades.push({ kind: 'sell', t: String(r.ticker), date: String(r.trade_date), book: b, dq: Number(r.quantity), px: Number(r.price) || 0 });
   }
   for (const x of trades) applyTrade(book, x, 1);
-  return { book, trades, asOf, hedge: hedge.filter((h) => h.shares > 0 || h.realized !== 0) };
+  return { book, trades, asOf, hedge: hedge.filter((h) => h.shares > 0 || h.realized !== 0 || h.opts.length > 0) };
 }
 
 /** Timings of the last collar build (admin `timing: true` only). */

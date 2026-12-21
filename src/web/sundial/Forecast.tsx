@@ -50,15 +50,19 @@ const CSS = `
 `;
 
 /* ════════════════ the hedge card (§3a) ════════════════ */
+/** The options held with the hedge (server: forecast.ts heldOf; Nik, 21 Dec 2026): "12 calls", "3 puts", "15 options". */
+export const heldWord = (hd: J) => { const ls = hd.legs as J[], n = A(hd.n as number), w = ls.every((l) => !l.put) ? 'call' : ls.every((l) => l.put) ? 'put' : 'option';
+  return `${cm(n)} ${w}${n === 1 ? '' : 's'}`; };
 export function hedgeWords(h: J) {
   const sh = h.short?.shares ?? h.size;
-  const c = h.calls as J | null;
+  const hd = (h.held?.legs?.length ? h.held : null) as J | null;
+  const c = (hd ? null : h.calls) as J | null, hw = hd ? ` · ${heldWord(hd)}` : '';
   switch (h.state) {
     case 'start': return { st: 'Start the hedge / pre-calculated by the system', t: `Short ${cm(h.size)} QQQ`,
       s: c ? `and buy ${c.n} calls · $${cm(c.K)} · ${wdm(c.ex)} · about $${cm(c.cost)}` : '', cnt: `${h.gone} of 20 sessions gone · ${h.left} left`, pill: 'Start the hedge', note: `short ${cm(h.size)} QQQ` };
     case 'run': return { st: `Hedge on / ${h.left} sessions left`, t: `Hold ${cm(sh)} QQQ short`,
-      s: `Close it on ${dm(h.end)}, unless a new −3% day starts the 20 again.${sh !== h.sizeRule ? ` The rule now says ${cm(h.sizeRule)}.` : ''}`, cnt: `${h.gone} of 20 sessions · ${h.left} left`, pill: 'Hedge on', note: `short ${cm(sh)} QQQ · ${h.left} left` };
-    case 'close': return { st: 'Close the hedge', t: `Buy back ${cm(sh)} QQQ`, s: '20 sessions done and no new −3% day. Let this week’s calls run out.', cnt: '20 of 20 sessions', pill: 'Close the hedge', note: `buy back ${cm(sh)} QQQ` };
+      s: `Close it on ${dm(h.end)}, unless a new −3% day starts the 20 again.${sh !== h.sizeRule ? ` The rule now says ${cm(h.sizeRule)}.` : ''}`, cnt: `${h.gone} of 20 sessions · ${h.left} left`, pill: 'Hedge on', note: `short ${cm(sh)} QQQ${hw} · ${h.left} left` };
+    case 'close': return { st: 'Close the hedge', t: `Buy back ${cm(sh)} QQQ`, s: hd ? `20 sessions done and no new −3% day. Your ${heldWord(hd)} run to ${dm((hd.legs as J[])[0].ex)}.` : '20 sessions done and no new −3% day. Let this week’s calls run out.', cnt: '20 of 20 sessions', pill: 'Close the hedge', note: `buy back ${cm(sh)} QQQ` };
     default: return { st: 'No hedge needed', t: 'Nothing to do', s: `No −3% day in the last ${h.quiet} sessions.`, cnt: h.trig ? 'the last 20 sessions ran out' : '', pill: 'No hedge needed', note: '' };
   }
 }
@@ -94,6 +98,25 @@ function HedgeCard({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) 
         <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600, color: hs === 'none' ? hc.mu : T.ink }}>{w.st}</span>
         <span style={{ fontSize: 26, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>{w.t}</span>
         {w.s && <span style={{ fontSize: 13, lineHeight: '18px', color: hc.mu, textWrap: 'pretty' }}>{w.s}</span>}
+        {h.held?.legs?.length > 0 && (() => {
+          // the options held with the hedge (21 Dec 2026): one line a contract, what they cost and are worth, and the short
+          // and the options together in shares
+          const hd = h.held as J, ls = hd.legs as J[], kind = ls.every((l) => !l.put) ? 'Calls' : ls.every((l) => l.put) ? 'Puts' : 'Options';
+          const tog = h.short ? `Short and ${kind.toLowerCase()} together` : `The ${kind.toLowerCase()}`;
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 10, paddingTop: 14, borderTop: `1px solid ${hc.hl}` }}>
+              <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>{kind} held with it</span>
+              {ls.map((l) => (
+                <span key={`${l.put}${l.K}${l.ex}`} style={{ fontSize: 20, lineHeight: '26px', fontWeight: 600, letterSpacing: '-.01em' }}>
+                  {cm(A(l.n))} {l.n < 0 ? 'sold ' : ''}{l.put ? 'puts' : 'calls'} · ${cm(l.K)} · {wdm(l.ex)}
+                </span>
+              ))}
+              <span style={{ fontSize: 13, lineHeight: '18px', color: hc.mu }}>
+                Paid {$k(hd.paid)}{hd.now != null ? `, worth ${$k(hd.now)} now` : ''}. {tog} move like {cm(A(hd.net))} shares {hd.net < 0 ? 'short' : 'long'}.
+              </span>
+            </div>
+          );
+        })()}
       </div>
       <div style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6, padding: '22px 28px 20px', background: hc.pbg }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, fontSize: 12, lineHeight: '16px', color: hc.mu }}>
@@ -292,7 +315,7 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
               </span>
               <span style={{ fontSize: 15, lineHeight: '19px', fontWeight: 600, letterSpacing: '-.01em' }}>{hg ? 'With the hedge' : 'Without the hedge'}</span>
               <span style={{ fontSize: 11, lineHeight: '14px', color: hgc.mu, textWrap: 'pretty' }}>
-                {H > 0 ? `Short ${cm(H)} QQQ${calls ? ` and ${calls.n} weekly calls` : ''}. Pre-calculated by the system.` : 'The rule finds no short needed for this book.'}
+                {H > 0 ? (fc.hedge.held?.legs?.length ? `Short ${cm(H)} QQQ and your ${heldWord(fc.hedge.held)}${(fc.hedge.held.legs as J[]).length === 1 ? ` at $${cm(fc.hedge.held.legs[0].K)}` : ''}.` : `Short ${cm(H)} QQQ${calls ? ` and ${calls.n} weekly calls` : ''}. Pre-calculated by the system.`) : 'The rule finds no short needed for this book.'}
               </span>
             </span>
             <span role="group" aria-label="Show the scenario with or without the hedge" style={{ display: 'flex', padding: 3, borderRadius: 999, background: dk ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.08)' }}>

@@ -46,14 +46,14 @@
  * No em dashes in any words written here (Nik).
  */
 import { addDays, atmCall, bookAt, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, needCalls, needShares, putSd, room, RULES, safeTo, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
-import { collar, MARKS, tradingBefore as tbefore } from './collar.ts';
+import { collar, HEDGE_OPT, MARKS, tradingBefore as tbefore } from './collar.ts';
 import { forecast, planFind, planOne } from './forecast.ts';
 const tradingBeforeDay = (c: { day: string; closed: Set<string> }) => tbefore(c.day, c.closed);
 import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-21.2';
+const BUILD = '2026-12-21.3';
 // ⚠ SELLS OFF (Nik, 16 Dec 2026: "We won't be selling calls anymore, as agreed for all tickers. It will only be on demand,
 // like 5%"; "turn off the To do sells and alerts"). To do shows no sale, no buy and no Time to buy; the minute tick sends no room, fix,
 // drop, buy or 3:45 PM pushes. Kept: the buy-back rows and the expiry-day guard and in-the-money warnings, so calls
@@ -2136,7 +2136,9 @@ const HEDGE_DAYS = 14, DROP = 0.1, SOON_DAYS = 90;
    the rows (hedge), so no card, bet, floor, max loss or share of the book ever counts it. Its trades live in
    hedge_trades (ibkr-flex-sync), never in share_lots / share_sells. */
 const HEDGE_TICKERS = new Set(['QQQ', 'SPY', 'IWM']);
-const isHedgeRow = (r: Row) => r.asset_category === 'STK' && Number(r.position) < 0 && HEDGE_TICKERS.has(String(r.symbol || r.underlying).toUpperCase());
+// 21 Dec 2026 (Nik: the QQQ calls go "with the hedge only"): an option on QQQ is the hedge's too (HEDGE_OPT, collar.ts)
+const isHedgeRow = (r: Row) => (r.asset_category === 'STK' && Number(r.position) < 0 && HEDGE_TICKERS.has(String(r.symbol || r.underlying).toUpperCase()))
+  || (r.asset_category === 'OPT' && HEDGE_OPT.has(String(r.underlying || '').toUpperCase().trim()));
 async function bookPositions(b: string): Promise<{ asOf: string | null; rows: Row[]; hedge: Row[] }> {
   const top = await db(`account_positions_daily?book_id=eq.${b}&order=report_date.desc&limit=1&select=report_date`);
   if (!top.length) return { asOf: null, rows: [], hedge: [] };

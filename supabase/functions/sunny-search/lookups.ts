@@ -815,13 +815,14 @@ const usd0 = money;
 async function yourName(c: Ctx, t: string, ch: Row) {
   const from = BOOK_FROM[c.book] ?? BOOK_FROM.S, today = c.today, spot = spotOf(c, t), fri = fridayFrom(today);
   const [trades, sells, lots, pos, closes, po] = await Promise.all([
-    dbAll(`option_trades?book_id=${bookQ(c.book)}&ticker=eq.${t}&voided_at=is.null&select=id,book_id,trade_date,executed_at,action,direction,` +
+    // QQQ options are the hedge's (21 Dec 2026, HEDGE_OPT in sundial/collar.ts), never a name's story
+    t === 'QQQ' ? Promise.resolve([] as Row[]) : dbAll(`option_trades?book_id=${bookQ(c.book)}&ticker=eq.${t}&voided_at=is.null&select=id,book_id,trade_date,executed_at,action,direction,` +
       'option_type,strike,expiry,contracts,premium,realized_pl,realized_pl_source,note&order=trade_date.asc,executed_at.asc,id.asc'),
     db(`share_sells?book_id=${bookQ(c.book)}&ticker=eq.${t}&voided_at=is.null&trade_date=gte.${from}&select=trade_date,realized_pl`).catch(() => [] as Row[]),
     db(`share_lots?book_id=${bookQ(c.book)}&ticker=eq.${t}&voided_at=is.null&acquired_date=gte.${from}&select=acquired_date,realized_pl`).catch(() => [] as Row[]),
     // the index hedge (a short in QQQ, SPY or IWM, 20 Dec 2026) is not a holding: its rows stay out of the name's story
     dbAll(`account_positions_daily?book_id=${bookQ(c.book)}&underlying=eq.${t}&report_date=gte.${from}` +
-      (['QQQ', 'SPY', 'IWM'].includes(t) ? '&or=(asset_category.neq.STK,position.gt.0)' : '') +
+      (t === 'QQQ' ? '&asset_category=eq.STK&position=gt.0' : ['SPY', 'IWM'].includes(t) ? '&or=(asset_category.neq.STK,position.gt.0)' : '') +
       '&select=report_date,position_value,fifo_pnl_unrealized&order=report_date.asc,account_id.asc,conid.asc'),
     db(`daily_closes?ticker=eq.${t}&date=gte.${addDays(from, -7)}&select=date,close_price&order=date.asc`).catch(() => [] as Row[]),
     payoff(c, t, false).catch(() => null),

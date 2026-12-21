@@ -301,7 +301,7 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
   /* ⚠ THIS BOOK ONLY (31 Oct 2026). Book N (Nik's cousin) syncs into the same ledgers as book S, tagged book_id;
      every ledger read here names the book being built, or one book's trades land in the other's Home. Greeks and
      marks follow option_trades by id; quotes, chains, closes and the calendar are everyone's. */
-  const [trades, greeks, quotes, market, acctRows, cal, earn, seasons, closes, runs, sells, lots, savedReports, macro,
+  const [tradesAll, greeks, quotes, market, acctRows, cal, earn, seasons, closes, runs, sells, lots, savedReports, macro,
          openChecks, divs, posAllRaw, lmd, chainRows, savedHistory, divPast, upQuotes, rungQuotes] = await Promise.all([
     page(`option_trades?voided_at=is.null&book_id=${BQ}&order=id.asc&select=id,book_id,ticker,trade_date,action,option_type,`
       + 'direction,contracts,strike,premium,expiry,executed_at,commission,net_cash,realized_pl,realized_pl_source,note,created_at'),
@@ -346,8 +346,15 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
      so no name, part, share count, share value or brief ever counts it. Only the account's own figures (value, today,
      market value, unrealized) carry it, since it is real money in the account. Its trades live in hedge_trades. */
   const HEDGE_TICKERS = new Set(['QQQ', 'SPY', 'IWM']);
-  const isHedgeRow = (r: Row) => r.asset_category === 'STK' && Number(r.position) < 0 && HEDGE_TICKERS.has(String(r.symbol).toUpperCase());
+  /* 21 Dec 2026 (Nik: the QQQ calls bought with the short go "with the hedge only"): options on QQQ are the hedge's too,
+     never a name, leg, part or brief; like the short they count only in the account's value and today. SPY is held as a
+     name, so SPY options stay with it. Keep in step with HEDGE_OPT in sundial/collar.ts. */
+  const HEDGE_OPT = new Set(['QQQ']);
+  const isHedgeRow = (r: Row) => (r.asset_category === 'STK' && Number(r.position) < 0 && HEDGE_TICKERS.has(String(r.symbol).toUpperCase()))
+    || (r.asset_category === 'OPT' && HEDGE_OPT.has(String(r.underlying ?? '').toUpperCase().trim()));
   const posAll = (posAllRaw as Row[]).filter((r) => !isHedgeRow(r)), hedgePos = (posAllRaw as Row[]).filter(isHedgeRow);
+  const isHedgeOpt = (t: Row) => HEDGE_OPT.has(String(t.ticker).toUpperCase());
+  const trades = (tradesAll as Row[]).filter((t) => !isHedgeOpt(t)), hedgeOptTrades = (tradesAll as Row[]).filter(isHedgeOpt);
 
   step('reads');
   /* Together: IBKR's daily values add up by day (each book is one row a day in account_value_daily); a day is whole
@@ -585,7 +592,7 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
 
   // Contract marks (either side), for valuing IBKR's positions.
   const markOf = new Map<string, { mark: number; at: string }>();
-  for (const t of trades) {
+  for (const t of tradesAll as Row[]) {   // the hedge's options too: the account's value marks them
     const g = gBy.get(String(t.id)); if (!g || g.last_mark == null) continue;
     const k = `${String(t.ticker).toUpperCase()}|${t.option_type}|${Number(t.strike)}|${t.expiry}`;
     const cur = markOf.get(k);
@@ -749,8 +756,11 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
     const hedgeD = hedgePos.filter((p) => String(p.report_date) === D);
     let hedgeMove = 0;
     for (const p of hedgeD) {
-      const q = Number(p.position), was = Number(p.mark_price), now = spotOf.get(String(p.symbol).toUpperCase()) ?? was;
-      hedgeMove += q * (now - was); mvNow += q * now;
+      const q = Number(p.position), m = Number(p.multiplier ?? 1), was = Number(p.mark_price);
+      const now = p.asset_category === 'OPT'
+        ? (String(p.expiry) < today ? 0 : markOf.get(`${String(p.underlying).toUpperCase().trim()}|${p.put_call === 'C' ? 'call' : 'put'}|${Number(p.strike)}|${p.expiry}`)?.mark ?? was)
+        : spotOf.get(String(p.symbol).toUpperCase()) ?? was;
+      hedgeMove += q * m * (now - was); mvNow += q * m * now;
     }
     /* Fills since that close: their cash, plus what they hold now at the mark. */
     let fills = 0, cashIn = 0, commToday = 0, nFills = 0;
@@ -766,6 +776,15 @@ async function build(mode: 'tick' | 'theta_check' | 'history' | 'last_week' = 't
       commToday += Number(t.commission ?? 0); nFills++;
       partOf(String(t.ticker).toUpperCase(), tradeKey(t)).today += cash + qty * 100 * mk;
       tradeLeg(t).today += cash + qty * 100 * mk;
+    }
+    /* The hedge's option fills since that close (QQQ, 21 Dec 2026): the account's cash and value, no name's. */
+    for (const t of hedgeOptTrades) {
+      if (String(t.trade_date) <= D) continue;
+      const sells = (t.direction === 'short') === (t.action === 'open'), ct = Number(t.contracts);
+      const cash = t.net_cash != null ? Number(t.net_cash) : (sells ? 1 : -1) * Number(t.premium) * ct * 100;
+      const qty = (t.action === 'open' ? 1 : -1) * (t.direction === 'short' ? -1 : 1) * ct;
+      const mk = String(t.expiry) < today ? 0 : (markOf.get(`${String(t.ticker).toUpperCase()}|${t.option_type}|${Number(t.strike)}|${t.expiry}`)?.mark ?? Number(t.premium));
+      hedgeMove += cash + qty * 100 * mk; cashIn += cash; mvNow += qty * 100 * mk; commToday += Number(t.commission ?? 0); nFills++;
     }
     const navD = Number(anchor.nav);
     const value = navD + moveHeld + fills + hedgeMove;
