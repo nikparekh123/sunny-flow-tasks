@@ -625,7 +625,7 @@ private struct SCEveryCard: View {
                             line("Read", m.ivRead(x), SCC.ink, "", soft)
                             line("Delta", p.cDelta, SCC.ink, n.sh > 0 ? "of \(SCF.cm(n.sh))" : "from the calls", soft)
                         } else {
-                            line(p.cRange == nil ? "No range:" : "Range", p.cRange ?? "no shares held", SCC.ink, "", soft)
+                            line(p.cRange == nil ? "No range:" : "Range · \(["less": "Less", "more": "More"][p.n.delta?.lean ?? ""] ?? "Normal")", p.cRange ?? "no shares held", SCC.ink, "", soft)
                             line("Calls protect", p.prot.v, p.prot.zero ? soft : SCC.ink, M(p.prot.card), soft)
                         }
                     }
@@ -792,9 +792,13 @@ private struct SCLadder: View {
                         if m.now {
                             Circle().fill(nc.opacity(0.2)).frame(width: 22, height: 22)
                             Circle().fill(nc).frame(width: 12, height: 12)
+                        } else if m.own == 3 {
+                            Capsule().fill(SCC.ink2).frame(width: 2, height: 12)
+                        } else if m.own == 1 {
+                            Circle().fill(SCC.ink).frame(width: 10, height: 10)
                         } else {
-                            Circle().fill(SCC.card).frame(width: 8, height: 8)
-                                .overlay(Circle().strokeBorder(m.call ? SCC.ink : SCC.ink2, lineWidth: 1.5))
+                            Circle().fill(SCC.card).frame(width: 10, height: 10)
+                                .overlay(Circle().strokeBorder(SCC.ink, lineWidth: 2))
                         }
                     }
                     .frame(width: 20)

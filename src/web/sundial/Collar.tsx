@@ -89,7 +89,7 @@ function useWidth<E extends HTMLElement>(): [RefObject<E | null>, number] {
 
 /* ── one position, worded (§5.4) ── */
 interface Leg { K: number; ex: string; q: number; paid: number; now: number }
-interface Mark { v: number; row: 't' | 'b'; l1: string; l2: string; now?: boolean; lv?: number; fix?: 'c'; xp?: number; al?: string; k?: number; a1?: string; a2?: string; s1?: string }
+interface Mark { v: number; row: 't' | 'b'; l1: string; l2: string; now?: boolean; own?: 'b' | 's' | 'avg'; lv?: number; fix?: 'c'; xp?: number; al?: string; k?: number; a1?: string; a2?: string; s1?: string }
 let ruler: CanvasRenderingContext2D | null = null;
 /** A label's width in pixels: Inter at the label's size, plus a little for tabular figures and the 7px pads. */
 const tw = (s: string, font: string) => {
@@ -134,17 +134,20 @@ const DEEP = 'color-mix(in srgb, var(--br) var(--sc-pdk), var(--sc-pdto))';
 function pmap(n: J) {
   const puts = byK(legsOf(n, 'putLegs')), calls = byK(legsOf(n, 'callLegs')), bought = byK(legsOf(n, 'boughtLegs')), S = n.price as number, co = callsOnly(n);
   const mk: Mark[] = [];
-  for (const p of puts) mk.push({ v: p.K, row: 'b', l1: `${kS(p.K)} put × ${p.q}`, l2: p.K < S ? `Floor · ${Math.round((1 - p.K / S) * 100)}% below now` : `Floor · now is ${Math.round((1 - S / p.K) * 100)}% under it` });
-  if (co || n.shares === 0) for (const b of bought) mk.push({ v: b.K, row: 'b', l1: `${kS(b.K)} call bought × ${b.q}`, l2: my(b.ex) });
+  // Bought or sold in words on every option (Nik, 21 Dec: "hard to see what is sold and what is bought"), and the dot
+  // says it too: filled = yours (bought), a ring = sold. The average cost is a tick, neither.
+  const q$ = (q: number, w: string) => `${cm(q)} ${w}${q === 1 ? '' : 's'}`;
+  for (const p of puts) mk.push({ v: p.K, row: 'b', own: 'b', l1: `Bought ${q$(p.q, 'put')} at ${kS(p.K)}`, l2: p.K < S ? `Floor · ${Math.round((1 - p.K / S) * 100)}% below now` : `Floor · now is ${Math.round((1 - S / p.K) * 100)}% under it` });
+  if (co || n.shares === 0) for (const b of bought) mk.push({ v: b.K, row: 'b', own: 'b', l1: `Bought ${q$(b.q, 'call')} at ${kS(b.K)}`, l2: my(b.ex) });
   else {
-    if (n.avgCost) mk.push({ v: n.avgCost, row: 'b', l1: `${px$(n.avgCost)} avg cost`, l2: `You are ${pc(n.since ?? 0)}` });
-    for (const b of bought) mk.push({ v: b.K, row: 'b', l1: `${kS(b.K)} call bought × ${b.q}`, l2: my(b.ex) });
+    if (n.avgCost) mk.push({ v: n.avgCost, row: 'b', own: 'avg', l1: `${px$(n.avgCost)} avg cost`, l2: `You are ${pc(n.since ?? 0)}` });
+    for (const b of bought) mk.push({ v: b.K, row: 'b', own: 'b', l1: `Bought ${q$(b.q, 'call')} at ${kS(b.K)}`, l2: my(b.ex) });
   }
   // Every call strike gets the full label (Nik, 18 Dec: SpaceX's three strikes showed only "$150 × 10" while Anthropic's one
   // showed "+69% away · Jan 2028"); place() falls back to the short s1 only where the full one would collide. Past six
   // strikes the dots go unlabelled. a1/a2: the full words for the phone's ladder, where every strike gets its own row.
-  calls.forEach((k, i) => mk.push({ v: k.K, row: 't' as const, l1: i > 5 ? '' : `${kS(k.K)} call × ${k.q}`, l2: i > 5 ? '' : `${pc((k.K / S - 1) * 100, 0)} away · ${my(k.ex)}`,
-    s1: `${kS(k.K)} × ${k.q}`, a1: `${kS(k.K)} call × ${k.q}`, a2: `${pc((k.K / S - 1) * 100, 0)} · ${my(k.ex)}` }));
+  calls.forEach((k, i) => mk.push({ v: k.K, row: 't' as const, own: 's', l1: i > 5 ? '' : `Sold ${q$(k.q, 'call')} at ${kS(k.K)}`, l2: i > 5 ? '' : `${pc((k.K / S - 1) * 100, 0)} away · ${my(k.ex)}`,
+    s1: `Sold ${cm(k.q)} at ${kS(k.K)}`, a1: `Sold ${q$(k.q, 'call')} at ${kS(k.K)}`, a2: `${pc((k.K / S - 1) * 100, 0)} · ${my(k.ex)}` }));
   mk.push({ v: S, row: 't', now: true, l1: px$(S), l2: 'Now' });
   const lv = mk.map((m) => m.v).filter((v) => v > 0), lo = Math.min(...lv) * 0.76, hi = calls.length ? Math.max(...lv) * 1.24 : Math.max(...lv) * 1.5;
   const X = (v: number) => (Math.log(v / lo) / Math.log(hi / lo)) * 100;
@@ -157,6 +160,9 @@ function pmap(n: J) {
   return { mk, lo: puts.length ? puts[puts.length - 1].K : -Infinity, hi: calls.length ? calls[0].K : Infinity, bx: b0, bw: Math.max(0, b1 - b0), al: `${n.name} position: ${mk.filter((m) => m.l1).map((m) => `${m.l1}${m.l2 ? `, ${m.l2}` : ''}`).join('; ')}` };
 }
 
+/** The lean picked for a name (21 Dec): Less, Normal or More, written next to Range on the card (Nik). */
+const LEANW: Record<string, string> = { less: 'Less', normal: 'Normal', more: 'More' };
+const leanOf = (n: J): string => { const v = n.delta?.lean; return v === 'less' || v === 'more' ? v : 'normal'; };
 /** The price line's labels (18 Dec final, §8: the hero of an opened position). Labels sit in 44px slots above the axis
  *  (now and the call strikes) and below it (puts, average cost, calls bought). Now is a 40px price over "Now", so it holds
  *  the first two top slots under its own width. A label keeps the handoff's side when it is clear, else tries the other
@@ -195,8 +201,15 @@ function place(mk: Mark[], W: number) {
     nb: Math.max(1, ...out.filter((m) => m.row === 'b' && m.l1).map((m) => (m.k ?? 0) + 1)) };
 }
 
+/** A level's dot (21 Dec): now is the day's colour with a halo; an option you bought is filled, one you sold is a ring;
+ *  the average cost is a short tick (neither bought nor sold). */
+function dotStyle(m: Mark, d: number, nc: string, halo: number): CSSProperties {
+  if (m.now) return { width: d, height: d, borderRadius: '50%', background: nc, boxShadow: `0 0 0 ${halo}px color-mix(in srgb, ${nc} 20%, transparent)` };
+  if (m.own === 'avg') return { width: 2, height: d + 2, borderRadius: 1, background: T.ink2 };
+  return m.own === 's' ? { width: d, height: d, borderRadius: '50%', background: T.card, boxShadow: `inset 0 0 0 2px ${T.ink}` } : { width: d, height: d, borderRadius: '50%', background: T.ink };
+}
 /** The price line (§8): log scale, a 2px axis, a 4px band from the put to the first call, now as an 18px dot with its
- *  price at 40px, rings at the put, the average cost and every call strike. 186px tall with one slot each way. */
+ *  price at 40px, a filled dot at each option bought, a ring at each call sold, a tick at the average cost. 186px tall with one slot each way. */
 function PosLine({ n }: { n: J }) {
   const P = useMemo(() => pmap(n), [n]);
   const [box, W] = useWidth<HTMLDivElement>();
@@ -212,8 +225,7 @@ function PosLine({ n }: { n: J }) {
         const ly = m.row === 't' ? (m.now ? ax - 93 : ax - (m.l2 ? 67 : 49) - (m.k ?? 0) * SLOT) : ax + 23 + (m.k ?? 0) * SLOT, dd = m.now ? 18 : 12;
         return (
           <span key={i}>
-            <span style={{ position: 'absolute', left: `${m.xp}%`, top: ax + 1 - dd / 2, width: dd, height: dd, marginLeft: -dd / 2, borderRadius: '50%', boxSizing: 'border-box',
-              background: m.now ? nc : T.card, boxShadow: m.now ? `0 0 0 7px color-mix(in srgb, ${nc} 20%, transparent)` : `inset 0 0 0 2px ${m.row === 't' ? T.ink : T.ink2}` }} />
+            <span style={{ position: 'absolute', left: `${m.xp}%`, top: ax + 1 - (m.own === 'avg' ? dd + 2 : dd) / 2, marginLeft: -(m.own === 'avg' ? 2 : dd) / 2, boxSizing: 'border-box', ...dotStyle(m, dd, nc, 7) }} />
             {m.l1 && (
               <span style={{ position: 'absolute', left: `${m.xp}%`, top: ly, transform: `translateX(${tx})`, padding: '0 7px', display: 'flex', flexDirection: 'column', alignItems: ai, whiteSpace: 'nowrap' }}>
                 <span style={{ fontSize: m.now ? 40 : 17, lineHeight: m.now ? '44px' : '24px', fontWeight: 600, letterSpacing: '-.02em' }}>{m.l1}</span>
@@ -237,14 +249,12 @@ function Ladder({ n }: { n: J }) {
     <div role="img" aria-label={P.al} style={{ display: 'flex', flexDirection: 'column' }}>
       {ld.map((m, i) => {
         const ra = i === 0 ? 'transparent' : inB(m.v) && inB(ld[i - 1].v) ? T.band : T.hair2, rb = i === ld.length - 1 ? 'transparent' : inB(m.v) && inB(ld[i + 1].v) ? T.band : T.hair2;
-        const call = m.row === 't' && !m.now;
         return (
           <div key={i} style={{ display: 'grid', gridTemplateColumns: '20px minmax(0,1fr) auto', gap: 12, alignItems: 'center', minHeight: 42 }}>
             <span style={{ position: 'relative', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ position: 'absolute', left: 9.25, top: 0, height: '50%', width: 1.5, background: ra }} />
               <span style={{ position: 'absolute', left: 9.25, bottom: 0, height: '50%', width: 1.5, background: rb }} />
-              <span style={{ position: 'relative', width: m.now ? 14 : 10, height: m.now ? 14 : 10, boxSizing: 'border-box', borderRadius: '50%', background: m.now ? nc : T.card,
-                boxShadow: m.now ? `0 0 0 5px color-mix(in srgb, ${nc} 20%, transparent)` : `inset 0 0 0 2px ${call ? T.ink : T.ink2}` }} />
+              <span style={{ position: 'relative', boxSizing: 'border-box', ...dotStyle(m, m.now ? 14 : 10, nc, 5) }} />
             </span>
             <span style={{ minWidth: 0, fontSize: m.now ? 17 : 15, lineHeight: '20px', fontWeight: m.now ? 700 : 500 }}>{(m.a1 ?? m.l1) + (m.now ? ' now' : '')}</span>
             <span style={{ fontSize: 13, lineHeight: '18px', color: SOFT, ...prose, textAlign: 'right', whiteSpace: 'nowrap' }}>{m.now ? `${pc(n.move)} today` : m.a2 ?? m.l2}</span>
@@ -563,7 +573,7 @@ function Every({ names, narrow, mask, open, onPick, rules }: { names: J[]; narro
                   {ivM ? `IV ${Math.round(n.iv * 100)}% now, usual ${Math.round(n.ivUsual * 100)}%` : sh ? `of ${cm(sh)} shares` : callsOnly(n) ? 'from the calls' : 'from the options'}</span>
                 <span style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 3, fontSize: 14, lineHeight: '20px', color: SOFT, whiteSpace: 'nowrap' }}>
                   {ivM ? <><Line l="Read" v={ivR} /><Line l="Delta" v={dS(n)} s={sh ? `of ${cm(sh)}` : 'from the calls'} /></>
-                    : <><Line l={sh ? 'Range' : 'No range:'} v={sh ? rangeW(n) : 'no shares held'} /><Line l="Calls protect" v={pr.v} vc={pr.zero ? SOFT : T.ink} s={pr.card} /></>}
+                    : <><Line l={sh ? `Range · ${LEANW[leanOf(n)]}` : 'No range:'} v={sh ? rangeW(n) : 'no shares held'} /><Line l="Calls protect" v={pr.v} vc={pr.zero ? SOFT : T.ink} s={pr.card} /></>}
                 </span>
               </span>
             </button>

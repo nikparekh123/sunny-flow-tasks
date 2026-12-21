@@ -244,7 +244,8 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
     return (
       <button className="cq-c" type="button" aria-pressed={on} aria-label={`${d.kind === 'bet' && d.own ? 'On their own' : d.l}: ${d.nm}`} onClick={() => setDr(d.id)}
         style={{ ...bare, flex: 'none', width: w, minHeight: 164, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10, padding: '14px 12px 13px', borderRadius: 20,
-          background: on ? c.pbg : c.cbg, boxShadow: on ? 'inset 0 0 0 2px var(--sc-ink)' : T.ring, scrollSnapAlign: 'start' }}>
+          background: on ? c.pbg : c.cbg, boxShadow: on ? '0 0 0 2px var(--sc-ink)' : T.ring, transform: on ? 'translateY(-2px)' : 'none',
+          transition: 'box-shadow .22s ease, transform .22s cubic-bezier(.2,.7,.2,1)', scrollSnapAlign: 'start' }}>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 9, minWidth: 0 }}>
           {isLogo
             ? <span style={{ display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start', gap: 4, minHeight: 30 }}>
@@ -275,7 +276,7 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
         <h2 style={h2}>What if</h2>
         <span style={{ flex: 1, minWidth: 200, fontSize: 15, lineHeight: '20px', color: T.mu }}>Choose with or without the hedge, pick what moves, slide how much.</span>
       </div>
-      <div className="cq-row" style={{ display: 'flex', gap: 20, alignItems: 'stretch', overflowX: 'auto', scrollSnapType: 'x proximity', padding: '2px 2px 6px', margin: '0 -2px' }}>
+      <div className="cq-row" style={{ display: 'flex', gap: 20, alignItems: 'stretch', overflowX: 'auto', scrollSnapType: 'x proximity', padding: '6px 4px 8px', margin: '-4px -4px 0' }}>
         <div role="group" aria-label="Hedge" style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, scrollSnapAlign: 'start' }}>
           <span style={{ fontSize: 12, lineHeight: '16px', color: T.mu }}>Hedge</span>
           <div style={{ boxSizing: 'border-box', flex: 1, width: 204, minHeight: 164, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10, padding: '14px 12px 12px', borderRadius: 20, background: hg ? hgc.pbg : hgc.cbg, boxShadow: T.ring }}>
@@ -299,7 +300,7 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
         {groups.map((g) => (
           <div key={g.t} role="group" aria-label={g.t} style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, scrollSnapAlign: 'start' }}>
             <span style={{ fontSize: 12, lineHeight: '16px', color: T.mu }}>{g.t}</span>
-            <div style={{ flex: 1, display: 'flex', gap: 6, alignItems: 'stretch' }}>{g.C.map((d) => <Pick key={d.id} d={d} w={g.w} />)}</div>
+            <div style={{ flex: 1, display: 'flex', gap: 12, alignItems: 'stretch' }}>{g.C.map((d) => <Pick key={d.id} d={d} w={g.w} />)}</div>
           </div>
         ))}
       </div>
@@ -327,7 +328,7 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
       </div>
 
       {/* over how long: "Over" lines up with the amount, the first card with the − button */}
-      <div role="group" aria-label="Over how long" className="cq-row" style={{ display: 'flex', alignItems: 'stretch', gap: 8, overflowX: narrow ? 'auto' : 'visible' }}>
+      <div role="group" aria-label="Over how long" className="cq-row" style={{ display: 'flex', alignItems: 'stretch', gap: 12, overflowX: narrow ? 'auto' : 'visible', padding: '4px 4px 4px 0', margin: '-4px -4px -4px 0' }}>
         <span style={{ flex: 'none', width: 188, boxSizing: 'border-box', paddingLeft: 24, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 }}>
           <span style={{ fontSize: 12, lineHeight: '16px', color: T.mu }}>Over</span>
           <span style={{ fontSize: 20, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>{T0[1]}</span>
@@ -336,7 +337,8 @@ function WhatIf({ fc, dk, narrow }: { fc: J; dk: boolean; narrow: boolean }) {
           const on = x[0] === T0[0];
           return (
             <button key={x[0]} className="cq-c" type="button" aria-pressed={on} onClick={() => setTf(x[0])}
-              style={{ ...bare, flex: narrow ? 'none' : '1 1 0', minWidth: narrow ? 110 : 0, display: 'flex', flexDirection: 'column', gap: 2, padding: '12px 16px', borderRadius: 18, background: on ? wc.pbg : T.card, boxShadow: on ? 'inset 0 0 0 2px var(--sc-ink)' : T.ring }}>
+              style={{ ...bare, flex: narrow ? 'none' : '1 1 0', minWidth: narrow ? 110 : 0, display: 'flex', flexDirection: 'column', gap: 2, padding: '12px 16px', borderRadius: 18, background: on ? wc.pbg : T.card, boxShadow: on ? '0 0 0 2px var(--sc-ink)' : T.ring,
+                transform: on ? 'translateY(-2px)' : 'none', transition: 'box-shadow .22s ease, transform .22s cubic-bezier(.2,.7,.2,1)' }}>
               <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, whiteSpace: 'nowrap' }}>{x[1]}</span>
               <span style={{ fontSize: 12, lineHeight: '16px', color: on ? wc.mu : T.mu, whiteSpace: 'nowrap' }}>{how(amt, D, x[2]) || ' '}</span>
             </button>

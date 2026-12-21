@@ -85,6 +85,8 @@ nonisolated struct SCReply: Decodable, Equatable, Sendable {
         let shares: Double?; let sold: Double?; let puts: Double?; let danger: Bool?; let short: Bool?; let per: Double?
         /// the stock's safe range in share delta (server SAFE, 18 Dec) and where the delta sits: ok, low, high, co (calls only), none
         let lo: Double?; let hi: Double?; let zone: String?
+        /// the lean Nik picked on the web (21 Dec): less, normal or more
+        let lean: String?
     }
     struct Name: Decodable, Equatable, Sendable {
         let t: String; let name: String
@@ -185,6 +187,8 @@ nonisolated enum SCF {
 nonisolated struct SCRung: Equatable, Sendable {
     let l1: String, l2: String
     let now: Bool, call: Bool
+    /// 1 = an option you bought (a filled dot), 2 = one you sold (a ring), 3 = the average cost (a tick), 0 = now.
+    var own = 0
     var ra = 0, rb = 0
 }
 /// One of the four columns (§8): label, one line, one result (x colours it: good news green). No sentence.
@@ -258,18 +262,21 @@ nonisolated struct SCPos: Equatable, Sendable, Identifiable {
 
         let puts = Self.byK(n.putLegs ?? []), calls = Self.byK(n.callLegs ?? []), bought = Self.byK(n.boughtLegs ?? [])
         // the ladder: every level a row, highest on top; the rail is the band between the put and the first call
+        // Bought or sold in words on every option (Nik, 21 Dec: "hard to see what is sold and what is bought"), and the dot
+        // says it too: filled = bought, a ring = sold.
         var mk: [(v: Double, r: SCRung)] = []
+        let qW: (Double, String) -> String = { q, w in "\(SCF.cm(q)) \(w)\(Int(q) == 1 ? "" : "s")" }
         for p in puts {
-            mk.append((p.K, SCRung(l1: "\(SCF.kS(p.K)) put × \(Int(p.q))",
+            mk.append((p.K, SCRung(l1: "Bought \(qW(p.q, "put")) at \(SCF.kS(p.K))",
                                    l2: p.K < S ? "Floor · \(Int(((1 - p.K / S) * 100).rounded()))% below now" : "Floor · now is \(Int(((1 - S / p.K) * 100).rounded()))% under it",
-                                   now: false, call: false)))
+                                   now: false, call: false, own: 1)))
         }
         if !co && n.sh > 0, let a = n.avgCost, a > 0 {
-            mk.append((a, SCRung(l1: "\(SCF.px(a)) avg cost", l2: "You are \(SCF.pc(n.since ?? 0))", now: false, call: false)))
+            mk.append((a, SCRung(l1: "\(SCF.px(a)) avg cost", l2: "You are \(SCF.pc(n.since ?? 0))", now: false, call: false, own: 3)))
         }
-        for b in bought { mk.append((b.K, SCRung(l1: "\(SCF.kS(b.K)) call bought × \(Int(b.q))", l2: SCF.my(b.ex), now: false, call: false))) }
+        for b in bought { mk.append((b.K, SCRung(l1: "Bought \(qW(b.q, "call")) at \(SCF.kS(b.K))", l2: SCF.my(b.ex), now: false, call: false, own: 1))) }
         for k in calls {
-            mk.append((k.K, SCRung(l1: "\(SCF.kS(k.K)) call × \(Int(k.q))", l2: S > 0 ? "\(SCF.pc((k.K / S - 1) * 100, 0)) · \(SCF.my(k.ex))" : SCF.my(k.ex), now: false, call: true)))
+            mk.append((k.K, SCRung(l1: "Sold \(qW(k.q, "call")) at \(SCF.kS(k.K))", l2: S > 0 ? "\(SCF.pc((k.K / S - 1) * 100, 0)) · \(SCF.my(k.ex))" : SCF.my(k.ex), now: false, call: true, own: 2)))
         }
         mk.append((S, SCRung(l1: "\(SCF.px(S)) now", l2: "\(SCF.pc(n.mv)) today", now: true, call: false)))
         let ord = mk.enumerated().sorted { $0.element.v != $1.element.v ? $0.element.v > $1.element.v : $0.offset < $1.offset }.map(\.element)
