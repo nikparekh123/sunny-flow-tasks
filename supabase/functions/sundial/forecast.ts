@@ -11,7 +11,7 @@
 // the smallest short in hundreds that keeps every replayed day of today's book under a $22.5K loss (the limit is $25K).
 // Weekly calls while it is on, one per 100 shares short, 3% above, the next weekly expiry (Nik can switch them off).
 import { addDays, bs, ivFrom } from '../_shared/sundial.ts';
-import { collar, daysTo, isTrading, LINK_HALF, tradingBefore, type Ctx, type Deps } from './collar.ts';
+import { collar, daysTo, isTrading, keptRows, LINK_HALF, sessOf, tradingBefore, type Ctx, type Deps } from './collar.ts';
 
 type Row = Record<string, any>;
 const r1 = (x: number) => Math.round(x * 10) / 10, r2 = (x: number) => Math.round(x * 100) / 100, r4 = (x: number) => Math.round(x * 1e4) / 1e4;
@@ -140,28 +140,35 @@ export function bookMove(names: Row[], mv: (t: string) => number, D: number) {
 
 // ── the page ──
 export async function forecast(d: Deps, c: Ctx, owned: string[], acctIn: string, build: string) {
+  /* 21 Dec 2026 (speed): what needs only the session is read while the book is built: the kept indexes and factors (kept
+     rows as on Today, collar.ts keptRows: one row for every account with the indexes' and factors' year and QQQ's side of
+     Past periods; each name's Past periods return on its own row, so a new name reads only its own history; it was one
+     row per set of names, and every new ticker read all of it again) and QQQ's weekly call chain. */
+  const sess = sessOf(c), to = sess === c.day ? tradingBefore(c.day, c.closed) : sess, from = addDays(to, -365);
+  const baseP = keptRows(d, ['fc2'], { tag: sess, ttl: FC_TTL, good: (v: Row) => (v.idx?.QQQ?.length ?? 0) > 0, build: async () => {
+    const b: Row = { idx: {}, fac: {} };
+    const idxCl = await Promise.all(INDEXES.map((x) => d.eod(x.t, from, to).catch(() => new Map<string, number>())));
+    INDEXES.forEach((x, i) => { b.idx[x.t] = [...idxCl[i].entries()].filter(([k]) => isTrading(k, c.closed)).sort((a, z) => (a[0] < z[0] ? -1 : 1)); });
+    const fcl = await Promise.all(FACTORS.map((f) => (f.fred ? fred(f.fred, addDays(to, -270)) : d.eod(f.sym!, addDays(to, -270), to)).catch(() => new Map<string, number>())));
+    FACTORS.forEach((f, i) => { b.fac[f.id] = [...fcl[i].entries()].filter(([k]) => k <= to).sort((a, z) => (a[0] < z[0] ? -1 : 1)); });
+    b.past = await pastBase(sess).catch((e) => ({ error: String(e?.message ?? e) }));
+    return b;
+  } }).then((m) => m.get('fc2') ?? { idx: {}, fac: {} } as Row);
+  // the weekly calls' chain: the next weekly expiry, its calls, for 3% above the last close
+  const chainP = (async () => {
+    const ex = weekly(await d.expiries('QQQ'), c.day, c.closed);
+    return ex ? { ex, q: await d.quotes('QQQ', ex) } : null;
+  })();
+  baseP.catch(() => {}); chainP.catch(() => {});
   const col = await collar(d, c, owned, acctIn, build, false, true) as Row;
   if (col.error) return col;
-  const { sess, acct } = col;
-  const to = sess === c.day ? tradingBefore(c.day, c.closed) : sess, from = addDays(to, -365);
+  const { acct } = col;
   const N = (col.names ?? []) as Row[], slow = (col._slow ?? {}) as Row, rbW = (col._rb ?? []) as { t: string; w: number }[];
   const wOf = new Map(rbW.map((x) => [x.t, x.w]));
   const tick = N.map((n) => String(n.t)).sort();
-
-  // the slow half, kept per session: the indexes' and factors' year, the weekly calls, Past periods
-  const key = `fc1|${acct}|${sess}|${tick.join(',')}`;
-  const hit = (await d.db(`sundial_collar_cache?key=eq.${encodeURIComponent(key)}&select=at,body`).catch(() => [] as Row[]))[0];
-  let sl: Row;
-  if (hit && Date.now() - Date.parse(String(hit.at)) < FC_TTL) sl = hit.body;
-  else {
-    sl = { idx: {}, fac: {} };
-    const idxCl = await Promise.all(INDEXES.map((x) => d.eod(x.t, from, to).catch(() => new Map<string, number>())));
-    INDEXES.forEach((x, i) => { sl.idx[x.t] = [...idxCl[i].entries()].filter(([k]) => isTrading(k, c.closed)).sort((a, b) => (a[0] < b[0] ? -1 : 1)); });
-    const fcl = await Promise.all(FACTORS.map((f) => (f.fred ? fred(f.fred, addDays(to, -270)) : d.eod(f.sym!, addDays(to, -270), to)).catch(() => new Map<string, number>())));
-    FACTORS.forEach((f, i) => { sl.fac[f.id] = [...fcl[i].entries()].filter(([k]) => k <= to).sort((a, b) => (a[0] < b[0] ? -1 : 1)); });
-    sl.past = await pastData(tick, sess).catch((e) => ({ error: String(e?.message ?? e) }));
-    await d.send('POST', 'sundial_collar_cache?on_conflict=key', [{ key, at: new Date().toISOString(), body: sl }], 'resolution=merge-duplicates,return=minimal').catch(() => {});
-  }
+  const base = await baseP;
+  const pn = await keptRows(d, tick.map((t) => `fp1|${t}`), { tag: sess, ttl: FC_TTL, par: 5, good: (v: (number | null)[]) => v.some((x) => x != null), build: (k) => pastName(k.slice(4), sess) });
+  const sl: Row = { ...base, past: !base.past || base.past.error ? base.past : { per: (base.past.per as Row[]).map((p, i) => ({ ...p, r: Object.fromEntries(tick.flatMap((t) => { const v = pn.get(`fp1|${t}`)?.[i]; return v == null ? [] : [[t, v]]; })) })) } };
   const qcl = (sl.idx.QQQ ?? []) as [string, number][];
   const qR = retsOf(qcl), Q = qcl.at(-1)?.[1] ?? 0;
 
@@ -229,9 +236,9 @@ export async function forecast(d: Deps, c: Ctx, owned: string[], acctIn: string,
   let calls: Row | null = null;
   if (Q > 0 && H > 0) {
     try {
-      const ex = weekly(await d.expiries('QQQ'), c.day, c.closed);
-      if (ex) {
-        const K0 = Math.round(Q * (1 + HEDGE.out)), qq = (await d.quotes('QQQ', ex)).filter((x) => !x.put && x.mid).sort((a, b) => Math.abs(a.K - K0) - Math.abs(b.K - K0))[0];
+      const ch = await chainP, ex = ch?.ex;
+      if (ch && ex) {
+        const K0 = Math.round(Q * (1 + HEDGE.out)), qq = ch.q.filter((x) => !x.put && x.mid).sort((a, b) => Math.abs(a.K - K0) - Math.abs(b.K - K0))[0];
         const dd = Math.max(daysTo(c.day, ex), 1);
         if (qq) { const iv = ivFrom(qq.mid!, Q, qq.K, dd / 365, false); calls = { n: Math.round(H / 100), K: qq.K, ex, d: dd, mid: r2(qq.mid!), cost: Math.round(Math.round(H / 100) * 100 * qq.mid!), iv: r4(iv != null && iv > 0.01 ? iv : 0.2) }; }
       }
@@ -332,27 +339,32 @@ export async function forecast(d: Deps, c: Ctx, owned: string[], acctIn: string,
 
 /** Past periods' raw data, once a session: each name's move over each stretch (Yahoo, adjusted closes) and the days the
     rule had the short on with QQQ's move those days. */
-async function pastData(tick: string[], sess: string) {
+const atOn = (m: Map<string, number>, d: string) => { let best: string | null = null; for (const k of m.keys()) if (k <= d && (!best || k > best)) best = k; return best ? m.get(best)! : null; };
+/** Past periods, QQQ's side (the same for every account): its move over each period, and the rule over QQQ's whole
+    history, on for the 20 sessions after each close down 3% or more. */
+async function pastBase(sess: string) {
   const qm = await yDaily('QQQ', '2007-06-01');
   const qk = [...qm.keys()].sort(), qv = qk.map((k) => qm.get(k)!);
-  // the rule over QQQ's whole history: on for the 20 sessions after each close down 3% or more
   const onDay = new Map<string, boolean>(); let left = 0;
   for (let i = 1; i < qk.length; i++) { onDay.set(qk[i], left > 0); const q = qv[i] / qv[i - 1] - 1; if (q <= HEDGE.drop) left = HEDGE.days; else if (left) left--; }
-  const at = (m: Map<string, number>, d: string) => { let best: string | null = null; for (const k of m.keys()) if (k <= d && (!best || k > best)) best = k; return best ? m.get(best)! : null; };
-  const hist = new Map<string, Map<string, number>>();
-  for (let i = 0; i < tick.length; i += 5) {
-    await Promise.all(tick.slice(i, i + 5).map(async (t) => { try { const m = await yDaily(t === 'SPCX' ? 'SPCX' : t.replace('.', '-'), '2007-06-01'); if (m.size) hist.set(t, m); } catch { /* not listed: its bet's average */ } }));
-  }
   const per = PAST.map(([t, from, to0]) => {
     const to = to0 ?? sess;
-    const r: Record<string, number> = {};
-    for (const [tk, m] of hist) { const first = [...m.keys()].sort()[0]; if (!first || first > from) continue; const a = at(m, from), b = at(m, to); if (a && b) r[tk] = r5(b / a - 1); }
-    const a = at(qm, from)!, b = at(qm, to)!;
+    const a = atOn(qm, from)!, b = atOn(qm, to)!;
     let onSum = 0, on = 0;
     for (let i = 1; i < qk.length; i++) if (qk[i] > from && qk[i] <= to && onDay.get(qk[i])) { onSum += qv[i] / qv[i - 1] - 1; on++; }
-    return { t, from, to, q: r5(b / a - 1), r, onSum: r5(onSum), on };
+    return { t, from, to, q: r5(b / a - 1), onSum: r5(onSum), on };
   });
   return { per };
+}
+/** One name's move over each Past period (null where it was not listed yet, or Yahoo has no history: its bet's average). */
+async function pastName(t: string, sess: string): Promise<(number | null)[]> {
+  const m = await yDaily(t === 'SPCX' ? 'SPCX' : t.replace('.', '-'), '2007-06-01').catch(() => new Map<string, number>());
+  const first = [...m.keys()].sort()[0];
+  return PAST.map(([, from, to0]) => {
+    if (!first || first > from) return null;
+    const a = atOn(m, from), b = atOn(m, to0 ?? sess);
+    return a && b ? r5(b / a - 1) : null;
+  });
 }
 
 // ── the Planner ──

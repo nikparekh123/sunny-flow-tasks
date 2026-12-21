@@ -180,21 +180,28 @@ export function useBoard2(book: BookId | null | undefined) {
     on screen, every minute otherwise. Info only: nothing on it places or sizes a trade. */
 // 18 Dec (Nik: "the Sundial page is very very slow"): the server takes about a second, so the page opens on the last reply
 // kept in this browser (per book and account, so another login never sees it; cleared on sign-out) and refreshes at once.
-const collarKey = (book: string, account: string) => `sunny.collar.${book}.${account}`;
-function collarSaved(book: BookId | null | undefined, account: string): { at: number; body: J } | undefined {
+// 21 Dec (Nik: "Sundial is very slow ... takes too long to load"): the book is part of the query's key. Before the login's
+// books came in, the query for 'ab' was made with no book and so with no kept reply, and Together (the default) then waited
+// for the server on every open. Forecast keeps its last reply the same way.
+const savedKey = (kind: string, book: string, account: string) => `sunny.${kind}.${book}.${account}`;
+function savedReply(kind: string, book: BookId | null | undefined, account: string): { at: number; body: J } | undefined {
   if (FX || !book) return undefined;
-  try { const s = localStorage.getItem(collarKey(book, account)); return s ? JSON.parse(s) : undefined; } catch { return undefined; }
+  try { const s = localStorage.getItem(savedKey(kind, book, account)); return s ? JSON.parse(s) : undefined; } catch { return undefined; }
+}
+function keepReply(kind: string, book: BookId | null | undefined, account: string, body: J) {
+  if (FX || !book || !body || (body as J).error) return;
+  try { localStorage.setItem(savedKey(kind, book, account), JSON.stringify({ at: Date.now(), body })); } catch { /* full or private */ }
 }
 export function clearCollarSaved() {
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith('sunny.collar.')) localStorage.removeItem(k); } catch { /* private mode */ }
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('sunny.collar.') || k.startsWith('sunny.forecast.')) localStorage.removeItem(k); } catch { /* private mode */ }
 }
 
 export function useCollar(book: BookId | null | undefined) {
   const account = boardAccount(book);
   return useQuery({
-    initialData: () => collarSaved(book, account)?.body,
-    initialDataUpdatedAt: () => collarSaved(book, account)?.at,
-    queryKey: ['sw', 'collar', account],
+    initialData: () => savedReply('collar', book, account)?.body,
+    initialDataUpdatedAt: () => savedReply('collar', book, account)?.at,
+    queryKey: ['sw', 'collar', account, book ?? null],
     enabled: !!book,
     staleTime: 5_000,
     gcTime: 30 * 60_000,
@@ -208,24 +215,31 @@ export function useCollar(book: BookId | null | undefined) {
     queryFn: async () => {
       if (FX) return fx(`collar/collar-${account}.json`);
       const body = await callFn('sundial', { mode: 'collar', account });
-      if (book && body && !(body as J).error) try { localStorage.setItem(collarKey(book, account), JSON.stringify({ at: Date.now(), body })); } catch { /* full or private */ }
+      keepReply('collar', book, account, body);
       return body;
     },
   });
 }
 /** Forecast (handoff 2026-12-20, sundial mode 'forecast'): the hedge rule and the short from IBKR, the book as What if
     needs it, Past periods and the Planner's inputs. The What if sums run on the page (sundial/forecastModel.ts). Every
-    minute while the market is open, every 5 minutes otherwise. Info only. */
+    minute while the market is open, every 5 minutes otherwise. Info only. Opens on the last reply kept (see useCollar). */
 export function useForecast(book: BookId | null | undefined) {
   const account = boardAccount(book);
   return useQuery({
-    queryKey: ['sw', 'forecast', account],
+    initialData: () => savedReply('forecast', book, account)?.body,
+    initialDataUpdatedAt: () => savedReply('forecast', book, account)?.at,
+    queryKey: ['sw', 'forecast', account, book ?? null],
     enabled: !!book,
     staleTime: 30_000,
     gcTime: 30 * 60_000,
     refetchInterval: (q) => ((q.state.data as J)?.state === 'open' ? 60_000 : 5 * 60_000),
     placeholderData: (prev) => prev,
-    queryFn: () => (FX ? fx(`forecast/forecast-${account}.json`) : callFn('sundial', { mode: 'forecast', account })),
+    queryFn: async () => {
+      if (FX) return fx(`forecast/forecast-${account}.json`);
+      const body = await callFn('sundial', { mode: 'forecast', account });
+      keepReply('forecast', book, account, body);
+      return body;
+    },
   });
 }
 /** The Planner: matches for what is typed (US stocks and ETFs, with the last close), and one name's year of returns,

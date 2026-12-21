@@ -46,14 +46,14 @@
  * No em dashes in any words written here (Nik).
  */
 import { addDays, atmCall, bookAt, bs, callSd, dropLine, FIX, fixPlan, isWeekday, ivFrom, needCalls, needShares, putSd, room, RULES, safeTo, signals, strikeAt, tdays, test20, yrs, type Leg, type Signals } from '../_shared/sundial.ts';
-import { collar, tradingBefore as tbefore } from './collar.ts';
+import { collar, MARKS, tradingBefore as tbefore } from './collar.ts';
 import { forecast, planFind, planOne } from './forecast.ts';
 const tradingBeforeDay = (c: { day: string; closed: Set<string> }) => tbefore(c.day, c.closed);
 import { BOOKS } from '../_shared/books.ts';
 import { hasMood, MOOD_LINES, moodOf, nameReads, type Mood, type MoodIn } from '../_shared/mood.ts';
 import { delta as dlt, lines as stayLines, monthlyAfter, STAY } from '../_shared/staylong.ts';
 
-const BUILD = '2026-12-21.1';
+const BUILD = '2026-12-21.2';
 // ⚠ SELLS OFF (Nik, 16 Dec 2026: "We won't be selling calls anymore, as agreed for all tickers. It will only be on demand,
 // like 5%"; "turn off the To do sells and alerts"). To do shows no sale, no buy and no Time to buy; the minute tick sends no room, fix,
 // drop, buy or 3:45 PM pushes. Kept: the buy-back rows and the expiry-day guard and in-the-money warnings, so calls
@@ -190,11 +190,11 @@ async function caller(req: Request): Promise<{ cron: boolean; books: string[]; f
   // ⚠ RESULTS ONLY FOR NICOLAY (Nik, 29 Nov 2026: "I trade it he has no view of it. He is not involved in day to day"):
   // every owner sees the board, but a login the database's sundial_allowed() says no to (Nicolay's) gets it without
   // the action cards (To buy, To sell, Close, the big drop), so the two of them can never act on one plan.
-  const ok = await fetch(`${URL_}/rest/v1/rpc/sundial_allowed`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
-  if (!ok.ok) { await ok.body?.cancel(); return null; }
+  // the two questions side by side (21 Dec 2026, speed)
+  const ask = (fn: string) => fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
+  const [ok, r] = await Promise.all([ask('sundial_allowed'), ask('my_owned_books')]);
+  if (!ok.ok || !r.ok) { await ok.body?.cancel(); await r.body?.cancel(); return null; }
   const full = (await ok.json()) === true;
-  const r = await fetch(`${URL_}/rest/v1/rpc/my_owned_books`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
-  if (!r.ok) { await r.body?.cancel(); return null; }
   const books = (await r.json()) as unknown[];
   const ids = books.map((b) => (typeof b === 'string' ? b : (b as Row)?.my_owned_books));
   const own = [...new Set(BASE.map((n) => n.book))].filter((b) => ids.includes(b));
@@ -2287,16 +2287,20 @@ async function metrics(books: string[], c: Ctx) {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const T_IN = Date.now();
+  // the calendar and Controls are read while the login is checked (21 Dec 2026, speed); a refused call drops them
+  const now = nyNow();
+  const calP = Promise.all([calendar(now.day), loadControls()]);
+  calP.catch(() => {});
   const who = await caller(req);
   if (!who) return json(401, { error: 'not allowed' });
   const body = await req.json().catch(() => ({})) as Row;
   const mode = String(body.mode ?? 'view');
-  const now = nyNow();
   // checks only: the scheduler's key may replay the board at another minute of today (`at`, minutes after midnight)
   // (the board, or a dry tick that sends and saves nothing and stops after the expiry-day warning)
   const dry = who.cron && mode === 'tick' && body.dry === true;
   const day = now.day, mins = who.cron && (mode === 'board' || mode === 'board2' || dry) && Number.isFinite(Number(body.at)) ? Number(body.at) : now.mins;
-  const [cal] = await Promise.all([calendar(day), loadControls()]);
+  const [cal] = await calP;
   const ctx: Ctx = { day, mins, ...cal };
   try {
     // Controls (handoff 2026-12-01 §1.6): read every name the login may see, preview a change, save (Nik only)
@@ -2347,7 +2351,8 @@ Deno.serve(async (req) => {
     // The collar page (handoff 2026-12-16): info only, every owner of a book; Together by default
     if (mode === 'collar') {
       const acct = ['a', 'b', 'ab'].includes(String(body.account)) ? String(body.account) : 'ab';
-      return json(200, { ...await collar({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, who.books, acct, BUILD, who.cron && body.fresh === true), editor: who.editor });
+      const t1 = Date.now(), out = await collar({ db, dbPage, send, eod: eodOf, expiries, quotes, bookPositions }, ctx, who.books, acct, BUILD, who.cron && body.fresh === true);
+      return json(200, { ...out, editor: who.editor, ...(who.cron && body.timing === true ? { _ms: { setup: t1 - T_IN, marks: MARKS, total: Date.now() - T_IN } } : {}) });
     }
     if (mode === 'lean_save') { const r = await leanSave(who, String(body.t ?? ''), String(body.lean ?? '')); return json(r.status, r.body); }
     // Forecast and Planner (handoff 2026-12-20): info only, every owner of a book; Together by default

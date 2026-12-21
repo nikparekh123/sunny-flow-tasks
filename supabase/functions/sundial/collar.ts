@@ -4,7 +4,8 @@
  * day a name is up 5% or more (Nik, 16 Dec 2026: every name, Nvidia and SpaceX too). Bought calls only: Uber, Netflix.
  *
  * One reply per account (a = Sunny, b = Nicolay, ab = Together), two halves:
- *   slow  (kept 30 minutes in sundial_collar_cache, per account, day and set of names): a year of closes per name (Theta
+ *   slow  (kept per NAME in sundial_collar_cache since 21 Dec 2026, read again after the reply once 30 minutes old or a
+ *         day behind: keptRows below): a year of closes per name (Theta
  *         EOD) for the 5% days, the 1-year high, the last month's sessions, each name's swing (annual stdev), the links
  *         between names (correlation), the clusters that move together, and the 1-year IV (the ATM call nearest a year out).
  *   live  (every call): the book = IBKR's last nightly report plus every trade since (option_trades, share_lots,
@@ -183,51 +184,116 @@ async function bookOf(d: Deps, books: string[], today: string) {
   return { book, trades, asOf, hedge: hedge.filter((h) => h.shares > 0 || h.realized !== 0) };
 }
 
-// ── The slow half: a year of closes, links, clusters, 1-year IV ──
+/** Timings of the last collar build (admin `timing: true` only). */
+export let MARKS: [string, number][] | null = null;
+/* ── Kept rows (21 Dec 2026, Nik: "Sundial is very slow ... takes too long to load") ──
+   The slow half was kept per SET of names: every new ticker (he was adding names that morning) threw the whole store away,
+   and the next caller waited 25-35 s while every name was read again from Theta. Now each piece is kept on its own row of
+   sundial_collar_cache (one per name, shared by the three accounts), tagged with what it was read for (the last close and
+   the day). A row that fits and is under its age limit is used as it is. A row that is old or was read for another day is
+   used as it is too, and read again AFTER the reply has gone (EdgeRuntime.waitUntil), so no caller waits for a refresh. Only
+   a piece never kept before (a brand-new name) is read while the caller waits, and only that piece. A `lease|` row stops
+   two calls refreshing the same row at once. A refresh that comes back with nothing (Theta did not answer) never replaces a
+   good row. */
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+const LEASE = 3 * 60_000;
+/** Work to finish after the reply: kept alive by the runtime, never awaited by the caller. */
+export const after = (p: Promise<unknown>) => {
+  const q = p.catch(() => {});
+  try { if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(q); } catch { /* runs on with the request */ }
+};
+const inKeys = (ks: string[]) => `in.(${ks.map((k) => encodeURIComponent(`"${k}"`)).join(',')})`;
+export async function keptRows<T>(d: Deps, keys: string[], o: { tag: string; ttl: number; build: (key: string) => Promise<T>; good?: (v: T) => boolean; force?: boolean; par?: number }): Promise<Map<string, T>> {
+  const out = new Map<string, T>();
+  if (!keys.length) return out;
+  const good = o.good ?? (() => true), par = o.par ?? 4, now = Date.now();
+  const rows = o.force ? [] : await d.db(`sundial_collar_cache?key=${inKeys([...keys, ...keys.map((k) => 'lease|' + k)])}&select=key,at,body`).catch(() => [] as Row[]);
+  const by = new Map(rows.map((r) => [String(r.key), r]));
+  const missing: string[] = [], due: string[] = [];
+  for (const k of keys) {
+    const r = by.get(k), v = r?.body?.v as T | undefined;
+    if (!r || v === undefined) { missing.push(k); continue; }
+    out.set(k, v);
+    const old = r.body.tag !== o.tag || now - Date.parse(String(r.at)) >= o.ttl;
+    const leased = by.get('lease|' + k), busy = leased && now - Date.parse(String(leased.at)) < LEASE;
+    if (old && !busy) due.push(k);
+  }
+  const read = async (ks: string[], had: boolean) => {
+    const save: Row[] = [];
+    for (let i = 0; i < ks.length; i += par) {
+      await Promise.all(ks.slice(i, i + par).map(async (k) => {
+        const v = await o.build(k).catch(() => undefined);
+        if (v === undefined) return;
+        if (had && !good(v)) return;   // Theta did not answer: the kept row stays
+        out.set(k, v);
+        save.push({ key: k, at: new Date().toISOString(), body: { tag: o.tag, v } });
+      }));
+    }
+    if (save.length) await d.send('POST', 'sundial_collar_cache?on_conflict=key', save, 'resolution=merge-duplicates,return=minimal').catch(() => false);
+  };
+  if (due.length) {
+    const at = new Date().toISOString();
+    after(d.send('POST', 'sundial_collar_cache?on_conflict=key', due.map((k) => ({ key: 'lease|' + k, at, body: {} })), 'resolution=merge-duplicates,return=minimal')
+      .then(() => read(due, true)));
+  }
+  if (missing.length) await read(missing, false);
+  return out;
+}
+
+// ── The slow half: a year of closes, the swing, the IVs, the next report, per name; the links between them ──
 interface Slow {
   key: string; at: string; sess: string; prev: string;
   names: Record<string, { closes: [string, number][]; sig: number | null; iv1y: number | null; iv30?: number | null; ivLast?: number | null; ivUsual?: number | null; ivDays?: number; earn?: { d: string; est: boolean } | null;
     earnMove?: { ex: string; move: number; iv: number } | null }>;
   links: Record<string, number>; linksPrev: Record<string, number>; linksWeek: Record<string, number>;
 }
+type SlowName = Slow['names'][string];
+/** One name's slow piece: a year of closes to `to` (Theta EOD, a year at most per read: a 400-day ask came back empty), the
+    swing (stdev of a year of daily returns), the 1-year and 30-day IV from the live mids, the usual IV (the median of a year
+    of daily 30-day ATM readings in ticker_iv_daily, 20 sessions at least) and the last one, the next report, and in a
+    report week (RANGE.earnDays) what the options price in through it. */
+async function nameSlow(d: Deps, c: Ctx, t: string, to: string, S: number | undefined): Promise<SlowName> {
+  const m = await d.eod(t, t === 'SPCX' ? '2026-06-12' : addDays(to, -365), to);
+  const ds = [...m.keys()].filter((x) => isTrading(x, c.closed)).sort();
+  const closes: [string, number][] = ds.map((x) => [x, r4(adj(t, x, m.get(x)!))]);
+  const rs: number[] = [];
+  for (let j = 1; j < closes.length; j++) rs.push(closes[j][1] / closes[j - 1][1] - 1);
+  const yr = rs.slice(-252), mu = yr.reduce((s, x) => s + x, 0) / (yr.length || 1);
+  const sig = yr.length > 20 ? Math.sqrt(yr.reduce((s, x) => s + (x - mu) ** 2, 0) / (yr.length - 1) * 252) : null;
+  const S0 = S ?? closes.at(-1)?.[1] ?? 0, q = encodeURIComponent(t);
+  const [iv1y, ivM, ivRows, earn] = await Promise.all([
+    ivYear(d, t, c.day, S0).catch(() => null),
+    iv30(d, t, c.day, S0).catch(() => null),
+    d.db(`ticker_iv_daily?ticker=eq.${q}&snapshot_date=gte.${addDays(c.day, -365)}&atm_iv=not.is.null&order=snapshot_date.asc&select=atm_iv`).catch(() => [] as Row[]),
+    d.db(`earnings_events?ticker=eq.${q}&report_date=gte.${c.day}&order=report_date.asc&limit=1&select=report_date,date_estimated`).catch(() => [] as Row[]),
+  ]);
+  const v = ivRows.map((r) => Number(r.atm_iv)).filter((x) => x > 0 && x < 5), s = [...v].sort((a, b) => a - b), n = s.length;
+  const e = earn[0] ? { d: String(earn[0].report_date), est: !!earn[0].date_estimated } : null;
+  const k = e ? daysTo(c.day, e.d) : -1;
+  const earnMove = e && k >= 0 && k <= RANGE.earnDays ? await earnMoveOf(d, t, c.day, e.d, S0).catch(() => null) : null;
+  return {
+    closes: closes.slice(-260), sig: sig == null ? null : r4(sig), iv1y, iv30: ivM,
+    ivLast: n ? r4(v[n - 1]) : null, ivDays: n, ivUsual: n >= 20 ? r4(n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null,
+    earn: e, earnMove,
+  };
+}
 async function slowOf(d: Deps, c: Ctx, acct: string, names: string[], sess: string, prev: string, force: boolean, spot: Map<string, number>): Promise<Slow> {
-  const key = `v4|${acct}|${sess}|${[...names].sort().join(',')}`;   // v2: 30-day IV, usual IV, earnings (16 Dec evening); v3: weighted links + a week back (20 Dec); v4: the earnings-week move (21 Dec)
-  const hit = (await d.db(`sundial_collar_cache?key=eq.${encodeURIComponent(key)}&select=at,body`))[0];
-  if (!force && hit && Date.now() - Date.parse(String(hit.at)) < SLOW_TTL) return hit.body as Slow;
-  // Theta answers a year at most in one read (a 400-day ask came back empty)
-  const to = sess === c.day ? addDays(sess, -1) : sess, from = addDays(to, -365);
-  const out: Slow = { key, at: new Date().toISOString(), sess, prev, names: {}, links: {}, linksPrev: {}, linksWeek: {} };
+  const to = sess === c.day ? addDays(sess, -1) : sess;
+  // the closes wanted end on the last session before `to`'s day ends: the same for a Monday before and after the open
+  const lastSess = isTrading(to, c.closed) ? to : tradingBefore(to, c.closed);
+  const got = await keptRows(d, names.map((t) => `n1|${t}`), {
+    tag: `${lastSess}|${c.day}`, ttl: SLOW_TTL, force, good: (v: SlowName) => v.closes.length > 0,
+    build: (k) => { const t = k.slice(3); return nameSlow(d, c, t, lastSess, spot.get(t)); },
+  });
+  const out: Slow = { key: `v5|${acct}|${sess}`, at: new Date().toISOString(), sess, prev, names: {}, links: {}, linksPrev: {}, linksWeek: {} };
   const rets = new Map<string, Map<string, number>>();
-  for (let i = 0; i < names.length; i += 4) {
-    await Promise.all(names.slice(i, i + 4).map(async (t) => {
-      const m = await d.eod(t, t === 'SPCX' ? '2026-06-12' : from, to);
-      const ds = [...m.keys()].filter((x) => isTrading(x, c.closed)).sort();
-      const closes: [string, number][] = ds.map((x) => [x, r4(adj(t, x, m.get(x)!))]);
-      const rs = new Map<string, number>();
-      for (let j = 1; j < closes.length; j++) rs.set(closes[j][0], closes[j][1] / closes[j - 1][1] - 1);
-      rets.set(t, rs);
-      const yr = [...rs.values()].slice(-252), mu = yr.reduce((s, x) => s + x, 0) / (yr.length || 1);
-      const sig = yr.length > 20 ? Math.sqrt(yr.reduce((s, x) => s + (x - mu) ** 2, 0) / (yr.length - 1) * 252) : null;
-      const S0 = spot.get(t) ?? closes.at(-1)?.[1] ?? 0;
-      out.names[t] = { closes: closes.slice(-260), sig: sig == null ? null : r4(sig), iv1y: await ivYear(d, t, c.day, S0).catch(() => null), iv30: await iv30(d, t, c.day, S0).catch(() => null) };
-    }));
-  }
-  // the usual IV: the median of a year of daily 30-day ATM readings (ticker_iv_daily, the same reading the app has used
-  // since September; 20 sessions at least before a median is called usual), the last reading, and the next earnings
-  const ivRows = await d.dbPage(`ticker_iv_daily?ticker=in.(${names.map(encodeURIComponent).join(',')})&snapshot_date=gte.${addDays(c.day, -365)}&atm_iv=not.is.null&order=ticker.asc,snapshot_date.asc&select=ticker,snapshot_date,atm_iv`).catch(() => [] as Row[]);
-  const earn = await d.db(`earnings_events?ticker=in.(${names.map(encodeURIComponent).join(',')})&report_date=gte.${c.day}&order=report_date.asc&select=ticker,report_date,date_estimated`).catch(() => [] as Row[]);
   for (const t of names) {
-    const v = ivRows.filter((r) => r.ticker === t).map((r) => Number(r.atm_iv)).filter((x) => x > 0 && x < 5);
-    const s = [...v].sort((a, b) => a - b), n = s.length;
-    const e = earn.find((r) => r.ticker === t);
-    Object.assign(out.names[t], { ivLast: n ? r4(v[n - 1]) : null, ivDays: n, ivUsual: n >= 20 ? r4(n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null, earn: e ? { d: String(e.report_date), est: !!e.date_estimated } : null });
+    const sn = got.get(`n1|${t}`) ?? { closes: [], sig: null, iv1y: null, iv30: null, ivLast: null, ivUsual: null, ivDays: 0, earn: null, earnMove: null };
+    out.names[t] = sn;
+    const rs = new Map<string, number>();
+    for (let j = 1; j < sn.closes.length; j++) rs.set(sn.closes[j][0], sn.closes[j][1] / sn.closes[j - 1][1] - 1);
+    rets.set(t, rs);
   }
-  // the earnings-week move (RANGE): names reporting within RANGE.earnDays, what the options price in through the report
-  const soon = names.filter((t) => { const e = out.names[t]?.earn; if (!e) return false; const k = daysTo(c.day, e.d); return k >= 0 && k <= RANGE.earnDays; });
-  await Promise.all(soon.map(async (t) => {
-    const S0 = spot.get(t) ?? out.names[t].closes.at(-1)?.[1] ?? 0;
-    out.names[t].earnMove = await earnMoveOf(d, t, c.day, out.names[t].earn!.d, S0).catch(() => null);
-  }));
   // the links: a year of daily returns to the last close, recent days weighted more (LINK_HALF), the same a session
   // earlier (the "was" on Real bets) and BET_WEEK sessions earlier (which bets changed)
   const pair = (a: string, b: string, upTo: string) => {
@@ -249,9 +315,10 @@ async function slowOf(d: Deps, c: Ctx, acct: string, names: string[], sess: stri
     if (b != null) out.linksPrev[k] = b;
     if (wk != null) out.linksWeek[k] = wk;
   }
-  await d.send('POST', 'sundial_collar_cache?on_conflict=key', [{ key, at: out.at, body: out }], 'resolution=merge-duplicates,return=minimal');
   return out;
 }
+/** The session the page is about: today from the open (and after the close), else the last session. */
+export const sessOf = (c: Ctx) => (c.open && c.mins >= 570 ? c.day : tradingBefore(c.day, c.closed));
 export const pk = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 /** The 1-year IV: at the money on the listed expiry nearest a year out (8 to 16 months), from the live mids. */
 async function ivYear(d: Deps, t: string, day: string, S: number): Promise<number | null> {
@@ -300,6 +367,7 @@ async function iv30(d: Deps, t: string, day: string, S: number): Promise<number 
 /** keep (Forecast, 20 Dec 2026): also hand back what the page's reply leaves out, the year of closes per name (`_slow`),
     the Real bets weights (`_rb`) and links (`_links`, `_linkAvg`). Never sent as the collar reply. */
 export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, build: string, force = false, keep = false) {
+  const t0 = Date.now(); MARKS = []; const mark = (l: string) => MARKS?.push([l, Date.now() - t0]);
   const acct = ACCT[acctIn] ? acctIn : 'ab';
   const books = ACCT[acct].books.filter((b) => owned.includes(b));
   if (!books.length) return { build, error: 'no book' };
@@ -307,7 +375,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   // the session the moves are for: today from the open, else the last session; yesterday = the session before it
   const live = c.open && c.mins >= 570 && c.mins < c.closeMins;
   const afterClose = c.open && c.mins >= c.closeMins;
-  const sess = live || afterClose ? c.day : tradingBefore(c.day, c.closed);
+  const sess = sessOf(c);
   const prev = tradingBefore(sess, c.closed);
   const state = live ? 'open' : afterClose ? 'closed' : c.open ? 'premarket' : isWeekday(c.day) ? 'holiday' : 'weekend';
 
@@ -317,6 +385,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   const avdP = d.db(`account_value_daily?book_id=in.(${books.join(',')})&report_date=gte.${mStart}&report_date=lt.${sess}&select=book_id,report_date,mtm,stock,options&order=report_date.asc`).catch(() => [] as Row[]);
   keptP.catch(() => {});   // handled where it is awaited; this only stops an early failure counting as unhandled
   const { book: now, trades, hedge } = await bookOf(d, books, c.day);
+  mark('book');
   // calls and puts that ended before the session are gone (a leg ending on the session day was alive at its open)
   for (const [k, l] of now.legs) if (l.ex < sess) now.legs.delete(k);
   const was = cloneBook(now);
@@ -332,6 +401,11 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     tick.length ? d.dbPage(`option_trades?book_id=in.(${books.join(',')})&voided_at=is.null&action=eq.open&expiry=gte.${prev}&ticker=${inQ(tick)}&select=id,ticker,option_type,strike,expiry,book_id`) : Promise.resolve([] as Row[]),
     Promise.all(books.map((b) => d.db(`ibkr_sync_runs?book_id=eq.${b}&status=eq.success&order=finished_at.desc&limit=1&select=book_id,finished_at`))).then((x) => x.flat()),
   ]);
+  mark('names');
+  // the slow half is read alongside the option marks (21 Dec 2026, speed): it needs only the names and the live prices
+  const spot = new Map(quotes.filter((q) => Number(q.spot) > 0).map((q) => [String(q.ticker), { S: Number(q.spot), at: String(q.captured_at) }]));
+  const slowP = slowOf(d, c, acct, tick, sess, prev, force, new Map([...spot].map(([k, v]) => [k, v.S])));
+  slowP.catch(() => {});
   const info = new Map(nm.map((r) => [String(r.ticker), r]));
   const name = (t: string) => String(info.get(t)?.name ?? (t === 'SPCX' ? 'SpaceX' : t));
   // option marks: live (option_greeks_live) and yesterday's close (leg_marks_daily), found through the contract's trade ids
@@ -342,13 +416,14 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
     ids.length ? chunked(ids, (xs) => d.db(`option_greeks_live?option_trade_id=in.(${xs.join(',')})&select=option_trade_id,last_mark,delta,iv,captured_at`)) : [],
     ids.length ? chunked(ids, (xs) => d.db(`leg_marks_daily?option_trade_id=in.(${xs.join(',')})&day=eq.${prev}&select=option_trade_id,mark`)) : [],
   ]);
+  mark('marks');
   const liveBy = new Map(gl.map((r) => [String(r.option_trade_id), r])), prevBy = new Map(lm.map((r) => [String(r.option_trade_id), Number(r.mark)]));
   const markOf = (k: string) => { for (const id of idsOf.get(k) ?? []) { const r = liveBy.get(id); if (r && Number(r.last_mark) > 0) return { m: Number(r.last_mark), dl: r.delta == null ? null : Number(r.delta), iv: r.iv == null ? null : Number(r.iv) }; } return null; };
   const markPrev = (k: string) => { for (const id of idsOf.get(k) ?? []) { const v = prevBy.get(id); if (v != null && v >= 0) return v; } return null; };
 
   // share prices: live, and the closes of the session and the one before (Theta EOD, through the slow half)
-  const spot = new Map(quotes.filter((q) => Number(q.spot) > 0).map((q) => [String(q.ticker), { S: Number(q.spot), at: String(q.captured_at) }]));
-  const slow = await slowOf(d, c, acct, tick, sess, prev, force, new Map([...spot].map(([k, v]) => [k, v.S])));
+  const slow = await slowP;
+  mark('slow');
   const closeOn = (t: string, day: string) => slow.names[t]?.closes.find(([x]) => x === day)?.[1] ?? null;
   const lastClose = (t: string) => slow.names[t]?.closes.at(-1)?.[1] ?? 0;
   const priceNow = (t: string) => {
@@ -387,6 +462,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
 
   // calls kept since the book began (sold less bought back), and the part done in the session
   const kept = await keptP;
+  mark('kept');
   const keptBy = new Map<string, { all: number; sess: number }>();
   for (const r of kept.flat()) { const t = String(r.ticker), v = keptBy.get(t) ?? { all: 0, sess: 0 }, usd = (r.action === 'open' ? 1 : -1) * Number(r.premium) * Number(r.contracts) * 100; v.all += usd; if (String(r.trade_date) >= sess) v.sess += usd; keptBy.set(t, v); }
 
@@ -532,6 +608,7 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   // the month (Together card): one bar per session, IBKR's day profit (mtm) over the book's stock and options that
   // morning; a session a book has no report for yet is left empty; the session itself is the live day
   const avd = await avdP;
+  mark('avd');
   const monthBars: { d: string; usd: number | null; pct: number | null }[] = [];
   for (let x = mStart; x < sess; x = addDays(x, 1)) {
     if (!isTrading(x, c.closed)) continue;
@@ -681,10 +758,11 @@ export async function collar(d: Deps, c: Ctx, owned: string[], acctIn: string, b
   };
 }
 const avgOf = (o: Record<string, number>) => { const v = Object.values(o); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+/** Reads by id, 60 to a request (the address length), all at once (21 Dec 2026: one after another took ~0.4 s). */
 async function chunked(ids: string[], f: (xs: string[]) => Promise<Row[]>) {
-  const out: Row[] = [];
-  for (let i = 0; i < ids.length; i += 60) out.push(...await f(ids.slice(i, i + 60)));
-  return out;
+  const parts: string[][] = [];
+  for (let i = 0; i < ids.length; i += 60) parts.push(ids.slice(i, i + 60));
+  return (await Promise.all(parts.map(f))).flat();
 }
 
 /** Why a 5% move matters (handoff §4.2): the first rule that fits, from the ten sessions and the month so far. */
