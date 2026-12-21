@@ -68,6 +68,8 @@ struct PositionsTab: View {
     private var bookID: String? { brief.book }
     private var pageBook: BriefAccount { brief.account }
     private var pageReady: Bool { brief.book == nil || brief.book == pageBook.book }
+    /// Positions sits inside Sundial for every login that has Sundial (20 Dec 2026), else it is its own tab.
+    private var inSundial: Bool { SundialGate.shared.visible }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -76,9 +78,13 @@ struct PositionsTab: View {
                     if brief.showsStrip {
                         AccountStrip(accounts: brief.accounts, selected: brief.account) { a in brief.pick(a) }
                     }
+                    // inside Sundial (20 Dec 2026): Today | Positions over the title, at the same spot as on Today
+                    if inSundial {
+                        SundialSwitch().padding(.horizontal, Self.margin).padding(.top, SundialSwitch.top(brief))
+                    }
                     content
                         // the title at the same spot as Sundial's and Research's (handoff 2026-11-30 §2)
-                        .padding(.top, brief.showsStrip ? 4 - AccountStrip.lift : 14)
+                        .padding(.top, inSundial ? SundialSwitch.gap : brief.showsStrip ? 4 - AccountStrip.lift : 14)
                         .opacity(faded ? 0.15 : 1)
                         .offset(x: slid ? 28 * dipDir : 0)
                 }
@@ -91,6 +97,7 @@ struct PositionsTab: View {
             .scrollPosition($pos)
             // The open Positions tab tapped again: back to the top (as Home and Income do).
             .onChange(of: router.topTick[.positions]) { _, _ in withAnimation(S.moving(S.page, reduce)) { pos.scrollTo(edge: .top) } }
+            .onChange(of: router.topTick[.income]) { _, _ in withAnimation(S.moving(S.page, reduce)) { pos.scrollTo(edge: .top) } }
             .onChange(of: scrollTo) { _, id in
                 guard let id else { return }
                 withAnimation(S.moving(.easeInOut(duration: 0.45), reduce)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.12)) }

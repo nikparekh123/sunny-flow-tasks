@@ -97,7 +97,12 @@ struct HomeView: View {
         .onChange(of: PushInbox.shared.link, initial: true) { _, _ in openPushed() }
         .onChange(of: store.home == nil) { _, _ in openPushed() }
         // a login without Sundial never stays on its tab
-        .onChange(of: SundialGate.shared.visible) { _, v in if !v && router.tab == .income { router.tab = .home } }
+        // Positions lives inside Sundial when Sundial shows (20 Dec 2026): a login that gains Sundial while on the
+        // Positions tab moves over to it; one that loses Sundial while on its Positions view gets the Positions tab.
+        .onChange(of: SundialGate.shared.visible) { _, v in
+            if v && router.tab == .positions { router.openPositions() }
+            else if !v && router.tab == .income { router.tab = router.sundialView == .positions ? .positions : .home }
+        }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             async let todos: Void = TodoStore.shared.refresh()
@@ -139,7 +144,7 @@ struct HomeView: View {
                 Tab("Sundial", systemImage: "circle.circle", value: HomeRouter.Tab.income) {
                     NavigationStack {
                         // Nik's login only (SundialGate): any other login never draws or loads the board
-                        Group { if SundialGate.shared.visible { SundialTab().equatable() } else { Color.clear } }
+                        Group { if SundialGate.shared.visible { SundialHost().equatable() } else { Color.clear } }
                             .toolbar(.hidden, for: .navigationBar)
                     }
                     .modifier(OwnTabBar())
@@ -174,7 +179,7 @@ struct HomeView: View {
                              close: { withAnimation(reduce ? nil : S.standard(0.45)) { brief.activityOpen = false } },
                              openName: { t in
                                  brief.positionsName = t
-                                 router.tab = .positions
+                                 router.openPositions()
                                  withAnimation(reduce ? nil : S.standard(0.45)) { brief.activityOpen = false }
                              })
                     .transition(reduce ? .opacity : .move(edge: .trailing))
@@ -254,7 +259,7 @@ struct HomeView: View {
     /// Real books arrive with the account strip in Pass 2 (book_members, owned books).
     private func briefSetup() {
         // Debug runs (simulator only): open on a tab or an overlay, privacy on, on the sample or the real book.
-        if BriefDebug.tab == "positions" { router.tab = .positions }
+        if BriefDebug.tab == "positions" { router.openPositions() }
         if BriefDebug.tab == "income" || BriefDebug.tab == "sundial" { router.tab = .income }
         if BriefDebug.tab == "research" { router.tab = .research }
         if BriefDebug.privacy { UserDefaults.standard.set(true, forKey: BriefPrivacy.key) }
@@ -430,7 +435,8 @@ struct HomeView: View {
             else if v.hasPrefix("at:") { router.scrollID = String(v.dropFirst(3)) }
             else if v.hasPrefix("tab:") {
                 let x = v.dropFirst(4)
-                router.tab = x == "positions" ? .positions : x == "income" && SundialGate.shared.visible ? .income : x == "gamma" ? .gamma : x == "insights" ? .insights : .home
+                if x == "positions" { router.openPositions(); return }
+                router.tab = x == "income" && SundialGate.shared.visible ? .income : x == "gamma" ? .gamma : x == "insights" ? .insights : .home
             }
             else if v.hasPrefix("gamma:") { let p = v.dropFirst(6).split(separator: ":").map(String.init); router.openGamma(p[0], view: p.count > 1 ? p[1] : nil, wall: nil) }
             else if v.hasPrefix("itab:") { let t = String(v.dropFirst(5)); router.tab = .insights; if t != "All" { router.insightsAll = false; router.focus = t } }

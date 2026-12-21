@@ -33,7 +33,8 @@ struct SunnyTabBar: View {
     static let off = S.dyn(0x6E6E6E, 0x8C8C8C)
 
     /// Sundial's slot only for Nik's login (SundialGate, 29 Nov 2026); the bar is as wide as its slots.
-    private var tabs: [HomeRouter.Tab] { HomeRouter.Tab.bar.filter { $0 != .income || SundialGate.shared.visible } }
+    /// Positions lives inside Sundial since 20 Dec 2026; a login without Sundial gets Positions in its slot.
+    private var tabs: [HomeRouter.Tab] { SundialGate.shared.visible ? HomeRouter.Tab.bar : HomeRouter.Tab.bar.map { $0 == .income ? .positions : $0 } }
 
     private var index: Int { tabs.firstIndex(of: tab) ?? 0 }
 

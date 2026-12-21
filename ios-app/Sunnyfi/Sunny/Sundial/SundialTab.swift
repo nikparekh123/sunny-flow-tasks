@@ -30,9 +30,11 @@ struct SundialTab: View {
                 if brief.showsStrip {
                     AccountStrip(accounts: brief.accounts, selected: brief.account) { a in brief.pick(a) }
                 }
+                // Today | Positions (20 Dec 2026), at the same spot as on Positions
+                SundialSwitch().padding(.horizontal, 16).padding(.top, SundialSwitch.top(brief))
                 page
                     .padding(.horizontal, 16)
-                    .padding(.top, brief.showsStrip ? 4 - AccountStrip.lift : 14)
+                    .padding(.top, SundialSwitch.gap)
                     .opacity(faded ? 0.15 : 1)
                     .offset(x: slid ? 28 * dipDir : 0)
             }
@@ -99,6 +101,84 @@ struct SundialTab: View {
             withAnimation(S.switchFade) { faded = false }
             withAnimation(S.moving(S.switchMove, reduce)) { slid = false }
         }
+    }
+}
+
+/// The Sundial tab on the phone (Nik, 20 Dec 2026): Today, the collar page, and Positions, behind one switch at the
+/// top of both. Positions left the tab bar. The view that comes in fades in over .35 s (the web's), the one that goes
+/// leaves at once; each keeps its own scroll, data and polling as when it was a tab of its own.
+struct SundialHost: View {
+    @Environment(HomeRouter.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    var body: some View {
+        ZStack {
+            switch router.sundialView {
+            case .today: SundialTab().transition(.asymmetric(insertion: .opacity, removal: .identity))
+            case .positions: PositionsTab().transition(.asymmetric(insertion: .opacity, removal: .identity))
+            }
+        }
+        .animation(reduce ? nil : .easeOut(duration: 0.35), value: router.sundialView)
+    }
+}
+
+extension SundialHost: Equatable {
+    nonisolated static func == (_: SundialHost, _: SundialHost) -> Bool { true }
+}
+
+/// Today | Positions, the web's switch with two views: 128 × 40 buttons, 15 pt semibold, one ink pill that slides
+/// (.38 s, cubic-bezier .3 .8 .25 1; none under Reduce Motion) while the labels change colour only (.3 s). Each view
+/// draws its own copy at the same spot, so the copy that comes in starts its pill where the last one stood.
+struct SundialSwitch: View {
+    @Environment(HomeRouter.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var pill: HomeRouter.SundialView?
+
+    static let w: CGFloat = 128
+    /// Under the account strip as the titles were; the title of the view below it sits `gap` lower.
+    static func top(_ b: BriefState) -> CGFloat { b.showsStrip ? 4 - AccountStrip.lift : 14 }
+    static let gap: CGFloat = 22
+    private static let views: [(v: HomeRouter.SundialView, l: String)] = [(.today, "Today"), (.positions, "Positions")]
+    private static let slide = Animation.timingCurve(0.3, 0.8, 0.25, 1, duration: 0.38)
+
+    private func x(_ v: HomeRouter.SundialView) -> CGFloat { v == .today ? 0 : Self.w }
+
+    var body: some View {
+        let now = router.sundialView
+        HStack(spacing: 0) {
+            ForEach(Self.views, id: \.v) { o in
+                Button { pick(o.v) } label: {
+                    Text(o.l).sType(IncT.t(15, 20, 600), tabular: false).foregroundStyle(o.v == now ? SCC.card : SCC.ink)
+                        .animation(reduce ? nil : .easeOut(duration: 0.3), value: now)
+                        .frame(width: Self.w, height: 40)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(o.v == now ? [.isSelected] : [])
+            }
+        }
+        .background(alignment: .leading) {
+            Capsule().fill(SCC.ink).frame(width: Self.w, height: 40).offset(x: x(pill ?? now))
+        }
+        .padding(4)
+        .background(Capsule().fill(SCC.trk))
+        .sensoryFeedback(.selection, trigger: now)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sundial views")
+        .onAppear {
+            // the copy that comes in: the pill from where it was, then over to this view
+            guard pill == nil else { return }
+            pill = router.sundialFrom
+            Task { @MainActor in
+                withAnimation(S.moving(Self.slide, reduce)) { pill = router.sundialView }
+            }
+        }
+        .onChange(of: now) { _, v in withAnimation(S.moving(Self.slide, reduce)) { pill = v } }
+    }
+
+    private func pick(_ v: HomeRouter.SundialView) {
+        guard v != router.sundialView else { return }
+        router.sundialFrom = router.sundialView
+        router.sundialView = v
     }
 }
 

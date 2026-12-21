@@ -212,7 +212,7 @@ struct YourPositionCard: View {
     /// A row opens Positions on that name; the button on the last name viewed.
     private func open(_ t: String?) {
         brief.positionsName = t ?? brief.positionsName
-        router.tab = .positions
+        router.openPositions()
     }
 }
 

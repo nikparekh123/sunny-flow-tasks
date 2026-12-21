@@ -28,7 +28,9 @@ final class HomeRouter {
         /// case keeps its old name). Gamma and Insights went on 6 Nov (answer 7): Walls on
         /// Positions and the ticker chart do Gamma's job, Your position, To decide and the Thesis check do Insights'.
         /// Research is the fourth slot, before Search (handoff 2026-11-29-research §2.5, Nik picked 214a).
-        static let bar: [Tab] = [.home, .income, .positions, .research]
+        /// Positions went inside Sundial on 20 Dec 2026 (Nik): the bar is Home · Sundial · Research. A login without
+        /// Sundial keeps Positions as its own tab in Sundial's place (SunnyTabBar).
+        static let bar: [Tab] = [.home, .income, .research]
         var title: String {
             switch self {
             case .home: "Home"; case .income: "Sundial"; case .positions: "Positions"; case .gamma: "Gamma"; case .insights: "Insights"
@@ -44,6 +46,18 @@ final class HomeRouter {
     }
 
     var tab: Tab = .home
+    /// Sundial's two views on the phone (Nik, 20 Dec 2026): Today, the collar page, and Positions, behind one switch.
+    enum SundialView: Hashable { case today, positions }
+    var sundialView: SundialView = .today
+    /// Where the switch's pill was before the last pick, so the view that comes in slides it from there.
+    var sundialFrom: SundialView = .today
+    /// Opens Positions: inside Sundial, or its own tab for a login without Sundial.
+    func openPositions() {
+        if SundialGate.shared.visible {
+            if sundialView != .positions { sundialFrom = sundialView; sundialView = .positions }
+            tab = .income
+        } else { tab = .positions }
+    }
     /// Search is a page of its own over the tab it was opened from (block 27, final Oct 28): the tab stays as it
     /// was underneath, and the back button returns to it.
     var searchOpen = false
@@ -87,8 +101,8 @@ final class HomeRouter {
     /// Opens a name on the Positions tab from anywhere (the old cards' faces went on 13 Nov 2026: the tab is view
     /// only, one name at a time, so `face` is no longer used).
     func openCard(_ t: String, face: String) {
-        tab = .positions
         positionsName = t
+        openPositions()
     }
     /// Week | Month and ‹ ›, shared by Inventory, Yield and Sold vs Bought.
     let period = PeriodState()
