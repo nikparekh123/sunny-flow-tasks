@@ -60,15 +60,15 @@ Deno.serve(async (req) => {
     return out({ ok: true, job, world: Object.keys(world).length, fred: Object.keys(fr).length, facts: Object.keys(fa).length, ms: Date.now() - t0 });
   }
   const kept = (k: string) => s.kept?.[k]?.d ?? null, age = (k: string) => (s.kept?.[k]?.at ? Date.now() - Date.parse(s.kept[k].at) : Infinity);
-  const [tape, metrics, ...boards] = await Promise.all([
-    age('tape') > 50_000 ? dayLines(all) : Promise.resolve({}), sundial('metrics', { mode: 'metrics' }),
+  const [tape, ...boards] = await Promise.all([
+    age('tape') > 50_000 ? dayLines(all) : Promise.resolve({}),
     ...ACCTS.flatMap((a) => [sundial(`collar:${a}`, { mode: 'collar', account: SD[a] }), sundial(`forecast:${a}`, { mode: 'forecast', account: SD[a] })]),
   ]);
   const save: { id: string; data: unknown }[] = [];
   const last = (id: string, v: any) => { if (v && Object.keys(v).length) { if (age(id) > 240_000 || id === 'tape') save.push({ id, data: v }); return v; } return kept(id); };
   const sd = {} as Src['sd'];
   ACCTS.forEach((a, i) => { sd[a] = { collar: last(`collar:${a}`, boards[i * 2]), forecast: last(`forecast:${a}`, boards[i * 2 + 1]) }; });
-  const src = { ...s, sd, metrics: last('metrics', metrics), tape: { ...(kept('tape') ?? {}), ...(last('tape', tape) ?? {}) }, world: kept('world') ?? {}, fred: kept('fred') ?? {}, facts: kept('facts') ?? {} } as Src;
+  const src = { ...s, sd, tape: { ...(kept('tape') ?? {}), ...(last('tape', tape) ?? {}) }, world: kept('world') ?? {}, fred: kept('fred') ?? {}, facts: kept('facts') ?? {} } as Src;
   const had = new Map<string, string>((await (await rest('pages?select=book_id,page,stamp')).json()).map((r: any) => [`${r.book_id}/${r.page}`, r.stamp]));
   const rows: any[] = [], errors: string[] = [], seen = new Set<string>();
   for (const [page, build] of Object.entries(PAGES)) for (const acct of ACCTS) {

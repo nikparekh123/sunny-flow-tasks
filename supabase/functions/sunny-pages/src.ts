@@ -25,7 +25,6 @@ export interface Src {
   /** Sundial's live board per account: `collar` (31 names, bets, kpi, hedge, today, month, read) and `forecast` (betas, drivers, past days, hedge). */
   sd: Record<Acct, { collar: any; forecast: any }>;
   /** Sundial's risk numbers per book. */
-  metrics: any;
   /** The last session's line for every symbol: px, prev, pct, day[]. */
   tape: Record<string, { px: number | null; prev: number | null; pct: number | null; day: number[]; dayT?: [number, number]; at?: number }>;
   /** A year of daily closes for funds, rivals and world markets. */
