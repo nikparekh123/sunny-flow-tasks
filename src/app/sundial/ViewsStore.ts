@@ -41,12 +41,15 @@ function save(key: string, ms: number, back: () => void, run: () => Promise<bool
 const T = (t: string) => supabase.from(t as never) as any;
 const done = (r: { data: unknown[] | null; error: unknown }) => !r.error && !!r.data?.length;
 
+/** Companies whose low or high he typed. Picking only a view must not turn the report's number into his. */
+const typed = new Set<string>();
 export function setView(t: string, p: Partial<Mine>) {
+  const had = typed.has(t); if ('lo' in p || 'hi' in p) typed.add(t);
   const was = mine(s.set, t), now = { ...was, ...p };
   put({ set: { ...s.set, [t]: now }, bad: s.bad === `view:${t}` ? '' : s.bad });
-  save(`view:${t}`, 'v' in p ? 0 : 700, () => put({ set: { ...s.set, [t]: was } }), async () => {
+  save(`view:${t}`, 'v' in p ? 0 : 700, () => { if (!had) typed.delete(t); put({ set: { ...s.set, [t]: was } }); }, async () => {
     const n = mine(s.set, t), wrong = n.lo != null && n.hi != null && n.lo > n.hi;   // low above high waits until he fixes it
-    return done(await T('views').upsert({ ticker: t, view: n.v == null ? null : NAME[String(n.v)], ...(wrong ? {} : { fair_low: n.lo, fair_high: n.hi, fair_from: n.lo == null && n.hi == null ? null : 'nik' }) }, { onConflict: 'ticker' }).select('ticker'));
+    return done(await T('views').upsert({ ticker: t, view: n.v == null ? null : NAME[String(n.v)], ...(wrong || !typed.has(t) ? {} : { fair_low: n.lo, fair_high: n.hi, fair_from: n.lo == null && n.hi == null ? null : 'nik' }) }, { onConflict: 'ticker' }).select('ticker'));
   });
 }
 export function setRange(v: number, lo: number, hi: number) {

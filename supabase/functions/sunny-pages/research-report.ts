@@ -29,7 +29,9 @@ export function reportOf(s: Src, t: string, price: number) {
   const biz = (['sales', 'profit'] as const).map((k) => {
     const Y = years(k); if (Y.length < 2) return null;
     const a = Y[Y.length - 2][1], z = Y[Y.length - 1][1], g = a > 0 ? (z / a - 1) * 100 : null, name = k === 'sales' ? 'Sales' : 'Profit', unit = R.find((x) => x.part === 'year' && x.item === k)?.unit ?? '$B';
-    return { l: name, v: show(z, unit), y: Y, s: g == null ? (z >= 0 ? 'A profit, after a loss' : a < 0 && z > a ? 'A smaller loss than last year' : 'A loss this year') : z < 0 ? 'A loss this year' : g >= 90 && g < 110 ? (g < 100 ? 'Nearly double last year' : 'Double last year') : `${g >= 0 ? 'Up' : 'Down'} ${Math.round(Math.abs(g))}% this year` };
+    // the last full year is named: for most it is not the year we are in
+    const yr = Y[Y.length - 1][0], on = yr < day.slice(0, 4) ? `in ${yr}` : `in its ${yr} year`;
+    return { l: name, v: show(z, unit), y: Y, s: g == null ? (z >= 0 ? 'A profit, after a loss' : a < 0 && z > a ? `A smaller loss than in ${Y[Y.length - 2][0]}` : `A loss ${on}`) : z < 0 ? `A loss ${on}` : g >= 90 && g < 110 ? (g < 100 ? 'Nearly double the year before' : 'Double the year before') : Math.round(Math.abs(g)) ? `${g >= 0 ? 'Up' : 'Down'} ${Math.round(Math.abs(g))}% ${on}` : `Flat ${on}` };
   });
   const kept = v(R, 'dollar', 'kept'), dol = ['make', 'run', 'other'].map((k) => v(R, 'dollar', k)), fine = kept != null && dol.every((x) => x != null && x >= 0) && Math.abs(kept + dol.reduce((a, b) => a! + b!, 0)! - 100) <= 2;
   const mix = R.filter((x) => x.part === 'mix' && x.value != null).map((x) => ({ l: x.words ?? x.item, v: Math.round(Number(x.value)) })).sort((a, b) => b.v - a.v).slice(0, 4), mixOk = mix.length > 1 && Math.abs(mix.reduce((a, x) => a + x.v, 0) - 100) <= 3;

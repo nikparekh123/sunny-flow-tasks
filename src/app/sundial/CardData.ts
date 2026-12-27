@@ -30,7 +30,7 @@ const strikes = (n: Pos, f: (l: Leg) => boolean) => { const K = [...new Set(n.le
 export interface Big { l: string; dot: string; v: string; c: string; s: string; l2: string; v2: string; c2: string }
 export function build(n: Pos, m: Mine, rg: Ranges, hz: HedgeD['z'] | null, when = 'today') {
   const has = !!m.lo && !!m.hi && m.hi >= m.lo, vw = VW.find((x) => x[0] === m.v) ?? null, lo = m.lo ?? 0, hi = m.hi ?? 0;
-  const st = !has ? '' : n.px < lo ? 'under' : n.px > hi ? 'over' : 'in', fvR = has ? `${strike(lo)} to ${strike(hi)}` : '';
+  const st = !has ? '' : n.px < lo ? 'under' : n.px > hi ? 'over' : 'in', fvR = !has ? '' : lo === hi ? strike(lo) : `${strike(lo)} to ${strike(hi)}`;
   const jT = st === 'under' ? `${Math.max(1, Math.round((lo / n.px - 1) * 100))}% to go` : st === 'in' ? 'At fair value' : st === 'over' ? `${Math.round((n.px / hi - 1) * 100)}% past it` : 'Not set';
   const none = (l: string) => ({ l, v: 'None', s: '', c: C.ink2, g: '', gc: '' });
   const block = (l: string, v: number, s: string, g: [number, number] | null) => ({ l, v: nf(v), s, c: C.ink, g: g ? `${sg(g[0], 0)} (${k(g[1])})` : '', gc: g && g[1] < 0 ? C.rT : C.gT });
