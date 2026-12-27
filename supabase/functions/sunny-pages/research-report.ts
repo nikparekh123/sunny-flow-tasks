@@ -4,6 +4,8 @@
  */
 import { nyDate, r2, type Src } from './src.ts';
 import { goalOf } from './stories-more.ts';
+import { back } from './stories.ts';
+import { prevDay } from './blend-cal.ts';
 
 export interface Fact { part: string; item: string; period: string; value: number | null; unit: string | null; words: string | null }
 type Rows = Fact[];
@@ -48,8 +50,9 @@ export function reportOf(s: Src, t: string, price: number) {
   if (next) news.unshift({ d: MD(next.d), h: `Next report${next.est ? ', a guess at the day' : ''}.${usual ? ` It usually moves the price about ${Math.round(usual)}%` : ''}`.replace(/\.$/, ''), c: 2 });
   const G = R.find((x) => x.part === 'goal' && x.period === 'now' && x.value != null), before = G ? v(R, 'goal', G.item, 'before') : null;
   const path = G ? R.filter((x) => x.part === 'goal' && x.item === G.item && /^\d{4}$/.test(x.period) && x.value != null).sort((a, b) => +a.period - +b.period).map((x) => Number(x.value) / 1e9) : [];
+  const profit = G ? R.filter((x) => x.part === 'goal' && x.item === G.item && /^\d{4}$/.test(x.period) && x.value != null).map((x) => x.period).sort().map((p) => v(R, 'year', 'profit', p)).filter((x): x is number => x != null).map((x) => Number(x) / 1e9) : [];
   const when = G ? w(R, 'goal', G.item, 'when') ?? 'next year' : '';
-  const goal = G && before != null && path.length >= 2 ? { words: `It now expects ${BIG(Number(G.value))} of ${G.words ?? 'sales'} ${when}, not ${BIG(before)}`, name: (G.words ?? 'Sales').replace(/^./, (x) => x.toUpperCase()), now: Number(G.value) / 1e9, before: before / 1e9, unit: 'B', path: [...path, Number(G.value) / 1e9], to: (path.length - 1) / path.length, when } : step(s, t);
+  const goal = G && before != null && path.length >= 2 ? { words: `It now expects ${BIG(Number(G.value))} of ${G.words ?? 'sales'} ${when}, not ${BIG(before)}`, name: (G.words ?? 'Sales').replace(/^./, (x) => x.toUpperCase()), now: Number(G.value) / 1e9, before: before / 1e9, unit: 'B', path: [...path, Number(G.value) / 1e9], profit: profit.length === path.length ? profit : null, from: null, to: (path.length - 1) / path.length, when } : step(s, t);
   const lastDay = w(R, 'report', 'last_quarter');
   return {
     at: day, old: age > 10 ? age : null, atS: MD(day), lastS: lastDay ? MD(lastDay) : null, last, biz: biz.filter(Boolean), dollar: fine ? { kept: Math.round(kept!), p: dol.map((x) => Math.round(x!)) } : null, mix: mixOk ? mix : null, score: score.length === 3 ? score : null,
@@ -59,8 +62,8 @@ export function reportOf(s: Src, t: string, price: number) {
 /** A goal it raised or cut, when the report has no earlier years to draw it from: the goal before, and since the day it said so. */
 function step(s: Src, t: string) {
   const G = goalOf(s, t); if (!G) return null;
-  const N = 24, day = Date.parse(G.day), z = Date.parse(nyDate(s.now)), a = day - 91 * 864e5, k = Math.max(3, Math.min(N - 4, Math.round(((day - a) / (z - a)) * N)));
-  return { words: `It ${G.up ? 'raised' : 'cut'} its ${G.words} to ${G.txt[0]}, from ${G.txt[1]}`, name: G.name, now: G.good ? 1 : 0, before: G.good ? 0 : 1, level: G.was, unit: G.u as string, path: Array.from({ length: N }, (_, i) => (i < k ? G.was : G.now)), to: undefined as number | undefined, when: 'now' };
+  const N = 60, day = Date.parse(G.day), z = Date.parse(nyDate(s.now)), since = back(G.day, 3), from = prevDay(since), a = Date.parse(since), k = Math.max(3, Math.min(N - 4, Math.round(((day - a) / (z - a)) * N)));
+  return { words: `It ${G.up ? 'raised' : 'cut'} its ${G.words} to ${G.txt[0]}, from ${G.txt[1]}`, name: G.name, now: G.good ? 1 : 0, before: G.good ? 0 : 1, level: G.was, now1: G.now, val: G.val, unit: G.u as string, path: Array.from({ length: N }, (_, i) => (i < k ? G.was : G.now)), profit: null, from: from as string | null, to: undefined as number | undefined, when: MD(since) };
 }
 /** Its next report: the day, and whether the day is only a guess. */
 export function nextOf(s: Src, t: string, today: string): { d: string; est: boolean; when: string | null } | null {

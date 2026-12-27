@@ -4,7 +4,7 @@
 // Every line is real data, so nothing is added to make it look lively.
 import { MINUS, pct, price as money, usd } from '../lib/fmt';
 
-/** [name, values evenly over the time shown, unit, 1 = a level that does not move] */
+/** [name, values evenly over the time shown, unit, 1 = a level that does not move]. A unit that starts with = is the text beside the line's end */
 export type BLine = [string, number[], string, 1?];
 export interface BStory { k: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: BLine[]; q: string; to?: number }
 export interface BState { id: string; value: string; today: string; you: [string, number[]]; st: BStory[] }
@@ -13,13 +13,14 @@ const HI = '#E4E5E8', LO = '#8B8E95', CY = 17, F = 'Inter, system-ui, sans-serif
 const NEON: Record<string, string> = { g: '0,236,160', r: '255,61,82', y: '255,240,0' };
 const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x), mix = (a: number, z: number, t: number) => a + (z - a) * t;
 const io = (v: number) => { const x = cl(v); return x * x * x * (x * (x * 6 - 15) + 10); };
-interface Ln { n: string; P: [number, number][]; u: string; old: boolean; lo: number; hi: number }
+interface Ln { n: string; P: [number, number][]; u: string; v: string; old: boolean; lo: number; hi: number }
 const made = new WeakMap<object, Ln>();
-/** A line ready to draw: its points in time, its lowest and highest. `to` = where today is when it goes on into the future. */
-function ready(l: BLine, to?: number): Ln {
+/** A line ready to draw: its points in time, its lowest and highest. `to` = where today is when the story goes on into the future:
+    the first line goes on to where the words take it, the others stay where they are now. */
+function ready(l: BLine, to?: number, stay?: boolean): Ln {
   const was = made.get(l); if (was) return was;
-  const v = l[1], n = v.length, P: [number, number][] = l[3] ? [[0, v[0]], [1, v[0]]] : to ? [...v.slice(0, -1).map((y, i) => [n > 2 ? (i / (n - 2)) * to : to, y] as [number, number]), [mix(to, 1, 0.5), mix(v[n - 2], v[n - 1], 0.45)], [1, v[n - 1]]] : v.map((y, i) => [i / (n - 1), y]);
-  const o = { n: l[0], P, u: l[2] === '%' ? '' : l[2], old: !!l[3], lo: Math.min(...v), hi: Math.max(...v) };
+  const v = l[1], n = v.length, P: [number, number][] = l[3] ? [[0, v[0]], [1, v[0]]] : to && stay ? [...v.map((y, i) => [(i / (n - 1)) * to, y] as [number, number]), [to + 0.01, v[n - 1]], [1, v[n - 1]]] : to ? [...v.slice(0, -1).map((y, i) => [n > 2 ? (i / (n - 2)) * to : to, y] as [number, number]), [mix(to, 1, 0.5), mix(v[n - 2], v[n - 1], 0.45)], [1, v[n - 1]]] : v.map((y, i) => [i / (n - 1), y]);
+  const o = { n: l[0], P, u: l[2] === '%' || l[2][0] === '=' ? '' : l[2], v: l[2][0] === '=' ? l[2].slice(1) : '', old: !!l[3], lo: Math.min(...v), hi: Math.max(...v) };
   made.set(l, o); return o;
 }
 const val = (s: Ln, at: number) => {
@@ -80,7 +81,7 @@ export function mount(box: HTMLElement, get: () => BState): Banner {
   function draw(S: BState) {
     if (yl?.of !== S.you) yl = { of: S.you, ln: ready([S.you[0], S.you[1], '%']) };
     const you = yl.ln; L = Math.max(1, S.st.length); pos = at(u);
-    const none = !S.st.length, n = rm ? Math.max(0, still - 1) : pos[0], q = none || (rm && !still) ? 1 : rm ? 12 : pos[1], F1 = first(n), F2 = last(n), N: BStory = S.st[n % L] ?? { k: '', w: '', c: 'w', l: [], q: '' }, says = full(N.w), few = N.l.slice(0, 4).map((l, j) => ready(l, j ? undefined : N.to));
+    const none = !S.st.length, n = rm ? Math.max(0, still - 1) : pos[0], q = none || (rm && !still) ? 1 : rm ? 12 : pos[1], F1 = first(n), F2 = last(n), N: BStory = S.st[n % L] ?? { k: '', w: '', c: 'w', l: [], q: '' }, says = full(N.w), few = N.l.slice(0, 4).map((l, j) => ready(l, l[3] ? undefined : N.to, !!j));
     const unit = few[0]?.u ?? '', cmp = few.length > 1 || !unit, bz = (q > 3 && q < 6.4) || (q > 14 && q < 15.8), ca = none || rm || q < 2.6 || q > 16.3 ? 0 : bz || q % 1.1 < 0.6 ? 1 : 0;
     const T = swap(S.value, says, F2 ? S.value : '', q, [3, 3.7, 14, 15.1, 14, 19]), tx = T[1] || (!F2 && q > 14) ? 1 : 0;
     put(big, T[0]); r1.style.fontSize = `${tx ? fit(says) : B0}px`; r1.style.letterSpacing = tx ? '-.025em' : '-.035em'; c1.style.opacity = String(ca);
@@ -96,14 +97,14 @@ export function mount(box: HTMLElement, get: () => BState): Banner {
     const pa = mix(1, 0, m);
     if (pa > 0.002) { const E = line((x) => val(you, x), 1, x0, x1, X, Y, pa, mix(2.75, 1.8, m), 0.1 * (1 - m), '', 0); tag({ x: E[0], y: E[1], a: pa, da: pa, n: you.n, v: pct(you.P[you.P.length - 1][1]) }); }
     if (M2 > 0.002) few.forEach((s, j) => {
-      const old = s.old, lit = io((grow - 0.8) / 0.2) * M2, pop = j || N.c === 'w' ? '' : N.c, sp = (!j && N.to) || 0;
+      const old = s.old, lit = io((grow - 0.8) / 0.2) * M2, pop = j || N.c === 'w' ? '' : N.c, sp = (!old && N.to) || 0;
       let al = M2 * (j ? (old ? 0.5 : cmp ? [1, 0.7, 0.5, 0.36][j] : 0.66) : 1); if (old) al *= io(grow / 0.35);
       const to = old ? 1 : Math.max(0.002, grow); let p = line((x) => val(s, x), sp ? Math.min(to, sp) : to, x0, x1, X, YO, al, j && cmp ? 2 : 2.75, old || (cmp && j) ? 0 : (j ? 0.03 : 0.1) * M2, sp ? '' : pop, lit, old);
       if (sp) {
         const nx = X(sp), ny = YO(val(s, sp)); if (to > sp) p = line((x) => val(s, x), to, x0, x1, X, YO, al * 0.9, 2.5, 0, '', 0, true, sp);
-        const na = io((grow - sp) / 0.12) * M2; if (na > 0.01) { c.fillStyle = rgb(na); c.beginPath(); c.arc(nx, ny, 4, 0, 7); c.fill(); c.globalAlpha = na; c.font = `400 14px ${F}`; c.textAlign = 'left'; c.fillStyle = LO; c.fillText('today', nx + 9, ny + 21); c.globalAlpha = 1; }
+        const na = io((grow - sp) / 0.12) * M2; if (na > 0.01 && !j) { c.fillStyle = rgb(na); c.beginPath(); c.arc(nx, ny, 4, 0, 7); c.fill(); c.globalAlpha = na; c.font = `400 14px ${F}`; c.textAlign = 'left'; c.fillStyle = LO; c.fillText('today', nx + 9, ny + 21); c.globalAlpha = 1; }
       }
-      tag({ x: p[0], y: p[1], a: M2 * io((grow - 0.86) / 0.14), da: al, old, n: s.n, q: cmp && !j ? N.q : '', v: lab(s, grow >= 1 ? s.P[s.P.length - 1][1] : val(s, grow)), k: 1, cmp, dim: cmp && !!j, pop, lit });
+      tag({ x: p[0], y: p[1], a: M2 * io((grow - 0.86) / 0.14), da: al, old, n: s.n, q: cmp && !j ? N.q : '', v: s.v || lab(s, grow >= 1 ? s.P[s.P.length - 1][1] : val(s, grow)), k: 1, cmp, dim: cmp && !!j, pop, lit });
     });
     for (const g of tags) {
       if (g.da < 0.01 || g.old) continue; const col = g.pop ? NEON[g.pop] : '';

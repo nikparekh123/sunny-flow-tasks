@@ -1,6 +1,6 @@
 /** Research: the list (one tile per company) and one page per company. */
 import { ACCTS, booksOf, closedDay, nameOf, nyParts, r2, type Acct, type Build, type Src } from './src.ts';
-import { fieldOf } from './research-field.ts';
+import { fieldOf, label } from './research-field.ts';
 import { KK, P2, moveOf, stories, thin, yearLevel, type One } from './research-story.ts';
 import { nextOf, reportOf } from './research-report.ts';
 
@@ -30,6 +30,27 @@ function heldDays(s: Src, acct: Acct, t: string, leg: 'shares' | 'calls_bought')
   const D = [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1)); let i = D.length - 1;
   while (i > 0 && D[i - 1][1][0] > 0) i--;
   return D.slice(Math.max(0, i)).map((x) => [x[0], x[1][1]]);
+}
+/** Closes of anything up to the last session, and the price now while the market is open. */
+function pricesOf(s: Src, t: string): [string, number][] {
+  const c = clockOf(s), L = ((s.closes[t]?.length ?? 0) > (s.world[t]?.length ?? 0) ? s.closes[t] : s.world[t] ?? []).filter((x) => x[0] <= c.sess).map((x) => [x[0], Number(x[1])] as [string, number]), q = s.tape[t];
+  if (L.length && L[L.length - 1][0] < c.sess && q?.prev && q.pct != null) L.push([c.sess, q.prev * (1 + q.pct / 100)]);
+  return L;
+}
+/** What a company stands next to: its fund first, then its rivals; at most two with prices for all of the days. */
+function besideOf(s: Src, t: string, from: string): { n: string; L: [string, number][] }[] {
+  const f = fieldOf(s, t);
+  return [f.etf, ...f.rivals].filter((x): x is string => !!x && x !== t).map((x) => ({ n: label(s, x), L: pricesOf(s, x) })).filter((x) => x.L.length > 4 && x.L[0][0] <= from).slice(0, 2);
+}
+const sinceDay = (L: [string, number][], from: string): number[] => { const i = Math.max(0, L.findIndex((x) => x[0] >= from)); return thin(L.slice(i).map((x) => r2((x[1] / L[i][1] - 1) * 100)), 64); };
+/** The same money put into something else on the days he bought: its price since, in percent of what it cost on those days. Null when the
+    closes of those days do not lead to what he paid (`paid`), so the two would not start from the same place. */
+function sameDays(s: Src, acct: Acct, t: string, leg: 'shares' | 'calls_bought', first: string, own: [string, number][], other: [string, number][], paid: number | null): number[] | null {
+  const B = booksOf(acct) as string[], q = new Map<string, number>(); for (const l of s.legDays) if (l[2] === t && l[3] === leg && l[1] >= first && B.includes(l[0])) q.set(l[1], (q.get(l[1]) ?? 0) + Number(l[4]));
+  const A = new Map(own), F = new Map(other); let was = 0, n = 0, usd = 0, f = 0;
+  for (const [d, v] of [...q].sort((x, y) => (x[0] < y[0] ? -1 : 1))) { const a = A.get(d), b = F.get(d); if (v > was && a && b) { n += v - was; usd += (v - was) * a; f += ((v - was) * a) / b; } was = v; }
+  if (!f || (paid != null && Math.abs(usd / n / paid - 1) > 0.1)) return null;
+  return thin(other.filter((x) => x[0] >= first).map((x) => r2((x[1] / (usd / f) - 1) * 100)), 64);
 }
 /** His bought calls since he bought them, day by day, counted back from today's figure. */
 function gains(s: Src, acct: Acct, t: string, now: number): number[] | null {
@@ -72,9 +93,14 @@ function build(s: Src, acct: Acct, t: string) {
   const puts = legs(n?.putLegs), sold = legs(n?.callLegs), bought = legs(n?.boughtLegs), qty = (L: { q: number }[]) => L.reduce((a, x) => a + x.q, 0);
   // what he paid for a share, on average (both accounts weighed together in T), and its price since he bought
   const paid = n?.shares > 0 && Number(n.avgCost) > 0 ? Number(n.avgCost) : null, first = paid ? heldDays(s, acct, t, 'shares')[0]?.[0] : null, path = first && y ? thin(y.all.filter((x) => x[0] >= first).map((x) => r2(x[1])), 64) : [];
+  const next = y ? besideOf(s, t, y.since) : [], cb = n && !n.shares && n.callsBought ? heldDays(s, acct, t, 'calls_bought')[0]?.[0] ?? null : null;
   const st = y ? stories(s, {
-    t, n: nm, price, move, live: c.live, when: c.when, year: y.v, fair,
-    pos: n ? { shares: n.shares, paid, since: n.since, sinceUsd: n.sinceUsd, path, bought: n.callsBought, boughtSince: n.callsSince, sold, puts, calls: !n.shares && n.callsSince != null && n.callsCost ? gains(s, acct, t, n.callsWorth - n.callsCost)?.map((x) => r2((x / n.callsCost) * 100)) ?? null : null } : null,
+    t, n: nm, price, move, live: c.live, when: c.when, year: y.v, fair, near: next.map((x) => ({ n: x.n, p: sinceDay(x.L, y.since) })),
+    from: (d) => { const L = besideOf(s, t, d); return y.all[0][0] <= d ? { own: sinceDay(y.all, d), near: L.map((x) => ({ n: x.n, p: sinceDay(x.L, d) })) } : null; },
+    pos: n ? {
+      near: first ? next.map((x) => ({ n: x.n, p: sameDays(s, acct, t, 'shares', first, y.all, x.L, paid) })).filter((x): x is { n: string; p: number[] } => !!x.p && x.p.length > 2) : [],
+      callsNear: cb ? [{ n: nm, L: y.all }, ...next].map((x) => ({ n: x.n, p: sameDays(s, acct, t, 'calls_bought', cb, y.all, x.L, null) })).filter((x): x is { n: string; p: number[] } => !!x.p && x.p.length > 2) : [],
+      shares: n.shares, paid, since: n.since, sinceUsd: n.sinceUsd, path, bought: n.callsBought, boughtSince: n.callsSince, sold, puts, calls: !n.shares && n.callsSince != null && n.callsCost ? gains(s, acct, t, n.callsWorth - n.callsCost)?.map((x) => r2((x / n.callsCost) * 100)) ?? null : null } : null,
   }, rep ? { fair: rep.fair, goal: rep.goal } : null) : [];
   // his position, four parts
   let pos: any[] | null = null;

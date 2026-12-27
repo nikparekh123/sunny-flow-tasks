@@ -7,7 +7,7 @@ import { less } from '../lib/motion';
 import { pct1, usd, words } from '../lib/fmt';
 import type { Moment } from '../lib/days';
 
-export interface Line { n: string; p: number[]; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
+export interface Line { n: string; p: number[]; /** the text beside its end, when it is not the line's own number */ v?: string; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
 export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; xd?: { en?: [string, string]; band?: [number, string]; stop?: number } }
 /** What the chart asks for on every frame. `key` starts the round again when it changes. `num` rolls like wheels; null while amounts are hidden. */
 export interface Feed { key: string; moment: Moment; value: string; num: number | null; today: string; rest: string; you: Line | null; youName: string; round: Story[]; cd: string }
@@ -121,10 +121,10 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
     }
     if (M2 > 0.002 && XD.band) { const ba = X(XD.band[0]), bk = io((grow - XD.band[0]) / 0.25) * M2, bg = c.createLinearGradient(0, TOP - 6, 0, bot); bg.addColorStop(0, `rgba(139,142,149,${(0.13 * bk).toFixed(3)})`); bg.addColorStop(1, `rgba(139,142,149,${(0.03 * bk).toFixed(3)})`); c.fillStyle = bg; c.beginPath(); c.roundRect(ba, TOP - 6, x1 - ba, bot - TOP + 6, 10); c.fill(); if (XD.band[1]) { c.globalAlpha = bk; c.font = `400 14px ${F}`; c.textAlign = 'center'; c.fillStyle = LO; c.fillText(XD.band[1], (ba + x1) / 2, TOP + 20); c.globalAlpha = 1; } }
     if (M2 > 0.002) few.forEach((s, j) => {
-      const old = !!s.lev, lit = io((grow - 0.8) / 0.2) * M2, pop = j || N.c === 'w' ? '' : N.c, to = old ? 1 : Math.min(XD.stop || 1, Math.max(0.002, grow)), sp = !j ? sp0 : 0; let al = M2 * (j ? (old ? 0.5 : cmp ? [1, 0.7, 0.5, 0.36][j] : 0.66) : 1); if (old) al *= io(grow / 0.35);
+      const old = !!s.lev, lit = io((grow - 0.8) / 0.2) * M2, pop = j || N.c === 'w' ? '' : N.c, to = old ? 1 : Math.min(XD.stop || 1, Math.max(0.002, grow)), sp = old ? 0 : sp0; let al = M2 * (j ? (old ? 0.5 : cmp ? [1, 0.7, 0.5, 0.36][j] : 0.66) : 1); if (old) al *= io(grow / 0.35);
       const V = (x: number) => val(s, x); let p = line(V, sp ? Math.min(to, sp) : to, X, own ? YO : Y, al, j && cmp ? 2 : 2.75, old || N.t || (cmp && j) ? 0 : (j ? 0.03 : 0.1) * M2, sp ? '' : pop, lit, old);
-      if (sp) { const nx = X(sp), ny = YO(V(sp)); if (to > sp) p = line(V, to, X, YO, al * 0.9, 2.5, 0, '', 0, true, sp); const na = io((grow - sp) / 0.12) * M2; if (na > 0.01) { c.fillStyle = rgb(na); c.beginPath(); c.arc(nx, ny, 4, 0, 7); c.fill(); c.globalAlpha = na; c.font = `400 14px ${F}`; c.textAlign = 'left'; c.fillStyle = LO; c.fillText(N.mk || 'today', nx + 9, ny + 21); c.globalAlpha = 1; } }
-      tags.push({ x: p[0], y: p[1], a: M2 * io((grow - 0.86) / 0.14), da: al, old, n: XD.en ? XD.en[1] : cmp ? s.n : `${s.n}, ${N.o || over1}`, q: cmp && !j && !N.t ? N.o || (unit ? 'now' : over1) : '', v: XD.en ? XD.en[0] : lab(s, V(grow)), lx: XD.stop ? p[0] + 14 : 0, cmp, dim: cmp && !!j, pop, lit, l: 0 });
+      if (sp) { const nx = X(sp), ny = YO(V(sp)); if (to > sp) p = line(V, to, X, YO, al * 0.9, 2.5, 0, '', 0, true, sp); const na = io((grow - sp) / 0.12) * M2; if (na > 0.01 && !j) { c.fillStyle = rgb(na); c.beginPath(); c.arc(nx, ny, 4, 0, 7); c.fill(); c.globalAlpha = na; c.font = `400 14px ${F}`; c.textAlign = 'left'; c.fillStyle = LO; c.fillText(N.mk || 'today', nx + 9, ny + 21); c.globalAlpha = 1; } }
+      tags.push({ x: p[0], y: p[1], a: M2 * io((grow - 0.86) / 0.14), da: al, old, n: XD.en ? XD.en[1] : cmp ? s.n : `${s.n}, ${N.o || over1}`, q: cmp && !j && !N.t ? N.o || (unit ? 'now' : over1) : '', v: XD.en ? XD.en[0] : s.v ?? lab(s, V(grow)), lx: XD.stop ? p[0] + 14 : 0, cmp, dim: cmp && !!j, pop, lit, l: 0 });
     });
     for (const g of tags) {
       if (g.da < 0.01 || g.old) continue; const col = g.pop ? NEON[g.pop] : '', lit = g.lit ?? 0;

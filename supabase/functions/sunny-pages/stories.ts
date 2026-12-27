@@ -16,11 +16,12 @@ export const LIMIT = {
 };
 /** A line: its name, evenly spaced values (or `x`, 0 to 1, when they are not), its unit when it is not a change in percent, a flat level.
     Units: 1 and 2 = a percent with that many decimals, p = a whole percent, K M B = dollars in thousands, millions, billions, m = millions of things, n = one decimal, c = a count. */
-export interface Line { n: string; p: number[]; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
-/** w = the words, c = the colour of the first line's end, o = the small label under its name, t = the tint between the first two lines,
+export interface Line { n: string; p: number[]; /** the number beside its end, when it is not the line's own (a price next to lines in percent) */ v?: string; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
+/** Two or three lines, never one: a number says little without another one beside it (Nik, 27 December). A flat level is not a second line.
+    w = the words, c = the colour of the first line's end, o = the small label under its name, t = the tint between the first two lines,
     sp = where today is when the line goes on (dotted), mk = the word there, usd = cannot be told without his money, till = true only until then. */
 export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string }
-export type Q = Story & { co?: string; big?: number };
+export type Q = Story & { co?: string; co2?: string; big?: number };
 
 /** Four decimals, so the page rounds once, when it writes the number. */
 export const rd = (v: number) => (Math.abs(v) >= 100 ? Math.round(v * 1000) / 1000 : Math.round(v * 1e4) / 1e4);
@@ -28,22 +29,24 @@ export const rd = (v: number) => (Math.abs(v) >= 100 ? Math.round(v * 1000) / 10
 export const thin = (a: number[], n = 44) => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))])).map(rd);
 const last = <T,>(a: T[]) => a[a.length - 1];
 export const lev = (n: string, v: number, u: Line['u']): Line => ({ n, p: [rd(v)], u, lev: 1 });
+/** Enough to compare: two lines that move, or it is not told. */
+export const two = (z: Story) => z.l.filter((l) => !l.lev).length > 1;
 const p2 = (v: number) => `$${v.toFixed(2)}`, st = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, n0 = (v: number) => Math.round(v).toLocaleString('en-US');
 
 // ---- groups: a company's fund, and what its stocks are called ----
-const G: Record<string, [label: string, others: string, name: string, plural: boolean]> = {
+export const G: Record<string, [label: string, others: string, name: string, plural: boolean]> = {
   SMH: ['SMH, chips', 'chip stocks', 'Chips', true], XRT: ['XRT, retail', 'retailers', 'Retailers', true], KWEB: ['KWEB, China', 'Chinese internet stocks', 'Chinese internet stocks', true], ITA: ['ITA, defense', 'defense stocks', 'Defense stocks', true], IGV: ['IGV, software', 'software stocks', 'Software', false],
   IPAY: ['IPAY, payments', 'payment companies', 'Payment companies', true], IYT: ['IYT, transport', 'transport stocks', 'Transport', false], URA: ['URA, uranium', 'uranium stocks', 'Uranium stocks', true], CARZ: ['CARZ, cars', 'carmakers', 'Carmakers', true], XBI: ['XBI, biotech', 'biotech stocks', 'Biotech', false], KRE: ['KRE, banks', 'regional banks', 'Regional banks', true],
   XLK: ['XLK, tech', 'technology stocks', 'Technology', false], XLC: ['XLC, media', 'media stocks', 'Media', false], XLV: ['XLV, health', 'health care stocks', 'Health care', false], XLP: ['XLP, staples', 'staples', 'Staples', true], XLY: ['XLY, consumer', 'consumer stocks', 'Consumer stocks', true], XLF: ['XLF, banks', 'banks', 'Banks', true],
   XLI: ['XLI, industry', 'industrial stocks', 'Industrial stocks', true], XLE: ['XLE, energy', 'energy stocks', 'Energy', false], XLU: ['XLU, utilities', 'utilities', 'Utilities', true], XLB: ['XLB, materials', 'material stocks', 'Materials', true], XLRE: ['XLRE, property', 'property stocks', 'Real estate', false], IWM: ['IWM', 'small companies', 'Small companies', true],
 };
-const SECTORS = ['XLK', 'XLC', 'XLV', 'XLP', 'XLY', 'XLF', 'XLI', 'XLE', 'XLU', 'XLB', 'XLRE', 'SMH', 'XRT'];
+export const SECTORS = ['XLK', 'XLC', 'XLV', 'XLP', 'XLY', 'XLF', 'XLI', 'XLE', 'XLU', 'XLB', 'XLRE', 'SMH', 'XRT'];
 const FUND: Record<string, string> = { F: 'CARZ', LCID: 'CARZ', MRNA: 'XBI', NOW: 'IGV', AMZN: 'XLY', COST: 'XLP', JPM: 'XLF', XOM: 'XLE', BA: 'ITA', PFE: 'XLV', T: 'XLC', ANT: 'XLK' };
 const NEAR: Record<string, string[]> = { F: ['GM', 'TSLA'], LCID: ['RIVN', 'TSLA'], MRNA: ['BIIB', 'MRK'], NOW: ['CRM', 'WDAY'], AMZN: ['WMT', 'TGT'], COST: ['WMT', 'TGT'], JPM: ['BAC', 'WFC'], XOM: ['CVX', 'COP'], BA: ['RTX', 'GE'], PFE: ['MRK', 'LLY'], T: ['VZ', 'TMUS'] };
 const OTHER: Record<string, string> = { MU: 'Micron', STX: 'Seagate', RKLB: 'Rocket Lab', GAP: 'Gap', ADDYY: 'Adidas', TSLA: 'Tesla', RIVN: 'Rivian', WMT: 'Walmart', TGT: 'Target', BAC: 'BofA', WFC: 'Wells Fargo', CVX: 'Chevron', COP: 'Conoco', GE: 'GE', MRK: 'Merck', LLY: 'Lilly', VZ: 'Verizon', TMUS: 'T-Mobile', CRM: 'Salesforce', WDAY: 'Workday', MSFT: 'Microsoft', META: 'Meta', DIS: 'Disney', SPOT: 'Spotify', KO: 'Coca-Cola', KDP: 'Keurig', XYZ: 'Block', V: 'Visa', LYFT: 'Lyft', DASH: 'DoorDash', UNH: 'UnitedHealth', CI: 'Cigna', FISV: 'Fiserv', JKHY: 'Jack Henry', DNN: 'Denison', NXE: 'NexGen', BIIB: 'Biogen', HRB: 'H&R Block' };
 export const nm = (s: Src, t: string) => (s.companies[t]?.kind === 'etf' ? t : OTHER[t] ?? nameOf(s, t));
-const fundOf = (s: Src, t: string) => { const e = FUND[t] ?? s.companies[t]?.etf; return e && G[e] ? e : null; };
-const rivals = (s: Src, t: string) => (NEAR[t] ?? s.companies[t]?.rivals ?? []).filter((r) => r !== t && (s.tape[r] || s.world[r])).slice(0, 2);
+export const fundOf = (s: Src, t: string) => { const e = FUND[t] ?? s.companies[t]?.etf; return e && G[e] ? e : null; };
+export const rivals = (s: Src, t: string) => (NEAR[t] ?? s.companies[t]?.rivals ?? []).filter((r) => r !== t && (s.tape[r] || s.world[r])).slice(0, 2);
 
 // ---- the lines: always the real series ----
 /** The day of the last session, in percent from the close before. */
@@ -296,12 +299,12 @@ export function stories(s: Src, a: Acct): { rounds: Record<Mo, Story[]>; x: Ctx 
   if (jobs && min < hm(jobs.t)) { const L = ok([line('QQQ futures', morning(s, day, 'NQ=F')), line('SPY', morning(s, day, 'ES=F')), line('IWM', morning(s, day, 'RTY=F'))]); if (L.length) eco.push({ id: '24', w: `The jobs report is at ${at(jobs.t)}`, c: 'y', l: L, till: utc(jobs.t), big: 999 }); }
   if (fed && min < hm(fed.t)) { const L = live ? three() : ok([line('QQQ futures', morning(s, day, 'NQ=F')), line('SPY', morning(s, day, 'ES=F')), line('IWM', morning(s, day, 'RTY=F'))]); if (L.length) eco.push({ id: '25', w: `The Fed decides at ${at(fed.t)} PM`, c: 'y', l: L, till: utc(fed.t), big: 999 }); }
   { const T = closes(s, '^TNX'), m1 = closeOn(T, back(sess, 1)), m3 = closeOn(T, back(sess, 3)), qn = quote(s, '^TNX'), now = qn.on === day ? qn.px : closeOn(T, sess), y = closeOn(T, prevDay(sess)), after = fed && min >= hm(fed.t);
-    if (now != null && m1 && m3 && (after || Math.abs(now - m1) >= LIMIT.rateMonth || (y != null && now - y >= LIMIT.rateDay)) && now.toFixed(2) !== m1.toFixed(2)) eco.push({ id: after ? '26' : '23', w: `The 10-year rate is ${now.toFixed(2)}%, ${now > m1 ? 'up' : 'down'} from ${m1.toFixed(2)}% a month ago`, c: 'w', big: after ? 999 : Math.abs(now / m1 - 1) * 100, l: [{ n: '10-year rate', p: [...level(s, '^TNX', back(sess, 3), sess).slice(0, -1), rd(now)], u: 2 }, lev('a month ago', m1, 2), lev('3 months ago', m3, 2)] }); }
+    if (now != null && m1 && m3 && (after || Math.abs(now - m1) >= LIMIT.rateMonth || (y != null && now - y >= LIMIT.rateDay)) && now.toFixed(2) !== m1.toFixed(2)) eco.push({ id: after ? '26' : '23', w: `The 10-year rate is ${now.toFixed(2)}%, ${now > m1 ? 'up' : 'down'} from ${m1.toFixed(2)}% a month ago`, c: 'w', big: after ? 999 : Math.abs(now / m1 - 1) * 100, l: [{ n: '10-year rate', p: [...level(s, '^TNX', back(sess, 3), sess).slice(0, -1), rd(now)], u: 2 }, ...([['2-year rate', 'DGS2'], ['30-year mortgage', 'MORTGAGE30US']] as const).map(([n, k]): Line => ({ n, p: thin((s.fred[k] ?? []).filter((r) => r[0] >= back(sess, 3)).map((r) => r[1])), u: 2 })).filter((l) => l.p.length > 3), lev('a month ago', m1, 2)] }); }
   { const C = new Map((s.fred.CPIAUCNS ?? []).map((r) => [r[0].slice(0, 7), r[1]])), ym = (d: string, k: number) => back(`${d.slice(0, 7)}-01`, k).slice(0, 7), y = [...C].flatMap(([d, v]): [string, number][] => { const o = C.get(ym(d, 12)); return o ? [[`${d}-01`, (v / o - 1) * 100]] : []; }), n = y.length, on = (k: number) => y.findIndex((r) => r[0].slice(0, 7) === ym(y[n - 1][0], k));   // by the month itself: October 2025 and 2026 were never published
-    if (n > 13) { const [now, m1, m2] = [1, 2, 3].map((i) => y[n - i][1]), i3 = on(3) >= 0 ? on(3) : n - 4, m3 = y[i3][1], ya = on(12) >= 0 ? y[on(12)][1] : null, fall = now < m1 && m1 < m2, f1 = (v: number) => v.toFixed(1);
+    if (n > 13) { const [now, m1, m2] = [1, 2, 3].map((i) => y[n - i][1]), i3 = on(3) >= 0 ? on(3) : n - 4, m3 = y[i3][1], fall = now < m1 && m1 < m2, f1 = (v: number) => v.toFixed(1);
       if (now > LIMIT.inflation || fall) { const past3 = f1(now) !== f1(m3) && (fall ? m3 > now : true), k = past3 ? 4 : fall ? 3 : 2, was = k === 4 ? y[i3] : y[n - k], mth = monL(was[0]);
-        if (f1(was[1]) !== f1(now)) eco.push({ id: fall ? '22' : '21', w: `Inflation is ${f1(now)}%, ${now > was[1] ? 'up' : 'down'} from ${f1(was[1])}% in ${mth}`, c: 'w', big: Math.abs(now / was[1] - 1) * 100, l: [{ n: 'Inflation', p: thin(y.filter((r) => r[0].slice(0, 7) >= ym(y[n - 1][0], 12)).map((r) => r[1])), u: 1 }, lev(k === 4 ? '3 months ago' : `in ${mth}`, was[1], 1), ...(ya != null ? [lev('a year ago', ya, 1)] : [])] }); } } }
-  { const A = s.fred.GASREGW ?? [], now = last(A); if (now) { const m1 = closeOn(A, back(now[0], 1)), m3 = closeOn(A, back(now[0], 3)), y1 = closeOn(A, back(now[0], 12)); if (m1 && m3 && y1 && Math.abs(now[1] / m1 - 1) * 100 >= LIMIT.gas) eco.push({ id: '38', w: `Gas is ${p2(now[1])}, ${now[1] > m3 ? 'up' : 'down'} from ${p2(m3)} three months ago`, c: 'w', big: Math.abs(now[1] / m3 - 1) * 100, l: [{ n: 'Gas, a gallon', p: thin(A.filter((r) => r[0] >= back(now[0], 12)).map((r) => r[1])), u: '$' }, lev('3 months ago', m3, '$'), lev('a year ago', y1, '$')] }); } }
+        if (f1(was[1]) !== f1(now)) eco.push({ id: fall ? '22' : '21', w: `Inflation is ${f1(now)}%, ${now > was[1] ? 'up' : 'down'} from ${f1(was[1])}% in ${mth}`, c: 'w', big: Math.abs(now / was[1] - 1) * 100, l: [{ n: 'Inflation', p: thin(y.filter((r) => r[0].slice(0, 7) >= ym(y[n - 1][0], 12)).map((r) => r[1])), u: 1 }, ...([["The Fed's rate", 'DFEDTARU'], ['10-year rate', 'DGS10']] as const).map(([n, k]): Line => ({ n, p: thin((s.fred[k] ?? []).filter((r) => r[0] >= back(sess, 12)).map((r) => r[1])), u: 2 })).filter((l) => l.p.length > 3), lev(k === 4 ? '3 months ago' : `in ${mth}`, was[1], 1)] }); } } }
+  { const A = s.fred.GASREGW ?? [], now = last(A); if (now) { const m1 = closeOn(A, back(now[0], 1)), m3 = closeOn(A, back(now[0], 3)), oil = sincePts(s, sess, 'CL=F', nextDay(back(now[0], 3))), xle = sincePts(s, sess, 'XLE', nextDay(back(now[0], 3))); if (m1 && m3 && oil && Math.abs(now[1] / m1 - 1) * 100 >= LIMIT.gas) eco.push({ id: '38', w: `Gas is ${p2(now[1])}, ${now[1] > m3 ? 'up' : 'down'} from ${p2(m3)} three months ago`, c: 'w', big: Math.abs(now[1] / m3 - 1) * 100, o: 'in 3 months', l: ok([{ n: 'Gas', p: thin([0, ...A.filter((r) => r[0] > back(now[0], 3)).map((r) => (r[1] / m3 - 1) * 100)]) }, line('Oil', oil), line(G.XLE[0], xle)]) }); } }
 
   // ---- about the account ----
   const A: Record<string, Q | null> = {};
@@ -325,14 +328,14 @@ export function stories(s: Src, a: Acct): { rounds: Record<Mo, Story[]>; x: Ctx 
     if (BO > 0 && SH > 0 && H.length > 10 && dy >= 1 && !hedge(s, a)?.short) { const f = (k: string, e: number, sn = 1) => { const p = H.map((h) => (sn * Number(h[k])) / 1000); p[p.length - 1] = e / 1000; return thin(p); }; A.marg = { id: 'borrowed', w: `You borrowed ${money(BO)} against ${money(SH)} of shares, it costs about ${money(dy)} a day`, c: 'w', o: 'now', t: 'g', usd: 1, l: [{ n: 'Your shares', p: f('shares_value', SH), u: 'K' }, { n: 'Borrowed', p: f('cash', BO, -1), u: 'K' }] }; } }
   // real bets, and a month ago
   { const n = positions(s, a), now = s.sd[a].collar.kpi.bets?.v as number | null, T = [...new Set(s.legDays.filter((l) => x.books.includes(l[0]) && l[1] <= sess).map((l) => l[1]))].sort(), m = back(sess, 1), I = T.filter((d) => d >= (T.filter((e) => e <= m).pop() ?? m)), pick = I.length > 6 ? [0, 0.2, 0.4, 0.6, 0.8].map((f) => I[Math.round(f * (I.length - 1))]) : [], V = pick.map((d) => realBets(s, a, d));
-    if (now != null && n > 2 && V.length && V.every((v) => v != null) && pick[0] <= plus(m, 1)) { const f = (v: number) => v.toFixed(1).replace('.0', ''), w = V[0]!; A.real = { id: 'realbets', w: `Your ${n} companies act like ${f(now)} bets, a month ago it was ${f(w)}`, c: 'w', o: 'today', l: [{ n: 'Real bets', p: [...V.map((v) => rd(v!)), now], u: 'n' }, lev('a month ago', w, 'n')] }; } }
+    if (now != null && n > 2 && V.length && V.every((v) => v != null) && pick[0] <= plus(m, 1)) { const f = (v: number) => v.toFixed(1).replace('.0', ''), w = V[0]!; A.real = { id: 'realbets', w: `Your ${n} companies act like ${f(now)} bets, a month ago it was ${f(w)}`, c: 'w', o: 'today', l: [{ n: 'Real bets', p: [...V.map((v) => rd(v!)), now], u: 'n' }, { n: 'Your companies', p: [...pick.map((d) => new Set(s.legDays.filter((l) => l[1] === d && l[3] !== 'hedge' && l[4] !== 0 && x.books.includes(l[0])).map((l) => l[2])).size), n], u: 'c' }, lev('a month ago', w, 'n')] }; } }
   const [w1, w2] = whatIf(s, a, x);
 
   // time value is always first. When the calls got clearly more expensive today, it says that instead
   const S = soldLines(s, a), tv: Q[] = [];
   if (S) {
     const z = last(S.worth), b = last(S.sold), up = on ? -D.parts.cs : 0, days = S.days.length, X = alongDates(S.days);
-    if (on && path && up >= z * LIMIT.tvUp && up >= 100) tv.push({ id: '37', w: `Time value went up ${money(up)} today`, c: 'w', o: 'now', usd: 1, l: [{ n: 'Time value', p: thin(path.cs.map((v) => (z - up - v) / 1000)), u: 'K' }, lev('yesterday', (z - up) / 1000, 'K')] });
+    if (on && path && up >= z * LIMIT.tvUp && up >= 100) tv.push({ id: '37', w: `Time value went up ${money(up)} today`, c: 'w', o: 'today', usd: 1, l: [{ n: 'Time value', p: thin(path.cs.map((v) => -v / 1000)), u: 'K' }, { n: 'Your shares', p: thin(path.sh.map((v) => v / 1000)), u: 'K' }] });
     else if (days > 1) tv.push({ id: '36', w: b >= z ? `You sold ${money(b)} of time value, ${money(z)} is left` : `The calls you sold for ${money(b)} cost ${money(z)} now`, c: 'w', t: 1, usd: 1, l: [{ n: 'Worth now', p: S.worth.map((v) => rd(v / 1000)), u: 'K', x: X }, { n: 'Sold for', p: S.sold.map((v) => rd(v / 1000)), u: 'K', x: X }] });
   }
 
@@ -355,11 +358,11 @@ export function stories(s: Src, a: Acct): { rounds: Record<Mo, Story[]>; x: Ctx 
     // and a few that stay true for days, about companies this round has not told of yet
     const R = moreStories(s, a, x, k, new Set([...N, ...B].map((z) => z.co ?? (/^(if|more):/.test(z.id) ? z.id.split(':')[1] : '')).filter(Boolean)));
     const out: Q[] = []; for (let i = 0; i < Math.max(N.length, B.length, R.length); i++) { if (B[i]) out.push(B[i]); if (N[i]) out.push(N[i]); if (R[i]) out.push(R[i]); }
-    rounds[k] = [...t, ...out].map(({ co: _c, big: _b, ...z }) => z);
+    rounds[k] = [...t, ...out].filter(two).map(({ co: _c, co2: _d, big: _b, ...z }) => z);
   }
   // 33 of the list of odd days: a goal reached today comes before everything
   const goal = (s.goals ?? []).find((g: any) => x.books.includes(g.book_id) && g.kind === 'value' && g.reached_at && nyDate(g.reached_at) === day);
-  if (goal) { const H = s.history.filter((h) => h.book_id === a).slice(-22).map((h) => Number(h.nav) / 1000); rounds[mo].unshift({ id: 'goal', w: `You reached your goal, ${money(goal.target)}`, c: 'g', usd: 1, o: 'your goal', l: [{ n: 'your goal', p: thin([...H.slice(0, -1), ownMoney(s, a) / 1000]), u: 'K' }] }); }
+  if (goal) { const H = s.history.filter((h) => h.book_id === a).slice(-22).map((h) => Number(h.nav) / 1000); rounds[mo].unshift({ id: 'goal', w: `You reached your goal, ${money(goal.target)}`, c: 'g', usd: 1, o: 'your goal', l: [{ n: 'Your money', p: thin([...H.slice(0, -1), ownMoney(s, a) / 1000]), u: 'K' }, { n: 'Your shares', p: thin(s.history.filter((h) => h.book_id === a).slice(-22).map((h) => Number(h.shares_value) / 1000)), u: 'K' }] }); }
   return { rounds, x };
 }
 const low = (t: string) => { const n = G[t][2]; return n.charAt(0).toLowerCase() + n.slice(1); };
@@ -393,12 +396,13 @@ function whatIf(s: Src, a: Acct, x: Ctx): [Q | null, Q | null] {
   }
   const ok = L.filter((r) => r.sh >= r.all && r.paid != null && r.got != null).sort((p, q) => p.far - q.far), over = L.filter((r) => r.sh > 0 && r.all > r.sh).sort((p, q) => (q.all - q.sh) * q.px - (p.all - p.sh) * p.px);
   const ln = (r: R, n: string): Pick<Story, 'l' | 'o' | 'sp' | 'mk'> => {
-    const C = closes(s, r.t), P = C.filter((d) => d[0] >= back(x.sess, 6)).map((d) => d[1]), p = thin([...P.slice(0, -1), r.px], 40), X = p.map((_, i) => rd((i / (p.length - 1)) * 0.5)), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], room = (r.K - Math.min(...p)) * 0.06;
-    // the price now gets its own level only where it stands clear of what he paid
-    return { l: ok2([{ n, p: [...p, r.K], x: [...X, 1], u: '$' }, r.paid != null ? lev('You paid', r.paid, '$') : null, r.paid == null || Math.abs(r.px - r.paid) > room ? lev('Now', r.px, '$') : null]), o: `${M[+r.ex.slice(5, 7) - 1]} ${r.ex.slice(0, 4)}`, sp: 0.5 };
+    const from = back(x.sess, 6), P = closes(s, r.t).filter((d) => d[0] >= from).map((d) => d[1]), b = P[0], p = thin([...P.slice(0, -1), r.px].map((v) => (v / b - 1) * 100), 40), half = (k: number) => Array.from({ length: k }, (_, i) => rd((i / (k - 1)) * 0.5)), f = fundOf(s, r.t) ?? rivals(s, r.t)[0] ?? 'QQQ', g = closes(s, f).filter((d) => d[0] >= from && d[0] <= x.sess).map((d) => d[1]), q = thin(g.map((v) => (v / g[0] - 1) * 100), 40), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return { l: ok2([{ n, p: [...p, rd((r.K / b - 1) * 100)], x: [...half(p.length), 1], v: st(r.K) }, q.length > 20 ? { n: G[f]?.[0] ?? nm(s, f), p: [...q, last(q), last(q)], x: [...half(q.length), 0.51, 1] } : null, r.paid != null ? { ...lev('You paid', (r.paid / b - 1) * 100, undefined), v: st(Math.round(r.paid * 100) / 100) } : null]), o: `${M[+r.ex.slice(5, 7) - 1]} ${r.ex.slice(0, 4)}`, sp: 0.5 };
   };
+  // what his calls need and what he has, day by day
+  const gap = (r: R): Line[] => { const D = [...new Set(s.legDays.filter((l) => l[2] === r.t && (x.books as string[]).includes(l[0]) && l[1] <= x.sess).map((l) => l[1]))].sort(), at = (leg: string, m: number) => D.map((d) => sum(s.legDays.filter((l) => l[2] === r.t && l[1] === d && l[3] === leg && (x.books as string[]).includes(l[0])), (l) => Number(l[4]) * m)); return D.length < 5 ? [] : [{ n: 'Your calls need', p: thin([...at('calls_sold', -100).slice(0, -1), r.all]), u: 'c' }, { n: 'Your shares', p: thin([...at('shares', 1).slice(0, -1), r.sh]), u: 'c' }]; };
   const call = (r?: R): Q | null => { if (!r) return null; const n = r.q, k = nm(s, r.t), made = (r.K - r.paid!) * n + r.got!; return { id: `if:${r.t}`, w: `What if ${k} is called at ${st(r.K)}? ${n === r.sh ? `All ${n0(n)}` : `${n0(n)} of your ${n0(r.sh)}`} shares sell and ${made < 0 ? 'lose' : 'make'} ${money(Math.abs(made))}`, c: made < 0 ? 'r' : 'g', usd: 1, ...ln(r, 'Called away') }; };
-  const more = (r?: R): Q | null => { if (!r) return null; const k = nm(s, r.t); return { id: `more:${r.t}`, w: `What if ${k} passes ${st(r.K)}? Your ${n0(r.all / 100)} calls need ${n0(r.all)} shares, you have ${n0(r.sh)}`, c: 'w', ...ln(r, 'First calls') }; };
+  const more = (r?: R): Q | null => { if (!r) return null; const k = nm(s, r.t); return { id: `more:${r.t}`, w: `What if ${k} passes ${st(r.K)}? Your ${n0(r.all / 100)} calls need ${n0(r.all)} shares, you have ${n0(r.sh)}`, c: 'w', o: 'now', l: gap(r) }; };
   // a different company each day, the nearest strikes first
   const d = Math.floor(Date.parse(`${x.day}T00:00:00Z`) / 864e5), nth = <T,>(A: T[], i: number): T | undefined => A[(d + i) % (A.length || 1)], O = over.slice(0, 5), C = ok.slice(0, 5);
   if (!C.length) return [more(nth(O, 0)), O.length > 1 ? more(nth(O, 1)) : null];

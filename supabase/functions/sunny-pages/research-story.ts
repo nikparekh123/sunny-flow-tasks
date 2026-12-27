@@ -1,18 +1,25 @@
 /**
  * The company banner's stories. Each stands next to something and is only told when its data is real.
  * A line = [name, values evenly spaced over the time shown, unit, 1 when it is a level that does not move].
+ * A unit that starts with = is the text to write beside the line's end: a price, next to lines in percent.
+ * Every story has two or three lines that move (Nik, 27 December): the company next to its group's fund, its price or a public number.
  * A story = { w: words, c: color, l: lines, q: small label, to: where today is when the line goes on }.
  */
 import { money, r2, type Src } from './src.ts';
 import { FIELD, fieldOf, label } from './research-field.ts';
+import { MORE } from './stories-more.ts';
 
 export type Line = [string, number[], string, 1?];
 export interface Story { k: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; q: string; to?: number }
+/** Its group's fund and a rival over the same days, in percent. */
+export interface Beside { n: string; p: number[] }
 /** What the stories need to know about one company. */
 export interface One {
   t: string; n: string; price: number; move: number; live: boolean; when: string; year: number[];
-  pos: { shares: number; paid: number | null; since: number | null; sinceUsd: number | null; path: number[]; bought: number; boughtSince: number | null; sold: { K: number; q: number; usd: number }[]; puts: { K: number; q: number }[]; calls: number[] | null } | null;
+  pos: { shares: number; paid: number | null; since: number | null; sinceUsd: number | null; path: number[]; bought: number; boughtSince: number | null; /** the price of the company itself since he bought his calls, in percent, then its fund's */ callsNear: Beside[]; near: Beside[]; sold: { K: number; q: number; usd: number }[]; puts: { K: number; q: number }[]; calls: number[] | null } | null;
   fair: { lo: number; hi: number; own: boolean } | null;
+  /** the same year, for its fund and a rival; and since three months before a day */
+  near: Beside[]; from: (day: string) => { own: number[]; near: Beside[] } | null;
 }
 const N0 = (v: number) => Math.round(v).toLocaleString('en-US');
 export const P2 = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -20,6 +27,11 @@ export const KK = (v: number) => `$${v.toLocaleString('en-US', { minimumFraction
 /** Evenly thinned to at most n values, first and last kept. */
 export const thin = (a: number[], n: number) => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))]));
 const level = (name: string, v: number, unit: string): Line => [name, [v], unit, 1];
+/** In percent since the first day shown, or since another price. */
+const pct = (p: number[], b = p[0]) => p.map((v) => r2((v / b - 1) * 100));
+const put2 = (L: Beside[], n = 2): Line[] => L.slice(0, n).map((x) => [x.n, x.p, '%']);
+/** Two lines that move, or it is not told. */
+const two = (x: Story) => x.l.filter((l) => !l[3]).length > 1;
 
 /** The move of the last session: the official closes once they are in, the live line before that. */
 export function moveOf(s: Src, t: string, sess: string, live: boolean): number | null {
@@ -62,7 +74,7 @@ interface Quarter { d: string; rev: number | null; net: number | null }
 const quarters = (F: any): Quarter[] => (F?.cur && F.cur !== 'USD' ? [] : ((F?.q ?? []) as Quarter[]).filter((x) => x.rev != null && x.net != null));
 const big = (v: number) => (Math.abs(v) >= 1e9 ? `$${(Math.abs(v) / 1e9).toFixed(1)}B` : `$${N0(Math.abs(v) / 1e6)}M`);
 
-export function stories(s: Src, o: One, rep: { fair: number | null; goal: any | null } | null): Story[] {
+export function stories(s: Src, o: One, rep: { fair: number | null; goal: any | null; sold?: number[] | null } | null): Story[] {
   const { t, n, price, pos } = o, F = s.facts[t], out: (Story & { score: number })[] = [], fd = fieldOf(s, t);
   const put = (x: Story, score: number) => out.push({ ...x, score });
   const sess = s.sd.T.collar.sess as string;
@@ -73,11 +85,11 @@ export function stories(s: Src, o: One, rep: { fair: number | null; goal: any | 
 
   // 2. is it doing better than its field?
   if (t === 'TLT') {
-    const L = s.fred.DGS10, y = yearLevel(L);
-    if (y) put({ k: 'field', w: `The 10-year rate is ${y.now.toFixed(2)}%, ${Math.abs(y.now - y.then) < 0.005 ? 'the same as' : y.now > y.then ? `up from ${y.then.toFixed(2)}%` : `down from ${y.then.toFixed(2)}%`} a year ago`, c: 'w', l: [['10-year rate', y.path, '2'], level('a year ago', y.then, '2')], q: 'past year' }, 1e8);
+    const y = yearLevel(s.fred.DGS10), z = yearLevel(s.fred.DGS2), M = yearLevel(s.fred.MORTGAGE30US, 40);
+    if (y && z) put({ k: 'field', w: `The 10-year rate is ${y.now.toFixed(2)}%, the 2-year rate is ${z.now.toFixed(2)}%`, c: 'w', l: [['10-year rate', y.path, '2'], ['2-year rate', z.path, '2'], ...(M ? [['30-year mortgage', M.path, '2'] as Line] : [])], q: 'past year' }, 1e8);
   } else if (fd.etf === 'XLE') {
-    const y = yearLevel(s.world['CL=F']);
-    if (y) { const a = Math.round(y.now), b = Math.round(y.then); put({ k: 'field', w: a === b ? `Oil is $${a} a barrel, the same as a year ago` : `Oil is $${a} a barrel, ${a > b ? 'up' : 'down'} from $${b} a year ago`, c: a === b ? 'w' : a > b ? 'g' : 'r', l: [['Oil, a barrel', y.path, '$'], level('a year ago', r2(y.then), '$')], q: 'past year' }, 1e8); }
+    const y = yearLevel(s.world['CL=F']), g = yearLevel(s.fred.GASREGW, 40), of = (z: { then: number; path: number[] }) => z.path.map((v) => r2((v / z.then - 1) * 100));
+    if (y && g) { const a = (y.now / y.then - 1) * 100, b = (g.now / g.then - 1) * 100, say = (v: number) => (Math.abs(v) < 0.5 ? 'hardly moved' : `${v > 0 ? 'rose' : 'fell'} ${whole(v)}`); put({ k: 'field', w: `Oil ${say(a)} in a year, gas ${say(b)}`, c: Math.abs(a) < 0.5 ? 'w' : a > 0 ? 'g' : 'r', l: [['Oil', of(y), '%'], ['Gas', of(g), '%'], [n, pct(o.year), '%']], q: 'past year' }, 1e8); }
   } else if (F?.revGrowth != null && FIELD[t]) {
     const f = FIELD[t], y = yearOf(s.fred[f.id]);
     if (y) {
@@ -97,21 +109,28 @@ export function stories(s: Src, o: One, rep: { fair: number | null; goal: any | 
     put({ k: 'quarter', w: z.net! >= 0 ? `It sold ${big(z.rev!)} last quarter and kept ${big(z.net!)} of it` : `It sold ${big(z.rev!)} last quarter and lost ${big(z.net!)}`, c: z.net! >= 0 ? 'g' : 'r', l: [['Sales', Q.slice(-5).map((x) => r2(x.rev! / by)), u], ['Profit', Q.slice(-5).map((x) => r2(x.net! / by)), u]], q: 'a quarter' }, 0.45);
   }
   // 4. where it says it is going (only from a report)
-  if (rep?.goal) { const G = rep.goal; put({ k: 'goal', w: G.words, c: G.now >= G.before ? 'g' : 'r', l: [[G.name, G.path, G.unit], level('Before', G.level ?? G.before, G.unit)], q: G.when, to: G.to }, 1); }
-  const paid = pos?.paid ? [level('You paid', pos.paid, '$')] : [];
+  if (rep?.goal) {
+    const G = rep.goal, near = G.from ? o.from(G.from) : null;
+    // a goal that stepped on a day: next to its price and its group since three months before. One with years before it: next to its profit
+    const st = (G.now1 / G.level - 1) * 100, far = [near?.own, near?.near[0]?.p].some((p) => p?.some((v) => Math.abs(v) > Math.abs(st) * MORE.dwarf));
+    if (near && !far) put({ k: 'goal', w: G.words, c: G.now >= G.before ? 'g' : 'r', l: [[G.name, G.path.map((v: number) => r2((v / G.level - 1) * 100)), `=${G.val}`], ['Its price', near.own, '%'], ...put2(near.near, 1)], q: `since ${G.when}` }, 1);
+    else if (!G.from && G.profit) put({ k: 'goal', w: G.words, c: G.now >= G.before ? 'g' : 'r', l: [[G.name, G.path, G.unit], ['Profit', G.profit, G.unit], level('Before', G.before, G.unit)], q: G.when, to: G.to }, 1);
+  }
+  // everything about its price is told in percent of the past year, next to its group. A price that matters is written at its level
+  const at = (v: number) => r2((v / o.year[0] - 1) * 100), mark = (name: string, v: number): Line => level(name, at(v), `=${KK(r2(v))}`), its: Line = [n, pct(o.year), '%'], paid = pos?.paid ? [mark('You paid', pos.paid)] : [];
   // 5. what it is worth: his own number first, the report's only when he has none
-  if (rep?.fair && !o.fair?.own) put({ k: 'worth', w: `Its report says it is worth ${KK(Math.round(rep.fair))}, it trades at ${KK(Math.round(price))}`, c: price <= rep.fair ? 'g' : 'r', l: [[n, o.year, '$'], level('The report', rep.fair, '$'), ...paid], q: 'now' }, 0.95);
-  else if (o.fair?.own) { const { lo, hi } = o.fair; put({ k: 'worth', w: price < lo ? `Your fair value starts at ${KK(lo)}, it trades at ${P2(price)}` : price > hi ? `Your fair value ends at ${KK(hi)}, it trades at ${P2(price)}` : `It trades at ${P2(price)}, inside your fair value`, c: price > hi ? 'r' : 'g', l: [[n, o.year, '$'], ...(lo === hi ? [level('Fair value', lo, '$')] : [level('Lowest fair', lo, '$'), level('Highest fair', hi, '$')]), ...paid], q: 'now' }, 0.95); }
+  if (rep?.fair && !o.fair?.own) put({ k: 'worth', w: `Its report says it is worth ${KK(Math.round(rep.fair))}, it trades at ${KK(Math.round(price))}`, c: price <= rep.fair ? 'g' : 'r', l: [its, ...put2(o.near, 2), mark('The report', rep.fair)], q: 'past year' }, 0.95);
+  else if (o.fair?.own) { const { lo, hi } = o.fair; put({ k: 'worth', w: price < lo ? `Your fair value starts at ${KK(lo)}, it trades at ${P2(price)}` : price > hi ? `Your fair value ends at ${KK(hi)}, it trades at ${P2(price)}` : `It trades at ${P2(price)}, inside your fair value`, c: price > hi ? 'r' : 'g', l: [its, ...put2(o.near, 1), ...(lo === hi ? [mark('Fair value', lo)] : [mark('Lowest fair', lo), mark('Highest fair', hi)])], q: 'past year' }, 0.95); }
   if (pos) {
     // 6. what he made on it
     // (with bought calls beside the shares it says that this is only the shares)
-    if (pos.paid && pos.since != null && pos.sinceUsd != null && Math.abs(pos.sinceUsd) >= 1) put({ k: 'since', w: `You are ${pos.sinceUsd > 0 ? 'up' : 'down'} ${money(Math.abs(pos.sinceUsd))}${pos.bought ? ' on your shares' : ''} since you bought at ${P2(pos.paid)}`, c: pos.sinceUsd > 0 ? 'g' : 'r', l: [[n, pos.path.length > 4 ? pos.path : o.year, '$'], ...paid], q: 'now' }, Math.min(0.9, 0.35 + Math.abs(pos.since) / 30));
-    else if (!pos.shares && pos.bought && pos.boughtSince != null && pos.calls && pos.calls.length > 4) put({ k: 'since', w: `Your ${N0(pos.bought)} calls are ${pos.boughtSince > 0 ? 'up' : 'down'} ${Math.abs(pos.boughtSince).toFixed(1)}% since you bought`, c: pos.boughtSince > 0 ? 'g' : 'r', l: [['Your calls', pos.calls, '%'], level('Even', 0, '%')], q: 'since you bought' }, 0.9);
+    if (pos.paid && pos.since != null && pos.sinceUsd != null && Math.abs(pos.sinceUsd) >= 1) put({ k: 'since', w: `You are ${pos.sinceUsd > 0 ? 'up' : 'down'} ${money(Math.abs(pos.sinceUsd))}${pos.bought ? ' on your shares' : ''} since you bought at ${P2(pos.paid)}`, c: pos.sinceUsd > 0 ? 'g' : 'r', l: [[n, pct(pos.path, pos.paid), '%'], ...put2(pos.near)], q: 'since you bought' }, Math.min(0.9, 0.35 + Math.abs(pos.since) / 30));
+    else if (!pos.shares && pos.bought && pos.boughtSince != null && pos.calls && pos.calls.length > 4) put({ k: 'since', w: `Your ${N0(pos.bought)} calls are ${pos.boughtSince > 0 ? 'up' : 'down'} ${Math.abs(pos.boughtSince).toFixed(1)}% since you bought`, c: pos.boughtSince > 0 ? 'g' : 'r', l: [['Your calls', pos.calls, '%'], ...put2(pos.callsNear)], q: 'since you bought' }, 0.9);
     // 7. what if it is called away
     const C = pos.sold.filter((x) => x.K > price).sort((a, b) => a.K - b.K);
     if (C.length) {
-      const K = C[0].K, q = C[0].q, all = C.reduce((a, x) => a + x.q, 0), need = all * 100, path = [...thin(o.year, 40), K];
-      const line = (nm: string): Line[] => [[nm, path, '$'], ...paid, level('Now', price, '$')];
+      const K = C[0].K, q = C[0].q, all = C.reduce((a, x) => a + x.q, 0), need = all * 100, path = [...pct(thin(o.year, 40), o.year[0]), at(K)];
+      const line = (nm: string): Line[] => [[nm, path, `=${KK(K)}`], ...put2(o.near, 1), ...paid];
       let w: string, c: Story['c'] = 'g', nm = 'Called away';
       if (!pos.shares) { c = all > pos.bought ? 'y' : 'w'; nm = 'First call sold'; w = `What if ${n} passes ${KK(K)}? ${pos.bought ? (all > pos.bought ? `You sold ${N0(all)} calls and bought ${N0(pos.bought)}` : `${N0(all)} of your ${N0(pos.bought)} calls stop gaining`) : `You sold ${N0(all)} calls and have no shares`}`; }
       else if (need > pos.shares + pos.bought * 100) { c = 'y'; nm = 'First calls'; w = `What if ${n} passes ${KK(K)}? Your ${all === 1 ? 'call needs' : `${N0(all)} calls need`} ${N0(need)} shares, you have ${N0(pos.shares)}`; }
@@ -126,16 +145,16 @@ export function stories(s: Src, o: One, rep: { fair: number | null; goal: any | 
     // 8. are his puts close? (within 10%)
     if (pos.puts.length) {
       const all = pos.puts.reduce((a, x) => a + x.q, 0), top = [...pos.puts].sort((a, b) => b.q - a.q)[0], main = top.q * 2 > all ? top.K : Math.max(...pos.puts.map((x) => x.K)), who = pos.puts.length === 1 ? (all === 1 ? 'Your put' : 'Your puts') : top.q * 2 > all ? 'Most of your puts' : 'Your first puts', v = all === 1 ? 's' : '';
-      if (main > price * 0.9) put({ k: 'puts', w: `${who} ${main > price ? `hold${v} at` : `start${v} at`} ${KK(main)}, the price is ${P2(price)}`, c: main > price ? 'g' : 'w', l: [[n, o.year, '$'], level(all === 1 ? 'Your put' : 'Your puts', main, '$')], q: 'now' }, main > price ? 0.85 : 0.85 - (1 - main / price) * 4);
+      if (main > price * 0.9) put({ k: 'puts', w: `${who} ${main > price ? `hold${v} at` : `start${v} at`} ${KK(main)}, the price is ${P2(price)}`, c: main > price ? 'g' : 'w', l: [its, ...put2(o.near, 2), mark(all === 1 ? 'Your put' : 'Your puts', main)], q: 'past year' }, main > price ? 0.85 : 0.85 - (1 - main / price) * 4);
     }
   }
   // five at most: the first two stay, the rest by what matters most, told in the usual order
-  const keep = new Set([...out].sort((a, b) => b.score - a.score).slice(0, 5));
-  return out.filter((x) => keep.has(x)).map(({ score: _, ...x }) => x);
+  const told = out.filter(two), keep = new Set([...told].sort((a, b) => b.score - a.score).slice(0, 5));
+  return told.filter((x) => keep.has(x)).map(({ score: _, ...x }) => x);
 }
 /** A price or a rate now against a year before, with its path. */
-export function yearLevel(L: [string, number][] | undefined): { now: number; then: number; path: number[] } | null {
-  if (!L || L.length < 100) return null;
+export function yearLevel(L: [string, number][] | undefined, min = 100): { now: number; then: number; path: number[] } | null {
+  if (!L || L.length < min) return null;
   const end = L[L.length - 1], from = `${+end[0].slice(0, 4) - 1}${end[0].slice(4)}`, i = Math.max(0, L.findIndex((x) => x[0] >= from));
   if (Date.parse(end[0]) - Date.parse(L[i][0]) < 350 * 864e5) return null;
   return { now: end[1], then: L[i][1], path: thin(L.slice(i).map((x) => r2(x[1])), 60) };
