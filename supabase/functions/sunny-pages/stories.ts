@@ -339,7 +339,10 @@ export function stories(s: Src, a: Acct): { rounds: Record<Mo, Story[]>; x: Ctx 
   eco.sort((p, r) => (r.big ?? 0) - (p.big ?? 0));
   const seen = new Set<string>(), day1: Q[] = [], take = (L: Q[], n: number) => { for (const z of L) { if (n < 1) break; if (!z.l.length || (z.co && seen.has(z.co))) continue; if (z.co) seen.add(z.co); day1.push(z); n--; } };
   take(book, 3); take(comp, mo === 'open' ? 3 : 2); take(mkt, 2);
-  if (!day1.length && you) day1.unshift(on && live ? { id: '34', w: 'A quiet day so far', c: 'w', l: ok([you, of('QQQ'), of('SPY')]) } : { id: '34', w: wk ? 'A quiet week' : 'A quiet day', c: 'w', l: ok([you, of('QQQ'), of('SPY')]) });
+  // quiet only when his own money hardly moved too
+  const mine = P.pct;
+  if (!day1.length && you && mine != null && Math.abs(mine) >= 0.5) day1.unshift({ id: '34', w: `You ${on && live ? 'are' : 'were'} ${mine < 0 ? 'down' : 'up'} ${Math.abs(mine).toFixed(1)}%${wk ? ' this week' : on && live ? ' today' : ''}`, c: mine < 0 ? 'r' : 'g', l: ok([you, of('QQQ'), of('SPY')]) });
+  else if (!day1.length && you) day1.unshift(on && live ? { id: '34', w: 'A quiet day so far', c: 'w', l: ok([you, of('QQQ'), of('SPY')]) } : { id: '34', w: wk ? 'A quiet week' : 'A quiet day', c: 'w', l: ok([you, of('QQQ'), of('SPY')]) });
   // the economy fills what is left, and always gets a place
   day1.push(...eco.slice(0, Math.max(1, LIMIT.day[mo] - day1.length)));
   const ACC: Record<Mo, (Q | null)[]> = { open: [A.sect, A.bets, w1, A.grow, A.div], pre: [A.real, w2 ?? w1, A.marg, A.div], post: [A.bets, A.sect, w2 ?? w1, A.marg, A.real], weekend: [A.bets, A.sect, A.grow, A.marg, w1, A.div, A.real, w2] };

@@ -19,7 +19,9 @@ function pick(uid: string | null) {
   put({ at: k.at ?? null, notify: k.notify ?? {} });
 }
 /** The account's own copy: the later of the two read times wins. */
-async function pull(uid: string | null) {
+let going: Promise<void> | null = null;   // the bell and the notice both ask at once: one answer serves both
+const pull = (uid: string | null) => (going ??= ask(uid).finally(() => { going = null; }));
+async function ask(uid: string | null) {
   if (!uid) return;
   const { data } = await supabase.from('user_settings' as never).select('activity_read_at,notify').eq('user_id', uid).maybeSingle();
   const d = data as { activity_read_at?: string | null; notify?: Record<string, unknown> | null } | null;

@@ -3,6 +3,7 @@
  * one, so the pop-up can replay any price and date), the bets, the book in plain words, and the hedge.
  * His money inside a sentence stands in braces. A sum that another page shows too comes from src.ts or forecast-sums.ts.
  */
+import { wdl } from './blend-cal.ts';
 import { booksOf, dayOf, money, monthOf, nameOf, nyDate, r2, weekOf, type Acct, type Build, type Src } from './src.ts';
 import { bookMove, companies, cover, hedge, hedgeMove, ivOf, mostYouCanLose, optMove, type Opt } from './forecast-sums.ts';
 
@@ -44,7 +45,7 @@ function against(s: Src, t: string): [string, string, string] | null {
 }
 
 /** One or two sentences drawn from how the prices moved in the day, never from a price to buy at. */
-function readOf(s: Src, names: Row[]) {
+function readOf(s: Src, names: Row[], day: { usd: number; pct: number | null; on: string }) {
   const nm = (n: Row) => called(s, n.t), iv = (n: Row) => Math.round(n.iv * 100), high = (n: Row) => n.ivUsual > 0 && n.iv > n.ivUsual * 1.2, rd: string[] = [];
   const up = names.filter((n) => n.shares > 0 && n.move >= upLine(n)).sort((a, b) => b.iv - a.iv), down = names.filter((n) => n.move <= -10).sort((a, b) => a.move - b.move);
   if (up.length === 1) rd.push(`${nm(up[0])} is up ${Number(up[0].move).toFixed(1)}% with volatility at ${iv(up[0])}%${high(up[0]) ? ', high for it' : ''}.`);
@@ -52,7 +53,9 @@ function readOf(s: Src, names: Row[]) {
   down.forEach((n) => rd.push(`${nm(n)} is down ${Math.abs(n.move).toFixed(1)}%, down enough to buy.`));
   if (!rd.length) {
     const b = names.slice().sort((a, c) => Math.abs(c.move) - Math.abs(a.move))[0];
-    rd.push(b && Math.abs(b.move) >= 5 ? `${nm(b)} is ${b.move < 0 ? 'down' : 'up'} ${Math.abs(b.move).toFixed(1)}%, the biggest move of the day. Nothing is up enough to sell calls, or down enough to buy.` : 'A quiet day. Nothing is up enough to sell calls, or down enough to buy.');
+    rd.push(b && Math.abs(b.move) >= 5 ? `${nm(b)} is ${b.move < 0 ? 'down' : 'up'} ${Math.abs(b.move).toFixed(1)}%, the biggest move of the day. Nothing is up enough to sell calls, or down enough to buy.`
+      // a day is only quiet when the account itself hardly moved: under half a percent of its own money (Nik, 21 December)
+      : `${day.pct != null && Math.abs(day.pct) >= 0.5 ? `${day.usd < 0 ? 'Down' : 'Up'} ${money(Math.abs(day.usd))} ${day.on}, ${Math.abs(day.pct).toFixed(1)}% of the account’s own money.` : 'A quiet day.'} Nothing is up enough to sell calls, or down enough to buy.`);
   }
   // three sentences at most, and the first entry may already hold two
   return rd.join(' ').split(/(?<=[.])\s+(?=[A-Z])/).slice(0, 3).join(' ');
@@ -164,7 +167,7 @@ export const sundial: Build = (s, acct) => {
   // a hedge closed today still has its part of the day, so the parts add up
   const hz = hedgeOf(s, acct), has = d.parts.he !== 0 || (!!hz && hd(d.day));
   return {
-    v: 1, sess: d.day, count: N.length, read: readOf(s, raw), marks,
+    v: 1, sess: d.day, count: N.length, read: readOf(s, raw, { usd: d.usd, pct: d.pct, on: d.day === today ? 'today' : `on ${wdl(d.day)}` }), marks,
     legs: { d: split(d, has, ps(d.day)), w: { ...split(w, hd(w.from), ps(w.from)), from: w.from }, m: { ...split(mo, hd(mo.from), ps(mo.from)), from: mo.from } },
     names: N, bets, corr: [kb.corr, kb.corrWas], shares, calls: N.filter((n) => !n.sh).map((n) => n.nm), metrics: BM, hedge: hz,
     // what he set himself. The page asks the database again when it opens, so a change made a second ago is there

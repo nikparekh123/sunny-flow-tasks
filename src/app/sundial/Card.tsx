@@ -1,5 +1,5 @@
 // One position as a tall card (design: Sundial Card). It is drawn again only when its own numbers, view or notes change.
-import { Fragment, memo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { Fragment, memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useApp } from '../lib/state';
 import { cx, st } from '../ui/style';
 import { build, C, gap, nf, read, say, tidy, type Big, type HedgeD, type Pos, type Say } from './CardData';
@@ -14,6 +14,9 @@ export const Card = memo(function Card(p: P) {
   // one small mark beside delta: an arrow for the way it has to go, a check when it is where he wants it, nothing without a view
   const w = !g ? { kp: '', sm: false, big: false, p: '', c: '', al: '' } : { kp: dl ? '' : `${nf(g.lo)} to ${nf(g.hi)}`, sm: !dl, big: dl, p: g.ok ? 'M2 6.4l2.7 2.7L10 3.4' : g.off > 0 ? 'M6 1.8v8.4M2.6 6.8L6 10.2l3.4-3.4' : 'M6 10.2V1.8M2.6 5.2L6 1.8l3.4 3.4', c: g.ok ? '#8CB29B' : p.hot ? '#FFF000' : '#8B8E95', al: g.ok ? 'Delta is in your range' : g.off > 0 ? 'Delta is above your range' : 'Delta is below your range' };
   const step = (x: Say) => (x[2] === 'shares' ? (x[1] >= 100 ? 50 : 10) : 1), add = (x: string) => addNote(p.book, n.t, x), stop = (e: MouseEvent) => e.stopPropagation(), tog = () => setOpen(!open);
+  // opening and closing the note box swaps the button that was pressed for another one, so the focus is handed over
+  const note = useRef<HTMLDivElement>(null), press = useRef<HTMLButtonElement>(null), was = useRef(open);
+  useEffect(() => { if (was.current === open) return; was.current = open; const a = document.activeElement; if (a && a !== document.body && !note.current?.contains(a) && a !== press.current) return; (open ? note.current?.querySelector('button') : press.current)?.focus({ preventScroll: true }); }, [open]);
   const v = {
     w, rank: n.rk, rkD: 'flex', c, t: W, z: Z, f: p.big ?? c.F[p.lead], Q: c.Q.map((x) => ({ ...x, gT: x.g })), ro: !p.can,
     onView: (e: MouseEvent) => { stop(e); p.onView(n.t); }, vAl: `Your view: ${c.vT}. ${p.edit ? 'Change it in My views' : 'Open My views'}`, vCu: 'pointer', vTi: 0,
@@ -122,7 +125,7 @@ export const Card = memo(function Card(p: P) {
             </span>
           </div>
           {v.bare && <>
-            <button type="button" onClick={v.tog} aria-label={`Add a note for ${v.c.nm}`} style={{ all: "unset", cursor: "pointer", alignSelf: "flex-start", marginLeft: v.z.pad, height: "44px", fontSize: "13px", lineHeight: "44px", color: "#8B8E95" }} className={cx(st('hover', "color:#E4E5E8"))}>Add a note</button>
+            <button ref={press} type="button" onClick={v.tog} aria-label={`Add a note for ${v.c.nm}`} style={{ all: "unset", cursor: "pointer", alignSelf: "flex-start", marginLeft: v.z.pad, height: "44px", fontSize: "13px", lineHeight: "44px", color: "#8B8E95" }} className={cx(st('hover', "color:#E4E5E8"))}>Add a note</button>
           </>}
           {v.drawer && <>
             <div style={{ boxSizing: "border-box", margin: "-28px 12px 0", padding: "38px 14px 8px", borderRadius: "0 0 22px 22px", background: "#17181B", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.05)", display: "flex", flexDirection: "column" }}>
@@ -155,7 +158,7 @@ export const Card = memo(function Card(p: P) {
               </Fragment>)}
               {v.open && <>
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "8px 6px 4px" }}>
-                  <div role="group" aria-label="Ready notes" style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                  <div ref={note} role="group" aria-label="Ready notes" style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
                     {(v.RT || []).map((r: any, _i: number) => <Fragment key={_i}>
                       <button type="button" onClick={r.go} style={{ all: "unset", cursor: "pointer", boxSizing: "border-box", height: "32px", padding: "0 12px", borderRadius: "999px", background: "rgba(255,255,255,.08)", fontSize: "13px", lineHeight: "32px", fontWeight: "500", color: "#E4E5E8", whiteSpace: "nowrap" }} className={cx(st('hover', "background:rgba(255,255,255,.14)"))}>{r.t}</button>
                     </Fragment>)}
@@ -163,7 +166,7 @@ export const Card = memo(function Card(p: P) {
                   <input type="text" value={v.q} onChange={v.onQ} onKeyDown={v.onK} placeholder="Or type it, then Enter" aria-label={`Type a note for ${v.c.nm}`} autoComplete="off" spellCheck="false" style={{ all: "unset", boxSizing: "border-box", width: "100%", height: "36px", padding: "0 14px", borderRadius: "12px", background: "rgba(255,255,255,.05)", fontSize: "13px", lineHeight: "36px", color: "#E4E5E8" }} />
                 </div>
               </>}
-              {v.ro ? <span style={{ height: "8px" }} /> : <button type="button" onClick={v.tog} aria-expanded={v.open} style={{ all: "unset", cursor: "pointer", alignSelf: "flex-start", marginLeft: v.tgM, height: "36px", fontSize: "13px", lineHeight: "36px", color: "#8B8E95" }} className={cx(st('hover', "color:#E4E5E8"))}>{v.tgT}</button>}
+              {v.ro ? <span style={{ height: "8px" }} /> : <button ref={press} type="button" onClick={v.tog} aria-expanded={v.open} style={{ all: "unset", cursor: "pointer", alignSelf: "flex-start", marginLeft: v.tgM, height: "36px", fontSize: "13px", lineHeight: "36px", color: "#8B8E95" }} className={cx(st('hover', "color:#E4E5E8"))}>{v.tgT}</button>}
             </div>
           </>}
         </div>
