@@ -7,7 +7,7 @@ import { less } from '../lib/motion';
 import { pct1, usd, words } from '../lib/fmt';
 import type { Moment } from '../lib/days';
 
-export interface Line { n: string; p: number[]; x?: number[]; u?: 1 | 2 | '$' | 'K' | 'n'; lev?: 1 }
+export interface Line { n: string; p: number[]; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
 export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; xd?: { en?: [string, string]; band?: [number, string]; stop?: number } }
 /** What the chart asks for on every frame. `key` starts the round again when it changes. `num` rolls like wheels; null while amounts are hidden. */
 export interface Feed { key: string; moment: Moment; value: string; num: number | null; today: string; rest: string; you: Line | null; youName: string; round: Story[]; cd: string }
@@ -17,7 +17,8 @@ const HI = '#E4E5E8', LO = '#8B8E95', CY = 17, F = "'Inter', system-ui, sans-ser
 const NEON = { g: '0,236,160', r: '255,61,82', y: '255,240,0' } as Record<string, string>, OVER: Record<Moment, string> = { open: 'today', post: 'today', pre: 'overnight', weekend: 'this week' };
 const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x), mix = (a: number, z: number, t: number) => a + (z - a) * t, io = (x: number) => { x = cl(x); return x * x * x * (x * (x * 6 - 15) + 10); };
 const cash = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`, rgb = (a: number) => `rgba(228,229,232,${a.toFixed(3)})`;
-const lab = (s: Line, v: number) => (s.u === 'K' ? usd(v * 1000) : s.u === 'n' ? v.toFixed(1) : s.u === '$' ? `$${v.toFixed(2).replace(/\.00$/, '')}` : s.u ? `${v.toFixed(s.u)}%` : pct1(v));
+const neg = (v: number, t: string) => (v < 0 && /[1-9]/.test(t) ? `−${t}` : t), abs1 = (v: number) => Math.abs(v).toFixed(1).replace(/\.0$/, '');
+const lab = (s: Line, v: number) => (s.u === 'K' ? usd(v * 1000) : s.u === 'n' ? v.toFixed(1) : s.u === '$' ? neg(v, `$${Math.abs(v).toFixed(2).replace(/\.00$/, '')}`) : s.u === 'B' ? neg(v, `$${abs1(v)}B`) : s.u === 'M' ? neg(v, `$${Math.round(Math.abs(v))}M`) : s.u === 'm' ? neg(v, `${abs1(v)}M`) : s.u === 'c' ? neg(v, Math.round(Math.abs(v)).toLocaleString('en-US')) : s.u === 'p' ? neg(v, `${abs1(v)}%`) : s.u ? `${v.toFixed(s.u)}%` : pct1(v));
 /** The value of a line at x (0 to 1). Many points: straight from one to the next. A few (a week of closes): a soft curve through each of them. */
 export function val(s: Line, x: number): number {
   const P = s.p, n = P.length; if (n < 2 || s.lev) return P[0] ?? 0;
@@ -123,7 +124,7 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
       const old = !!s.lev, lit = io((grow - 0.8) / 0.2) * M2, pop = j || N.c === 'w' ? '' : N.c, to = old ? 1 : Math.min(XD.stop || 1, Math.max(0.002, grow)), sp = !j ? sp0 : 0; let al = M2 * (j ? (old ? 0.5 : cmp ? [1, 0.7, 0.5, 0.36][j] : 0.66) : 1); if (old) al *= io(grow / 0.35);
       const V = (x: number) => val(s, x); let p = line(V, sp ? Math.min(to, sp) : to, X, own ? YO : Y, al, j && cmp ? 2 : 2.75, old || N.t || (cmp && j) ? 0 : (j ? 0.03 : 0.1) * M2, sp ? '' : pop, lit, old);
       if (sp) { const nx = X(sp), ny = YO(V(sp)); if (to > sp) p = line(V, to, X, YO, al * 0.9, 2.5, 0, '', 0, true, sp); const na = io((grow - sp) / 0.12) * M2; if (na > 0.01) { c.fillStyle = rgb(na); c.beginPath(); c.arc(nx, ny, 4, 0, 7); c.fill(); c.globalAlpha = na; c.font = `400 14px ${F}`; c.textAlign = 'left'; c.fillStyle = LO; c.fillText(N.mk || 'today', nx + 9, ny + 21); c.globalAlpha = 1; } }
-      tags.push({ x: p[0], y: p[1], a: M2 * io((grow - 0.86) / 0.14), da: al, old, n: XD.en ? XD.en[1] : cmp ? s.n : `${s.n}, ${over1}`, q: cmp && !j && !N.t ? N.o || (unit ? 'now' : over1) : '', v: XD.en ? XD.en[0] : lab(s, V(grow)), lx: XD.stop ? p[0] + 14 : 0, cmp, dim: cmp && !!j, pop, lit, l: 0 });
+      tags.push({ x: p[0], y: p[1], a: M2 * io((grow - 0.86) / 0.14), da: al, old, n: XD.en ? XD.en[1] : cmp ? s.n : `${s.n}, ${N.o || over1}`, q: cmp && !j && !N.t ? N.o || (unit ? 'now' : over1) : '', v: XD.en ? XD.en[0] : lab(s, V(grow)), lx: XD.stop ? p[0] + 14 : 0, cmp, dim: cmp && !!j, pop, lit, l: 0 });
     });
     for (const g of tags) {
       if (g.da < 0.01 || g.old) continue; const col = g.pop ? NEON[g.pop] : '', lit = g.lit ?? 0;

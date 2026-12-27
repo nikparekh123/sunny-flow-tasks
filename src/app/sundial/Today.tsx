@@ -8,6 +8,7 @@ import type { Acct } from '../lib/state';
 import { Card } from './Card';
 import { far, type Big, type Data, type Pos } from './CardData';
 import { Filter, inFilter, type Only } from './Filter';
+import { kept, type Lead } from './keep';
 import MyViews from './MyViews';
 import { Notes } from './Notes';
 import { PanelAllocation } from './PanelAllocation';
@@ -20,8 +21,9 @@ const NOTE: Note[] = [], BOOKS: Record<Acct, string[]> = { S: ['S'], N: ['N'], T
 const asked = (q: string) => (new URLSearchParams(q).get('open') ?? '').toUpperCase();
 export default function Today({ acct, data, views: open }: { acct: Acct; data: Data; views: boolean }) {
   const s = useViews(), nav = useNavigate(), loc = useLocation(), how = useNavigationType(), sec = useRef<HTMLElement>(null), row = useRef<HTMLDivElement>(null), [away, setAway] = useState(false), hot = (loc.state as { hot?: string } | null)?.hot ?? '';
-  const only = (loc.state as { only?: Only } | null)?.only ?? null, [f, setF] = useState(only ? 'only' : 'all'), [ld, setLd] = useState<'fair' | 'delta' | null>(null), [sq, setSq] = useState(''), books = BOOKS[acct], N = data.names, q = sq.trim().toLowerCase();
-  const lead = ld ?? (f === 'neg' || /^w-?\d/.test(f) || (f === 'only' && only?.d) ? 'delta' : s.first);
+  const only = (loc.state as { only?: Only } | null)?.only ?? null, [f, setF] = useState(only ? 'only' : 'all'), [ld, setLd] = useState<Lead | null>(kept.lead), [fl, setFl] = useState<Lead | null>(only?.d ? 'delta' : null), [sq, setSq] = useState(''), books = BOOKS[acct], N = data.names, q = sq.trim().toLowerCase();
+  // his own choice stays. A filter about delta shows delta while it is on, until he presses the switch
+  const lead = fl ?? ld ?? s.first, choose = (l: Lead) => { kept.lead = l; setLd(l); setFl(null); };
   // the ten with the richest volatility against their own usual, richest first
   const rich = useMemo(() => N.filter((n) => n.ivX != null).sort((a, b) => b.ivX! - a.ivX!).slice(0, 10).map((n) => n.t), [N]);
   const ids = N.map((n) => n.t).join(), pick = (f[0] === 'w' ? N.filter((n) => inFilter(f, n, s.set, rich)).map((n) => n.t).join() : '');
@@ -30,10 +32,12 @@ export default function Today({ acct, data, views: open }: { acct: Acct; data: D
     if (f === 'iv') L.sort((a, b) => rich.indexOf(a.t) - rich.indexOf(b.t)); else L.sort((a, b) => a.rk - b.rk);
     return { of: L.length, L: (q ? L.filter((n) => key(n).includes(q)).sort((a, b) => first(a) - first(b)) : L).map((n) => n.t) };
   }, [ids, acct, f, q, pick]); // eslint-disable-line react-hooks/exhaustive-deps
-  const at = useRef(0), was = useRef(acct); useEffect(() => { if (was.current === acct) return; was.current = acct; setF('all'); setLd(null); setSq(''); at.current = 0; row.current?.scrollTo({ left: 0 }); }, [acct]);
-  useEffect(() => { at.current = 0; row.current?.scrollTo({ left: 0 }); }, [f, q]);
+  const all = f === 'all' && !q, at = useRef(all ? kept.left[acct] ?? 0 : 0), was = useRef(acct), fq = useRef(`${f} ${q}`), full = useRef(all); full.current = all;
+  useEffect(() => { if (was.current === acct) return; was.current = acct; setF('all'); setFl(null); setSq(''); at.current = kept.left[acct] ?? 0; row.current?.scrollTo({ left: at.current }); }, [acct]);
+  // another filter or search starts at the first card. Without one, the row goes back to where it was
+  useEffect(() => { if (fq.current === `${f} ${q}`) return; fq.current = `${f} ${q}`; at.current = full.current ? kept.left[acct] ?? 0 : 0; row.current?.scrollTo({ left: at.current }); }, [f, q]); // eslint-disable-line react-hooks/exhaustive-deps
   // back from My views, the row is where he left it
-  useLayoutEffect(() => { if (!open && at.current) row.current?.scrollTo({ left: at.current }); }, [open]);
+  useLayoutEffect(() => { if (open) return; setLd(kept.lead); if (at.current) row.current?.scrollTo({ left: at.current }); }, [open]);
   const F3 = useMemo(() => far(N, s.set, s.rg), [N, s.set, s.rg]), sess = data.sess, when = sess === isoOf(ny()) ? 'today' : `on ${WL[new Date(`${sess}T12:00:00Z`).getUTCDay()]}`;
 
   // the pop-up: one at a time, and new prices reach it while it is open
@@ -75,11 +79,11 @@ export default function Today({ acct, data, views: open }: { acct: Acct; data: D
     <div style={{ boxSizing: 'border-box', maxWidth: 1440, margin: '0 auto', padding: '4px 48px 112px', display: 'flex', flexDirection: 'column', gap: 44, opacity: away ? 0 : 1, transition: `opacity ${away ? '.14s' : '.32s'} ease` }}>
       <PanelRead data={data} />
       <section ref={sec} aria-label="Every position" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-        <Filter names={N} set={s.set} rich={rich} f={f} onF={(x) => { setF(x); setLd(null); }} lead={lead} onLead={setLd} q={sq} onQ={setSq} cnt={q ? `${order.L.length} of ${order.of}` : ''} onViews={go} only={only} />
+        <Filter names={N} set={s.set} rich={rich} f={f} onF={(x) => { setF(x); setFl(x === 'neg' || /^w-?\d/.test(x) ? 'delta' : null); }} lead={lead} onLead={choose} q={sq} onQ={setSq} cnt={q ? `${order.L.length} of ${order.of}` : ''} onViews={go} only={only} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><Notes names={N} books={books} /></div>
         {!!q && !order.L.length && <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: '20px', color: '#8B8E95' }}>No position matches “{sq.trim()}”.</p>}
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', minWidth: 0 }}>
-          <div ref={row} onScroll={(e) => { at.current = e.currentTarget.scrollLeft; }} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingLeft: 3, padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
+          <div ref={row} onScroll={(e) => { at.current = e.currentTarget.scrollLeft; if (full.current && was.current === acct) kept.left[acct] = at.current; }} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingLeft: 3, padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
             {order.L.map((t) => { const n = N.find((x) => x.t === t); if (!n) return null; const L = s.notes.filter((x) => x.t === t && books.includes(x.b)), b = data.book[t] ?? acct;
               return <div key={t} data-t={t} style={{ flex: 'none', width: 380, scrollSnapAlign: 'start' }}><Card n={n} m={mine(s.set, t)} rg={s.rg} hz={data.hedge?.z ?? null} lead={lead} big={big(n)} hot={F3.includes(t)} notes={L.length ? L : NOTE} book={b} can={s.own.includes(b)} edit={s.edit} when={when} onOpen={onOpen} onView={toViews} /></div>; })}
           </div>

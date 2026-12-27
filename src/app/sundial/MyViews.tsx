@@ -5,6 +5,7 @@ import { price } from '../lib/fmt';
 import { useApp } from '../lib/state';
 import { cx, st } from '../ui/style';
 import { build, C, VW, type Data } from './CardData';
+import { kept } from './keep';
 import { mine, setFirst, setRange, setView, useViews } from './ViewsStore';
 
 const txt = (v: number | null) => (v == null ? '' : String(v)), money = (t: string) => { const v = parseFloat(t.replace(/[^0-9.]/g, '')); return v > 0 ? v : null; };
@@ -28,12 +29,12 @@ export default function MyViews({ data, hot: h0, onBack }: { data: Data; hot: st
   const ro = !D.edit, bad = D.bad.startsWith('range:') || D.bad === 'first', move = (e: KeyboardEvent, t: string, i: number) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d || ro) return; e.preventDefault(); const j = (i + d + 5) % 5; setView(t, { v: VW[j][0] }); (e.currentTarget.parentElement?.children[j] as HTMLElement | undefined)?.focus(); };
   const v = {
     setRef: box, op: on ? 1 : 0, ty: on ? '0px' : '10px', hs: '30px', tp: '22px 24px 24px', tc: 'repeat(5,minmax(0,1fr))', tg: '20px', td: 'column' as const, ta: 'stretch', tw: '100%', back: onBack, ro, cap: bad ? 'Not saved. Try again.' : 'as a percent of your shares', capC: bad ? '#FFF000' : '#8B8E95',
-    gt: '180px 230px 120px 120px minmax(0,1fr) 100px 130px',
-    FS: ([['fair', 'Fair value'], ['delta', 'Delta']] as const).map(([k, l]) => { const o = D.first === k; return { l, on: o, bg: o ? '#E4E5E8' : 'transparent', fg: o ? '#161616' : '#AEB1B8', go: () => setFirst(k) }; }),
+    gt: 'minmax(120px,170px) minmax(196px,220px) minmax(96px,112px) minmax(96px,112px) minmax(96px,112px) minmax(84px,1fr) minmax(80px,100px) minmax(112px,120px)',
+    FS: ([['fair', 'Fair value'], ['delta', 'Delta']] as const).map(([k, l]) => { const o = D.first === k; return { l, on: o, bg: o ? '#E4E5E8' : 'transparent', fg: o ? '#161616' : '#AEB1B8', go: () => { kept.lead = null; setFirst(k); } }; }),
     TG: VW.map(([id, l, a, c]) => { const g = D.rg[String(id)] ?? [0, 0], w = rt[id] ?? {}, tx = (x: number) => String(x).replace('-', '\u2212'), lo = w.lo ?? tx(g[0]), hi = w.hi ?? tx(g[1]), x = part(lo), y = part(hi), put = (k: 'lo' | 'hi', t: string) => { const n = { lo, hi, [k]: t }, x1 = part(n.lo), y1 = part(n.hi); setRt((o) => ({ ...o, [id]: { ...o[id], [k]: t } })); if (x1 != null && y1 != null && x1 <= y1) setRange(id, x1, y1); }; return { l, a, aD: a ? 'inline' : 'none', dD: a ? 'none' : 'block', aC: c ? C[c] : '', lo, hi, er: x == null || y == null || x > y || D.bad === `range:${id}` ? '#FFF000' : 'transparent', onlo: (e: In) => put('lo', e.target.value), onhi: (e: In) => put('hi', e.target.value) }; }),
     ST: order.map((t) => data.names.find((n) => n.t === t)).filter((n) => !!n).map((n) => {
       const m = mine(D.set, n.t), b = build(n, m, D.rg, data.hedge?.z ?? null), wrong = !!m.lo && !!m.hi && m.lo > m.hi, no = D.bad === `view:${n.t}`, rw = raw[n.t] ?? {}, put = (k: 'lo' | 'hi', x: string) => { setView(n.t, { [k]: money(x) }); setRaw((o) => ({ ...o, [n.t]: { ...o[n.t], [k]: x } })); };
-      return { k: n.t, dv: b.F.delta.v, ds: b.F.delta.s, dc: b.F.delta.c, nm: n.nm, px: price(n.px), bg: hot === n.t ? 'rgba(255,255,255,.08)' : 'transparent', lo: no ? txt(m.lo) : rw.lo ?? txt(m.lo), hi: no ? txt(m.hi) : rw.hi ?? txt(m.hi), er: wrong || no ? '#FFF000' : 'transparent', onLo: (e: In) => put('lo', e.target.value), onHi: (e: In) => put('hi', e.target.value),
+      return { k: n.t, dv: b.F.delta.v, ds: b.F.delta.s, dc: b.F.delta.c, cash: b.cash, cashC: b.cashC, nm: n.nm, px: price(n.px), bg: hot === n.t ? 'rgba(255,255,255,.08)' : 'transparent', lo: no ? txt(m.lo) : rw.lo ?? txt(m.lo), hi: no ? txt(m.hi) : rw.hi ?? txt(m.hi), er: wrong || no ? '#FFF000' : 'transparent', onLo: (e: In) => put('lo', e.target.value), onHi: (e: In) => put('hi', e.target.value),
         has: b.has, xL: b.xL, wZ: b.wZ, xN: b.xN, dC: b.dC, jT: no ? 'Not saved' : wrong ? 'Low is above high' : b.jT, jC: no || wrong || !b.has ? '#FFF000' : b.jC,
         VB: VW.map(([id, l, a, c], i) => { const o = m.v === id; return { l, a, aD: a ? 'inline' : 'none', dD: a ? 'none' : 'block', on: o, ti: o || (m.v == null && !i) ? 0 : -1, bg: o ? 'rgba(255,255,255,.14)' : 'transparent', c: o ? (c ? C[c] : '#E4E5E8') : '#5E6168', go: () => setView(n.t, { v: id }), key: (e: KeyboardEvent) => move(e, n.t, i) }; }) };
     }),
@@ -88,9 +89,10 @@ export default function MyViews({ data, hot: h0, onBack }: { data: Data; hot: st
             <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: v.gt, gap: "20px", alignItems: "center", height: "44px", padding: "0 24px", fontSize: "13px", color: "#8B8E95" }}>
               <span>Company</span>
               <span>What you think</span>
-              <span>Lowest fair value</span>
-              <span>Highest fair value</span>
-              <span>Where it is now</span>
+              <span style={{ whiteSpace: "nowrap" }}>Lowest fair value</span>
+              <span style={{ whiteSpace: "nowrap" }}>Highest fair value</span>
+              <span>From its cash</span>
+              <span style={{ whiteSpace: "nowrap" }}>Where it is now</span>
               <span />
               <span>Delta</span>
             </div>
@@ -118,6 +120,7 @@ export default function MyViews({ data, hot: h0, onBack }: { data: Data; hot: st
                   <span aria-hidden="true" style={{ position: "absolute", left: "12px", top: "0", fontSize: "15px", lineHeight: "36px", color: "#8B8E95" }}>{"$"}</span>
                   <input type="text" readOnly={v.ro} inputMode="decimal" value={r.hi} onChange={r.onHi} placeholder="High" aria-label={`Highest fair value for ${r.nm}`} style={{ all: "unset", boxSizing: "border-box", width: "100%", height: "36px", padding: "0 12px 0 24px", borderRadius: "10px", background: "rgba(255,255,255,.06)", fontSize: "15px", lineHeight: "36px", fontWeight: "600", color: "#E4E5E8", boxShadow: `inset 0 0 0 1px ${r.er}` }} />
                 </span>
+                <span aria-label={`Low to high for ${r.nm}, from its cash: ${r.cash}`} style={{ fontSize: "14px", lineHeight: "20px", whiteSpace: "nowrap", color: r.cashC }}>{r.cash}</span>
                 <span aria-hidden="true" style={{ position: "relative", display: "block", height: "14px" }}>
                   {r.has && <>
                     <span style={{ position: "absolute", left: "0", right: "0", top: "6.5px", height: "1px", background: "rgba(255,255,255,.14)" }} />

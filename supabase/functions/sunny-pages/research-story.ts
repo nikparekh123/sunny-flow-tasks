@@ -97,7 +97,7 @@ export function stories(s: Src, o: One, rep: { fair: number | null; goal: any | 
     put({ k: 'quarter', w: z.net! >= 0 ? `It sold ${big(z.rev!)} last quarter and kept ${big(z.net!)} of it` : `It sold ${big(z.rev!)} last quarter and lost ${big(z.net!)}`, c: z.net! >= 0 ? 'g' : 'r', l: [['Sales', Q.slice(-5).map((x) => r2(x.rev! / by)), u], ['Profit', Q.slice(-5).map((x) => r2(x.net! / by)), u]], q: 'a quarter' }, 0.45);
   }
   // 4. where it says it is going (only from a report)
-  if (rep?.goal) { const G = rep.goal; put({ k: 'goal', w: G.words, c: G.now >= G.before ? 'g' : 'r', l: [[G.name, G.path, G.unit], level('Before', G.before, G.unit)], q: G.when, to: G.to }, 1); }
+  if (rep?.goal) { const G = rep.goal; put({ k: 'goal', w: G.words, c: G.now >= G.before ? 'g' : 'r', l: [[G.name, G.path, G.unit], level('Before', G.level ?? G.before, G.unit)], q: G.when, to: G.to }, 1); }
   const paid = pos?.paid ? [level('You paid', pos.paid, '$')] : [];
   // 5. what it is worth: his own number first, the report's only when he has none
   if (rep?.fair && !o.fair?.own) put({ k: 'worth', w: `Its report says it is worth ${KK(Math.round(rep.fair))}, it trades at ${KK(Math.round(price))}`, c: price <= rep.fair ? 'g' : 'r', l: [[n, o.year, '$'], level('The report', rep.fair, '$'), ...paid], q: 'now' }, 0.95);

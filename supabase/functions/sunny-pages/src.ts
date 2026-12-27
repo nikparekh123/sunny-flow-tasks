@@ -20,7 +20,7 @@ export interface Src {
   closes: Record<string, [string, number][]>;
   companies: Record<string, { name: string; kind: string; industry: string | null; sector: string | null; etf: string | null; rivals: string[] | null; options: boolean }>;
   market: Record<string, any>; sectors: any[]; econ: any[]; macro: any[]; earnings: { t: string; d: string; when: string | null; q: string | null; est: boolean }[];
-  targets: Record<string, any>; names: Record<string, any>; views: Record<string, any> | null; viewRanges: { view: string; ord: number; keep_low: number; keep_high: number }[];
+  targets: Record<string, any>; names: Record<string, any>; views: Record<string, any> | null; /** his low and high from the cash each company makes */ worth: Record<string, { low: number | null; high: number | null; none: 'early' | 'fund' | null }> | null; /** each day's shares and what the options add to their delta */ deltaDays: [string, string, number, number][] | null; viewRanges: { view: string; ord: number; keep_low: number; keep_high: number }[];
   notes: any[] | null; goals: any[] | null; hedge: any[] | null; hedgeChecks: any[] | null; tech: Record<string, any>; walls: any[]; sync: any[]; dividends: any[]; reports: any[] | null; research: any[];
   /** Sundial's live board per account: `collar` (31 names, bets, kpi, hedge, today, month, read) and `forecast` (betas, drivers, past days, hedge). */
   sd: Record<Acct, { collar: any; forecast: any }>;

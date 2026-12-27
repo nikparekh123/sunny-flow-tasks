@@ -72,7 +72,7 @@ export async function facts(syms: string[]): Promise<Record<string, any>> {
       hi: n(q.summaryDetail?.fiftyTwoWeekHigh), lo: n(q.summaryDetail?.fiftyTwoWeekLow),
       eps0: n(y0?.earningsEstimate?.avg), eps1: n(y1?.earningsEstimate?.avg), epsQ: n(q0?.earningsEstimate?.avg), epsQAgo: n(q0?.earningsEstimate?.yearAgoEps), growth0: n(y0?.growth), growth1: n(y1?.growth),
       rev0: n(y0?.revenueEstimate?.avg), rev1: n(y1?.revenueEstimate?.avg), revQ: n(q0?.revenueEstimate?.avg), revG: n(q0?.revenueEstimate?.growth),
-      up30: n(y0?.epsRevisions?.upLast30days), down30: n(y0?.epsRevisions?.downLast30days), eps90: n(y0?.epsTrend?.['90daysAgo']), epsNow: n(y0?.epsTrend?.current),
+      up30: n(y0?.epsRevisions?.upLast30days), down30: n(y0?.epsRevisions?.downLast30days), eps90: n(y0?.epsTrend?.['90daysAgo']), eps60: n(y0?.epsTrend?.['60daysAgo']), eps30: n(y0?.epsTrend?.['30daysAgo']), eps7: n(y0?.epsTrend?.['7daysAgo']), epsNow: n(y0?.epsTrend?.current),
       analysts: n(y0?.earningsEstimate?.numberOfAnalysts), target: n(q.financialData?.targetMeanPrice), tLow: n(q.financialData?.targetLowPrice), tHigh: n(q.financialData?.targetHighPrice),
       revGrowth: n(q.financialData?.revenueGrowth), margin: n(q.financialData?.profitMargins), gross: n(q.financialData?.grossMargins), op: n(q.financialData?.operatingMargins), fcf: n(q.financialData?.freeCashflow), cash: n(q.financialData?.totalCash), debt: n(q.financialData?.totalDebt), rev: n(q.financialData?.totalRevenue),
       next: n(q.calendarEvents?.earnings?.earningsDate?.[0]), hist: (q.earningsHistory?.history ?? []).map((h: any) => ({ d: h.quarter?.fmt, act: n(h.epsActual), est: n(h.epsEstimate), sur: n(h.surprisePercent) })),

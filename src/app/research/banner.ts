@@ -29,7 +29,7 @@ const val = (s: Ln, at: number) => {
   return (2 * t3 - 3 * t2 + 1) * b[1] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * c[1] + (t3 - t2) * m1;
 };
 /** The number beside the end of a line, in the line's own unit. */
-const lab = (s: Ln, v: number) => { const a = Math.abs(v), m = v < 0 ? MINUS : ''; return s.u === 'B' ? `${m}$${a >= 100 ? Math.round(a) : a.toFixed(1)}B` : s.u === 'M' ? `${m}$${Math.round(a)}M` : s.u === '$' ? money(v) : s.u ? `${m}${a.toFixed(+s.u)}%` : pct(v); };
+const lab = (s: Ln, v: number) => { const a = Math.abs(v), m = v < 0 ? MINUS : ''; return s.u === 'B' ? `${m}$${a >= 100 ? Math.round(a) : a.toFixed(1)}B` : s.u === 'M' ? `${m}$${Math.round(a)}M` : s.u === '$' ? money(v) : s.u === 'm' ? `${m}${a.toFixed(1).replace(/\.0$/, '')}M` : s.u === 'c' ? `${m}${Math.round(a).toLocaleString('en-US')}` : s.u === 'p' ? `${m}${a.toFixed(1).replace(/\.0$/, '')}%` : s.u ? `${m}${a.toFixed(+s.u)}%` : pct(v); };
 const el = (tag: string, css: string, to?: HTMLElement) => { const e = document.createElement(tag); e.style.cssText = css; to?.appendChild(e); return e; };
 const put = (e: HTMLElement, t: string) => { if (e.textContent !== t) e.textContent = t; };
 const full = (s: string) => (s && !/[.!?]$/.test(s) ? `${s}.` : s);

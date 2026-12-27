@@ -6,6 +6,7 @@
 import { booksOf, dayOf, money, monthOf, nameOf, nyDate, spanOf, sum, weekOf, type Acct, type Leg, type Src } from './src.ts';
 import { betName, hedge, ownMoney, positions } from './forecast-sums.ts';
 import { closeOn, closes, context, num as word, quote, weekMove, type Ctx, type Unit } from './blend-base.ts';
+import { moreStories } from './stories-more.ts';
 import { md, monL, monday, nextDay, plus, prevDay, trading, type Mo } from './blend-cal.ts';
 
 export const LIMIT = {
@@ -13,19 +14,20 @@ export const LIMIT = {
   rateDay: 0.03, rateMonth: 0.1, both: 0.4, oil: 1, futures: 0.5, led: 1, tvUp: 0.03, gas: 5,
   /** how many of the day's stories a round takes, by part of the day; the account's own come on top */ day: { pre: 7, open: 8, post: 6, weekend: 6 } as Record<Mo, number>,
 };
-/** A line: its name, evenly spaced values (or `x`, 0 to 1, when they are not), its unit when it is not a percent, a flat level. */
-export interface Line { n: string; p: number[]; x?: number[]; u?: 1 | 2 | '$' | 'K' | 'n'; lev?: 1 }
+/** A line: its name, evenly spaced values (or `x`, 0 to 1, when they are not), its unit when it is not a change in percent, a flat level.
+    Units: 1 and 2 = a percent with that many decimals, p = a whole percent, K M B = dollars in thousands, millions, billions, m = millions of things, n = one decimal, c = a count. */
+export interface Line { n: string; p: number[]; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
 /** w = the words, c = the colour of the first line's end, o = the small label under its name, t = the tint between the first two lines,
     sp = where today is when the line goes on (dotted), mk = the word there, usd = cannot be told without his money, till = true only until then. */
 export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string }
-type Q = Story & { co?: string; big?: number };
+export type Q = Story & { co?: string; big?: number };
 
 /** Four decimals, so the page rounds once, when it writes the number. */
-const rd = (v: number) => (Math.abs(v) >= 100 ? Math.round(v * 1000) / 1000 : Math.round(v * 1e4) / 1e4);
+export const rd = (v: number) => (Math.abs(v) >= 100 ? Math.round(v * 1000) / 1000 : Math.round(v * 1e4) / 1e4);
 /** At most `n` points, always with the first and the last. */
 export const thin = (a: number[], n = 44) => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))])).map(rd);
 const last = <T,>(a: T[]) => a[a.length - 1];
-const lev = (n: string, v: number, u: Line['u']): Line => ({ n, p: [rd(v)], u, lev: 1 });
+export const lev = (n: string, v: number, u: Line['u']): Line => ({ n, p: [rd(v)], u, lev: 1 });
 const p2 = (v: number) => `$${v.toFixed(2)}`, st = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, n0 = (v: number) => Math.round(v).toLocaleString('en-US');
 
 // ---- groups: a company's fund, and what its stocks are called ----
@@ -39,7 +41,7 @@ const SECTORS = ['XLK', 'XLC', 'XLV', 'XLP', 'XLY', 'XLF', 'XLI', 'XLE', 'XLU', 
 const FUND: Record<string, string> = { F: 'CARZ', LCID: 'CARZ', MRNA: 'XBI', NOW: 'IGV', AMZN: 'XLY', COST: 'XLP', JPM: 'XLF', XOM: 'XLE', BA: 'ITA', PFE: 'XLV', T: 'XLC', ANT: 'XLK' };
 const NEAR: Record<string, string[]> = { F: ['GM', 'TSLA'], LCID: ['RIVN', 'TSLA'], MRNA: ['BIIB', 'MRK'], NOW: ['CRM', 'WDAY'], AMZN: ['WMT', 'TGT'], COST: ['WMT', 'TGT'], JPM: ['BAC', 'WFC'], XOM: ['CVX', 'COP'], BA: ['RTX', 'GE'], PFE: ['MRK', 'LLY'], T: ['VZ', 'TMUS'] };
 const OTHER: Record<string, string> = { MU: 'Micron', STX: 'Seagate', RKLB: 'Rocket Lab', GAP: 'Gap', ADDYY: 'Adidas', TSLA: 'Tesla', RIVN: 'Rivian', WMT: 'Walmart', TGT: 'Target', BAC: 'BofA', WFC: 'Wells Fargo', CVX: 'Chevron', COP: 'Conoco', GE: 'GE', MRK: 'Merck', LLY: 'Lilly', VZ: 'Verizon', TMUS: 'T-Mobile', CRM: 'Salesforce', WDAY: 'Workday', MSFT: 'Microsoft', META: 'Meta', DIS: 'Disney', SPOT: 'Spotify', KO: 'Coca-Cola', KDP: 'Keurig', XYZ: 'Block', V: 'Visa', LYFT: 'Lyft', DASH: 'DoorDash', UNH: 'UnitedHealth', CI: 'Cigna', FISV: 'Fiserv', JKHY: 'Jack Henry', DNN: 'Denison', NXE: 'NexGen', BIIB: 'Biogen', HRB: 'H&R Block' };
-const nm = (s: Src, t: string) => (s.companies[t]?.kind === 'etf' ? t : OTHER[t] ?? nameOf(s, t));
+export const nm = (s: Src, t: string) => (s.companies[t]?.kind === 'etf' ? t : OTHER[t] ?? nameOf(s, t));
 const fundOf = (s: Src, t: string) => { const e = FUND[t] ?? s.companies[t]?.etf; return e && G[e] ? e : null; };
 const rivals = (s: Src, t: string) => (NEAR[t] ?? s.companies[t]?.rivals ?? []).filter((r) => r !== t && (s.tape[r] || s.world[r])).slice(0, 2);
 
@@ -57,7 +59,7 @@ function morning(s: Src, day: string, t: string): number[] | null {
   return thin([0, ...q.day.map((v) => (v / q.prev! - 1) * 100)]);
 }
 /** Closes from a day on, in percent from the close before it. */
-function sincePts(s: Src, sess: string, t: string, from: string): number[] | null {
+export function sincePts(s: Src, sess: string, t: string, from: string): number[] | null {
   const L = closes(s, t), b = closeOn(L, prevDay(from)); if (!b) return null;
   const A = L.filter((r) => r[0] >= from && r[0] <= sess).map((r) => (r[1] / b - 1) * 100), q = quote(s, t);
   // the last point is the price every page shows: his feed's close, or the price now
@@ -350,7 +352,9 @@ export function stories(s: Src, a: Acct): { rounds: Record<Mo, Story[]>; x: Ctx 
   for (const k of ['pre', 'open', 'post', 'weekend'] as Mo[]) {
     // now: everything. The other parts of the day: only what is still true when they come (nothing about "today")
     const N = k === mo ? day1 : eco.filter((z) => !z.till), B = ACC[k].filter((z): z is Q => !!z && z.l.length > 0 && (k === mo || lasts.has(z))), t = k === mo ? tv : tv.filter((z) => z.id === '36');
-    const out: Q[] = []; for (let i = 0; i < Math.max(N.length, B.length); i++) { if (B[i]) out.push(B[i]); if (N[i]) out.push(N[i]); }
+    // and a few that stay true for days, about companies this round has not told of yet
+    const R = moreStories(s, a, x, k, new Set([...N, ...B].map((z) => z.co ?? (/^(if|more):/.test(z.id) ? z.id.split(':')[1] : '')).filter(Boolean)));
+    const out: Q[] = []; for (let i = 0; i < Math.max(N.length, B.length, R.length); i++) { if (B[i]) out.push(B[i]); if (N[i]) out.push(N[i]); if (R[i]) out.push(R[i]); }
     rounds[k] = [...t, ...out].map(({ co: _c, big: _b, ...z }) => z);
   }
   // 33 of the list of odd days: a goal reached today comes before everything

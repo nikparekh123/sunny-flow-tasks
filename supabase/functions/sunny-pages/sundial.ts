@@ -92,11 +92,14 @@ function names(s: Src, acct: Acct, today: string) {
     };
   });
   out.slice().sort((a, b) => b.size - a.size).forEach((n, i) => { (n as Row).rk = i + 1; });
-  return out.sort((a, b) => (a as Row).rk - (b as Row).rk).map(({ size: _s, ...n }) => n as Omit<typeof n, 'size'> & { rk: number });
+  return out.sort((a, b) => (a as Row).rk - (b as Row).rk).map(({ size: _s, ...n }) => ({ ...(n as Omit<typeof n, 'size'> & { rk: number }), w: worthOf(s, n.t) }));
 }
 
 /** Shares, calls bought, calls and puts sold, puts bought, the hedge: the same groups as Performance. `ps` when puts were sold in it. null = this account has no hedge. */
 function split(p: { usd: number; parts: Row }, has: boolean, ps: boolean) { const x = p.parts; return { v: [x.sh, x.cb, x.cs + x.ps, x.pb, has ? x.he : null], tot: p.usd, ...(ps || x.ps ? { ps: 1 } : {}) }; }
+
+/** The low and the high worked out from the cash a company makes, or why there is none. */
+const worthOf = (s: Src, t: string): [number, number] | 'early' | 'fund' | null => { const x = s.worth?.[t]; return !x ? null : x.none ?? (x.low != null && x.high != null ? [Number(x.low), Number(x.high)] : null); };
 
 function hedgeOf(s: Src, acct: Acct) {
   const h = hedge(s, acct); if (!h || h.state === 'none') return null;

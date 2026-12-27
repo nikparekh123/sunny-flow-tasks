@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-route
 import { CHIP, clock, left, moment, ny, type Moment } from './lib/days';
 import { useUnread } from './activity/read';
 import { usePage, warm } from './lib/data';
+import { useFresh } from './lib/fresh';
 import { useMotion } from './lib/motion';
 import { signOut, useIdleOut } from './lib/session';
 import { set, useApp } from './lib/state';
@@ -28,11 +29,13 @@ export function useMoment(): { m: Moment; at: string } {
   return v;
 }
 
+/** Going from one page to another is the moment for a newer version; a tab inside a page is not. */
+const cur0 = (p: string) => p.split('/')[1] ?? '';
 export default function Shell() {
   const app = useApp(), nav = useNavigate(), loc = useLocation(), how = useNavigationType(), { m, at } = useMoment();
   const act = usePage(app.accts.includes('T') ? 'T' : app.acct, 'activity');   // the bell is about every account this login sees
   const sc = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), tops = useRef<Record<string, number>>({}), was = useRef(loc.pathname);
-  useMotion(root, null);
+  useMotion(root, null); useFresh(cur0(loc.pathname));
   // a page opens at its top; going back, with our button or the browser's, returns to the same place
   useEffect(() => {
     const el = sc.current; if (!el) return;
