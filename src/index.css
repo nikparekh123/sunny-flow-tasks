@@ -1,3 +1,0 @@
-/* sunnyfi.co: the Sunny web. Its styles live in src/web/web.css (scoped to .sw); this file only resets the page. */
-html, body { margin: 0; min-height: 100%; background: #000000; color: #F5F5F7; }
-#root { min-height: 100vh; }

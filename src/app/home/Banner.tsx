@@ -1,0 +1,63 @@
+// The first screen of Home: the big chart and the headline, standing still while the page slides over it and it fades.
+import { useEffect, useMemo, useRef } from 'react';
+import { MINUS, full, usd } from '../lib/fmt';
+import { dayStory, left, type Moment } from '../lib/days';
+import { ACCT_NAME, type Acct } from '../lib/state';
+import { mountBanner, type Banner as B, type Feed, type Line, type Story } from './BannerChart';
+
+const key = (m: Moment) => (m === 'pre' || m === 'weekend' ? m : 'day') as 'pre' | 'day' | 'weekend';
+const LAB = { pre: 'this month', day: 'today', weekend: 'this week' };
+/** Which stretch the small line and the resting line are about. Until the day's first numbers are in, it is the month. */
+const part = (d: any, m: Moment) => { const k = key(m); return d?.line?.[k] && d.rest?.[k]?.length > 1 ? k : 'pre'; };
+const tri = (v: number) => (Math.round(v) ? `${v < 0 ? '▼' : '▲'} ` : ''), amt = (v: number) => tri(v) + usd(Math.abs(v));
+export function smallLine(d: any, m: Moment): [today: string, rest: string] {
+  const k = part(d, m), L = d?.line?.[k]; if (!L) return ['', ''];
+  const t = `${amt(L.v)}${k === 'pre' && L.p != null ? ` · ${Math.abs(L.p).toFixed(1)}%` : ''} ${LAB[k]}`;
+  return [t, L.S == null ? t : `${t} · Sunny ${amt(L.S)} · Nicolay ${amt(L.N)}`];
+}
+/** The day is not normal: a holiday, an early close, or closed tomorrow. His own line stops at now and the rest stays empty. */
+function odd(d: any, m: Moment): Story | null {
+  const s = dayStory(m); if (!s) return null;
+  const { k, di } = s, wk = d?.rest?.weekend ?? [0, 0], P: number[] = m === 'pre' ? [0, 0] : k === 'hol' ? wk : d?.rest?.day ?? wk, sp = m === 'pre' ? 0.04 : k === 'hol' ? 0.6 : k === 'early' ? 0.28 : m === 'post' ? 0.5 : 0.3;
+  const l: Line = { n: 'You', p: [...P, P[P.length - 1]], x: [...P.map((_, i) => (i / (P.length - 1)) * sp), 1] }, op = di.op ?? '';
+  if (k === 'early') return { id: 'day', w: 'Markets close early today, at 1:00 PM', c: 'w', l: [l], sp, mk: 'now', xd: { en: ['1:00 PM', 'closes'], band: [0.54, ''], stop: 0.54 } };
+  if (k === 'hol') return { id: 'day', w: `Markets are closed today, ${di.n}`, c: 'w', l: [l], sp, mk: di.last, xd: { en: [op, 'opens again'], band: [0.6, 'Closed'] } };
+  return { id: 'day', w: `Markets are closed ${di.w}, ${di.n}`, c: 'w', l: [l], sp, mk: m === 'post' ? 'close' : 'now', xd: { en: [op, 'opens again'], band: [0.5, 'Closed'] } };
+}
+
+export default function Banner({ d, acct, m, at, hide }: { d: any; acct: Acct; m: Moment; at: string; hide: boolean }) {
+  const el = useRef<HTMLDivElement>(null), feed = useRef<Feed | null>(null), mb = useRef<B | null>(null);
+  // `at` is here so a holiday, an early close or the last ten minutes are looked up again as the clock runs
+  const day = useMemo(() => odd(d, m), [d, m, at]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [today, rest] = smallLine(d, m), k = part(d, m), v = d?.accts?.[acct] as number | undefined;
+  feed.current = {
+    key: `${m}${acct}${hide ? 'h' : ''}${d ? '' : '-'}`, moment: m, value: v == null ? '' : full(v), num: v == null || hide || v < 0 ? null : v, today, rest, cd: m === 'open' ? left() : '',
+    you: d?.rest?.[k]?.length > 1 ? { n: 'You', p: d.rest[k] } : null, youName: `Portfolio, ${LAB[k]}`, round: [...(day ? [day] : []), ...((d?.rounds?.[m] as Story[]) ?? [])],
+  };
+  useEffect(() => { const b = (mb.current = mountBanner(el.current!, () => feed.current!)); return () => { mb.current = null; b.stop(); }; }, []);
+  useEffect(() => { mb.current?.redraw(); });
+  // the last ten minutes count down by the second
+  useEffect(() => { if (m !== 'open') return; const id = setInterval(() => { const t = left(); if (feed.current && feed.current.cd !== t) { feed.current.cd = t; mb.current?.redraw(); } }, 1000); return () => clearInterval(id); }, [m]);
+
+  // the chart stays where it is and fades while the page slides over it
+  useEffect(() => {
+    const bx = el.current!, h = bx.closest<HTMLElement>('[data-stage]'), sc = bx.closest<HTMLElement>('[data-scroll]'); if (!h || !sc) return;
+    let held = false, y0 = 0; const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+    const top = () => { h.style.position = 'relative'; h.style.top = '0'; y0 = h.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop; h.style.position = 'sticky'; h.style.top = `${y0}px`; };
+    const paint = () => {
+      const y = Math.max(0, sc.scrollTop), H = h.offsetHeight || 1, t = cl(y / (H * 0.86)), e = t * t * (3 - 2 * t), sh = y * 0.1, ed = H + 22 - y + sh, bl = Math.round(e * 10) / 2, s = bx.style;
+      s.opacity = (1 - e).toFixed(3); s.filter = bl ? `blur(${bl}px)` : 'none'; s.transform = `translateY(${(-sh).toFixed(1)}px)`;
+      const g = y > 1 ? `linear-gradient(#000 ${(ed - 150).toFixed(0)}px,transparent ${(ed - 8).toFixed(0)}px)` : 'none'; s.webkitMaskImage = s.maskImage = g; s.pointerEvents = e > 0.7 ? 'none' : 'auto';
+      const on = e > 0.97; if (on !== held) { held = on; mb.current?.hold(on); }
+    };
+    const rs = () => { top(); paint(); }; sc.addEventListener('scroll', paint, { passive: true }); window.addEventListener('resize', rs); rs();
+    return () => { sc.removeEventListener('scroll', paint); window.removeEventListener('resize', rs); };
+  }, []);
+
+  const say = `${ACCT_NAME[acct]} ${v == null ? '' : hide ? 'amounts hidden' : full(v)}, ${rest.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}. ${feed.current.round.filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}. Next story`;
+  return (
+    <button type="button" onClick={() => mb.current?.next()} aria-label={say} title="Click for the next one" style={{ all: 'unset', display: 'block', position: 'relative', width: '100%', height: '100%', cursor: 'pointer', borderRadius: 12 }}>
+      <div ref={el} style={{ position: 'relative', width: '100%', height: '100%', fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />
+    </button>
+  );
+}

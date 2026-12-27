@@ -1,63 +1,42 @@
-// sunnyfi.co: the Sunny web (handoff 2026-11-08-web). Every older page (Dashboard, Income, Portfolio, the old
-// Positions, Payoff, Ask, Health) was removed on 9 Nov 2026 (Nik); their code is in git history.
+// next.sunnyfi.co: the new Sunny (design package of 27 Dec 2026). The marketing page, the login, then the site itself.
 import { lazy, Suspense } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { SpeedInsights } from '@vercel/speed-insights/react';
-import { RequireAuth } from './web/components/RequireAuth';
-import { page } from './web/pages/load';
-// The colour tokens and the market-hours theme (light 9:30 to the close, dark otherwise), set before the first paint.
-import './web/theme.css';
-import './web/lib/theme';
+import './app/app.css';
 
-const Login = lazy(() => import('./web/pages/Login'));
-const WebLayout = lazy(() => import('./web/WebLayout'));
-const Home = lazy(page.Home);
-const Sundial = lazy(page.Sundial);
-// The Sundial tab: one header and switch over Today, Forecast, Planner and Positions (handoff 2026-12-20 §1)
-const SundialShell = lazy(page.SundialShell);
-const ForecastView = lazy(() => page.SundialShell().then((m) => ({ default: m.ForecastView })));
-const PlannerView = lazy(() => page.SundialShell().then((m) => ({ default: m.PlannerView })));
-const PositionsView = lazy(() => page.SundialShell().then((m) => ({ default: m.PositionsView })));
-const Ticker = lazy(page.Ticker);
-const Research = lazy(page.Research);
+const Marketing = lazy(() => import('./app/marketing/Marketing'));
+const Login = lazy(() => import('./app/login/Login'));
+const Gate = lazy(() => import('./app/Gate'));
+const Shell = lazy(() => import('./app/Shell'));
+const Home = lazy(() => import('./app/home/Home'));
+const Sundial = lazy(() => import('./app/sundial/Sundial'));
+const Performance = lazy(() => import('./app/performance/Performance'));
+const Research = lazy(() => import('./app/research/Research'));
+const Company = lazy(() => import('./app/research/Company'));
+const Letters = lazy(() => import('./app/letters/Letters'));
+const Messages = lazy(() => import('./app/activity/Messages'));
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
-});
-
-const Blank = () => <div style={{ minHeight: '100vh', background: 'var(--page)' }} />;
-
+const Blank = () => <div style={{ minHeight: '100vh', background: '#101113' }} />;
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      {/* Every move between pages is a transition: the page on screen stays until the next one can draw, never the
-          blank screen (smooth switching, 9 Nov 2026). */}
-      <BrowserRouter future={{ v7_startTransition: true }}>
-        <Suspense fallback={<Blank />}>
-          <Routes>
-            <Route path="/" element={<Login />} />
-            <Route element={<RequireAuth><WebLayout /></RequireAuth>}>
-              <Route path="/home" element={<Home />} />
-              <Route element={<SundialShell />}>
-                <Route path="/sundial" element={<Sundial />} />
-                <Route path="/sundial/forecast" element={<ForecastView />} />
-                <Route path="/sundial/planner" element={<PlannerView />} />
-                <Route path="/positions" element={<PositionsView />} />
-                <Route path="/positions/:t" element={<PositionsView />} />
-              </Route>
-              <Route path="/income" element={<Navigate to="/sundial" replace />} />
-              <Route path="/overview" element={<Navigate to="/home" replace />} />
-              <Route path="/t/:ticker" element={<Ticker />} />
-              <Route path="/research" element={<Research />} />
-              <Route path="/research/:idea" element={<Research />} />
-              <Route path="/research/:idea/:pg" element={<Research />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
-      <SpeedInsights />
-    </QueryClientProvider>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <Suspense fallback={<Blank />}>
+        <Routes>
+          <Route path="/" element={<Marketing />} />
+          <Route path="/login" element={<Login />} />
+          <Route element={<Gate><Shell /></Gate>}>
+            <Route path="/home" element={<Home />} />
+            <Route path="/sundial" element={<Sundial />} />
+            <Route path="/sundial/:tab" element={<Sundial />} />
+            <Route path="/performance" element={<Performance />} />
+            <Route path="/research" element={<Research />} />
+            <Route path="/research/:t" element={<Company />} />
+          </Route>
+          <Route path="/letters" element={<Gate><Letters /></Gate>} />
+          <Route path="/letters/:id" element={<Gate><Letters /></Gate>} />
+          <Route path="/messages" element={<Gate><Messages /></Gate>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
   );
 }

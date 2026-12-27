@@ -1,0 +1,89 @@
+// Sundial, Today: the read, every position as a card, how he is spread, and the book in plain words. My views opens here
+// in place of it. The order of the cards only changes when he picks another filter, switch or account, never by itself.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { isoOf, ny, WL } from '../lib/days';
+import type { Acct } from '../lib/state';
+import { Card } from './Card';
+import { far, type Big, type Data, type Pos } from './CardData';
+import { Filter, inFilter, type Only } from './Filter';
+import MyViews from './MyViews';
+import { Notes } from './Notes';
+import { PanelAllocation } from './PanelAllocation';
+import { PanelMetrics } from './PanelMetrics';
+import { PanelRead } from './PanelRead';
+import { openPanel, type Panel } from './PopupPanel';
+import { mine, useViews, views, type Note } from './ViewsStore';
+
+const NOTE: Note[] = [], BOOKS: Record<Acct, string[]> = { S: ['S'], N: ['N'], T: ['S', 'N'] };
+const asked = (q: string) => (new URLSearchParams(q).get('open') ?? '').toUpperCase();
+export default function Today({ acct, data, views: open }: { acct: Acct; data: Data; views: boolean }) {
+  const s = useViews(), nav = useNavigate(), loc = useLocation(), how = useNavigationType(), sec = useRef<HTMLElement>(null), row = useRef<HTMLDivElement>(null), [away, setAway] = useState(false), hot = (loc.state as { hot?: string } | null)?.hot ?? '';
+  const only = (loc.state as { only?: Only } | null)?.only ?? null, [f, setF] = useState(only ? 'only' : 'all'), [ld, setLd] = useState<'fair' | 'delta' | null>(null), [sq, setSq] = useState(''), books = BOOKS[acct], N = data.names, q = sq.trim().toLowerCase();
+  const lead = ld ?? (f === 'neg' || /^w-?\d/.test(f) || (f === 'only' && only?.d) ? 'delta' : s.first);
+  // the ten with the richest volatility against their own usual, richest first
+  const rich = useMemo(() => N.filter((n) => n.ivX != null).sort((a, b) => b.ivX! - a.ivX!).slice(0, 10).map((n) => n.t), [N]);
+  const ids = N.map((n) => n.t).join(), pick = (f[0] === 'w' ? N.filter((n) => inFilter(f, n, s.set, rich)).map((n) => n.t).join() : '');
+  const order = useMemo(() => {
+    const L = N.filter((n) => (f === 'only' ? !!only?.t.includes(n.t) : inFilter(f, n, views().set, rich))), key = (n: Pos) => `${n.nm} ${n.t}`.toLowerCase(), first = (n: Pos) => (n.nm.toLowerCase().startsWith(q) || n.t.toLowerCase().startsWith(q) ? 0 : 1);
+    if (f === 'iv') L.sort((a, b) => rich.indexOf(a.t) - rich.indexOf(b.t)); else L.sort((a, b) => (lead === 'delta' && a.d < 0 !== b.d < 0 ? (a.d < 0 ? -1 : 1) : a.rk - b.rk));
+    return { of: L.length, L: (q ? L.filter((n) => key(n).includes(q)).sort((a, b) => first(a) - first(b)) : L).map((n) => n.t) };
+  }, [ids, acct, f, lead, q, pick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const was = useRef(acct); useEffect(() => { if (was.current === acct) return; was.current = acct; setF('all'); setLd(null); setSq(''); row.current?.scrollTo({ left: 0 }); }, [acct]);
+  useEffect(() => { row.current?.scrollTo({ left: 0 }); }, [f, lead, q]);
+  const F3 = useMemo(() => far(N, s.set, s.rg), [N, s.set, s.rg]), sess = data.sess, when = sess === isoOf(ny()) ? 'today' : `on ${WL[new Date(`${sess}T12:00:00Z`).getUTCDay()]}`;
+
+  // the pop-up: one at a time, and new prices reach it while it is open
+  const panel = useRef<{ t: string; p: Panel } | null>(null), now = useRef(data); now.current = data;
+  const onOpen = useCallback((t: string, shut?: () => void) => { const n = now.current.names.find((x) => x.t === t); if (!n) return; panel.current?.p.kill(); panel.current = { t, p: openPanel(n, { today: isoOf(ny()), mine: mine(views().set, t), rg: views().rg, onClose: () => { panel.current = null; shut?.(); } }) }; }, []);
+  useEffect(() => () => { panel.current?.p.kill(); panel.current = null; }, [acct]);
+  // /sundial?open=NVDA opens that company here too. Closing takes the query away without a step in the history, the browser's
+  // Back closes the pop-up, and a company that is not in this account is passed over
+  const want = open ? '' : asked(loc.search), here = useRef({ nav, loc }); here.current = { nav, loc };
+  useEffect(() => {
+    if (!want) return;
+    const drop = () => { const { nav, loc } = here.current, p = new URLSearchParams(loc.search); if (asked(loc.search) !== want) return; p.delete('open'); nav({ pathname: loc.pathname, search: p.toString() }, { replace: true, state: loc.state }); };
+    // a moment later, so a panel that closes at the same time has given its focus back first
+    const x = setTimeout(() => {
+      const n = now.current.names.find((y) => y.t === want); if (!n || n.legs.some((l) => l[5] == null)) return drop();
+      onOpen(want, () => { drop(); row.current?.querySelector<HTMLElement>(`[data-t="${CSS.escape(want)}"] button[aria-label^="Open "]`)?.focus({ preventScroll: true }); });
+    });
+    return () => { clearTimeout(x); if (panel.current?.t === want) panel.current.p.close(); };
+  }, [want, acct, onOpen]);
+  useEffect(() => { const x = panel.current, n = x && data.names.find((y) => y.t === x.t); if (x && n) x.p.update(n); }, [data]);
+
+  // My views and back: this page fades out (0.14 s), then the other comes
+  const t1 = useRef<ReturnType<typeof setTimeout>>();
+  const go = useCallback((t?: string) => { setAway(true); clearTimeout(t1.current); t1.current = setTimeout(() => nav('/sundial/views', { state: { hot: t ?? '' } }), 150); }, [nav]), toViews = useCallback((t: string) => go(t), [go]);
+  const back = useCallback(() => { nav('/sundial', { state: { every: true } }); }, [nav]);
+  useEffect(() => () => clearTimeout(t1.current), []);
+  useEffect(() => {
+    if (open) { setAway(true); return; }
+    const x = setTimeout(() => {
+      setAway(false); const e = sec.current, sc = e?.closest('[data-scroll]');
+      if (how !== 'POP' && (loc.state as { every?: boolean } | null)?.every && e && sc) sc.scrollTop += e.getBoundingClientRect().top - Math.max(0, sc.getBoundingClientRect().top) - 130;
+    }, 80);
+    return () => clearTimeout(x);
+  }, [open, loc.state]); // eslint-disable-line react-hooks/exhaustive-deps -- going back, the page returns to where it was by itself
+
+  if (open) return <div style={{ boxSizing: 'border-box', maxWidth: 1440, margin: '0 auto', padding: '4px 48px 112px' }}><MyViews key={acct} data={data} hot={hot} onBack={back} /></div>;
+  const big = (n: Pos): Big | null => (f === 'iv' && n.ivX != null ? { l: 'IV against its usual', dot: 'none', v: `${n.ivX.toFixed(1)}×`, c: '#E4E5E8', s: `IV ${Math.round(n.iv)}% now, usual ${Math.round(n.ivU!)}%`, l2: 'Delta', v2: `${n.d < 0 ? '\u2212' : ''}${Math.abs(n.d).toLocaleString('en-US')}`, c2: n.d < 0 ? '#FF3D52' : '#E4E5E8' } : null);
+  return (
+    <div style={{ boxSizing: 'border-box', maxWidth: 1440, margin: '0 auto', padding: '4px 48px 112px', display: 'flex', flexDirection: 'column', gap: 44, opacity: away ? 0 : 1, transition: `opacity ${away ? '.14s' : '.32s'} ease` }}>
+      <PanelRead data={data} />
+      <section ref={sec} aria-label="Every position" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+        <Filter names={N} set={s.set} rich={rich} f={f} onF={(x) => { setF(x); setLd(null); }} lead={lead} onLead={setLd} q={sq} onQ={setSq} cnt={q ? `${order.L.length} of ${order.of}` : ''} onViews={go} only={only} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><Notes names={N} books={books} /></div>
+        {!!q && !order.L.length && <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: '20px', color: '#8B8E95' }}>No position matches “{sq.trim()}”.</p>}
+        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', minWidth: 0 }}>
+          <div ref={row} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingLeft: 3, padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
+            {order.L.map((t) => { const n = N.find((x) => x.t === t); if (!n) return null; const L = s.notes.filter((x) => x.t === t && books.includes(x.b)), b = data.book[t] ?? acct;
+              return <div key={t} data-t={t} style={{ flex: 'none', width: 380, scrollSnapAlign: 'start' }}><Card n={n} m={mine(s.set, t)} rg={s.rg} hz={data.hedge?.z ?? null} lead={lead} big={big(n)} hot={F3.includes(t)} notes={L.length ? L : NOTE} book={b} can={s.own.includes(b)} edit={s.edit} when={when} onOpen={onOpen} onView={toViews} /></div>; })}
+          </div>
+        </div>
+      </section>
+      <PanelAllocation key={acct} data={data} />
+      <PanelMetrics data={data} />
+    </div>
+  );
+}

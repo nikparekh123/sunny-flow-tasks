@@ -1,6 +1,0 @@
-/* Hover states of Home's section blocks (the design's style-hover values). Scoped under .sw. */
-.sw .swb-row:hover { background: rgba(var(--l), .03); }
-.sw .swb-tile:hover { filter: var(--heat-hover); }
-.sw .swb-heat:hover { filter: var(--heat-hover); }
-.sw .swb-chip { transition: background .25s cubic-bezier(.22, 1, .36, 1); }
-.sw .swb-seg:hover { color: var(--ink); }

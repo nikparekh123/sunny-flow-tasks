@@ -1,0 +1,68 @@
+/** The top of Home: the account and its line, the stories, the six numbers and the row of six prices. */
+import { booksOf, dayOf, monthOf, r2, sum, weekOf, type Acct, type Build, type Src } from './src.ts';
+import { ownMoney } from './forecast-sums.ts';
+import { closeOn, closes, quote } from './blend-base.ts';
+import { early, md, monday, prevDay, type Mo } from './blend-cal.ts';
+import { bookPts, bookWeek, dayPath, stories, thin } from './stories.ts';
+
+/** What the account is worth: IBKR's last record, plus the day it has not reported yet. */
+export const valueOf = (s: Src, a: Acct) => { const d = dayOf(s, a); return Math.round(d.closed || d.own == null ? ownMoney(s, a) : d.own + d.usd); };
+
+export const home: Build = (s, a) => {
+  const St = stories(s, a); if (!St) return { none: true };
+  const { rounds, x } = St, books = booksOf(a), sess = x.sess, m0 = `${sess.slice(0, 7)}-01`, two = a === 'T';
+  // the small line and the resting line: this month before the open, today while and after the market is open, this week on the weekend
+  const D = dayOf(s, a), W = weekOf(s, a), M = monthOf(s, a), each = (f: (b: 'S' | 'N') => { usd: number }) => (two ? { S: f('S').usd, N: f('N').usd } : {});
+  const line = { pre: { v: M.usd, p: M.pct, ...each((b) => monthOf(s, b)) }, day: x.today ? { v: D.usd, p: D.pct, ...each((b) => dayOf(s, b)) } : null, weekend: { v: W.usd, p: W.pct, ...each((b) => weekOf(s, b)) } };
+  const P = x.today ? dayPath(s, a) : null, rest = { pre: bookPts(s, a, m0, sess), day: P && D.own ? thin(P.all.map((v) => (v / D.own!) * 100)) : null, weekend: bookWeek(s, a, monday(sess), sess) };
+
+  // the six numbers. Realized, interest and fees: this month, and since the account's first day. Realized comes from every
+  // position's own record; interest and fees are the account's. Unrealized = what the open positions are up or down now
+  // (after hours at the closing prices, not at an estimate). Margin = borrowed. Time value = what the calls sold are worth.
+  const of = (b: 'S' | 'N') => {
+    const A = s.accountDays.filter((d) => d.book_id === b), L = s.legDays.filter((l) => l[0] === b), start = A[0]?.day ?? sess, mo = <T,>(r: T[], d: (r: T) => string) => r.filter((z) => d(z) >= m0), h = s.home[b].p.account, k = s.sd[b].collar.kpi.callsKept;
+    // a day IBKR has not reported yet: its trades' own results
+    const lastDay = L.length ? L[L.length - 1][1] : '', today = sum(s.trades.filter((t) => t.book_id === b && t.day > lastDay && t.day <= sess), (t) => t.realized ?? 0);
+    return { start, realized: [sum(mo(L, (l) => l[1]), (l) => l[9]) + today, sum(L, (l) => l[9]) + today], open: h.estimated && h.unrealized_close != null ? h.unrealized_close + (h.open_pl - h.unrealized) : h.open_pl, tv: k?.worth ?? 0, margin: Math.max(0, -(A[A.length - 1]?.cash ?? 0)), interest: [-sum(mo(A, (d) => d.day), (d) => d.interest), -sum(A, (d) => d.interest)], fees: [-sum(mo(A, (d) => d.day), (d) => d.fees), -sum(A, (d) => d.fees)] };
+  };
+  const B = books.map(of), cell = (f: (r: ReturnType<typeof of>) => number | null, all?: (r: ReturnType<typeof of>) => number) => ({ v: Math.round(sum(B, f as any)), ...(two ? { S: Math.round(f(B[0]) ?? 0), N: Math.round(f(B[1]) ?? 0) } : all ? { all: Math.round(all(B[0])) } : {}) });
+  const stats = { since: md(B[0].start), realized: cell((r) => r.realized[0], (r) => r.realized[1]), open: cell((r) => r.open), tv: cell((r) => r.tv), margin: cell((r) => r.margin), interest: cell((r) => r.interest[0], (r) => r.interest[1]), fees: cell((r) => r.fees[0], (r) => r.fees[1]) };
+
+  return { at: s.now, mo: x.mo, sess, accts: { S: valueOf(s, 'S'), N: valueOf(s, 'N'), T: valueOf(s, 'S') + valueOf(s, 'N') }, line, rest, stats, ix: row(s, sess, x.today, x.mo), rounds };
+};
+
+/** Six prices for the part of the day: [name, price, change, kind of change]. The change is a percent, in points for the 10-year rate. */
+type Cell = [name: string, px: number | null, ch: number | null, kind: 'px' | 'int' | 'rate' | 'one'];
+function row(s: Src, sess: string, today: boolean, mo: Mo) {
+  const y = (t: string) => { const L = closes(s, t); return closeOn(L, prevDay(sess)); };
+  // on the day: his live feed; once the day is over the feed's "change" starts again from zero, so it is the close against the close before
+  const px = (t: string) => { const q = quote(s, t); return q.on === sess && (mo === 'open' || !t.startsWith('^') && !t.includes('.')) ? q.px : closeOn(closes(s, t), sess) ?? q.px; };
+  const dayCell = (n: string, t: string, k: Cell[3]): Cell => { const q = quote(s, t), c = px(t), b = y(t); return [n, c, k === 'px' && q.on === sess && s.market[t]?.kind === 'index' ? q.d : c != null && b ? (k === 'rate' ? c - b : (c / b - 1) * 100) : null, k]; };
+  const wkCell = (n: string, t: string, k: Cell[3]): Cell => { const c = px(t), b = closeOn(closes(s, t), prevDay(monday(sess))); return [n, c, c != null && b ? (k === 'rate' ? c - b : (c / b - 1) * 100) : null, k]; };
+  const fut = (n: string, t: string, k: Cell[3]): Cell => { const q = s.tape[t]; return [n, q?.px ?? null, q?.px != null && q.prev ? (k === 'rate' ? q.px - q.prev : (q.px / q.prev - 1) * 100) : null, k]; };
+  const clean = (R: Cell[]) => R.map(([n, p, c, k]) => [n, p == null ? null : r2(p), c == null ? null : Math.round(c * 1e4) / 1e4, k]);
+  const six = (f: typeof dayCell) => clean([f('SPY', 'SPY', 'px'), f('QQQ', 'QQQ', 'px'), f('IWM', 'IWM', 'px'), f('10-year rate', '^TNX', 'rate'), f('VIX', '^VIX', 'px'), f('Dollar', 'DX-Y.NYB', 'one')]);
+  const d = six(dayCell), w = six(wkCell), wk = `${md(monday(sess))} to ${md(sess).slice(0, 3) === md(monday(sess)).slice(0, 3) ? +sess.slice(8) : md(sess)}`;
+  return {
+    pre: { l: 'Futures · implied at the open', r: clean([fut('S&P 500', 'ES=F', 'int'), fut('Nasdaq 100', 'NQ=F', 'int'), fut('Small companies', 'RTY=F', 'int'), fut('10-year rate', '^TNX', 'rate'), fut('VIX', '^VIX', 'px'), fut('Dollar', 'DX-Y.NYB', 'one')]) },
+    open: today ? { l: 'The market · now', h: now(d), r: d } : null,
+    post: today ? { l: `The close · ${early(sess) ? '1:00' : '4:00'} PM`, h: closed(d), r: d } : null,
+    weekend: { l: `The week · ${wk}`, h: week(w), r: w },
+  };
+}
+const size = (v: number) => (Math.abs(v) < 0.1 ? 0 : Math.abs(v) < 1 ? 1 : Math.abs(v) < 2 ? 2 : 3);
+const trio = (r: any[][]) => { const [p, q, i] = r.slice(0, 3).map((z) => z[2] as number | null); return p == null || q == null || i == null ? null : { m: (p + q) / 2, i, lo: Math.min(p, q), hi: Math.max(p, q), big: Math.max(Math.abs(p), Math.abs(q)) }; };
+function now(r: any[][]) {
+  const t = trio(r); if (!t) return null; const k = size(t.m), up = t.m > 0, w = ['Stocks are flat', `Stocks are ${up ? 'up' : 'down'} a little`, `Stocks are ${up ? 'up' : 'down'}`, `Stocks are ${up ? 'up' : 'down'} a lot`][k];
+  return [`${w}${size(t.i) && (!k || Math.sign(t.i) !== Math.sign(t.m)) ? `, small companies are ${t.i > 0 ? 'up' : 'down'}` : Math.abs(t.i) > t.big ? ', small companies most' : ''}.`, ''];
+}
+function closed(r: any[][]) {
+  const t = trio(r); if (!t) return null; const k = size(t.m), up = t.m > 0;
+  return [['Closed flat.', `Closed a little ${up ? 'higher' : 'lower'}.`, `Closed ${up ? 'higher' : 'lower'}.`, `Closed much ${up ? 'higher' : 'lower'}.`][k], small(t)];
+}
+function week(r: any[][]) {
+  const t = trio(r); if (!t) return null; const k = size(t.m), up = t.m > 0;
+  return [['Stocks were flat for the week.', `Stocks ${up ? 'rose' : 'fell'} a little for the week.`, `Stocks ${up ? 'rose' : 'fell'} for the week.`, `Stocks ${up ? 'rose' : 'fell'} a lot for the week.`][k], small(t)];
+}
+/** Small companies beside the other two: said only when they did worse, or better, than both. */
+const small = ({ m, i, lo, hi }: { m: number; i: number; lo: number; hi: number }) => (size(i) && (Math.sign(i) !== Math.sign(m) || !size(m)) ? `Small companies ${i > 0 ? 'rose' : 'fell'}.` : i < lo - 0.15 ? 'Small companies lagged.' : i > hi + 0.15 ? 'Small companies did better.' : '');

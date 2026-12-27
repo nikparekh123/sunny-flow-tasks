@@ -1,0 +1,16 @@
+html{color-scheme:dark}
+html,body,#root{margin:0;height:100%;background:#101113;color:#E4E5E8}
+body{font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+select,input,button,textarea{font-family:inherit}
+::selection{background:rgba(228,229,232,.22)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[role=button]:focus-visible,[tabindex]:focus-visible{outline:2px solid #E4E5E8!important;outline-offset:2px;border-radius:6px}
+.tb-sun svg{width:40px;height:22px}
+@keyframes snIn20{from{opacity:0}to{opacity:1}}
+@keyframes s138rise{from{transform:translateY(22px)}to{transform:translateY(0)}}
+@keyframes s138ray{from{opacity:0;stroke-dashoffset:8}to{opacity:1;stroke-dashoffset:0}}
+@keyframes shUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes shFade{from{opacity:0}to{opacity:1}}
+.app button{transition-property:background-color,color,box-shadow,opacity,transform,scale,width}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){.app button:active{scale:.97}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

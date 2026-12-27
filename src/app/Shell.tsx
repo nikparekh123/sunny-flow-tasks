@@ -1,0 +1,95 @@
+// The frame of the signed-in site: the top bar, the page, and what opens over it (Activity, Calls sold, the message).
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { CHIP, clock, left, moment, ny, type Moment } from './lib/days';
+import { useUnread } from './activity/read';
+import { usePage, warm } from './lib/data';
+import { useMotion } from './lib/motion';
+import { signOut, useIdleOut } from './lib/session';
+import { set, useApp } from './lib/state';
+import { Room } from './ui/Room';
+import { Sheet } from './ui/Sheet';
+import { Sun } from './ui/Sun';
+import { cx, st } from './ui/style';
+
+const ActivityPanel = lazy(() => import('./activity/ActivityPanel'));
+const Notice = lazy(() => import('./activity/Notice'));
+const TimeValue = lazy(() => import('./home/TimeValue'));
+const TABS = [['/home', 'Home', 'home'], ['/sundial', 'Sundial', 'sundial'], ['/performance', 'Performance', 'performance'], ['/research', 'Research', 'research']] as const;
+
+/** The part of the day, looked up again every 15 seconds and exactly when it changes. */
+export function useMoment(): { m: Moment; at: string } {
+  const [v, setV] = useState(() => { const q = ny(); return { m: moment(q), at: clock(q) }; });
+  useEffect(() => {
+    const f = () => { const q = ny(), n = { m: moment(q), at: left(q) || clock(q) }; setV((o) => (o.m === n.m && o.at === n.at ? o : n)); };
+    const id = setInterval(f, 5_000);
+    return () => clearInterval(id);
+  }, []);
+  return v;
+}
+
+export default function Shell() {
+  const app = useApp(), nav = useNavigate(), loc = useLocation(), how = useNavigationType(), { m, at } = useMoment();
+  const act = usePage(app.accts.includes('T') ? 'T' : app.acct, 'activity');   // the bell is about every account this login sees
+  const sc = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), tops = useRef<Record<string, number>>({}), was = useRef(loc.pathname);
+  useMotion(root, null);
+  // a page opens at its top; going back, with our button or the browser's, returns to the same place
+  useEffect(() => {
+    const el = sc.current; if (!el) return;
+    if (was.current !== loc.pathname) { const y = (loc.state as { back?: boolean } | null)?.back || how === 'POP' ? tops.current[loc.pathname] ?? 0 : 0; el.scrollTop = y; if (y) requestAnimationFrame(() => { el.scrollTop = y; }); }
+    was.current = loc.pathname;
+  }, [loc.pathname, loc.state, how]);
+  const out = useCallback(() => { void signOut().then(() => nav('/login', { replace: true })); }, [nav]);
+  useIdleOut(true, out);
+  const cur = TABS.find((t) => loc.pathname.startsWith(t[0]))?.[0] ?? '/home';
+  const unread = useUnread(act.data?.last);
+  const panel = app.activity, shut = useCallback(() => set({ activity: false }), []);   // one function, so the panel takes the focus once and not at every tick
+  return (
+    <div ref={root} className="app" data-moment={m} style={{ position: 'relative', height: '100vh', minHeight: 640, overflow: 'clip', color: '#E4E5E8', background: '#101113' }}>
+      <div ref={sc} data-scroll onScroll={(e) => { tops.current[loc.pathname] = e.currentTarget.scrollTop; }} style={{ isolation: 'isolate', position: 'absolute', inset: 0, overflowY: 'auto', overflowX: 'hidden', scrollbarGutter: 'stable' }}>
+        <Room />
+        <Suspense fallback={<div style={{ height: '100vh' }} aria-busy="true" />}><div key={cur} style={{ animation: 'snIn20 .35s ease backwards' }}><Outlet /></div></Suspense>
+      </div>
+      <header style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, height: 48, background: 'rgba(26,27,30,.8)', WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)', boxShadow: 'inset 0 -.5px 0 rgba(255,255,255,.1)' }}>
+        <div style={{ maxWidth: 1440, height: '100%', margin: '0 auto', padding: '0 48px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 24 }}>
+          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><button type="button" className="tb-sun" onClick={() => nav('/home')} aria-label="Sunny, Home" style={{ all: 'unset', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center' }}><Sun /></button></span>
+          <nav aria-label="Pages" style={{ display: 'flex', alignItems: 'center', gap: 32 }}>
+            {TABS.map(([to, l, pg]) => { const on = cur === to; return <button key={to} type="button" aria-current={on ? 'page' : undefined} onPointerEnter={() => warm(app.acct, pg)} onClick={() => nav(to)} className={st('hover', 'color:#E4E5E8')} style={{ all: 'unset', cursor: 'pointer', fontSize: 14, lineHeight: '20px', fontWeight: on ? 600 : 400, color: on ? '#F2F2F2' : '#8B8E95', transition: 'color .2s ease' }}>{l}</button>; })}
+          </nav>
+          <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 18 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, boxSizing: 'border-box', padding: '0 12px', borderRadius: 999, background: 'rgba(255,255,255,.08)', fontSize: 13, lineHeight: '20px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+              <span aria-hidden="true" style={{ flex: 'none', width: 7, height: 7, borderRadius: '50%', background: m === 'open' ? '#00ECA0' : m === 'pre' ? '#FFF000' : '#8B8E95' }} />
+              <span style={{ fontWeight: 600, color: '#DBDCE0' }}>{CHIP[m]}</span><span style={{ color: '#90939A' }}>{m === 'weekend' ? 'markets closed' : at}</span>
+            </span>
+            <button type="button" onClick={() => set({ activity: !panel })} aria-haspopup="dialog" aria-expanded={panel} aria-label={unread ? 'Activity, new trades' : 'Activity'} title="Activity" className={cx(st('hover', 'opacity:.7'))} style={{ all: 'unset', cursor: 'pointer', flex: 'none', position: 'relative', width: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#DBDCE0' }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" /></svg>
+              {unread && <span aria-hidden="true" style={{ position: 'absolute', top: 0, right: 1, width: 7, height: 7, borderRadius: '50%', background: '#FF3D52' }} />}
+            </button>
+          </span>
+        </div>
+      </header>
+      <Side open={panel} onClose={shut}><Suspense fallback={null}><ActivityPanel moment={m} onClose={shut} /></Suspense></Side>
+      <div style={{ position: 'absolute', inset: 0, zIndex: 57, pointerEvents: 'none' }}><Suspense fallback={null}><Notice moment={m} /></Suspense></div>
+      <Sheet open={app.tv} onClose={() => set({ tv: false })} label="Calls sold"><Suspense fallback={null}><TimeValue acct={app.acct} onClose={() => set({ tv: false })} /></Suspense></Sheet>
+    </div>
+  );
+}
+
+/** The panel from the right (440 px, 0.45 s). */
+function Side({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
+  const [seen, setSeen] = useState(open), box = useRef<HTMLDivElement>(null), back = useRef<Element | null>(null);
+  useEffect(() => {
+    if (open) { back.current = document.activeElement; setSeen(true); setTimeout(() => box.current?.focus({ preventScroll: true }), 30); } else if (back.current instanceof HTMLElement) { back.current.focus({ preventScroll: true }); back.current = null; }
+    if (!open) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [open, onClose]);
+  return (
+    <div aria-hidden={!open} style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'flex', justifyContent: 'flex-end', overflow: 'hidden', pointerEvents: open ? 'auto' : 'none', visibility: open ? 'visible' : 'hidden', transition: `visibility 0s linear ${open ? '0s' : '.45s'}` }}>
+      <button type="button" tabIndex={-1} aria-label="Close Activity" onClick={onClose} style={{ all: 'unset', position: 'absolute', inset: 0, background: 'rgba(0,0,0,.4)', opacity: open ? 1 : 0, transition: 'opacity .3s ease' }} />
+      <div ref={box} role="dialog" aria-label="Activity" tabIndex={-1} style={{ outline: 'none', position: 'relative', width: 440, maxWidth: '100%', height: '100%', background: 'rgba(33,34,38,.9)', WebkitBackdropFilter: 'blur(30px) saturate(180%)', backdropFilter: 'blur(30px) saturate(180%)', boxShadow: 'inset 1px 0 0 rgba(255,255,255,.12),-20px 0 60px rgba(0,0,0,.5)', transform: open ? 'translateX(0)' : 'translateX(100%)', transition: 'transform .45s cubic-bezier(.32,.72,0,1)' }}>
+        <div style={{ position: 'absolute', inset: 0 }}>{seen && children}</div>
+      </div>
+    </div>
+  );
+}

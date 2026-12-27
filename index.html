@@ -1,20 +1,19 @@
 <!doctype html>
-<html lang="en" style="background:#000000;color-scheme:dark">
+<html lang="en" style="background:#101113;color-scheme:dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="alternate icon" href="/favicon.ico" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="preload" as="font" type="font/woff2" href="/src/app/fonts/inter-latin.woff2" crossorigin />
+    <style>
+      /* Inter 300 to 700, the design's font, served from here so the first words are never drawn in another one */
+      @font-face { font-family: Inter; font-style: normal; font-weight: 300 700; font-display: swap; src: url('/src/app/fonts/inter-latin.woff2') format('woff2'); }
+    </style>
     <title>Sunny</title>
     <meta name="description" content="Sunny Wealth Management. Private, for invited accounts only." />
     <meta name="author" content="Sunny Wealth Management" />
-
     <meta name="robots" content="noindex" />
-</head>
-
+  </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
