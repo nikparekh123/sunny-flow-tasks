@@ -7,6 +7,8 @@ import { G, INK, MU, Q, R, along, spark, type Rep } from './parts';
 const line = { position: 'absolute', height: 2, borderRadius: 1 } as const, bar = { display: 'flex', alignItems: 'flex-end', gap: 3, height: 56 } as const;
 const cols = (n: number) => ({ display: 'grid', gridTemplateColumns: `repeat(${n},minmax(0,1fr))`, gap: 12 });
 const NAME = { pe: 'Earnings', ps: 'Sales', pfcf: 'Cash' } as const, KEYS = ['pe', 'ps', 'pfcf'] as const;
+/** A share price: cents only when it is small, so $9.43 is not shown as $9. */
+const usd = (v: number) => (v < 20 ? v.toFixed(2).replace(/\.00$/, '') : Math.round(v).toLocaleString('en-US'));
 const dl = (v: number) => `$${v < 10 ? v.toFixed(1) : Math.round(v)}`;
 
 export function ReportParts({ r, px, put, many, id }: { r: Rep; px: number; put: number | null; many: boolean; id: string }) {
@@ -33,12 +35,12 @@ export function ReportParts({ r, px, put, many, id }: { r: Rep; px: number; put:
               <span className="co-m">{b.s}</span>
             </div>); })}
           {r.dollar && <div className="co-c">
-            <span className="co-l">Each $1 of sales</span><span className="co-n">{r.dollar.kept}¢ {r.dollar.kept < 0 ? 'lost' : 'kept'}</span>
-            <div role="img" aria-label={`Of each dollar ${r.dollar.p[0]} cents makes the product, ${r.dollar.p[1]} cents runs the company, ${r.dollar.p[2]} cents is tax and other, ${r.dollar.kept} cents is kept`} style={bar}>{[...r.dollar.p, r.dollar.kept].map((f, i) => <span key={i} style={{ flex: Math.max(0, f), height: 14, borderRadius: 4, background: i === 3 ? G : Q }} />)}</div>
+            <span className="co-l">Each $1 of sales</span><span className="co-n">{Math.abs(r.dollar.kept)}¢ {r.dollar.kept < 0 ? 'lost' : 'kept'}</span>
+            <div role="img" aria-label={`Of each dollar ${r.dollar.p[0]} cents makes the product, ${r.dollar.p[1]} cents runs the company, ${r.dollar.p[2]} cents is tax and other, ${Math.abs(r.dollar.kept)} cents is ${r.dollar.kept < 0 ? 'lost' : 'kept'}`} style={bar}>{[...r.dollar.p, r.dollar.kept].map((f, i) => <span key={i} style={{ flex: Math.max(0, f), height: 14, borderRadius: 4, background: i === 3 ? G : Q }} />)}</div>
             <span className="co-m">{r.dollar.p[0]}¢ to make it, {r.dollar.p[1]}¢ to run it</span>
           </div>}
           {r.mix && <div className="co-c">
-            <span className="co-l">Where sales come from</span><span className="co-n" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.mix[0].v}% {r.mix[0].l}</span>
+            <span className="co-l">Where sales come from</span><span className="co-n" style={{ overflow: 'hidden', textOverflow: 'ellipsis', ...(r.mix[0].l.length > 7 ? { fontSize: 28 } : null) }}>{r.mix[0].v}% {r.mix[0].l}</span>
             <div role="img" aria-label={`Of its sales ${r.mix.map((x) => `${x.v}% is ${x.l}`).join(', ')}`} style={bar}>{r.mix.map((x, i) => <span key={x.l} style={{ flex: x.v, height: 14, borderRadius: 4, background: ['#AEB1B8', '#5C5E65', Q, '#35373C'][i] }} />)}</div>
             <span className="co-m">{r.mix.slice(1).map((x) => `${x.v}% ${x.l}`).join(', ')}</span>
           </div>}
@@ -141,10 +143,10 @@ function Ratio({ r, keys }: { r: Rep; keys: ('pe' | 'ps' | 'pfcf')[] }) {
 }
 /** The report's own fair value: from his put to the highest target, with now and the report as dots. */
 function Worth({ fair, high, px, put, many }: { fair: number; high: number | null; px: number; put: number | null; many: boolean }) {
-  const D = ([put != null && [many ? 'Your puts' : 'Your put', put, MU], ['Now', px, INK], ['The report', fair, G], high != null && ['Highest', high, MU]].filter(Boolean) as [string, number, string][]).sort((a, b) => a[1] - b[1]), L = along(D, 30, 27), a = L.find((x) => x.l === 'Now')!.at, z = L.find((x) => x.l === 'The report')!.at;
+  const D = ([put != null && [many ? 'Your puts' : 'Your put', put, MU], ['Now', px, INK], ['The report', fair, G], high != null && ['Highest', high, MU]].filter(Boolean) as [string, number, string][]).sort((a, b) => a[1] - b[1]), L = along(D, (p, q) => (p === 'The report' || q === 'The report' ? 37 : 30), 27), a = L.find((x) => x.l === 'Now')!.at, z = L.find((x) => x.l === 'The report')!.at;
   return (
     <div className="co-c">
-      <span className="co-l">The report says</span><span className="co-n">${Math.round(fair).toLocaleString('en-US')}</span>
+      <span className="co-l">The report says</span><span className="co-n">${usd(fair)}</span>
       <div role="img" aria-label={D.map((q) => `${q[0]} $${Math.round(q[1])}`).join(', ')} style={{ position: 'relative', height: 66, margin: '10px 6px 0' }}>
         <span style={{ ...line, left: 0, right: 0, top: 6, background: 'rgba(255,255,255,.12)' }} /><span style={{ position: 'absolute', left: `${Math.min(a, z)}%`, width: `${Math.abs(z - a)}%`, top: 6, height: 2, background: fair >= px ? G : R }} />
         {L.map((r) => <Mark key={r.l} r={r} whole />)}

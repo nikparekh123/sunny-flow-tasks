@@ -11,7 +11,7 @@ const v = (R: Rows, part: string, item: string, period = '') => { const x = R.fi
 const w = (R: Rows, part: string, item: string, period = '') => R.find((r) => r.part === part && r.item === item && r.period === period)?.words ?? null;
 /** Big dollars as the design writes them: $35.4B, $125B, $820M. */
 export const BIG = (x: number) => { const a = Math.abs(x), s = x < 0 ? '−' : ''; return a >= 1e12 ? `${s}$${(a / 1e12).toFixed(2)}T` : a >= 1e11 ? `${s}$${+(a / 1e9).toFixed(1)}B` : a >= 1e9 ? `${s}$${(a / 1e9).toFixed(1)}B` : `${s}$${Math.round(a / 1e6)}M`; };
-const show = (x: number, unit: string | null) => (unit === '$B' ? BIG(x) : unit === '$' ? `${x < 0 ? '−' : ''}$${Math.abs(x).toFixed(2)}` : unit === '%' ? `${x < 0 ? '−' : ''}${+Math.abs(x).toFixed(1)}%` : String(+x.toFixed(1)));
+const show = (x: number, unit: string | null): string => (unit?.startsWith('C$') ? show(x, unit.slice(1)).replace('$', 'C$') : unit === '$B' ? BIG(x) : unit === '$' ? `${x < 0 ? '−' : ''}$${Math.abs(x).toFixed(2)}` : unit === '%' ? `${x < 0 ? '−' : ''}${+Math.abs(x).toFixed(1)}%` : (+x.toFixed(1)).toLocaleString('en-US').replace('-', '−'));
 export const latest = (s: Src, t: string) => (s.reports ?? []).filter((r) => r.ticker === t && r.facts?.length).sort((a, b) => (String(a.report_date) < String(b.report_date) ? 1 : -1))[0] ?? null;
 
 export function reportOf(s: Src, t: string, price: number) {
@@ -28,8 +28,8 @@ export function reportOf(s: Src, t: string, price: number) {
   const years = (item: string) => R.filter((x) => x.part === 'year' && x.item === item && x.value != null && /^\d{4}$/.test(x.period)).sort((a, b) => +a.period - +b.period).slice(-4).map((x) => [x.period, Number(x.value)] as [string, number]);
   const biz = (['sales', 'profit'] as const).map((k) => {
     const Y = years(k); if (Y.length < 2) return null;
-    const a = Y[Y.length - 2][1], z = Y[Y.length - 1][1], g = a > 0 ? (z / a - 1) * 100 : null, name = k === 'sales' ? 'Sales' : 'Profit';
-    return { l: name, v: BIG(z), y: Y, s: g == null ? (z >= 0 ? 'A profit, after a loss' : a < 0 && z > a ? 'A smaller loss than last year' : 'A loss this year') : z < 0 ? 'A loss this year' : g >= 90 && g < 110 ? (g < 100 ? 'Nearly double last year' : 'Double last year') : `${g >= 0 ? 'Up' : 'Down'} ${Math.round(Math.abs(g))}% this year` };
+    const a = Y[Y.length - 2][1], z = Y[Y.length - 1][1], g = a > 0 ? (z / a - 1) * 100 : null, name = k === 'sales' ? 'Sales' : 'Profit', unit = R.find((x) => x.part === 'year' && x.item === k)?.unit ?? '$B';
+    return { l: name, v: show(z, unit), y: Y, s: g == null ? (z >= 0 ? 'A profit, after a loss' : a < 0 && z > a ? 'A smaller loss than last year' : 'A loss this year') : z < 0 ? 'A loss this year' : g >= 90 && g < 110 ? (g < 100 ? 'Nearly double last year' : 'Double last year') : `${g >= 0 ? 'Up' : 'Down'} ${Math.round(Math.abs(g))}% this year` };
   });
   const kept = v(R, 'dollar', 'kept'), dol = ['make', 'run', 'other'].map((k) => v(R, 'dollar', k)), fine = kept != null && dol.every((x) => x != null && x >= 0) && Math.abs(kept + dol.reduce((a, b) => a! + b!, 0)! - 100) <= 2;
   const mix = R.filter((x) => x.part === 'mix' && x.value != null).map((x) => ({ l: x.words ?? x.item, v: Math.round(Number(x.value)) })).sort((a, b) => b.v - a.v).slice(0, 4), mixOk = mix.length > 1 && Math.abs(mix.reduce((a, x) => a + x.v, 0) - 100) <= 3;
@@ -45,7 +45,8 @@ export function reportOf(s: Src, t: string, price: number) {
   if (next) news.unshift({ d: MD(next.d), h: `Next report${next.est ? ', a guess at the day' : ''}.${usual ? ` It usually moves the price about ${Math.round(usual)}%` : ''}`.replace(/\.$/, ''), c: 2 });
   const G = R.find((x) => x.part === 'goal' && x.period === 'now' && x.value != null), before = G ? v(R, 'goal', G.item, 'before') : null;
   const path = G ? R.filter((x) => x.part === 'goal' && x.item === G.item && /^\d{4}$/.test(x.period) && x.value != null).sort((a, b) => +a.period - +b.period).map((x) => Number(x.value) / 1e9) : [];
-  const goal = G && before != null && path.length >= 2 ? { words: `It now expects ${BIG(Number(G.value))} of ${G.words ?? 'sales'} next year, not ${BIG(before)}`, name: (G.words ?? 'Sales').replace(/^./, (x) => x.toUpperCase()), now: Number(G.value) / 1e9, before: before / 1e9, unit: 'B', path: [...path, Number(G.value) / 1e9], to: (path.length - 1) / path.length, when: 'next year' } : null;
+  const when = G ? w(R, 'goal', G.item, 'when') ?? 'next year' : '';
+  const goal = G && before != null && path.length >= 2 ? { words: `It now expects ${BIG(Number(G.value))} of ${G.words ?? 'sales'} ${when}, not ${BIG(before)}`, name: (G.words ?? 'Sales').replace(/^./, (x) => x.toUpperCase()), now: Number(G.value) / 1e9, before: before / 1e9, unit: 'B', path: [...path, Number(G.value) / 1e9], to: (path.length - 1) / path.length, when } : null;
   const lastDay = w(R, 'report', 'last_quarter');
   return {
     at: day, old: age > 10 ? age : null, atS: MD(day), lastS: lastDay ? MD(lastDay) : null, last, biz: biz.filter(Boolean), dollar: fine ? { kept: Math.round(kept!), p: dol.map((x) => Math.round(x!)) } : null, mix: mixOk ? mix : null, score: score.length === 3 ? score : null,

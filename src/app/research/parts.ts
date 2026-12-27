@@ -9,10 +9,10 @@ export interface Rep {
 }
 export const G = '#8CB29B', R = '#D0868A', INK = '#E4E5E8', MU = '#8B8E95', Q = '#46484E';
 /** Points on one line from the lowest price to the highest. The labels under them are kept apart when two prices are close. */
-export function along(D: [string, number, string][], edge: number, mid: number) {
+export function along(D: [string, number, string][], edge: number | ((a: string, b: string) => number), mid: number) {
   const n = D.length - 1, lo = D[0][1], hi = D[n][1], X = D.map((q) => ((q[1] - lo) / (hi - lo || 1)) * 100), L = X.slice();
   for (let k = 0; k < 60; k++) for (let i = 1; i < L.length; i++) {
-    const o = (i === 1 || i === L.length - 1 ? edge : mid) - (L[i] - L[i - 1]); if (o <= 0) continue;
+    const o = (i === 1 || i === L.length - 1 ? (typeof edge === 'number' ? edge : edge(D[i - 1][0], D[i][0])) : mid) - (L[i] - L[i - 1]); if (o <= 0) continue;
     const l0 = i - 1 === 0, r0 = i === n;
     if (l0 && !r0) L[i] += o; else if (r0 && !l0) L[i - 1] -= o; else if (!l0) { L[i] += o / 2; L[i - 1] -= o / 2; } else break;
   }
