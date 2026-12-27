@@ -17,7 +17,6 @@ export const CSS = `.cq-sl{-webkit-appearance:none;appearance:none;display:block
 .cq-sl:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(127,127,127,.4)}.cq-sl:active::-webkit-slider-thumb{transform:scale(1.12)}
 .cq-b,.cq-p{transition:height .42s cubic-bezier(.22,.9,.24,1)}.cq-c{transition:background-color .45s ease,box-shadow .3s ease,color .3s ease!important}
 @keyframes cqIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}.cq-in{animation:cqIn .5s cubic-bezier(.22,.9,.24,1) both}
-/* the whole search pill shows the focus, not a box inside it */.cq-find input:focus-visible{outline:none!important}.cq-find:focus-within{box-shadow:0 0 0 2px #E4E5E8}
 /* the planner's plus and minus boxes; three cards in a narrow window leave them little room */.cq-n{container-type:inline-size;padding:10px 0}.cq-nl{padding:0 10px}.cq-nr{gap:4px;padding:0 10px}.cq-nv{font-size:18px}.cq-nw{font-size:14px}
 @container (max-width:118px){.cq-nr{gap:2px;padding:0 5px}.cq-nv{font-size:16px}.cq-nw{font-size:12px}}
 @media (prefers-reduced-motion:reduce){.cq-b,.cq-p,.cq-c{transition:none!important}.cq-in{animation:none}}`;

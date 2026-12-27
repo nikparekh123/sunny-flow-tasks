@@ -16,7 +16,7 @@ const CSS = `@keyframes rsCyc{0%{opacity:0;transform:translateY(8px)}5%{opacity:
 .rs-t{position:absolute;left:0;right:0;bottom:0;opacity:0;animation:rsCyc 9s infinite}.rs-one .rs-t{opacity:1;animation:none}
 @keyframes rsIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
 .app .rs-tile{animation:rsIn .5s cubic-bezier(.2,.7,.2,1) both;transition:filter .22s ease,scale .2s ease}.rs-tile:hover{filter:brightness(1.12)}.app .rs-tile:focus-visible{outline-offset:3px;border-radius:28px!important}
-.rs-find:focus-within{box-shadow:0 0 0 2px #E4E5E8}.rs-find input:focus-visible{outline:none!important}.rs-find input::placeholder{color:#AAADB4;opacity:1}.rs-find input::-webkit-search-cancel-button{display:none}
+.rs-find input::placeholder{color:#AAADB4;opacity:1}.rs-find input::-webkit-search-cancel-button{display:none}
 @media (prefers-reduced-motion:reduce){.rs-t:first-child{opacity:1}}`;
 const INK = '#E4E5E8', MU = '#8B8E95', TINT = 'rgba(255,255,255,.12)', CARD = '#1A1B1E', G = '#8CB29B', R = '#D0868A';
 const SPAN: Record<Size, [number, number]> = { big: [2, 2], wide: [2, 1], tall: [1, 2], sm: [1, 1] };
@@ -61,7 +61,7 @@ export default function Research() {
             <h1 style={{ margin: 0, fontSize: 32, lineHeight: '38px', fontWeight: 700, letterSpacing: '-.01em' }}>Research</h1>
             <span style={{ fontSize: 15, lineHeight: '20px', color: MU }}>{d ? `${d.tiles.length} ${d.tiles.length === 1 ? 'company' : 'companies'}` : '\u00a0'}</span>
           </div>
-          <label className="rs-find" style={{ boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, width: 320, height: 44, padding: '0 16px', borderRadius: 999, background: TINT, color: '#AAADB4', cursor: 'text' }}>
+          <label className="rs-find find" style={{ boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, width: 320, height: 44, padding: '0 16px', borderRadius: 999, background: TINT, color: '#AAADB4', cursor: 'text' }}>
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" style={{ flex: 'none', display: 'block' }}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.8-3.8" /></svg>
             <input type="search" value={q} onChange={(e) => type(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') type(''); else if (e.key === 'Enter' && s) { const x = L[0] ?? more[0]; if (x) go.current(x.t); } }} placeholder="Find any company" aria-label="Find any company" autoComplete="off" spellCheck={false}
               style={{ all: 'unset', flex: 1, minWidth: 0, fontSize: 15, lineHeight: '20px', color: INK }} />

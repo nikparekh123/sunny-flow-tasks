@@ -4,6 +4,8 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothi
 select,input,button,textarea{font-family:inherit}
 ::selection{background:rgba(228,229,232,.22)}
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[role=button]:focus-visible,[tabindex]:focus-visible{outline:2px solid #E4E5E8!important;outline-offset:2px;border-radius:6px}
+/* a search box has no outline: the blinking cursor shows where he is (Nik, 27 December) */
+.find input:focus-visible{outline:none!important}
 .tb-sun svg{width:40px;height:22px}
 @keyframes snIn20{from{opacity:0}to{opacity:1}}
 @keyframes s138rise{from{transform:translateY(22px)}to{transform:translateY(0)}}

@@ -39,7 +39,7 @@ export function Filter(p: P) {
                         <path d="M2 2l10 10M12 2L2 12" fill="none" stroke="#AEB1B8" strokeWidth="2" strokeLinecap="round" />
                       </svg></button>
                   </>}
-                  <label style={{ boxSizing: "border-box", display: "flex", alignItems: "center", gap: "8px", width: "260px", height: "40px", padding: "0 8px 0 14px", borderRadius: "999px", background: "#25262A", color: "#8B8E95" }}>
+                  <label className="find" style={{ boxSizing: "border-box", display: "flex", alignItems: "center", gap: "8px", width: "260px", height: "40px", padding: "0 8px 0 14px", borderRadius: "999px", background: "#25262A", color: "#8B8E95" }}>
                     <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" style={{ flex: "none", display: "block" }}>
                       <circle cx="11" cy="11" r="7" />
                       <path d="M20 20l-3.800-3.800" />
