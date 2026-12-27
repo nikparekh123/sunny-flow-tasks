@@ -1,6 +1,7 @@
 // Sundial, Today: the read, every position as a card, how he is spread, and the book in plain words. My views opens here
-// in place of it. The order of the cards only changes when he picks another filter, switch or account, never by itself.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// in place of it. The order of the cards only changes when he picks another filter or account: the switch between fair value
+// and delta changes the numbers and leaves every card where it is (Nik, 27 Dec).
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { isoOf, ny, WL } from '../lib/days';
 import type { Acct } from '../lib/state';
@@ -26,11 +27,13 @@ export default function Today({ acct, data, views: open }: { acct: Acct; data: D
   const ids = N.map((n) => n.t).join(), pick = (f[0] === 'w' ? N.filter((n) => inFilter(f, n, s.set, rich)).map((n) => n.t).join() : '');
   const order = useMemo(() => {
     const L = N.filter((n) => (f === 'only' ? !!only?.t.includes(n.t) : inFilter(f, n, views().set, rich))), key = (n: Pos) => `${n.nm} ${n.t}`.toLowerCase(), first = (n: Pos) => (n.nm.toLowerCase().startsWith(q) || n.t.toLowerCase().startsWith(q) ? 0 : 1);
-    if (f === 'iv') L.sort((a, b) => rich.indexOf(a.t) - rich.indexOf(b.t)); else L.sort((a, b) => (lead === 'delta' && a.d < 0 !== b.d < 0 ? (a.d < 0 ? -1 : 1) : a.rk - b.rk));
+    if (f === 'iv') L.sort((a, b) => rich.indexOf(a.t) - rich.indexOf(b.t)); else L.sort((a, b) => a.rk - b.rk);
     return { of: L.length, L: (q ? L.filter((n) => key(n).includes(q)).sort((a, b) => first(a) - first(b)) : L).map((n) => n.t) };
-  }, [ids, acct, f, lead, q, pick]); // eslint-disable-line react-hooks/exhaustive-deps
-  const was = useRef(acct); useEffect(() => { if (was.current === acct) return; was.current = acct; setF('all'); setLd(null); setSq(''); row.current?.scrollTo({ left: 0 }); }, [acct]);
-  useEffect(() => { row.current?.scrollTo({ left: 0 }); }, [f, lead, q]);
+  }, [ids, acct, f, q, pick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const at = useRef(0), was = useRef(acct); useEffect(() => { if (was.current === acct) return; was.current = acct; setF('all'); setLd(null); setSq(''); at.current = 0; row.current?.scrollTo({ left: 0 }); }, [acct]);
+  useEffect(() => { at.current = 0; row.current?.scrollTo({ left: 0 }); }, [f, q]);
+  // back from My views, the row is where he left it
+  useLayoutEffect(() => { if (!open && at.current) row.current?.scrollTo({ left: at.current }); }, [open]);
   const F3 = useMemo(() => far(N, s.set, s.rg), [N, s.set, s.rg]), sess = data.sess, when = sess === isoOf(ny()) ? 'today' : `on ${WL[new Date(`${sess}T12:00:00Z`).getUTCDay()]}`;
 
   // the pop-up: one at a time, and new prices reach it while it is open
@@ -76,7 +79,7 @@ export default function Today({ acct, data, views: open }: { acct: Acct; data: D
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><Notes names={N} books={books} /></div>
         {!!q && !order.L.length && <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: '20px', color: '#8B8E95' }}>No position matches “{sq.trim()}”.</p>}
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', minWidth: 0 }}>
-          <div ref={row} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingLeft: 3, padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
+          <div ref={row} onScroll={(e) => { at.current = e.currentTarget.scrollLeft; }} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingLeft: 3, padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
             {order.L.map((t) => { const n = N.find((x) => x.t === t); if (!n) return null; const L = s.notes.filter((x) => x.t === t && books.includes(x.b)), b = data.book[t] ?? acct;
               return <div key={t} data-t={t} style={{ flex: 'none', width: 380, scrollSnapAlign: 'start' }}><Card n={n} m={mine(s.set, t)} rg={s.rg} hz={data.hedge?.z ?? null} lead={lead} big={big(n)} hot={F3.includes(t)} notes={L.length ? L : NOTE} book={b} can={s.own.includes(b)} edit={s.edit} when={when} onOpen={onOpen} onView={toViews} /></div>; })}
           </div>

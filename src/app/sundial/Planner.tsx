@@ -25,6 +25,18 @@ const KEEP = 'sunny.planner', MINE = 'sunny.planner.added', live = new Map<strin
 const load = <T,>(k: string, s: Storage): T[] => { try { return JSON.parse(s.getItem(k) ?? '[]'); } catch { return []; } }, save = (k: string, v: unknown, s: Storage) => { try { s.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 const put = (t: string, v: Live) => { live.set(t, v); subs.forEach((f) => f()); };
 const call = async (body: Record<string, unknown>) => { const { data, error } = await supabase.functions.invoke('sundial', { body }); if (error) throw error; return data as any; };
+// the big list: every company in the S&P 1500 and the Nasdaq 100, and the best known ones from outside them. Read once,
+// 1,000 at a time (the database gives no more in one answer). A year of prices is asked for only when he picks one.
+let big: Promise<[string, string, string][]> | null = null, all: [string, string, string][] | null = null;
+const everyone = () => (big ??= (async () => {
+  const out: [string, string, string][] = [];
+  if (FX) out.push(...(await fetch('/__fx/companies.json').then((r) => r.json()) as [string, string, string][]));
+  else for (let i = 0; ; i += 1000) {
+    const { data, error } = await (supabase.from('companies' as never) as any).select('ticker,name,sector').eq('in_planner', true).order('ticker').range(i, i + 999); if (error) throw error;
+    out.push(...(data as any[]).map((x) => [x.ticker, x.name, x.sector ?? 'Other'] as [string, string, string])); if (data.length < 1000) break;
+  }
+  return (all = out);
+})().catch(() => { big = null; return []; }));
 /** One company from the market data: today's price, a put near it, and a year of moves. */
 async function ask(t: string, n: string) {
   const was = live.get(t); if (was && was.s !== 'down') return;
@@ -41,22 +53,23 @@ const said = (t: string, n: string, ind: string) => (ind !== 'Funds' || n === t 
 const plain = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9&]+/g, ' ')}`;
 
 export default function Planner({ acct }: { acct: Acct }) {
-  const { data: p } = usePage<Pack>(acct, 'forecast');
+  const { data: p } = usePage<Pack>(acct, 'forecast'), [wide, setWide] = useState(all);
   useCss('forecast', CSS); useApp();
-  return <div style={wrap} aria-busy={!p}><div style={inner}><section aria-label="Planner" style={col(12)}>
+  useEffect(() => { let on = true; if (!wide) void everyone().then((L) => { if (on) setWide(L); }); return () => { on = false; }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  return <div style={wrap} aria-busy={!p || !wide}><div style={inner}><section aria-label="Planner" style={col(12)}>
     <Head t="Planner" s="Pick the companies you’re looking at and see what they do to your score." />
-    {p?.plan ? <Body p={p} plan={p.plan} /> : <div style={{ display: 'flex', gap: 40 }}><div style={{ flex: 'none', width: 320 }}><Shape h={732} /></div><div style={{ flex: 1 }} /></div>}
+    {p?.plan && wide ? <Body p={p} plan={p.plan} extra={wide} /> : <div style={{ display: 'flex', gap: 40 }}><div style={{ flex: 'none', width: 320 }}><Shape h={732} /></div><div style={{ flex: 1 }} /></div>}
   </section></div></div>;
 }
 
-function Body({ p, plan }: { p: Pack; plan: Plan }) {
+function Body({ p, plan, extra }: { p: Pack; plan: Plan; extra: [string, string, string][] }) {
   const [rows, setRows] = useState<Row[]>(() => load<Row>(KEEP, sessionStorage)), [mine, setMine] = useState<[string, string][]>(() => load(MINE, localStorage)), [stuck, setStuck] = useState(false), [, again] = useState(0), [added, say] = useState('');
   const hero = useRef<HTMLDivElement>(null);
   useEffect(() => { save(KEEP, rows, sessionStorage); }, [rows]);
   useEffect(() => { const f = () => again((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
   // the thin line with the score shows only once the big number has gone under the top bar
   useEffect(() => { const e = hero.current; if (!e || !window.IntersectionObserver) return; const o = new IntersectionObserver((x) => { const r = x[x.length - 1]; setStuck(!r.isIntersecting && r.boundingClientRect.top < 110); }, { rootMargin: '-108px 0px 0px 0px' }); o.observe(e); return () => o.disconnect(); }, []);
-  const items = useMemo(() => { const L = plan.list.map(([t, n, ind]) => ({ t, n: said(t, n, ind), ind })), has = new Set(L.map((x) => x.t)); return [...L, ...mine.filter((x) => !has.has(x[0])).map(([t, n]) => ({ t, n, ind: 'Added by you' }))].sort((a, b) => (a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1)); }, [plan, mine]);
+  const items = useMemo(() => { const L = plan.list.map(([t, n, ind]) => ({ t, n: said(t, n, ind), ind })), has = new Set(L.map((x) => x.t)); for (const [t, n, ind] of extra) if (!has.has(t)) { has.add(t); L.push({ t, n, ind }); } return [...L, ...mine.filter((x) => !has.has(x[0])).map(([t, n]) => ({ t, n, ind: 'Added by you' }))].sort((a, b) => (a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1)); }, [plan, mine, extra]);
   // a pick asks for a live price and a put; the score itself is ready at once when its year of prices is here
   const need = rows.map((r) => r.t).join(' ');
   useEffect(() => { for (const r of rows) if (!FX || !plan.r[r.t] || !plan.put[r.t]) void ask(r.t, r.n); }, [need, plan]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -152,11 +165,12 @@ const List = memo(function List({ items, on, pick, note }: { items: Item[]; on: 
   useEffect(() => {
     if (!none || FX) { setFar(null); return; }
     const w = q.trim(); setFar({ q: w, s: 'busy', L: [] }); let off = false;
-    const t = setTimeout(async () => { try { const r = await call({ mode: 'plan_find', q: w }); if (!off) setFar({ q: w, s: 'ok', L: ((r?.matches ?? []) as any[]).slice(0, 6).map((m) => ({ t: m.t, n: m.name, ind: m.kind === 'etf' ? 'Funds' : '' })) }); } catch { if (!off) setFar({ q: w, s: 'down', L: [] }); } }, 350);
+    const t = setTimeout(async () => { try { const r = await call({ mode: 'plan_find', q: w }); if (!off) setFar({ q: w, s: 'ok', L: ((r?.matches ?? []) as any[]).slice(0, 6).map((m) => ({ t: m.t, n: m.name, ind: String(m.kind).toLowerCase() === 'etf' ? 'Funds' : '' })) }); } catch { if (!off) setFar({ q: w, s: 'down', L: [] }); } }, 350);
     return () => { off = true; clearTimeout(t); };
   }, [none, q]);
-  const G = new Map<string, Item[]>(); for (const x of hits) { const h = by === 'ind' ? x.ind : /^[a-z]/i.test(x.n) ? x.n.charAt(0).toUpperCase() : '#'; G.set(h, [...(G.get(h) ?? []), x]); }
-  const groups = [...G].sort((a, b) => (a[0] < b[0] ? -1 : 1)), W = q.trim().toUpperCase();
+  const W = q.trim().toUpperCase(), full = W && hits.find((x) => x.t === W);   // a ticker typed in full comes first: F is Ford
+  const G = new Map<string, Item[]>(); for (const x of hits) { if (x === full) continue; const h = by === 'ind' ? x.ind : /^[a-z]/i.test(x.n) ? x.n.charAt(0).toUpperCase() : '#'; G.set(h, [...(G.get(h) ?? []), x]); }
+  const groups = [...(full ? [[`Ticker ${W}`, [full]] as [string, Item[]]] : []), ...[...G].sort((a, b) => (a[0] < b[0] ? -1 : 1))];
   const move = (e: KeyboardEvent<HTMLElement>, first?: boolean) => { const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!d) return; const B = [...(box.current?.querySelectorAll<HTMLButtonElement>('button[data-co]') ?? [])], i = first ? -1 : B.indexOf(document.activeElement as HTMLButtonElement); if (first && d < 0) return; e.preventDefault(); if (i + d < 0) box.current?.parentElement?.querySelector('input')?.focus(); else B[i + d]?.focus(); };
   const line = (x: Item, fresh?: boolean) => { const o = set.has(x.t); return <button key={x.t} data-co type="button" aria-pressed={o} onClick={() => pick(x, fresh)} className={st('hover', `background:${HI}`)} style={{ ...bare, width: 'calc(100% - 2px)', margin: '0 1px', height: 42, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '0 23px', fontSize: 15, lineHeight: '20px', fontWeight: o ? 600 : 400, color: C.ink, background: o ? HI : 'transparent' }}>
     <span style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.n}</span>
@@ -173,10 +187,10 @@ const List = memo(function List({ items, on, pick, note }: { items: Item[]; on: 
       <div role="group" aria-label="Order of the list" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 3, borderRadius: 999, background: HI }}>
         {([['az', 'A to Z'], ['ind', 'By industry']] as const).map(([o, l]) => <button key={o} type="button" aria-pressed={by === o} onClick={() => { setBy(o); if (box.current) box.current.scrollTop = 0; }} style={{ ...bare, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, ...t13, fontWeight: by === o ? 600 : 400, background: by === o ? TRK : 'transparent', color: by === o ? C.ink : C.mute }}>{l}</button>)}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 4px', ...t13, color: C.mute }}><span>{k ? `${hits.length} of ${items.length} companies` : `${items.length} companies`}</span><span style={{ color: C.ink, fontWeight: 600 }}>{n ? `${n} picked` : ''}</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 4px', ...t13, color: C.mute }}><span>{k ? `${hits.length.toLocaleString('en-US')} of ${items.length.toLocaleString('en-US')} companies` : `${items.length.toLocaleString('en-US')} companies`}</span><span style={{ color: C.ink, fontWeight: 600 }}>{n ? `${n} picked` : ''}</span></div>
     </div>
     <div ref={box} onKeyDown={(e) => move(e)} style={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'none', paddingBottom: 28, WebkitMaskImage: 'linear-gradient(#000 calc(100% - 44px),transparent)', maskImage: 'linear-gradient(#000 calc(100% - 44px),transparent)' }}>
-      {groups.map(([h, L]) => <div key={h} role="group" aria-label={h}>{head(h)}{L.map((x) => line(x))}</div>)}
+      {groups.map(([h, L]) => <div key={h} role="group" aria-label={h} style={{ contentVisibility: 'auto', containIntrinsicSize: `auto ${36 + 42 * L.length}px` }}>{head(h)}{L.map((x) => line(x))}</div>)}
       {none && (FX || !far ? quiet('Nothing on your list matches that.') : far.s === 'busy' ? quiet(`Looking for ${W}...`) : far.s === 'down' ? quiet('Can’t look it up right now. Try again.') : far.L.length ? <div role="group" aria-label="Not on your list yet">{head('Not on your list yet')}{far.L.map((x) => line(x, true))}</div> : quiet(`We couldn’t find ${W}. Check the spelling.`))}
       {note && k && hits.some((x) => x.t === note) && quiet('Added to your list.')}
     </div>
