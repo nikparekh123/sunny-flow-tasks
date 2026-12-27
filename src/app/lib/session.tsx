@@ -36,7 +36,7 @@ export function useSession(): Who {
   }, []);
   return who;
 }
-export async function signOut() { dropKept(); await supabase.auth.signOut(); }
+export async function signOut() { dropKept(); await supabase.auth.signOut({ scope: 'local' }); }   // this browser only: without it the phone is signed out too
 export async function saveSettings(uid: string | null, p: Record<string, unknown>) {
   if (!uid) return;
   await supabase.from('user_settings' as never).upsert({ user_id: uid, ...p, updated_at: new Date().toISOString() } as never, { onConflict: 'user_id' });
@@ -45,11 +45,13 @@ export async function saveSettings(uid: string | null, p: Record<string, unknown
 export function useIdleOut(on: boolean, out: () => void, minutes = 30) {
   useEffect(() => {
     if (!on || FX) return;
-    let at = Date.now();
-    const touch = () => { at = Date.now(); };
+    // the last use is shared between tabs, so a quiet tab never signs out the one he is working in
+    let at = Date.now(), put = 0;
+    const K = 'sunny.used', last = () => { try { return Math.max(at, Number(localStorage.getItem(K)) || 0); } catch { return at; } };
+    const touch = () => { at = Date.now(); if (at - put > 15_000) { put = at; try { localStorage.setItem(K, String(at)); } catch { /* this tab only */ } } };
     const ev = ['pointerdown', 'keydown', 'wheel', 'pointermove', 'touchstart'] as const;
     ev.forEach((e) => window.addEventListener(e, touch, { passive: true }));
-    const id = setInterval(() => { if (Date.now() - at > minutes * 60_000) out(); }, 30_000);
+    const id = setInterval(() => { if (Date.now() - last() > minutes * 60_000) out(); }, 30_000);
     return () => { ev.forEach((e) => window.removeEventListener(e, touch)); clearInterval(id); };
   }, [on, out, minutes]);
 }

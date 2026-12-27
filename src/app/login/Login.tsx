@@ -1,7 +1,6 @@
 // The login (design package of 27 Dec 2026, file 08). The finished way is: the email, then approve on the phone, then a
-// backup on this computer (Later.tsx). Until the phone app can approve, the second step asks for the 10-digit code he
-// already has, in the design's own code boxes. The email is checked for its shape only: it is never sent or kept, and
-// the answer to a wrong code is the same for everyone.
+// backup on this computer (Later.tsx). Until the phone app can approve, the second step is the design's own emailed code
+// (Phone Login): 6 digits, 10 minutes, 5 tries, 30 seconds before it can be sent again.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,7 +8,7 @@ import { warm } from '../lib/data';
 import { signOut, useSession } from '../lib/session';
 import { get } from '../lib/state';
 import { useCss } from '../ui/style';
-import { signInWithCode } from './code';
+import { checkCode, sendCode } from './code';
 
 const CSS = `.lg *{box-sizing:border-box}.lg button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.lg button:focus-visible{outline:2px solid #E4E5E8;outline-offset:3px;border-radius:8px}
 .lg{position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:520px;overflow-y:auto;background:#101113;color:#E4E5E8;font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
@@ -20,10 +19,10 @@ const CSS = `.lg *{box-sizing:border-box}.lg button{all:unset;box-sizing:border-
 .lg-e{min-height:28px;margin-top:8px;padding-bottom:8px;font-size:14px;line-height:20px;color:#D0868A}.lg-no{margin-top:28px;height:120px;border-radius:16px;background:#222327;display:flex;align-items:center;justify-content:center;font-size:56px;line-height:64px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.lg-w{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;font-size:14px;line-height:20px;color:#AEB1B8}.lg-w span{width:7px;height:7px;border-radius:50%;background:#AEB1B8;animation:lgP 1.8s ease-in-out infinite}@keyframes lgP{0%,100%{opacity:.25}50%{opacity:1}}@media (prefers-reduced-motion:reduce){.lg-w span{animation:none}}
 .lg-r{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;margin-top:12px}.lg .lg-k{padding:8px 0;font-size:14px;line-height:20px;color:#AEB1B8;transition:color .2s}.lg .lg-k:hover{color:#E4E5E8}
 .lg-n{margin:24px 0 0;padding-top:20px;border-top:1px solid rgba(255,255,255,.08);font-size:13px;line-height:20px;color:#8B8E95;text-wrap:balance}.lg-f{flex:none;width:100%;max-width:1440px;margin:0 auto;padding:20px 48px 24px;font-size:12px;line-height:16px;color:#8B8E95}
-.lg-d{position:relative;display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-top:28px}.lg-d span{display:flex;align-items:center;justify-content:center;height:52px;border-radius:10px;background:#222327;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;transition:box-shadow .15s}.lg-d:focus-within .on{box-shadow:inset 0 0 0 1.5px #AEB1B8}.lg-d input{all:unset;position:absolute;inset:0;width:100%;height:100%;font-size:20px;opacity:0;cursor:text}
-@media (max-width:760px){.lg-t,.lg-f{padding-left:24px;padding-right:24px}.lg-c{padding:28px 24px;margin:12px auto auto}.lg-d{gap:4px}}`;
+.lg-d{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:28px}.lg-d span{display:flex;align-items:center;justify-content:center;height:58px;border-radius:14px;background:#222327;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;transition:box-shadow .15s}.lg-d:focus-within .on{box-shadow:inset 0 0 0 1.5px #AEB1B8}.lg-d input{all:unset;position:absolute;inset:0;width:100%;height:100%;font-size:20px;opacity:0;cursor:text}
+@media (max-width:760px){.lg-t,.lg-f{padding-left:24px;padding-right:24px}.lg-c{padding:28px 24px;margin:12px auto auto}}`;
 
-const N = 10;
+const N = 6, WAIT = 30;
 const SAY = {
   wrong: 'That code isn’t right. Try again.',
   network: 'We can’t reach Sunny. Check your internet and try again.',
@@ -34,8 +33,8 @@ export default function Login() {
   useCss('lg', CSS);
   const nav = useNavigate(), who = useSession(), no = useSearchParams()[0].get('denied') === '1';
   const [step, setStep] = useState<'email' | 'code' | 'in'>('email');
-  const [email, setEmail] = useState(''), [code, setCode] = useState(''), [er, setEr] = useState(''), [busy, setBusy] = useState(false), [late, setLate] = useState(false);
-  const em = useRef<HTMLInputElement>(null), cd = useRef<HTMLInputElement>(null), wrong = useRef(0), mine = useRef(false), soon = useRef(0), live = useRef(true), seen = useRef(who);
+  const [email, setEmail] = useState(''), [code, setCode] = useState(''), [er, setEr] = useState(''), [busy, setBusy] = useState(false), [late, setLate] = useState(false), [left, setLeft] = useState(0);
+  const em = useRef<HTMLInputElement>(null), cd = useRef<HTMLInputElement>(null), wrong = useRef(0), asked = useRef(0), mine = useRef(false), soon = useRef(0), live = useRef(true), seen = useRef(who);
   seen.current = who;
   useEffect(() => { live.current = true; const t = setTimeout(() => setLate(true), 1500); return () => { live.current = false; clearTimeout(t); clearTimeout(soon.current); }; }, []);
 
@@ -54,19 +53,33 @@ export default function Login() {
     return () => clearTimeout(t);
   }, [card]);
 
+  useEffect(() => {
+    if (!left) return;
+    const t = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
+  // the code screen shows at once; only a code that could not be sent brings him back
+  const send = async () => {
+    const n = ++asked.current;
+    setLeft(WAIT);
+    const a = await sendCode(email.trim());
+    if (!live.current || n !== asked.current || a === 'ok') return;
+    setLeft(0); toEmail(a === 'wrong' ? SAY.unknown : SAY[a]);
+  };
+  const again = () => { if (left || busy) return; clearTimeout(soon.current); wrong.current = 0; setCode(''); setEr(''); void send(); cd.current?.focus({ preventScroll: true }); };
   const toCode = (e: FormEvent) => {
     e.preventDefault();
     if (!/^\S+@\S+\.\S{2,}$/.test(email.trim())) { setEr('Enter your email address.'); em.current?.focus(); return; }
-    wrong.current = 0; setCode(''); setEr(''); setStep('code');
+    wrong.current = 0; setCode(''); setEr(''); setStep('code'); void send();
   };
-  const toEmail = useCallback((say = '') => { clearTimeout(soon.current); setCode(''); setEr(say); setStep('email'); }, []);
+  const toEmail = useCallback((say = '') => { clearTimeout(soon.current); asked.current++; setCode(''); setEr(say); setStep('email'); }, []);
   const check = async (v: string) => {
     clearTimeout(soon.current);
     if (busy) return;
     cd.current?.focus({ preventScroll: true });
     if (v.length < N) { setEr(`Enter all ${N} digits.`); return; }
     setBusy(true); setEr(''); mine.current = true;
-    const a = await signInWithCode(v);
+    const a = await checkCode(email.trim(), v);
     if (!live.current) return;
     setBusy(false);
     if (a === 'ok') { try { sessionStorage.removeItem('sunny.story'); } catch { /* nothing kept */ } setCode(''); setStep('in'); return; }
@@ -96,29 +109,32 @@ export default function Login() {
     email: () => (
       <form onSubmit={toCode} noValidate>
         <h1>Client login</h1>
-        <p>Enter your email, then your {N}-digit code.</p>
+        <p>We’ll email you a code.</p>
         <label style={{ marginTop: 28 }} className="lg-l">Email
           <span className="lg-i">
             <input ref={em} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setEr(''); }} aria-invalid={!!er} aria-describedby="lg-e" />
           </span>
         </label>
         <div role="status" id="lg-e" className="lg-e">{er}</div>
-        <button type="submit" style={{ marginTop: 12 }} className="lg-g">Continue</button>
+        <button type="submit" style={{ marginTop: 12 }} className="lg-g">Email me a code</button>
       </form>
     ),
     code: () => (
       <form onSubmit={(e) => { e.preventDefault(); void check(code); }} noValidate>
-        <h1>Enter your {N}-digit code</h1>
-        <p>It’s the one you use on your phone.</p>
+        <h1>Enter your code</h1>
+        <p>If this email is a client’s, a {N} digit code is on its way. It works for 10 minutes.</p>
         <div className="lg-d">
           {Array.from({ length: N }, (_, i) => <span key={i} aria-hidden="true" className={i === Math.min(N - 1, code.length) ? 'on' : undefined}>{code[i] ?? ''}</span>)}
-          <input ref={cd} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCorrect="off" spellCheck={false} aria-label={`${N}-digit code`} aria-invalid={!!er} aria-describedby="lg-e" readOnly={busy} value={code}
+          <input ref={cd} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCorrect="off" spellCheck={false} aria-label={`${N} digit code`} aria-invalid={!!er} aria-describedby="lg-e" readOnly={busy} value={code}
             onChange={(e) => onCode(e.target.value)}
             onSelect={(e) => { const t = e.currentTarget, n = t.value.length; if (t.selectionStart === t.selectionEnd && t.selectionEnd !== n) t.setSelectionRange(n, n); }} />
         </div>
         <div role="status" id="lg-e" className="lg-e">{busy ? <div className="lg-w" style={{ justifyContent: 'flex-start', marginTop: 0 }}><span aria-hidden="true" />Checking your code</div> : er}</div>
-        <button type="submit" style={{ marginTop: 12 }} className="lg-g">Log in</button>
-        <div className="lg-r"><button type="button" onClick={() => { if (!busy) toEmail(); }} className="lg-k">Use another email</button></div>
+        <div style={{ marginTop: 4 }} className="lg-r">
+          <button type="button" onClick={again} className="lg-k">{left ? `Send again in 0:${String(left).padStart(2, '0')}` : 'Send again'}</button>
+          <button type="button" onClick={() => { if (!busy) toEmail(); }} className="lg-k">Use another email</button>
+        </div>
+        <p className="lg-n">Never share your code. Nobody at Sunny will ask you for it.</p>
       </form>
     ),
     in: () => (

@@ -5,8 +5,9 @@ import { closeOn, closes, quote } from './blend-base.ts';
 import { early, md, monday, prevDay, type Mo } from './blend-cal.ts';
 import { bookPts, bookWeek, dayPath, stories, thin } from './stories.ts';
 
-/** What the account is worth: IBKR's last record, plus the day it has not reported yet. */
-export const valueOf = (s: Src, a: Acct) => { const d = dayOf(s, a); return Math.round(d.closed || d.own == null ? ownMoney(s, a) : d.own + d.usd); };
+/** What the account is worth, the same figure as today's app: live while the market is open, the after-hours estimate when
+ *  it is closed (Nik, 27 December). Without it: IBKR's last record, plus the day it has not reported yet. */
+export const valueOf = (s: Src, a: Acct) => { const v = Number(s.home?.[a]?.p?.account?.value); if (v) return Math.round(v); const d = dayOf(s, a); return Math.round(d.closed || d.own == null ? ownMoney(s, a) : d.own + d.usd); };
 
 export const home: Build = (s, a) => {
   const St = stories(s, a); if (!St) return { none: true };
@@ -18,12 +19,12 @@ export const home: Build = (s, a) => {
 
   // the six numbers. Realized, interest and fees: this month, and since the account's first day. Realized comes from every
   // position's own record; interest and fees are the account's. Unrealized = what the open positions are up or down now
-  // (after hours at the closing prices, not at an estimate). Margin = borrowed. Time value = what the calls sold are worth.
+  // (after hours at the same estimate as the account value, as in today's app). Margin = borrowed. Time value = what the calls sold are worth.
   const of = (b: 'S' | 'N') => {
     const A = s.accountDays.filter((d) => d.book_id === b), L = s.legDays.filter((l) => l[0] === b), start = A[0]?.day ?? sess, mo = <T,>(r: T[], d: (r: T) => string) => r.filter((z) => d(z) >= m0), h = s.home[b].p.account, k = s.sd[b].collar.kpi.callsKept;
     // a day IBKR has not reported yet: its trades' own results
     const lastDay = L.length ? L[L.length - 1][1] : '', today = sum(s.trades.filter((t) => t.book_id === b && t.day > lastDay && t.day <= sess), (t) => t.realized ?? 0);
-    return { start, realized: [sum(mo(L, (l) => l[1]), (l) => l[9]) + today, sum(L, (l) => l[9]) + today], open: h.estimated && h.unrealized_close != null ? h.unrealized_close + (h.open_pl - h.unrealized) : h.open_pl, tv: k?.worth ?? 0, margin: Math.max(0, -(A[A.length - 1]?.cash ?? 0)), interest: [-sum(mo(A, (d) => d.day), (d) => d.interest), -sum(A, (d) => d.interest)], fees: [-sum(mo(A, (d) => d.day), (d) => d.fees), -sum(A, (d) => d.fees)] };
+    return { start, realized: [sum(mo(L, (l) => l[1]), (l) => l[9]) + today, sum(L, (l) => l[9]) + today], open: h.open_pl, tv: k?.worth ?? 0, margin: Math.max(0, -(A[A.length - 1]?.cash ?? 0)), interest: [-sum(mo(A, (d) => d.day), (d) => d.interest), -sum(A, (d) => d.interest)], fees: [-sum(mo(A, (d) => d.day), (d) => d.fees), -sum(A, (d) => d.fees)] };
   };
   const B = books.map(of), cell = (f: (r: ReturnType<typeof of>) => number | null, all?: (r: ReturnType<typeof of>) => number) => ({ v: Math.round(sum(B, f as any)), ...(two ? { S: Math.round(f(B[0]) ?? 0), N: Math.round(f(B[1]) ?? 0) } : all ? { all: Math.round(all(B[0])) } : {}) });
   const stats = { since: md(B[0].start), realized: cell((r) => r.realized[0], (r) => r.realized[1]), open: cell((r) => r.open), tv: cell((r) => r.tv), margin: cell((r) => r.margin), interest: cell((r) => r.interest[0], (r) => r.interest[1]), fees: cell((r) => r.fees[0], (r) => r.fees[1]) };

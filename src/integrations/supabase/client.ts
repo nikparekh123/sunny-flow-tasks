@@ -10,10 +10,13 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
+    // its own sign-in: signing out here (or after 30 quiet minutes) must never sign today's site out
+    storageKey: 'sunny-next',
     storage: cookieStorage,
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: true,
-    flowType: 'pkce',
+    // the code is typed in, never a link, so nothing is read from the address and nothing extra is kept
+    detectSessionInUrl: false,
+    flowType: 'implicit',
   },
 });
