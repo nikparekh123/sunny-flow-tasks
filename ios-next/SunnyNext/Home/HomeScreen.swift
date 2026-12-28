@@ -88,7 +88,7 @@ private struct HeadValue: View {
         HStack(spacing: 0) {
             Text(value); if up || dn { Triangle(up: up).fill(up ? C.green : C.red).frame(width: 9, height: 8).padding(.leading, 8) }
             Text(" " + (up || dn ? String(small.dropFirst(2)) : small))
-        }.font(Type.font(14, .r)).foregroundStyle(C.ink2).lineLimit(1).fit(0.85).opacity(min(1, max(0, (sc.y - 300) / 120))).allowsHitTesting(false).accessibilityHidden(true)
+        }.font(Type.font(15, .r)).foregroundStyle(C.ink2).lineLimit(1).fit(0.85).opacity(min(1, max(0, (sc.y - 300) / 120))).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 /** The bell stands at the same spot on every page. Its dot says there is something new. */
@@ -139,7 +139,7 @@ private struct Rows: View, Equatable {
         }
     }
     private var chev: some View { LineIcon(d: Ic.right, size: 16, w: 2.4, color: C.dim) }
-    private func words(_ a: String, _ b: String) -> some View { VStack(alignment: .leading, spacing: 2) { Text(a).f(17, .m, 22).lineLimit(1); Text(b).f(14, .r, 18, C.mute).lineLimit(2).multilineTextAlignment(.leading) }.frame(maxWidth: .infinity, alignment: .leading) }
+    private func words(_ a: String, _ b: String) -> some View { VStack(alignment: .leading, spacing: 2) { Text(a).f(18, .s, 23).fixedSize(horizontal: false, vertical: true); Text(b).f(15, .r, 20, C.mute).lineLimit(2).multilineTextAlignment(.leading) }.frame(maxWidth: .infinity, alignment: .leading) }
     private func row(_ r: Row, _ ic: String, _ s: String?) -> some View {
         Button { Nav.shared.open(.row(r)) } label: { HStack(spacing: 14) { FillIcon(d: ic, size: 22, color: C.mute); words(r.title, s ?? " "); chev }.padding(.leading, 16).padding(.trailing, 14).frame(minHeight: 66) }.buttonStyle(RowPress())
     }

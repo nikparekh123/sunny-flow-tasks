@@ -20,7 +20,7 @@ struct PerfPanel: View {
             }.padding(.leading, 14).padding(.trailing, 6).frame(height: 44)
             if k == .date { PerfCalendar() } else { ScrollView {
                 VStack(alignment: .leading, spacing: 0) { ForEach(G) { q in
-                    if !q.t.isEmpty { Text(q.t).f(13, .r, 18, C.mute).padding(.top, 10).padding(.bottom, 4).padding(.horizontal, 14).accessibilityAddTraits(.isHeader) }
+                    if !q.t.isEmpty { Text(q.t).f(15, .r, 20, C.mute).padding(.top, 10).padding(.bottom, 4).padding(.horizontal, 14).accessibilityAddTraits(.isHeader) }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: q.cols), spacing: 0) { ForEach(q.rows) { row($0) } }
                     if q.date { PerfOwnDate() }
                 } }

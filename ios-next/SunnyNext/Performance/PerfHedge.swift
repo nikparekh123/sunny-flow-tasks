@@ -41,13 +41,13 @@ struct PerfHedgePage: View {
         let s = Pages.shared.slot(a, "performance", PerfHedge.self), hide = app.hide, pc = perf.hp, p = s.m.flatMap { m in m.P.first { $0.k == perf.hk } ?? m.P.first { $0.k == "month" } ?? m.P.first }
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) { Text("Performance").f(28, .b, 34, tr: -0.01).accessibilityAddTraits(.isHeader); Text("\(p.map(Self.span) ?? "This month") · \(a == .T ? "All companies" : a.name)").f(15, .r, 20, C.mute) }; Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 2) { Text("Performance").f(32, .b, 38, tr: -0.01).accessibilityAddTraits(.isHeader); Text("\(p.map(Self.span) ?? "This month") · \(a == .T ? "All companies" : a.name)").f(16, .r, 22, C.mute) }; Spacer(minLength: 0)
                 Button { Self.filter() } label: { LineIcon(d: "M2 6h6M13 6h3M2 12h2.5M9.5 12H16M8.4 6a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0M4.9 12a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0", size: 18, w: 1.7, color: C.ink, box: 18).frame(width: 44, height: 44).background(C.raised, in: Circle()) }.buttonStyle(Press()).accessibilityLabel("Choose what to show")
             }
             if let p {
                 let fm = { (v: Double, plus: Bool) in pc ? (p.base > 0 ? Fmt.pct(v / p.base * 100, plus: plus) : "None") : Fmt.sign(v.rounded(), plus) + (hide ? Fmt.dots : Fmt.short(abs(v))) }
                 PerfHedgeCard(p: p, h: PerfHedgeSays(p, fm), fm: fm)
-            } else if s.missing { Text("Performance could not load. Check your connection, then try again.").f(15, .r, 22, C.mute).fixedSize(horizontal: false, vertical: true) }
+            } else if s.missing { Text("Performance could not load. Check your connection, then try again.").f(16, .r, 22, C.mute).fixedSize(horizontal: false, vertical: true) }
         }.frame(maxWidth: .infinity, alignment: .leading).keeps(a, "performance", PerfHedge.self, on: on)
     }
     /** The span in words. After a month or a year has ended it is called by its name. */
@@ -59,19 +59,19 @@ private struct PerfHedgeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) { Circle().fill(Color(0xDFE1E5)).frame(width: 8, height: 8); Text("Did the hedge do its job?").f(13, .r, 18, blue) }
+                HStack(spacing: 8) { Circle().fill(Color(0xDFE1E5)).frame(width: 8, height: 8); Text("Did the hedge do its job?").f(15, .r, 20, blue) }
                 Text(h.verdict.glued).f(18, .s, 24, tr: -0.01).fixedSize(horizontal: false, vertical: true)
             }.padding(.vertical, 14).padding(.horizontal, 20).frame(maxWidth: .infinity, alignment: .leading).background(box.opacity(0.16), in: RoundedRectangle(cornerRadius: 18)).accessibilityElement(children: .combine)
             VStack(alignment: .leading, spacing: 8) {
                 Flow(gap: 14, line: 4) {
-                    HStack(spacing: 7) { Capsule().fill(C.ink).frame(width: 16, height: 2.5); Text(p.runs.isEmpty ? "Your companies" : "Your companies with the hedge").f(12, .s, 18) }
+                    HStack(spacing: 7) { Capsule().fill(C.ink).frame(width: 16, height: 2.5); Text(p.runs.isEmpty ? "Your companies" : "Your companies with the hedge").f(15, .s, 20) }
                     if !p.runs.isEmpty {
-                    HStack(spacing: 7) { PerfDash().stroke(C.mute, style: StrokeStyle(lineWidth: 1.5, dash: [3, 1.6])).frame(width: 16, height: 1.5); Text("Your companies alone").f(12, .r, 18, C.ink2) }
-                    HStack(spacing: 7) { RoundedRectangle(cornerRadius: 3).fill(box.opacity(0.28)).frame(width: 12, height: 12); Text("What the hedge added or cost").f(12, .r, 18, C.ink2) }
+                    HStack(spacing: 7) { PerfDash().stroke(C.mute, style: StrokeStyle(lineWidth: 1.5, dash: [3, 1.6])).frame(width: 16, height: 1.5); Text("Your companies alone").f(15, .r, 20, C.ink2) }
+                    HStack(spacing: 7) { RoundedRectangle(cornerRadius: 3).fill(box.opacity(0.28)).frame(width: 12, height: 12); Text("What the hedge added or cost").f(15, .r, 20, C.ink2) }
                     }
                 }.accessibilityHidden(true)
                 PerfHedgeChart(p: p, h: h, tw: fm(h.with.last ?? 0, true), ts: fm(h.alone.last ?? 0, true)).frame(height: 250).id(p.k)
-                HStack { Text(Self.cap(p.from)); Spacer(); Text(Self.cap(p.to)) }.f(12, .r, 16, C.mute).accessibilityHidden(true)
+                HStack { Text(Self.cap(p.from)); Spacer(); Text(Self.cap(p.to)) }.f(15, .r, 20, C.mute).accessibilityHidden(true)
             }
             if !h.rows.isEmpty { table }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
@@ -82,18 +82,18 @@ private struct PerfHedgeCard: View {
     private static func cap(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
     private var table: some View {
         VStack(spacing: 0) {
-            PerfCols { Text("Each hedge period").f(12, .r, 16, C.mute); Text("QQQ").f(12, .r, 16, C.mute); Text("Your companies").f(12, .r, 16, C.mute).lineLimit(2).minimumScaleFactor(0.75); Text("The hedge").f(12, .s, 16, blue) }.padding(.vertical, 10).padding(.horizontal, 16).accessibilityHidden(true)
+            PerfCols { Text("Each hedge period").f(15, .r, 20, C.mute); Text("QQQ").f(15, .r, 20, C.mute); Text("Your companies").f(15, .r, 20, C.mute).lineLimit(2).minimumScaleFactor(0.75); Text("The hedge").f(15, .s, 20, blue) }.padding(.vertical, 10).padding(.horizontal, 16).accessibilityHidden(true)
             ForEach(Array(h.rows.enumerated()), id: \.offset) { _, r in
                 Hair()
                 PerfCols {
-                    VStack(alignment: .leading, spacing: 1) { Text(r.n).f(14, .s, 19); Text(r.d).f(12, .r, 16, C.mute); Text(r.what).f(12, .r, 16, r.tone > 0 ? C.gain : r.tone < 0 ? C.loss : C.ink2) }
+                    VStack(alignment: .leading, spacing: 1) { Text(r.n).f(15, .s, 20); Text(r.d).f(15, .r, 20, C.mute); Text(r.what).f(15, .r, 20, r.tone > 0 ? C.gain : r.tone < 0 ? C.loss : C.ink2) }
                     num(Fmt.pct(r.qq), r.qq ?? 0); num(fm(r.st, true), r.st); num(fm(r.he, true), r.he)
                 }.padding(.vertical, 8).padding(.horizontal, 16).accessibilityElement(children: .ignore).accessibilityLabel("\(r.n), \(r.d). \(r.qq == nil ? "" : "QQQ \(Fmt.pct(r.qq)), ")your companies \(fm(r.st, true)), the hedge \(fm(r.he, true)). \(r.what).")
             }
         }.overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(C.hair))
     }
-    private func num(_ t: String, _ v: Double) -> some View { Text(t).f(14, .s, 20, C.tone(v)).lineLimit(1).minimumScaleFactor(0.7) }
-    private func box4(_ l: String, _ v: String, _ c: Color) -> some View { VStack(alignment: .leading, spacing: 4) { Text(l).f(12, .r, 14, C.mute).frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading); Text(v).f(15, .b, 22, c) }.padding(.vertical, 9).padding(.horizontal, 12).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(C.hair)).accessibilityElement(children: .combine) }
+    private func num(_ t: String, _ v: Double) -> some View { Text(t).f(15, .s, 20, C.tone(v)).lineLimit(1).minimumScaleFactor(0.7) }
+    private func box4(_ l: String, _ v: String, _ c: Color) -> some View { VStack(alignment: .leading, spacing: 4) { Text(l).f(15, .r, 20, C.mute).frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading); Text(v).f(16, .b, 22, c) }.padding(.vertical, 9).padding(.horizontal, 12).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(C.hair)).accessibilityElement(children: .combine) }
 }
 private struct PerfDash: Shape { nonisolated func path(in r: CGRect) -> Path { var p = Path(); p.move(to: CGPoint(x: 0, y: r.midY)); p.addLine(to: CGPoint(x: r.width, y: r.midY)); return p } }
 /** The four columns of the table: a little more room for "companies" than in the design. */
@@ -126,7 +126,7 @@ private struct PerfHedgeChart: View {
         func dash(_ a: CGPoint, _ b: CGPoint, _ c: Color) { var q = Path(); q.move(to: a); q.addLine(to: b); g.stroke(q, with: .color(c), style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }
         for (i, r) in p.runs.enumerated() where r.a <= r.e && r.e < p.st.count {
             let x = X(r.a), w = X(r.e + 1) - x; g.fill(Path(CGRect(x: x, y: 0, width: w, height: H)), with: .color(.white.opacity(0.06))); dash(CGPoint(x: x + 0.5, y: 0), CGPoint(x: x + 0.5, y: H), line); dash(CGPoint(x: x + w - 0.5, y: 0), CGPoint(x: x + w - 0.5, y: H), line)
-            let t = "Hedge \(i + 1)", tw = Type.width(t, 12, .s); if x + 6 + tw > z.width { Ink.text(g, t, 12, .s, blue, x: x - 6, y: 16, align: 1) } else if w > tw + 10 || p.runs.count == 1 { Ink.text(g, t, 12, .s, blue, x: x + 6, y: 16) }
+            let t = "Hedge \(i + 1)", tw = Type.width(t, 15, .s); if x + 6 + tw > z.width { Ink.text(g, t, 15, .s, blue, x: x - 6, y: 16, align: 1) } else if w > tw + 10 || p.runs.count == 1 { Ink.text(g, t, 15, .s, blue, x: x + 6, y: 16) }
         }
         dash(CGPoint(x: 0, y: Y(0)), CGPoint(x: z.width, y: Y(0)), .white.opacity(0.2))
         var gap = Path(), al = Path(), wi = Path(); for i in h.alone.indices { let c = CGPoint(x: X(i), y: Y(h.alone[i])), d = CGPoint(x: X(i), y: Y(h.with[i])); if i == 0 { al.move(to: c); wi.move(to: d); gap.move(to: d) } else { al.addLine(to: c); wi.addLine(to: d); gap.addLine(to: d) } }
@@ -137,14 +137,14 @@ private struct PerfHedgeChart: View {
     private func tags(_ g: GraphicsContext, _ z: CGSize) {
         let (X, Y) = scale(z), yw = Y(h.with.last ?? 0), ya = Y(h.alone.last ?? 0), up = yw <= ya, two = !p.runs.isEmpty
         /** The highest and the lowest point of both lines above or under these words. */
-        func near(_ t: String) -> (CGFloat, CGFloat) { let x0 = z.width - Type.width(t, 12, .r) - 16; var a = min(yw, ya), b = max(yw, ya); func see(_ v: Double, _ w: Double) { let y = [Y(v), Y(w)]; a = min(a, y.min()!); b = max(b, y.max()!) }
+        func near(_ t: String) -> (CGFloat, CGFloat) { let x0 = z.width - Type.width(t, 15, .r) - 16; var a = min(yw, ya), b = max(yw, ya); func see(_ v: Double, _ w: Double) { let y = [Y(v), Y(w)]; a = min(a, y.min()!); b = max(b, y.max()!) }
             for i in h.with.indices { if X(i) >= x0 { see(h.with[i], h.alone[i]) } else if i + 1 < h.with.count, X(i + 1) > x0 { let k = Double((x0 - X(i)) / (X(i + 1) - X(i))); see(Ease.mix(h.with[i], h.with[i + 1], k), Ease.mix(h.alone[i], h.alone[i + 1], k)) } }; return (a, b) }
         let hi = near(!two ? ts : up ? "with the hedge \(tw)" : "alone \(ts)").0, lo = near(up ? "alone \(ts)" : "with the hedge \(tw)").1
         // clear of the lines: one above and one under, or both on the side that has room, in the order of the lines
-        let least = two ? 20.0 : 1, high = hi - 22 >= least, low = lo + 24 <= z.height, far = near(["alone \(ts)", "with the hedge \(tw)"].max { Type.width($0, 12, .r) < Type.width($1, 12, .r) }!)
+        let least = two ? 20.0 : 1, high = hi - 22 >= least, low = lo + 24 <= z.height, far = near(["alone \(ts)", "with the hedge \(tw)"].max { Type.width($0, 15, .r) < Type.width($1, 15, .r) }!)
         let over: CGFloat, under: CGFloat
         if high, low || !two { over = hi - 22; under = lo + 6 } else if high { over = max(least, far.0 - 42); under = over + 20 } else if low { under = min(z.height - 20, far.1 + 26); over = under - 20 } else { under = min(max(yw, ya) + 6, z.height - 21); over = max(1, min(min(yw, ya) - 22, under - 20)) }
-        func tag(_ t: String, _ y: CGFloat, _ c: Color) { let w = Type.width(t, 12, .r) + 12, r = CGRect(x: z.width - w, y: y, width: w, height: 18); g.fill(Path(roundedRect: r, cornerRadius: 5), with: .color(C.card)); Ink.text(g, t, 12, .r, c, x: r.minX + 6, y: y + 13) }
+        func tag(_ t: String, _ y: CGFloat, _ c: Color) { let w = Type.width(t, 15, .r) + 12, r = CGRect(x: z.width - w, y: y, width: w, height: 18); g.fill(Path(roundedRect: r, cornerRadius: 5), with: .color(C.card)); Ink.text(g, t, 15, .r, c, x: r.minX + 6, y: y + 13) }
         if p.runs.isEmpty { tag(ts, over, C.ink) } else { tag("alone \(ts)", up ? under : over, C.ink2); tag("with the hedge \(tw)", up ? over : under, C.ink) }
     }
 }
@@ -165,6 +165,6 @@ private struct PerfHedgeFilter: View {
         }.padding(.top, 16).padding(.horizontal, 20).padding(.bottom, 34).frame(maxWidth: .infinity, alignment: .leading)
     }
     private func group(_ t: String, _ A: [(String, String)], _ on: @escaping (String) -> Bool, _ go: @escaping (String) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 10) { Text(t).f(15, .r, 20, C.mute).accessibilityAddTraits(.isHeader); Flow { ForEach(A, id: \.0) { k, n in Chip(t: n, on: on(k)) { go(k) } } } }
+        VStack(alignment: .leading, spacing: 10) { Text(t).f(16, .r, 22, C.mute).accessibilityAddTraits(.isHeader); Flow { ForEach(A, id: \.0) { k, n in Chip(t: n, on: on(k)) { go(k) } } } }
     }
 }

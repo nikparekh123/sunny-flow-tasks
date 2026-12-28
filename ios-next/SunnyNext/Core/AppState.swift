@@ -5,7 +5,7 @@ nonisolated enum Acct: String, Sendable, CaseIterable { case T, S, N
     var name: String { self == .T ? "Together" : self == .S ? "Sunny" : "Nicolay" }
 }
 nonisolated enum Tab: Int, Sendable { case home, sundial, performance }
-nonisolated enum SundialTab: Int, Sendable, CaseIterable { case today, forecast, planner, steps }
+nonisolated enum SundialTab: Int, Sendable, CaseIterable { case today, forecast, planner, coverage }
 nonisolated enum PerfTab: Int, Sendable, CaseIterable { case book, shares, calls, puts, hedge }
 
 @Observable final class AppState {

@@ -115,7 +115,7 @@ struct CheckStrip: View {
                     HStack(spacing: 10) {
                         CheckDial(size: 16, k: k, run: run, wait: wait, color: col)
                         if !wait { let line = Check.cap(c.say(k)) + (ans && c.change ? ": \(Check.low(c.t))" : "")
-                            ViewThatFits(in: .horizontal) { Text(line).f(13, .m, 18); if k == 1 { Text(Check.brief(line)).f(13, .m, 18) }; Text(line).f(13, .m, 18).fit(0.7) }.id(k).transition(.words); Spacer(minLength: 0); if ans, c.change { Text("See it").f(13, .m, 18, C.yellow) } }
+                            ViewThatFits(in: .horizontal) { Text(line).f(15, .m, 20); if k == 1 { Text(Check.brief(line)).f(15, .m, 20); Text(line.components(separatedBy: ", ")[0]).f(15, .m, 20) }; if ans, c.change { Text("Found a change").f(15, .m, 20) }; Text(line).f(15, .m, 20).fit(0.8) }.id(k).transition(.words); Spacer(minLength: 0); if ans, c.change { Text("See it").f(15, .m, 20, C.yellow) } }
                     }.lineLimit(1).padding(.leading, 8).padding(.trailing, wait ? 8 : 14).frame(height: 32).frame(maxWidth: wait ? 32 : .infinity)
                         .background { Capsule().fill(C.card); Glow.line.opacity(k == 1 ? 0.5 : run ? 0.32 : 0).mask(LinearGradient(stops: [.init(color: .black, location: 0.15), .init(color: .black.opacity(0.25), location: 1)], startPoint: .leading, endPoint: .trailing)).clipShape(Capsule()) }
                         .overlay(Capsule().strokeBorder(.white.opacity(0.07))).frame(maxWidth: .infinity, alignment: .trailing).padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)

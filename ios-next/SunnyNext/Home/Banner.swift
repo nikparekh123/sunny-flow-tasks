@@ -184,12 +184,12 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
             let good = N.t == "1" ? H : 0, bad = N.t == "1" ? 0 : H
             for (edge, col, r) in [(good, C.green, 0.26), (bad, C.red, 0.3)] { var cp = Path(); cp.move(to: CGPoint(x: x0, y: edge)); for i in 0...120 { let x = Double(i) / 120; cp.addLine(to: CGPoint(x: X(x), y: YO(few[1].at(x)))) }; cp.addLine(to: CGPoint(x: x1, y: edge)); cp.closeSubpath(); var c = g; c.opacity = M2; c.clip(to: cp); c.fill(gp, with: Ink.across(f, [(0, col.opacity(0.02)), (1, col.opacity(r))])) }
         }
-        if M2 > 0.002, let bd = N.band { let ba = X(bd.0), bk = io((grow - bd.0) / 0.25) * M2; g.fill(Path(roundedRect: CGRect(x: ba, y: TOP - 6, width: x1 - ba, height: bot - TOP + 6), cornerRadius: 10), with: .linearGradient(Gradient(colors: [C.mute.opacity(0.13 * bk), C.mute.opacity(0.03 * bk)]), startPoint: CGPoint(x: 0, y: TOP - 6), endPoint: CGPoint(x: 0, y: bot))); if !bd.1.isEmpty { var c = g; c.opacity = bk; Ink.text(c, bd.1, 13, .r, C.mute, x: (ba + x1) / 2, y: TOP + 20, align: 0.5) } }
+        if M2 > 0.002, let bd = N.band { let ba = X(bd.0), bk = io((grow - bd.0) / 0.25) * M2; g.fill(Path(roundedRect: CGRect(x: ba, y: TOP - 6, width: x1 - ba, height: bot - TOP + 6), cornerRadius: 10), with: .linearGradient(Gradient(colors: [C.mute.opacity(0.13 * bk), C.mute.opacity(0.03 * bk)]), startPoint: CGPoint(x: 0, y: TOP - 6), endPoint: CGPoint(x: 0, y: bot))); if !bd.1.isEmpty { var c = g; c.opacity = bk; Ink.text(c, bd.1, 15, .r, C.mute, x: (ba + x1) / 2, y: TOP + 20, align: 0.5) } }
         if M2 > 0.002 { for (j, s) in few.enumerated() {
             let old = s.lev, lit = io((grow - 0.8) / 0.2) * M2, pop: Color? = j > 0 ? nil : N.c == "g" ? C.green : N.c == "r" ? C.red : N.c == "y" ? C.yellow : nil, to = old ? 1 : min(N.stop > 0 ? N.stop : 1, max(0.002, grow)), sp = old ? 0 : N.sp
             var al = M2 * (j > 0 ? (old ? 0.5 : cmp ? [1, 0.7, 0.5][j] : 0.66) : 1); if old { al *= io(grow / 0.35) }
             let Yy = own ? YO : Y; var p = line(s, sp > 0 ? min(to, sp) : to, Yy, al: al, w: j > 0 && cmp ? 2 : 2.75, fill: old || !N.t.isEmpty || (cmp && j > 0) ? 0 : (j > 0 ? 0.03 : 0.1) * M2, neon: sp > 0 ? nil : pop, tail: lit, dots: old)
-            if sp > 0 { let nx = X(sp), ny = YO(s.at(sp)); if to > sp { p = line(s, to, YO, al: al * 0.9, w: 2.5, fill: 0, neon: nil, tail: 0, dots: true, from: sp) }; let na = io((grow - sp) / 0.12) * M2; if na > 0.01, j == 0 { g.fill(Ink.disc(nx, ny, 4), with: .color(HI.opacity(na))); var c = g; c.opacity = na; Ink.text(c, N.mk ?? "today", 13, .r, C.mute, x: nx + 9, y: ny + 20) } }
+            if sp > 0 { let nx = X(sp), ny = YO(s.at(sp)); if to > sp { p = line(s, to, YO, al: al * 0.9, w: 2.5, fill: 0, neon: nil, tail: 0, dots: true, from: sp) }; let na = io((grow - sp) / 0.12) * M2; if na > 0.01, j == 0 { g.fill(Ink.disc(nx, ny, 4), with: .color(HI.opacity(na))); var c = g; c.opacity = na; Ink.text(c, N.mk ?? "today", 15, .r, C.mute, x: nx + 9, y: ny + 22) } }
             tags.append(Tag(x: p.x, y: p.y, a: M2 * io((grow - 0.86) / 0.14), da: al, n: N.en?.1 ?? (cmp ? s.n : "\(s.n), \(N.o ?? over)"), v: N.en?.0 ?? s.v ?? s.label(s.at(grow)), q: cmp && j == 0 && N.t.isEmpty ? N.o ?? (unit.isEmpty ? over : "now") : "", old: old, cmp: cmp, dim: cmp && j > 0, pop: pop, lit: lit, lx: N.stop > 0 ? p.x + 14 : 0))
         } }
         for t in tags where t.da >= 0.01 && !t.old { Ink.dot(g, t.x, t.y, HI, al: t.da, neon: t.pop, lit: t.lit) }
@@ -203,13 +203,13 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
             let nm = t.cmp ? [t.n, t.q] : t.n.components(separatedBy: ", ")
             // a long name goes on in the next line, it is never cut
             var rows: [String] = []; for s in nm where !s.isEmpty { rows += Self.fold(s, room) }
-            for (i, s) in rows.prefix(2).enumerated() { Ink.text(c, s, 13, .r, C.mute, x: lx, y: t.l + 18 + CGFloat(i) * 16) }
+            for (i, s) in rows.prefix(2).enumerated() { Ink.text(c, s, 15, .r, C.mute, x: lx, y: t.l + 20 + CGFloat(i) * 18) }
         }
     }
     @ObservationIgnored private static var folds: [String: [String]] = [:]
     private static func fold(_ s: String, _ room: CGFloat) -> [String] {
         let k = "\(Int(room))|\(s)"; if let r = folds[k] { return r }
-        var r: [String] = [], cur = ""; for w in s.split(separator: " ") { let t = cur.isEmpty ? String(w) : cur + " " + w; if Type.width(t, 13, .r) <= room || cur.isEmpty { cur = t } else { r.append(cur); cur = String(w) } }; if !cur.isEmpty { r.append(cur) }
+        var r: [String] = [], cur = ""; for w in s.split(separator: " ") { let t = cur.isEmpty ? String(w) : cur + " " + w; if Type.width(t, 15, .r) <= room || cur.isEmpty { cur = t } else { r.append(cur); cur = String(w) } }; if !cur.isEmpty { r.append(cur) }
         folds[k] = r; return r
     }
 }

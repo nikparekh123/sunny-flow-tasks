@@ -96,7 +96,7 @@ import SwiftUI
             var p = line(s, sp > 0 ? min(to, sp) : to, YO, al: al, w: j > 0 && cmp ? 2 : 2.75, fill: old || (cmp && j > 0) ? 0 : (j > 0 ? 0.03 : 0.1) * M2, neon: sp > 0 ? nil : pop, tail: lit, dots: old)
             if sp > 0 {
                 let nx = X(sp), ny = YO(s.at(sp)); if to > sp { p = line(s, to, YO, al: al * 0.9, w: 2.5, fill: 0, neon: nil, tail: 0, dots: true, from: sp) }
-                let na = io((grow - sp) / 0.12) * M2; if na > 0.01, j == 0 { g.fill(Ink.disc(nx, ny, 4), with: .color(HI.opacity(na))); var c = g; c.opacity = na; Ink.text(c, "today", 13, .r, C.mute, x: nx + 9, y: ny + 20) }
+                let na = io((grow - sp) / 0.12) * M2; if na > 0.01, j == 0 { g.fill(Ink.disc(nx, ny, 4), with: .color(HI.opacity(na))); var c = g; c.opacity = na; Ink.text(c, "today", 15, .r, C.mute, x: nx + 9, y: ny + 22) }
             }
             tags.append(Tag(x: p.x, y: p.y, a: M2 * io((grow - 0.86) / 0.14), da: al, n: s.n, v: s.label(grow >= 1 ? s.P.last?.y ?? 0 : s.at(grow)), q: cmp && j == 0 ? N.q : "", cmp: cmp, dim: cmp && j > 0, old: old, pop: pop, lit: lit))
         } }
@@ -109,13 +109,13 @@ import SwiftUI
         for t in P {
             let lx = x1 + 14; var c = g; c.opacity = t.a; Ink.text(c, t.v, 18, .m, t.dim ? C.ink2 : HI, x: lx, y: t.l + 1)
             if let p = t.pop, t.lit > 0.01 { var d = g; d.opacity = t.a * t.lit; Ink.text(d, t.v, 18, .m, p, x: lx, y: t.l + 1) }
-            for (i, s) in t.rows.enumerated() { Ink.text(c, s, 13, .r, C.mute, x: lx, y: t.l + 18 + CGFloat(i) * 16) }
+            for (i, s) in t.rows.enumerated() { Ink.text(c, s, 15, .r, C.mute, x: lx, y: t.l + 20 + CGFloat(i) * 18) }
         }
     }
     @ObservationIgnored private static var folds: [String: [String]] = [:]
     private static func fold(_ s: String, _ room: CGFloat) -> [String] {
         if let r = folds[s] { return r }
-        var r: [String] = [], cur = ""; for w in s.split(separator: " ") { let t = cur.isEmpty ? String(w) : cur + " " + w; if Type.width(t, 13, .r) <= room || cur.isEmpty { cur = t } else { r.append(cur); cur = String(w) } }; if !cur.isEmpty { r.append(cur) }
+        var r: [String] = [], cur = ""; for w in s.split(separator: " ") { let t = cur.isEmpty ? String(w) : cur + " " + w; if Type.width(t, 15, .r) <= room || cur.isEmpty { cur = t } else { r.append(cur); cur = String(w) } }; if !cur.isEmpty { r.append(cur) }
         folds[s] = r; return r
     }
 }

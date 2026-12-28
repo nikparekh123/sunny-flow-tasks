@@ -9,6 +9,9 @@ nonisolated enum Debug {
     static let open: String? = arg("-open")
     static let hide: Bool = ProcessInfo.processInfo.arguments.contains("-hideAmounts")
     static let login: String? = arg("-login")
+    /** -ask 47 shows a web sign-in that waits; -url http://127.0.0.1:8124 talks to a pretend server */
+    static let ask: String? = arg("-ask")
+    static let url: String? = arg("-url")
     static let y: CGFloat = CGFloat(Double(arg("-y") ?? "") ?? 0)
     /** -pop BABA opens that position, -pop filter the filter panel */
     static let pop: String? = arg("-pop")
@@ -37,6 +40,8 @@ nonisolated enum Debug {
     static let open: String? = nil
     static let hide = false
     static let login: String? = nil
+    static let ask: String? = nil
+    static let url: String? = nil
     static let books: [String] = []
     static let y: CGFloat = 0
     static let pop: String? = nil

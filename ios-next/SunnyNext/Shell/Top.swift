@@ -23,7 +23,7 @@ struct PhoneTop: View {
     private var menu: some View {
         let home = Pages.shared.slot(app.every, "home", HomeModel.self).m
         return VStack(spacing: 0) { ForEach(app.accts, id: \.self) { a in
-            Button { app.acct = a; shut() } label: { HStack { Text(a.name).f(16, .m, 22); Spacer(); Text(Fmt.usd(home?.accts[a.rawValue])).f(14, .r, 18, C.mute) }.padding(.horizontal, 12).frame(minHeight: 46).background(a == app.acct ? .white.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 12)) }.buttonStyle(RowPress(radius: 12)).accessibilityAddTraits(a == app.acct ? .isSelected : [])
+            Button { app.acct = a; shut() } label: { HStack { Text(a.name).f(16, .m, 22); Spacer(); Text(Fmt.usd(home?.accts[a.rawValue])).f(15, .r, 20, C.mute) }.padding(.horizontal, 12).frame(minHeight: 46).background(a == app.acct ? .white.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 12)) }.buttonStyle(RowPress(radius: 12)).accessibilityAddTraits(a == app.acct ? .isSelected : [])
         } }.padding(6).frame(width: 220).background(C.raised, in: RoundedRectangle(cornerRadius: 18)).shadow(color: .black.opacity(0.5), radius: 20, y: 16)
     }
 }

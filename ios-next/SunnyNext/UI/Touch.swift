@@ -21,9 +21,9 @@ struct Slider1: View {
     var round = false
     var body: some View {
         GeometryReader { g in
-            let tw: CGFloat = round ? 24 : 32, th: CGFloat = round ? 24 : 20, lh: CGFloat = round ? 6 : 4, w = max(1, g.size.width - tw), k = r.upperBound > r.lowerBound ? CGFloat(v - r.lowerBound) / CGFloat(r.upperBound - r.lowerBound) : 0
+            let tw: CGFloat = round ? 30 : 32, th: CGFloat = round ? 30 : 20, lh: CGFloat = round ? 6 : 4, w = max(1, g.size.width - tw), k = r.upperBound > r.lowerBound ? CGFloat(v - r.lowerBound) / CGFloat(r.upperBound - r.lowerBound) : 0
             ZStack(alignment: .leading) {
-                Capsule().fill(round ? .white.opacity(0.1) : Color(0x2C2C2E)).frame(height: lh)
+                Capsule().fill(round ? .white.opacity(0.14) : Color(0x2C2C2E)).frame(height: lh)
                 Capsule().fill(round ? C.ink2 : C.ink).frame(width: tw / 2 + k * w, height: lh)
                 Capsule().fill(round ? C.ink : Color(0xF1F2F4)).frame(width: tw, height: th).offset(x: k * w)
             }.frame(maxHeight: .infinity).contentShape(Rectangle())

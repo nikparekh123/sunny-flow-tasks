@@ -1,4 +1,4 @@
-// Sundial on the phone: Today, Forecast, Planner and Steps. A tab stays alive once it was opened, in the place he left it.
+// Sundial on the phone: Today, Forecast, Planner and Coverage. A tab stays alive once it was opened, in the place he left it.
 import SwiftUI
 
 /** When IBKR was last asked, for each account. */
@@ -18,11 +18,11 @@ struct SundialScreen: View, Equatable {
             tab(.today) { TodayTab(on: on && t == .today, a: a, y: move(.today)) }
             tab(.forecast) { ForecastTab(on: on && t == .forecast, a: a, y: move(.forecast)) }
             tab(.planner) { PlannerTab(on: on && t == .planner, a: a, y: move(.planner)) }
-            tab(.steps) { StepsTab(a: a, y: move(.steps)) }
+            tab(.coverage) { CoverageTab(on: on && t == .coverage, a: a, y: move(.coverage)) }
             SundialTop(sc: sc)
         }
         .ignoresSafeArea()
-        .keeps(a, "sundial", SundialModel.self, on: on).keeps(a, "forecast", ForecastModel.self, on: on && t != .steps).keeps(a, "activity", SyncModel.self, on: on && t == .today)
+        .keeps(a, "sundial", SundialModel.self, on: on).keeps(a, "forecast", ForecastModel.self, on: on && t != .coverage).keeps(a, "activity", SyncModel.self, on: on && t == .today)
         .onChange(of: s.at, initial: true) { if let m = s.m { MineStore.shared.seed(m) } }
         .onChange(of: t) { _, n in seen.insert(n); sc.y = ys[n] ?? 0 }
         .task(id: "\(on)\(phase == .active)") { if on, phase == .active { await MineStore.shared.pull() } }
@@ -33,29 +33,23 @@ struct SundialScreen: View, Equatable {
 /** Only this small view follows the finger. */
 private struct SundialTop: View { let sc: Scrolled; var body: some View { PhoneTop(y: sc.y) } }
 
-/** A page of Sundial: 120 down, 16 at the sides, and room for the bar. */
+/** A page of Sundial: 120 down, 20 at the sides, and room for the bar. */
 struct TabScroll<V: View>: View {
-    var side: CGFloat = 16, gap: CGFloat = 0
+    var side: CGFloat = 20, gap: CGFloat = 0
     let y: (CGFloat) -> Void
+    /** A row to bring under the top bar. It empties itself. */
+    var go: Binding<String> = .constant("")
     @ViewBuilder let content: V
     @State private var pos = ScrollPosition(y: Debug.y)
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: gap) { content }.padding(.horizontal, side).padding(.top, 120).padding(.bottom, 128).coordinateSpace(.named("sun")).containerRelativeFrame(.horizontal, alignment: .leading) }
+        ScrollViewReader { to in ScrollView { VStack(alignment: .leading, spacing: gap) { content }.padding(.horizontal, side).padding(.top, 120).padding(.bottom, 128).coordinateSpace(.named("sun")).containerRelativeFrame(.horizontal, alignment: .leading) }
             .scrollIndicators(.hidden).scrollPosition($pos).scrollDismissesKeyboard(.interactively)
             .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, v in y(max(0, v)) }
             .task { if Debug.y > 0 { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: Debug.y) } }
+            .onChange(of: go.wrappedValue) { _, id in guard !id.isEmpty else { return }; withAnimation(Move.go(.smooth(duration: 0.5))) { to.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.15)) }; go.wrappedValue = "" }
+        }
     }
 }
-struct StepsTab: View {
-    let a: Acct, y: (CGFloat) -> Void
-    @State private var mine = MineStore.shared
-    @State private var app = AppState.shared
-    var body: some View {
-        let d = Pages.shared.slot(a, "sundial", SundialModel.self).m
-        TabScroll(y: y) { StepsPage(L: d.map { m in m.names.flatMap { S1.of(m.steps[$0.t], $0.t, $0.nm, mine.set[$0.t] ?? .none) } } ?? [], hide: app.hide, ready: d != nil) { _ in }.equatable() }
-    }
-}
-
 struct TodayTab: View {
     let on: Bool, a: Acct, y: (CGFloat) -> Void
     @State private var app = AppState.shared
@@ -71,12 +65,11 @@ struct TodayTab: View {
         let s = Pages.shared.slot(a, "sundial", SundialModel.self), sync = Pages.shared.slot(a, "activity", SyncModel.self).m, chk = Pages.shared.slot(a, "forecast", ForecastModel.self).m?.check
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                CheckStrip(c: chk, on: on) { app.sundial = .forecast }.padding(.horizontal, 16).padding(.bottom, 24)
                 VStack(alignment: .leading, spacing: 44) {
                     VStack(alignment: .leading, spacing: 28) {
-                        head(s.m, sync)
+                        head(s.m, sync).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .topTrailing) { CheckStrip(c: chk, on: on) { app.sundial = .forecast }.frame(width: 226).padding(.top, 3) }
                         if let d = s.m { ReadCard(d: d, set: mine.set, rg: mine.rg, hide: app.hide, key: "\(a.rawValue)\(s.at?.timeIntervalSince1970 ?? 0)").equatable() }
-                    }.padding(.horizontal, 16)
+                    }.padding(.horizontal, 20)
                     if let d = s.m { every(d).onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("sun")).minY.rounded() } action: { cards = $0 } }
                 }
             }.padding(.top, 120).padding(.bottom, 128).containerRelativeFrame(.horizontal, alignment: .leading)
@@ -98,9 +91,9 @@ struct TodayTab: View {
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Sundial").f(32, .b, 38, tr: -0.01).accessibilityAddTraits(.isHeader)
-                Text([q.wmd.replacingOccurrences(of: ",", with: ""), when, a.name, d.map { Fmt.many($0.names.count, "company", "companies") } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).f(15, .r, 20, C.mute).lineLimit(1).fit(0.8)
+                Text([q.wmd.replacingOccurrences(of: ",", with: ""), when, d.map { Fmt.many($0.names.count, "company", "companies") } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 8) { Circle().fill(m == .open ? C.gain : C.mute).frame(width: 8, height: 8); Text((m == .open ? "" : "Closed · ") + (at.map { "IBKR checked \(day)\(Days.clock($0))" } ?? "")).f(13, .r, 18, C.icon) }.opacity(at == nil ? 0 : 1)
+            HStack(spacing: 8) { Circle().fill(m == .open ? C.gain : C.mute).frame(width: 8, height: 8); Text((m == .open ? "" : "Closed · ") + (at.map { "IBKR checked \(day)\(Days.clock($0))" } ?? "")).f(15, .r, 20, C.icon) }.opacity(at == nil ? 0 : 1)
         }
     }
 
@@ -116,7 +109,7 @@ struct TodayTab: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Every position").f(22, .s, 28, tr: -0.01).accessibilityAddTraits(.isHeader)
-                        Text(p.f == "all" ? "All \(N.count) · \(lead == .fair ? "To fair value" : "Delta")" : "\(Picks.name(p.f)) · \(of.count)").f(15, .r, 20, C.mute).lineLimit(1).fit(0.8)
+                        Text(p.f == "all" ? "All \(N.count) · \(lead == .fair ? "To fair value" : "Delta")" : "\(Picks.name(p.f)) · \(of.count)").f(16, .r, 22, C.mute).lineLimit(1).fit(0.8)
                     }
                     Spacer(minLength: 0)
                     RoundButton(on: p.find, label: p.find ? "Close the search" : "Find a position", d: p.find ? "M6 6l12 12M18 6L6 18" : "M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20 20l-3.8-3.8") { withAnimation(Move.go(Move.fold)) { p.find.toggle() }; if p.find { typing = true } else { p.q = ""; typing = false } }
@@ -125,16 +118,16 @@ struct TodayTab: View {
                 if p.find {
                     HStack(spacing: 10) {
                         TextField("", text: $p.q, prompt: Text("Find a position").foregroundStyle(C.mute)).font(Type.font(16, .r)).foregroundStyle(C.ink).tint(C.ink).focused($typing).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityLabel("Find a position by name or ticker")
-                        if !w.isEmpty { Text("\(L.count) of \(of.count)").f(13, .r, 18, C.mute) }
+                        if !w.isEmpty { Text("\(L.count) of \(of.count)").f(15, .r, 20, C.mute) }
                     }.padding(.horizontal, 18).frame(height: 48).background(C.raised, in: Capsule()).transition(.opacity)
                 }
                 NotesLine(names: N, books: books, hit: N.filter { S1.awake(steps[$0.t] ?? []) }, m: app.moment) { slide($0) }
-                if !w.isEmpty, L.isEmpty { Text("No position matches “\(p.q.trimmingCharacters(in: .whitespaces))”.").f(15, .r, 20, C.mute).padding(.top, 6) }
-            }.padding(.horizontal, 16)
+                if !w.isEmpty, L.isEmpty { Text("No position matches “\(p.q.trimmingCharacters(in: .whitespaces))”.").f(16, .r, 22, C.mute).padding(.top, 6) }
+            }.padding(.horizontal, 20)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(L) { n in
-                        let st = steps[n.t] ?? [], no = notes[n.t] ?? [], book = d.book[n.t] ?? (a == .T ? "S" : a.rawValue), can = mine.own.contains(book), i = CardIn(n: n, m: mine.set[n.t] ?? .none, rg: mine.rg, hz: hz, lead: lead, iv: p.f == "iv", hot: far.contains(n.t), when: when, tags: p.tags, hide: app.hide)
+                        let st = steps[n.t] ?? [], no = notes[n.t] ?? [], book = d.book[n.t] ?? (a == .T ? "S" : a.rawValue), can = mine.own.contains(book), i = CardIn(n: n, m: mine.set[n.t] ?? .none, rg: mine.rg, hz: hz, lead: lead, iv: p.f == "iv", hot: far.contains(n.t), when: when, hide: app.hide)
                         VStack(spacing: 0) {
                             Button { open(n, d) } label: { PositionCard(i: i).equatable() }.buttonStyle(Press(to: n.opens ? 0.75 : 1)).disabled(!n.opens)
                             if !st.isEmpty { StepUnder(A: st, acct: a.rawValue, can: n.opens) { open(n, d) }.padding(.top, 10).zIndex(1) }
@@ -143,7 +136,7 @@ struct TodayTab: View {
                     }
                 }.scrollTargetLayout()
             }
-            .scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned).scrollPosition($row).contentMargins(.horizontal, 16, for: .scrollContent).scrollClipDisabled()
+            .scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned).scrollPosition($row).contentMargins(.horizontal, 20, for: .scrollContent).scrollClipDisabled()
             .frame(height: tall(L, steps, notes, k), alignment: .top)
             .background(alignment: .top) { VStack(spacing: 0) { Color.clear.frame(height: 508 * k + 10 + 150); Color.clear.frame(height: 1).id("steps") } }
         }

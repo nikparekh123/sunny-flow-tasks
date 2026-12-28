@@ -8,11 +8,11 @@ struct ReadCard: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool { a.key == b.key && a.hide == b.hide && a.set == b.set && a.rg == b.rg }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Sundial’s read").f(13, .s, 18, C.mute)
+            Text("Sundial’s read").f(15, .s, 20, C.mute)
             Text(Fmt.words(d.read)).f(20, .s, 25.6, tr: -0.015).fixedSize(horizontal: false, vertical: true)
             if let l = d.legs[tf] { legs(l) }
             VStack(alignment: .leading, spacing: 8) { ForEach(Array(marks.enumerated()), id: \.offset) { _, m in
-                HStack(alignment: .top, spacing: 8) { Circle().fill(m.c).frame(width: 6, height: 6).padding(.top, 7); Text("\(Text(m.l + " ").foregroundStyle(C.mute))\(Text(m.v).font(Type.font(15, .s)).foregroundStyle(m.k))").f(15, .r, 20).fixedSize(horizontal: false, vertical: true) }.accessibilityElement(children: .combine)
+                HStack(alignment: .top, spacing: 8) { Circle().fill(m.c).frame(width: 6, height: 6).padding(.top, 7); Text("\(Text(m.l + " ").foregroundStyle(C.mute))\(Text(m.v).font(Type.font(15, .s)).foregroundStyle(m.k))").f(16, .r, 22).fixedSize(horizontal: false, vertical: true) }.accessibilityElement(children: .combine)
             } }.padding(.top, 4)
         }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(C.card, in: RoundedRectangle(cornerRadius: 28)).overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.06)))
     }
@@ -23,18 +23,18 @@ struct ReadCard: View, Equatable {
         func kf(_ v: Double) -> String { let t = Fmt.usd(v, plus: true); return t.isEmpty ? "$0" : t }
         return VStack(alignment: .leading, spacing: 10) {
             Hair().padding(.bottom, 4)
-            Text("Shares \(x[0] < 0 ? "lost" : "made") \(Fmt.usd(abs(x[0]))), and protection \(prot < 0 ? "cost" : x[0] < 0 && prot <= -x[0] ? "gave back" : "made") \(Fmt.usd(abs(prot))).").f(13, .r, 18, C.mute).fixedSize(horizontal: false, vertical: true)
+            Text("Shares \(x[0] < 0 ? "lost" : "made") \(Fmt.usd(abs(x[0]))), and protection \(prot < 0 ? "cost" : x[0] < 0 && prot <= -x[0] ? "gave back" : "made") \(Fmt.usd(abs(prot))).").f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 0) { ForEach([("d", "1 day"), ("w", "1 week"), ("m", "This month")], id: \.0) { t in
-                Button { withAnimation(Move.go(.timingCurve(0.2, 0.7, 0.2, 1, duration: 0.5))) { tf = t.0 } } label: { Text(t.1).f(13, .s, 18, tf == t.0 ? Color(0x161616) : C.ink2).padding(.horizontal, 12).frame(height: 28).background(tf == t.0 ? C.ink : .clear, in: Capsule()).padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8) }.buttonStyle(Press()).accessibilityAddTraits(tf == t.0 ? .isSelected : [])
+                Button { withAnimation(Move.go(.timingCurve(0.2, 0.7, 0.2, 1, duration: 0.5))) { tf = t.0 } } label: { Text(t.1).f(15, .s, 20, tf == t.0 ? Color(0x161616) : C.ink2).padding(.horizontal, 12).frame(height: 28).background(tf == t.0 ? C.ink : .clear, in: Capsule()).padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8) }.buttonStyle(Press()).accessibilityAddTraits(tf == t.0 ? .isSelected : [])
             } }.padding(3).background(C.raised, in: Capsule())
             VStack(spacing: 14) { ForEach(0..<3, id: \.self) { r in HStack(alignment: .top, spacing: 0) { ForEach(0..<2, id: \.self) { c in
                 let k = r * 2 + c
                 VStack(alignment: .leading, spacing: 6) {
                     if k < 5 {
                         let v = l.v[k]
-                        Text(names[k]).f(13, .r, 18, C.mute); Text(v.map(kf) ?? "None").f(20, .b, 26, tr: -0.02, v.map { $0 < 0 ? C.red : C.green } ?? C.ink2)
+                        Text(names[k]).f(15, .r, 20, C.mute); Text(v.map(kf) ?? "None").f(20, .b, 26, tr: -0.02, v.map { $0 < 0 ? C.red : C.green } ?? C.ink2)
                         if let v { Bar(z: zx, w: max(0.015, abs(v) / span), neg: v < 0) } else { Color.clear.frame(height: 6) }
-                    } else { Text(wd).f(13, .r, 18, C.mute); Text(kf(l.tot)).f(20, .b, 26, tr: -0.02); Text("all \(N5[min(5, n)]) together").f(12, .r, 16, C.mute) }
+                    } else { Text(wd).f(15, .r, 20, C.mute); Text(kf(l.tot)).f(20, .b, 26, tr: -0.02); Text("all \(N5[min(5, n)]) together").f(15, .r, 20, C.mute) }
                 }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, c == 0 ? 0 : 18).padding(.trailing, c == 0 ? 18 : 0)
                     .overlay(alignment: .leading) { if c == 1 { Rectangle().fill(.white.opacity(k == 5 ? 0.18 : 0.08)).frame(width: 1) } }.accessibilityElement(children: .combine)
             } } } }.padding(.top, 4)

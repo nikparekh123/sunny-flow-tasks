@@ -22,8 +22,8 @@ struct CompanyPage: View, Equatable {
                     Color.clear.frame(height: 108 + Self.STAGE + 22).contentShape(Rectangle()).onTapGesture { chart.next() }
                         .accessibilityElement().accessibilityLabel(says(d)).accessibilityAddTraits(.isButton).accessibilityHint("Shows the next story")
                     if let d { CompanyParts(d: d, hide: app.hide).equatable() }
-                    else if slot.missing { Text("We couldn’t find \(t).").f(15, .r, 22, C.mute).frame(maxWidth: .infinity, alignment: .leading) }
-                }.padding(.horizontal, 16).padding(.bottom, 60).containerRelativeFrame(.horizontal)
+                    else if slot.missing { Text("We couldn’t find \(t).").f(16, .r, 22, C.mute).frame(maxWidth: .infinity, alignment: .leading) }
+                }.padding(.horizontal, 20).padding(.bottom, 60).containerRelativeFrame(.horizontal)
             }
             .scrollIndicators(.hidden).scrollPosition($pos)
             .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in sc.y = max(0, y); hold() }
@@ -41,7 +41,7 @@ struct CompanyPage: View, Equatable {
             Button { nav.back() } label: { LineIcon(d: Ic.back, size: 20, w: 2.2, color: C.ink2).frame(width: 44, height: 44) }.buttonStyle(Press()).accessibilityLabel("Back")
             // the bet stands beside the name when there is room for it
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 12) { name(d); if let b = d?.bet, !b.isEmpty { Text(b).f(15, .r, 28, C.mute).lineLimit(1).fixedSize() } }
+                HStack(alignment: .center, spacing: 12) { name(d); if let b = d?.bet, !b.isEmpty { Text(b).f(16, .r, 28, C.mute).lineLimit(1).fixedSize() } }
                 name(d)
                 Text(d?.n ?? "").f(17, .s, 22, tr: -0.02).lineLimit(2)
             }.padding(.leading, 4).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
@@ -83,9 +83,9 @@ private struct CompanyParts: View, Equatable {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 16) {
             ForEach(d.pos, id: \.l) { p in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p.l).f(13, .r, 18, C.mute)
+                    Text(p.l).f(15, .r, 20, C.mute)
                     Text(p.usd.map { Fmt.usd($0, plus: true) } ?? p.v).f(20, .s, 26, tr: -0.015, p.x == 0 ? C.ink : p.x > 0 ? C.gain : C.loss)
-                    if !p.s.isEmpty { Text(p.s).f(13, .r, 18, C.mute) }
+                    if !p.s.isEmpty { Text(p.s).f(15, .r, 20, C.mute) }
                 }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
             }
         }
@@ -96,16 +96,16 @@ private struct CompanyParts: View, Equatable {
         // how wide each name is, so the one at the end never runs into the one beside it
         let wide = ["Your put": 52.0, "Your puts": 58, "Now": 38, "The report": 64, "Highest target": 90], room = { (x: String, y: String) in ((wide[x] ?? 60) + (wide[y] ?? 60) / 2 + 4) / 258 * 100 * k }
         let L = along(D, edge: { a, b in a == D.first?.0 && b != D.last?.0 ? max(room(a, b), 30 * k) : max(room(b, a), 30 * k) }, mid: 27 * k), a = L.first { $0.l == "Now" }!.at, z = L.first { $0.l == "The report" }!.at
-        return Card { Text("The report says").f(15, .s, 20); Text("$" + tidy(fair)).f(28, .s, 32, tr: -0.03); PriceLine(L: L, from: a, to: z, tone: fair >= d.price ? C.gain : C.loss, here: "The report", whole: true).padding(.top, 10).padding(.horizontal, 6) }
+        return Card { Text("The report says").f(16, .s, 22); Text("$" + tidy(fair)).f(28, .s, 32, tr: -0.03); PriceLine(L: L, from: a, to: z, tone: fair >= d.price ? C.gain : C.loss, here: "The report", whole: true).padding(.top, 10).padding(.horizontal, 6) }
     }
     private func analysts(_ a: (buy: Double, hold: Double, sell: Double, up: Int?, cut: Int?)) -> some View {
         let n = max(1, a.buy + a.hold + a.sell)
-        return Card { Text("Analysts").f(15, .s, 20); Text("\(whole((a.buy / n * 100).rounded()))% buy").f(28, .s, 32, tr: -0.03); Pieces(f: [(a.buy, C.gain), (a.hold, Color(0x46484E)), (a.sell, C.loss)], h: 14).accessibilityLabel("\(whole(a.buy)) of \(whole(n)) say buy, \(whole(a.hold)) say hold, \(whole(a.sell)) say sell"); if let u = a.up, let c = a.cut { Text("\(u) raised, \(c) cut").f(13, .r, 18, C.mute) } }
+        return Card { Text("Analysts").f(16, .s, 22); Text("\(whole((a.buy / n * 100).rounded()))% buy").f(28, .s, 32, tr: -0.03); Pieces(f: [(a.buy, C.gain), (a.hold, Color(0x46484E)), (a.sell, C.loss)], h: 14).accessibilityLabel("\(whole(a.buy)) of \(whole(n)) say buy, \(whole(a.hold)) say hold, \(whole(a.sell)) say sell"); if let u = a.up, let c = a.cut { Text("\(u) raised, \(c) cut").f(15, .r, 20, C.mute) } }
     }
     private func says(_ t: String, _ c: Color, _ L: [String]) -> some View {
         Card(gap: 4) {
-            Text(t).f(15, .s, 20).padding(.bottom, 4)
-            VStack(alignment: .leading, spacing: 0) { ForEach(Array(L.enumerated()), id: \.offset) { i, x in if i > 0 { Hair(color: C.ring) }; HStack(alignment: .firstTextBaseline, spacing: 12) { Circle().fill(c).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] }.accessibilityHidden(true); Text(x).f(15, .r, 20).fixedSize(horizontal: false, vertical: true) }.padding(.vertical, 13) } }
+            Text(t).f(16, .s, 22).padding(.bottom, 4)
+            VStack(alignment: .leading, spacing: 0) { ForEach(Array(L.enumerated()), id: \.offset) { i, x in if i > 0 { Hair(color: C.ring) }; HStack(alignment: .firstTextBaseline, spacing: 12) { Circle().fill(c).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] }.accessibilityHidden(true); Text(x).f(16, .r, 22).fixedSize(horizontal: false, vertical: true) }.padding(.vertical, 13) } }
         }
     }
     private func news(_ N: [CompanyModel.News]) -> some View {
@@ -114,7 +114,7 @@ private struct CompanyParts: View, Equatable {
                 ForEach(Array(N.enumerated()), id: \.offset) { i, n in
                     if i > 0 { Hair(color: C.ring) }
                     HStack(alignment: .center, spacing: 12) {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) { Text(n.d).f(13, .r, 20, C.mute).frame(width: 54, alignment: .leading); Text(n.h).f(15, .r, 20).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
+                        HStack(alignment: .firstTextBaseline, spacing: 12) { Text(n.d).f(15, .r, 20, C.mute).frame(width: 54, alignment: .leading); Text(n.h).f(16, .r, 22).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
                         Circle().fill(n.c == 1 ? C.gain : n.c == -1 ? C.loss : Color(0x46484E)).frame(width: 7, height: 7).accessibilityLabel(n.c == 2 ? "coming" : n.c > 0 ? "good" : n.c < 0 ? "bad" : "neither")
                     }.padding(.vertical, 13).accessibilityElement(children: .combine)
                 }
@@ -125,8 +125,8 @@ private struct CompanyParts: View, Equatable {
     private var price: some View {
         let L = along(d.sits, edge: { _, _ in 28 * Double(Type.grow(dyn)) }, mid: 21 * Double(Type.grow(dyn))), from = L.first { $0.l == "You paid" || $0.l == "Your calls" }?.at, now = L.first { $0.l == "Now" }?.at ?? 0
         return Part("The price") { VStack(spacing: 10) {
-            Card { Text("Where it sits").f(15, .s, 20); PriceLine(L: L, from: from ?? now, to: now, tone: now >= (from ?? now) ? C.gain : C.loss, here: "", whole: false).padding(.top, 22).padding(.horizontal, 6) }
-            if let s = d.side { Card { Text(s.t).f(15, .s, 20); Text(s.v).f(28, .s, 34, tr: -0.025, s.none ? C.ink2 : C.ink); Text(s.s).f(15, .r, 22, C.mute).fixedSize(horizontal: false, vertical: true) } }
+            Card { Text("Where it sits").f(16, .s, 22); PriceLine(L: L, from: from ?? now, to: now, tone: now >= (from ?? now) ? C.gain : C.loss, here: "", whole: false).padding(.top, 22).padding(.horizontal, 6) }
+            if let s = d.side { Card { Text(s.t).f(16, .s, 22); Text(s.v).f(28, .s, 34, tr: -0.025, s.none ? C.ink2 : C.ink); Text(s.s).f(16, .r, 22, C.mute).fixedSize(horizontal: false, vertical: true) } }
         } }
     }
 }
@@ -138,7 +138,7 @@ private struct Part<V: View>: View {
     init(_ t: String, _ s: String = "", @ViewBuilder _ v: () -> V) { self.t = t; self.s = s; self.v = v() }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Group { if s.isEmpty { h } else { ViewThatFits(in: .horizontal) { HStack(alignment: .firstTextBaseline, spacing: 10) { h.fixedSize(); Text(s).f(15, .r, 20, C.mute).fixedSize() }; VStack(alignment: .leading, spacing: 2) { h; Text(s).f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true) } } } }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            Group { if s.isEmpty { h } else { ViewThatFits(in: .horizontal) { HStack(alignment: .firstTextBaseline, spacing: 10) { h.fixedSize(); Text(s).f(16, .r, 22, C.mute).fixedSize() }; VStack(alignment: .leading, spacing: 2) { h; Text(s).f(16, .r, 22, C.mute).fixedSize(horizontal: false, vertical: true) } } } }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             v
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -167,7 +167,7 @@ private struct PriceLine: View {
                 Rectangle().fill(tone).frame(width: abs(to - from) * w, height: 2).offset(x: min(from, to) * w, y: 6)
                 ForEach(L, id: \.l) { r in Circle().fill(r.l == "Now" ? C.ink : r.l == here ? C.gain : C.mute).frame(width: 12, height: 12).offset(x: r.at * w - 6, y: 1).zIndex(r.l == "Now" ? 1 : 0) }
                 ForEach(L, id: \.l) { r in
-                    VStack(alignment: r.first ? .leading : r.last ? .trailing : .center, spacing: 0) { Text(shown(r)).f(15, .s, 20); Text(r.l).f(13, .r, 18, C.mute) }.lineLimit(1).fixedSize()
+                    VStack(alignment: r.first ? .leading : r.last ? .trailing : .center, spacing: 0) { Text(shown(r)).f(16, .s, 22); Text(r.l).f(15, .r, 20, C.mute) }.lineLimit(1).fixedSize()
                         .frame(width: 0, alignment: r.first ? .leading : r.last ? .trailing : .center).offset(x: r.lx * w + (r.first ? -6 : r.last ? 6 : 0), y: 26)
                 }
             }
@@ -184,7 +184,7 @@ private struct LastReport: View {
                 ForEach(Array(r.last.enumerated()), id: \.offset) { i, q in
                     if i > 0 { Hair(color: C.ring) }
                     HStack(spacing: 14) {
-                        VStack(alignment: .leading, spacing: 0) { Text(q.l).f(15, .r, 20); Text(q.s).f(13, .r, 18, C.mute) }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 0) { Text(q.l).f(16, .r, 22); Text(q.s).f(15, .r, 20, C.mute) }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                         change(q).frame(width: 64, height: 12).accessibilityHidden(true)
                         Text(q.v).f(18, .s, 24, tr: -0.015).lineLimit(1).fixedSize().frame(minWidth: 72, alignment: .trailing)
                     }.padding(.vertical, 12).accessibilityElement(children: .combine)
@@ -216,15 +216,15 @@ private struct Business: View {
     }
     private func big(_ t: String) -> some View { Text(t).f(28, .s, 32, tr: -0.03).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
     private func year(_ b: CompanyModel.Biz) -> some View {
-        Card(tall: true) { Text(b.l).f(15, .s, 20); big(b.v); Spark(v: b.y.map(\.1)).frame(height: 56).padding(.trailing, 5).accessibilityElement().accessibilityLabel(b.y.map { "\($0.0) \(Fmt.fix($0.1 / 1e9, 1)) billion dollars" }.joined(separator: ", ")); Text(b.s).f(13, .r, 18, C.mute).fixedSize(horizontal: false, vertical: true) }
+        Card(tall: true) { Text(b.l).f(16, .s, 22); big(b.v); Spark(v: b.y.map(\.1)).frame(height: 56).padding(.trailing, 5).accessibilityElement().accessibilityLabel(b.y.map { "\($0.0) \(Fmt.fix($0.1 / 1e9, 1)) billion dollars" }.joined(separator: ", ")); Text(b.s).f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true) }
     }
     private func dollar(_ kept: Double) -> some View {
         let p = r.parts, q = Color(0x46484E), lost = kept < 0
-        return Card(tall: true) { Text("Each $1 of sales").f(15, .s, 20); big("\(whole(abs(kept)))¢ \(lost ? "lost" : "kept")"); Pieces(f: p.map { ($0, q) } + [(max(0, kept), C.gain)], h: 56).accessibilityLabel(p.count > 2 ? "\(whole(p[0])) cents makes it, \(whole(p[1])) cents runs the company, \(whole(p[2])) cents is tax and other" : ""); Text(lost && p.count > 1 ? "\(whole(p[0]))¢ to make it, \(whole(p[1]))¢ to run it" : "The rest is costs, tax").f(13, .r, 18, C.mute).fixedSize(horizontal: false, vertical: true) }
+        return Card(tall: true) { Text("Each $1 of sales").f(16, .s, 22); big("\(whole(abs(kept)))¢ \(lost ? "lost" : "kept")"); Pieces(f: p.map { ($0, q) } + [(max(0, kept), C.gain)], h: 56).accessibilityLabel(p.count > 2 ? "\(whole(p[0])) cents makes it, \(whole(p[1])) cents runs the company, \(whole(p[2])) cents is tax and other" : ""); Text(lost && p.count > 1 ? "\(whole(p[0]))¢ to make it, \(whole(p[1]))¢ to run it" : "The rest is costs, tax").f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true) }
     }
     private var mix: some View {
         let m = r.mix, c = [C.ink2, Color(0x5C5E65), Color(0x46484E), Color(0x35373C)]
-        return Card(tall: true) { Text("Sales mix").f(15, .s, 20); if let a = m.first { big("\(whole(a.1))% \(a.0)") }; Pieces(f: m.enumerated().map { ($0.element.1, c[min(3, $0.offset)]) }, h: 56).accessibilityLabel(m.map { "\(whole($0.1))% \($0.0)" }.joined(separator: ", ")); if m.count > 1 { Text("\(whole(m[1].1))% is \(m[1].0)").f(13, .r, 18, C.mute).fixedSize(horizontal: false, vertical: true) } }
+        return Card(tall: true) { Text("Sales mix").f(16, .s, 22); if let a = m.first { big("\(whole(a.1))% \(a.0)") }; Pieces(f: m.enumerated().map { ($0.element.1, c[min(3, $0.offset)]) }, h: 56).accessibilityLabel(m.map { "\(whole($0.1))% \($0.0)" }.joined(separator: ", ")); if m.count > 1 { Text("\(whole(m[1].1))% is \(m[1].0)").f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true) } }
     }
 }
 /** A soft line through a few yearly values, a dot at its end. */
@@ -246,7 +246,7 @@ private struct Health: View {
                 ForEach(Array(s.enumerated()), id: \.offset) { i, h in
                     if i > 0 { Hair(color: C.ring) }
                     VStack(spacing: 8) {
-                        HStack(alignment: .firstTextBaseline) { Text(h.0).f(15, .s, 20); Spacer(minLength: 12); Text(Fmt.fix(h.1, 1)).f(24, .b, 28, tr: -0.025) }
+                        HStack(alignment: .firstTextBaseline) { Text(h.0).f(16, .s, 22); Spacer(minLength: 12); Text(Fmt.fix(h.1, 1)).f(24, .b, 28, tr: -0.025) }
                         GeometryReader { g in let w = g.size.width - 5, x = w * min(1, h.1 / 10)
                             ZStack(alignment: .topLeading) { Capsule().fill(.white.opacity(0.1)).frame(width: w + 5, height: 2).offset(y: 4); LinearGradient(colors: [C.ink.opacity(0.15), C.ink], startPoint: .leading, endPoint: .trailing).frame(width: x, height: 2).offset(y: 4); Circle().fill(C.ink).frame(width: 8, height: 8).offset(x: x - 4, y: 1) }
                         }.frame(height: 10).accessibilityHidden(true)
@@ -266,8 +266,8 @@ private struct Ratio: View {
         let keys = Self.names.filter { r.ratio[$0.0] != nil }, k = r.ratio[pick] != nil ? pick : keys.first?.0 ?? "pe", D = r.ratio[k] ?? [], years = Array(Set(keys.flatMap { r.ratio[$0.0]!.map(\.0) }).sorted().suffix(5)), S = D.filter { years.contains($0.0) }
         Card {
             HStack(spacing: 0) {
-                Text("Price for $1 of").f(15, .s, 20).lineLimit(1).fixedSize(); Spacer(minLength: 6)
-                HStack(spacing: 2) { ForEach(keys, id: \.0) { x in let on = x.0 == k; Button { withAnimation(Move.go(Move.fade)) { pick = x.0 } } label: { Text(x.1).f(13, .m, 18, on ? C.ink : C.mute).lineLimit(1).fixedSize().padding(.horizontal, 11).padding(.vertical, 6).background(on ? C.raised : .clear, in: Capsule()).frame(minHeight: 44) }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : []) } }.padding(.trailing, -10).padding(.vertical, -12)
+                Text("Price for $1 of").f(16, .s, 22).lineLimit(1).fixedSize(); Spacer(minLength: 6)
+                HStack(spacing: 2) { ForEach(keys, id: \.0) { x in let on = x.0 == k; Button { withAnimation(Move.go(Move.fade)) { pick = x.0 } } label: { Text(x.1).f(15, .m, 20, on ? C.ink : C.mute).lineLimit(1).fixedSize().padding(.horizontal, 11).padding(.vertical, 6).background(on ? C.raised : .clear, in: Capsule()).frame(minHeight: 44) }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : []) } }.padding(.trailing, -10).padding(.vertical, -12)
             }.frame(minHeight: 20)
             GeometryReader { g in chart(S, years, g.size.width) }.frame(height: 130).padding(.top, 8).padding(.horizontal, 18).id(k).transition(.opacity)
                 .accessibilityElement().accessibilityLabel(S.map { "\(usd($0.1)) in \($0.0)" }.joined(separator: ", "))
@@ -285,8 +285,8 @@ private struct Ratio: View {
             }.padding(-6)
             ForEach(Array(years.enumerated()), id: \.offset) { i, y in
                 let j = D.firstIndex { $0.0 == y }, t = j.map { usd(D[$0].1) } ?? (i == gone ? "No forecast" : "")
-                if !t.isEmpty { Text(t).f(15, .s, 20, j == nil ? C.mute : j == now ? C.ink : C.ink2).fixedSize().frame(width: 0).offset(x: xs[i], y: j.map { P[$0].y - 28 } ?? 72) }
-                Text(y).f(13, .r, 18, C.mute).fixedSize().frame(width: 0).offset(x: xs[i], y: 112)
+                if !t.isEmpty { Text(t).f(16, .s, 22, j == nil ? C.mute : j == now ? C.ink : C.ink2).fixedSize().frame(width: 0).offset(x: xs[i], y: j.map { P[$0].y - 28 } ?? 72) }
+                Text(y).f(15, .r, 20, C.mute).fixedSize().frame(width: 0).offset(x: xs[i], y: 112)
             }
         }
     }

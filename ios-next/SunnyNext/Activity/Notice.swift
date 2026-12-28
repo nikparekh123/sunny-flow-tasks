@@ -20,9 +20,9 @@ struct NoticeHost: View {
             .keeps(a, "activity", ActivityModel.self)
             .task(id: "\(app.uid ?? "")\(phase == .active)") { if phase == .active { await seen.pull() } }
             .onChange(of: "\(m.at?.timeIntervalSince1970 ?? 0)|\(seen.at?.timeIntervalSince1970 ?? 0)", initial: true) { let k = m.m?.days.flatMap(\.g).filter { seen.new($0.t) }.reduce(0) { $0 + $1.n } ?? 0; if News.shared.unread != k { News.shared.unread = k } }
-            .task(id: "\(app.moment.rawValue)|\(on)|\(notes.map(\.about).joined())|\(seen.off.count)|\(phase == .active)") {
-                guard app.moment == .open, phase == .active, !on, next(notes) != nil else { return }
-                try? await Task.sleep(for: .seconds(max(Self.FIRST, Self.APART - Date().timeIntervalSince(left)))); guard !Task.isCancelled, let x = next(notes) else { return }
+            .task(id: "\(app.moment.rawValue)|\(on)|\(notes.map(\.about).joined())|\(seen.off.count)|\(Asks.shared.on)|\(phase == .active)") {
+                guard app.moment == .open, phase == .active, !on, !Asks.shared.on, next(notes) != nil else { return }
+                try? await Task.sleep(for: .seconds(max(Self.FIRST, Self.APART - Date().timeIntervalSince(left)))); guard !Task.isCancelled, !Asks.shared.on, let x = next(notes) else { return }
                 Self.keep(x.about); n = x; try? await Task.sleep(for: .milliseconds(30)); withAnimation(Move.less ? .easeOut(duration: 0.2) : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.5)) { on = true }
                 AccessibilityNotification.Announcement("\(x.t). \(x.b)").post()
             }
@@ -55,7 +55,7 @@ struct NoticeHost: View {
         let shape = RoundedRectangle(cornerRadius: 22)
         return HStack(spacing: 12) {
             SunTile(size: 40)
-            VStack(alignment: .leading, spacing: 1) { Text(n.t).f(15, .s, 20); if !n.b.isEmpty { Text(n.b).f(15, .r, 20, C.icon) } }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) { Text(n.t).f(16, .s, 22); if !n.b.isEmpty { Text(n.b).f(16, .r, 22, C.icon) } }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }.padding(.horizontal, 16).padding(.vertical, 14).background { shape.fill(.ultraThinMaterial).overlay(shape.fill(Color(0x38393E, 0.86))) }.contentShape(shape)
         .opacity(pull == nil ? 1 : 0.85).shadow(color: .black.opacity(0.5), radius: 24, y: 18)
         // one touch is either a tap or a swipe, never both

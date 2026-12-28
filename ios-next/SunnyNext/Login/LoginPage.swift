@@ -26,7 +26,7 @@ struct LoginPage: View {
     private var first: some View {
         VStack(alignment: .leading, spacing: 0) {
             LoginHead(t: "Log in", s: "We’ll email you a code.")
-            Text("Email").f(15, .m, 20, C.ink2).padding(.top, 32).accessibilityHidden(true)
+            Text("Email").f(16, .m, 22, C.ink2).padding(.top, 32).accessibilityHidden(true)
             TextField("", text: $email, prompt: Text(verbatim: "name@example.com").foregroundStyle(Color(0x74777E))).font(Type.font(17, .r)).foregroundStyle(C.ink).padding(.horizontal, 16).frame(height: 54)
                 .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.continue).focused($at, equals: .email).onSubmit(send)
                 .background(C.card, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(at == .email ? C.ink2 : .white.opacity(0.1), lineWidth: at == .email ? 1.5 : 1)).contentShape(Rectangle()).onTapGesture { at = .email }
@@ -62,7 +62,7 @@ struct LoginPage: View {
                 Spacer(minLength: 12); Quiet(t: "Use another email") { if !busy { asked += 1; to(.email) } }
             }.padding(.top, 4)
             Spacer(minLength: 24)
-            Even { Text("Never share your code. Nobody at Sunny will ask you for it.").f(13, .r, 19, C.mute) }
+            Even { Text("Never share your code. Nobody at Sunny will ask you for it.").f(15, .r, 20, C.mute) }
         }.onAppear { at = .code }
     }
     private func typed(_ t: String) {
@@ -109,10 +109,10 @@ struct NewPhone: View {
         VStack(spacing: 0) {
             LoginHead(t: "This phone is new", s: "Approve it on your old phone, or on your computer with Touch\u{00A0}ID. It shows the same number.")
             Text(no).f(60, .s, 68, tr: -0.02).frame(maxWidth: .infinity).frame(height: 132).background(C.card, in: RoundedRectangle(cornerRadius: 18)).padding(.top, 32).accessibilityLabel("The number is \(no)")
-            Text("Waiting for your approval").f(15, .r, 20, C.ink2).padding(.top, 20)
+            Text("Waiting for your approval").f(16, .r, 22, C.ink2).padding(.top, 20)
             Spacer(minLength: 24)
             Quiet(t: "I don’t have either") { withAnimation(Move.go(Move.fade)) { help.toggle() } }
-            if help { Even { Text("Contact Sunny. We check that it’s you, then let you back in.").f(14, .r, 20, C.mute).multilineTextAlignment(.center) }.transition(.opacity) }
+            if help { Even { Text("Contact Sunny. We check that it’s you, then let you back in.").f(15, .r, 20, C.mute).multilineTextAlignment(.center) }.transition(.opacity) }
         }
     }
 }
@@ -130,8 +130,8 @@ struct LoginFrame<V: View>: View {
 }
 struct LoginHead: View { let t: String; var s = ""; var body: some View { VStack(alignment: .leading, spacing: 10) { Text(t).f(28, .s, 34, tr: -0.025).accessibilityAddTraits(.isHeader); if !s.isEmpty { Even { Text(s).f(16, .r, 23, C.ink2) } } }.frame(maxWidth: .infinity, alignment: .leading) } }
 struct BigButton: View { let t: String; let go: () -> Void; var body: some View { Button(action: go) { Text(t).f(17, .s, 22, C.page).frame(maxWidth: .infinity).frame(minHeight: 54).background(C.ink, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press(to: 0.85)) } }
-private struct Quiet: View { let t: String; let go: () -> Void; var body: some View { Button(action: go) { Text(t).f(15, .r, 20, C.ink2).frame(minHeight: 44) }.buttonStyle(Press()) } }
-private struct Oops: View { let t: String; var color = C.loss; var body: some View { Text(t).f(14, .r, 20, color).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 20, alignment: .leading).padding(.top, 8).accessibilityHidden(t.isEmpty).onChange(of: t) { _, x in if !x.isEmpty { AccessibilityNotification.Announcement(x).post() } } } }
+private struct Quiet: View { let t: String; let go: () -> Void; var body: some View { Button(action: go) { Text(t).f(16, .r, 22, C.ink2).frame(minHeight: 44) }.buttonStyle(Press()) } }
+private struct Oops: View { let t: String; var color = C.loss; var body: some View { Text(t).f(15, .r, 20, color).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 20, alignment: .leading).padding(.top, 8).accessibilityHidden(t.isEmpty).onChange(of: t) { _, x in if !x.isEmpty { AccessibilityNotification.Announcement(x).post() } } } }
 struct FaceMark: View {
     private static let p = SVG.path("M4 18V10a6 6 0 0 1 6-6h8M46 4h8a6 6 0 0 1 6 6v8M60 46v8a6 6 0 0 1-6 6h-8M18 60h-8a6 6 0 0 1-6-6v-8M21 23v5M43 23v5M33 23v11a3 3 0 0 1-3 3M22 44c5.5 5 14.5 5 20 0")
     var body: some View { Self.p.stroke(C.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)).frame(width: 64, height: 64).accessibilityHidden(true) }

@@ -57,7 +57,8 @@ struct BottomBar: View {
     }
 }
 struct Thumb: View { let w: CGFloat; var body: some View { Capsule().fill(.white.opacity(0.14)).overlay(Capsule().strokeBorder(.white.opacity(0.1))).frame(width: w, height: 54) } }
-extension View { func glassBar() -> some View { glassEffect(.regular, in: .capsule).environment(\.colorScheme, .dark) } }
+/** Solid enough that what passes under it cannot be read (Nik, 28 Dec), with a thin light edge. */
+extension View { func glassBar() -> some View { background { Capsule().fill(.ultraThinMaterial); Capsule().fill(Color(0x222327).opacity(0.9)); Capsule().strokeBorder(.white.opacity(0.16)) }.shadow(color: .black.opacity(0.35), radius: 14, y: 6).environment(\.colorScheme, .dark) } }
 
 struct SubBar<T: Hashable>: View {
     let all: [T]; @Binding var at: T; let w: CGFloat; let name: KeyPath<T, String>, icon: KeyPath<T, String>

@@ -9,7 +9,7 @@ struct SoldPage: View {
     var body: some View {
         let s = Pages.shared.slot(a, "timevalue", TimeModel.self)
         PageTop(title: "Calls sold", top: 112) {
-            if let d = s.m { if d.none { Text("No calls sold right now.").f(16, .r, 22, C.ink2).padding(.top, 12) } else { page(d) } }
+            if let d = s.m { if d.none { Text("No calls sold right now.").f(17, .r, 23, C.ink2).padding(.top, 12) } else { page(d) } }
         }.keeps(a, "timevalue", TimeModel.self)
     }
     @ViewBuilder private func page(_ d: TimeModel) -> some View {
@@ -110,13 +110,13 @@ private struct SoldPicture: View {
             var ys = sy, yw = ey; let up = ys <= yw, gp = 46 - abs(yw - ys); if gp > 0 { ys += (up ? -gp : gp) / 2; yw += (up ? gp : -gp) / 2 }
             let over = max(ys, yw) + 18 - bot, under = 14 - min(ys, yw), by = over > 0 ? -over : under > 0 ? under : 0; ys += by; yw += by
             var k = g; k.opacity = past * Ease.cl((u - 0.3) / 0.5)
-            Ink.text(k, Fmt.usd(grow > 0.999 ? d.sold : sold(n)), 16, .m, C.ink2, x: sx + 14, y: ys + 1); Ink.text(k, "Sold for", 13, .r, C.mute, x: sx + 14, y: ys + 18)
-            Ink.text(k, Fmt.usd(grow > 0.999 ? d.worth : worth(n)), 16, .m, C.ink, x: sx + 14, y: yw + 1); Ink.text(k, "Worth now", 13, .r, C.mute, x: sx + 14, y: yw + 18)
-            Ink.text(g, d.since, 13, .r, C.mute.opacity(past), x: L, y: bot + 24); Ink.text(g, "Now", 13, .r, C.mute.opacity(past), x: L + xr, y: bot + 24, align: 1)
+            Ink.text(k, Fmt.usd(grow > 0.999 ? d.sold : sold(n)), 16, .m, C.ink2, x: sx + 14, y: ys + 1); Ink.text(k, "Sold for", 15, .r, C.mute, x: sx + 14, y: ys + 20)
+            Ink.text(k, Fmt.usd(grow > 0.999 ? d.worth : worth(n)), 16, .m, C.ink, x: sx + 14, y: yw + 1); Ink.text(k, "Worth now", 15, .r, C.mute, x: sx + 14, y: yw + 20)
+            Ink.text(g, d.since, 15, .r, C.mute.opacity(past), x: L, y: bot + 24); Ink.text(g, "Now", 15, .r, C.mute.opacity(past), x: L + xr, y: bot + 24, align: 1)
         }
         if m > 0.01 {
-            Ink.text(g, "Now", 13, .r, C.mute.opacity(m), x: L, y: bot + 24); let end = d.ends.last?.l ?? ""; Ink.text(g, end, 13, .r, C.mute.opacity(m), x: L + wide, y: bot + 24, align: 1)
-            var from = L + 44; let till = L + wide - Type.width(end, 13, .r) - 16; if m > 0.99 { for q in d.ends.dropLast() { let x = X(q.m), w = Type.width(q.l, 13, .r) / 2; if x - w > from, x + w < till { Ink.text(g, q.l, 13, .r, C.mute, x: x, y: bot + 24, align: 0.5); from = x + w + 16 } } }
+            Ink.text(g, "Now", 15, .r, C.mute.opacity(m), x: L, y: bot + 24); let end = d.ends.last?.l ?? ""; Ink.text(g, end, 15, .r, C.mute.opacity(m), x: L + wide, y: bot + 24, align: 1)
+            var from = L + 44; let till = L + wide - Type.width(end, 15, .r) - 16; if m > 0.99 { for q in d.ends.dropLast() { let x = X(q.m), w = Type.width(q.l, 15, .r) / 2; if x - w > from, x + w < till { Ink.text(g, q.l, 15, .r, C.mute, x: x, y: bot + 24, align: 0.5); from = x + w + 16 } } }
         }
     }
 }

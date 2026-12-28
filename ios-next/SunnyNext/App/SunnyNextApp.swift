@@ -23,6 +23,7 @@ struct Root: View {
             case .out: LoginPage()
             case .on: Shell()
             }
+            if me.step == .on { ApproveHost() }
             if lock.shut, me.step == .on { LockPage().transition(.opacity) }
         }
         .task { await me.look() }

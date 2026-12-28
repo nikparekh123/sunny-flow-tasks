@@ -59,6 +59,8 @@ private struct NowPage: View {
 /** Every bet as a box: as big as its share, colored by how it moved. */
 private struct BookPage: View {
     let b: PhoneModel.Book
+    /** In a small box two names become the first one and how many more, never cut with dots. */
+    @ViewBuilder private func name(_ t: String, _ sm: Bool) -> some View { let p = t.components(separatedBy: " and "); if sm, p.count == 2 { ViewThatFits(in: .horizontal) { Text(t).lineLimit(1); Text("\(p[0].components(separatedBy: ", ")[0]) +\(p[0].components(separatedBy: ", ").count)").lineLimit(1) } } else { Text(t) } }
     @State private var at = 0
     var body: some View {
         Lead(h: "\(b.h) bets", l: b.l)
@@ -68,9 +70,9 @@ private struct BookPage: View {
                 let w = x.r[2], h = x.r[3], sm = w < 108 || h < 73, lg = x.id < 2 && !sm && w >= 134, on = x.id == at, m = x.m ?? 0
                 Button { withAnimation(Move.go(.easeOut(duration: 0.25))) { at = x.id } } label: {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(x.n).f(lg ? 18 : sm ? 13 : 15, .m).lineLimit(h > 90 ? 3 : 2).multilineTextAlignment(.leading)
+                        name(x.n, sm).f(lg ? 18 : 15, .m).lineLimit(h > 90 ? 3 : sm ? 1 : 2).multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
-                        HStack(spacing: 4) { Text(Fmt.pct1(x.m)).f(lg ? 16 : sm ? 12 : 14, .m, nil, m < 0 ? .drop : .lift); Spacer(minLength: 0); if w >= 90 { Text(Fmt.fix(x.w, 0) + "%").f(lg ? 16 : sm ? 12 : 14, .r, nil, C.ink2) } }.lineLimit(1)
+                        HStack(spacing: 4) { Text(Fmt.pct1(x.m)).f(lg ? 16 : 15, .m, nil, m < 0 ? .drop : .lift); Spacer(minLength: 0); if w >= 90 { Text(Fmt.fix(x.w, 0) + "%").f(lg ? 16 : 15, .r, nil, C.ink2) } }.lineLimit(1)
                     }
                     .padding(.horizontal, sm ? 11 : 15).padding(.vertical, sm ? 9 : 13).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background((m < 0 ? C.red : C.green).opacity(0.05 + min(1, abs(m) / top) * 0.2)).background(C.card).clipShape(RoundedRectangle(cornerRadius: 14))
@@ -86,7 +88,7 @@ private struct BookPage: View {
                 Text(x.s).f(15, .r, 21, C.ink2).fixedSize(horizontal: false, vertical: true)
             }.frame(minHeight: 92, alignment: .top).padding(.top, 18).accessibilityElement(children: .combine)
         }
-        VStack(spacing: 0) { ForEach(b.R) { r in Hair(); HStack(spacing: 16) { Text(r.a).f(16, .r, 22, C.mute); Spacer(minLength: 0); Text(Fmt.words(r.b)).f(16, .m, 22).multilineTextAlignment(.trailing) }.frame(minHeight: 55).accessibilityElement(children: .combine) } }.padding(.top, 14)
+        VStack(spacing: 0) { ForEach(b.R) { r in Hair(); HStack(spacing: 16) { Text(r.a).f(17, .r, 23, C.mute); Spacer(minLength: 0); Text(Fmt.words(r.b)).f(17, .m, 23).multilineTextAlignment(.trailing) }.frame(minHeight: 55).accessibilityElement(children: .combine) } }.padding(.top, 14)
     }
 }
 
@@ -108,12 +110,12 @@ private struct MoversPage: View {
         H3(m.wt).padding(.top, 28)
         VStack(spacing: 0) { ForEach(m.W) { r in
             if r.id > 0 { Hair() }
-            Button { Picks.from(r.a, r.tk, delta: r.d) } label: { HStack(spacing: 0) { Text(r.k).f(26, .m, 32, tr: -0.02).frame(width: 48, alignment: .leading); VStack(alignment: .leading, spacing: 1) { Text(r.a).f(16, .m, 22); Text(Fmt.words(r.b)).f(15, .r, 20, C.mute) }; Spacer(minLength: 0) }.frame(minHeight: 68).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityHint("Opens Sundial")
+            Button { Picks.from(r.a, r.tk, delta: r.d) } label: { HStack(spacing: 0) { Text(r.k).f(26, .m, 32, tr: -0.02).frame(width: 48, alignment: .leading); VStack(alignment: .leading, spacing: 1) { Text(r.a).f(17, .m, 23); Text(Fmt.words(r.b)).f(15, .r, 20, C.mute) }; Spacer(minLength: 0) }.frame(minHeight: 68).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityHint("Opens Sundial")
         } }.padding(.top, 4)
         if !avg.P.isEmpty { Averages(v: avg).padding(.top, 36) }
     }
     private func bar(_ r: PhoneModel.Mv, _ big: Double) -> some View {
-        let up = r.v > 0, w = 181 * CGFloat(abs(r.v) / big), name = Text(r.n).f(16, .m, 22).lineLimit(1), val = Text(Fmt.pct1(r.v)).f(15, .s, 20, up ? .lift : .drop)
+        let up = r.v > 0, w = 181 * CGFloat(abs(r.v) / big), name = Text(r.n).f(17, .m, 23).lineLimit(1), val = Text(Fmt.pct1(r.v)).f(15, .s, 20, up ? .lift : .drop)
         return ZStack {
             Rectangle().fill(.white.opacity(0.1)).frame(width: 1, height: 52)
             UnevenRoundedRectangle(topLeadingRadius: up ? 2 : 8, bottomLeadingRadius: up ? 2 : 8, bottomTrailingRadius: up ? 8 : 2, topTrailingRadius: up ? 8 : 2).fill(up ? C.green.opacity(0.2) : C.red.opacity(0.24)).frame(width: max(3, w), height: 30).offset(x: (up ? 1 : -1) * max(3, w) / 2)
@@ -138,24 +140,24 @@ private struct Averages: View {
             H3("Above its average")
             HStack(spacing: 0) { ForEach(0..<4, id: \.self) { i in
                 let h = v.P.compactMap { $0.a[i] }
-                VStack(alignment: .leading, spacing: 1) { (Text("\(h.filter { $0 >= 0 }.count)") + Text(" of \(h.count)").font(Type.font(13, .r)).tracking(0).foregroundStyle(C.mute)).f(26, .m, 32, tr: -0.02); Text(Self.AV[i]).f(14, .r, 18, C.mute) }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 1) { (Text("\(h.filter { $0 >= 0 }.count)") + Text(" of \(h.count)").font(Type.font(15, .r)).tracking(0).foregroundStyle(C.mute)).f(26, .m, 32, tr: -0.02); Text(Self.AV[i]).f(15, .r, 20, C.mute) }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
             } }.padding(.top, 12)
             H3("Crossed \(v.on)").padding(.top, 28)
             VStack(alignment: .leading, spacing: 0) {
-                if X.isEmpty { Text("None").f(16, .r, 44, C.ink2) }
+                if X.isEmpty { Text("None").f(17, .r, 44, C.ink2) }
                 ForEach(Array(X.enumerated()), id: \.offset) { i, x in
                     if i > 0 { Hair() }
-                    HStack(spacing: 0) { Triangle(up: x.1 > 0).fill(x.1 > 0 ? C.green : C.red).frame(width: 10, height: 9).frame(width: 20, alignment: .leading); Text(x.0.n).f(16, .m, 22); Spacer(minLength: 8); Text(Self.which(x.0, x.1)).f(15, .r, 20, C.ink2) }.frame(minHeight: 52).accessibilityElement(children: .ignore).accessibilityLabel("\(x.0.n) crossed \(x.1 > 0 ? "above" : "below") its \(Self.which(x.0, x.1)) average")
+                    HStack(spacing: 0) { Triangle(up: x.1 > 0).fill(x.1 > 0 ? C.green : C.red).frame(width: 10, height: 9).frame(width: 20, alignment: .leading); Text(x.0.n).f(17, .m, 23); Spacer(minLength: 8); Text(Self.which(x.0, x.1)).f(15, .r, 20, C.ink2) }.frame(minHeight: 52).accessibilityElement(children: .ignore).accessibilityLabel("\(x.0.n) crossed \(x.1 > 0 ? "above" : "below") its \(Self.which(x.0, x.1)) average")
                 }
             }.padding(.top, 6)
             Hair()
-            Button { withAnimation(Move.go(Move.fold)) { all.toggle() } } label: { HStack { Text(all ? "Show less" : "See all \(v.P.count)").f(16, .r, 22, C.ink2); Spacer(); LineIcon(d: Ic.down, size: 16, w: 2.4, color: C.dim).rotationEffect(.degrees(all ? 180 : 0)) }.frame(height: 52) }.buttonStyle(Press())
+            Button { withAnimation(Move.go(Move.fold)) { all.toggle() } } label: { HStack { Text(all ? "Show less" : "See all \(v.P.count)").f(17, .r, 23, C.ink2); Spacer(); LineIcon(d: Ic.down, size: 16, w: 2.4, color: C.dim).rotationEffect(.degrees(all ? 180 : 0)) }.frame(height: 52) }.buttonStyle(Press())
             Fold(on: all) { list(v.P.first { $0.id == pick } ?? X.first?.0 ?? v.P[0]) }
         }
     }
     private func list(_ h: Avg.Co) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) { Text(h.n).f(16, .s, 22); HStack(spacing: 0) { ForEach(0..<4, id: \.self) { i in VStack(alignment: .leading, spacing: 0) { Text(Self.num(h.a[i])).f(15, .m, 20, h.a[i].map { $0 >= 0 ? C.gain : C.loss } ?? C.mute); Text(Self.AV[i]).f(13, .r, 18, C.mute) }.frame(maxWidth: .infinity, alignment: .leading) } } }.padding(.horizontal, 16).padding(.vertical, 14).background(Color(0x1F2024), in: RoundedRectangle(cornerRadius: 18)).accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 8) { Text(h.n).f(17, .s, 23); HStack(spacing: 0) { ForEach(0..<4, id: \.self) { i in VStack(alignment: .leading, spacing: 0) { Text(Self.num(h.a[i])).f(15, .m, 20, h.a[i].map { $0 >= 0 ? C.gain : C.loss } ?? C.mute); Text(Self.AV[i]).f(15, .r, 20, C.mute) }.frame(maxWidth: .infinity, alignment: .leading) } } }.padding(.horizontal, 16).padding(.vertical, 14).background(Color(0x1F2024), in: RoundedRectangle(cornerRadius: 18)).accessibilityElement(children: .combine)
             ForEach(Self.LV, id: \.0) { lv, name in
                 let L = v.P.filter { $0.level == lv }.sorted { ($0.ups + $0.dns, $0.total) > ($1.ups + $1.dns, $1.total) }
                 if !L.isEmpty {
@@ -165,7 +167,7 @@ private struct Averages: View {
                     } }.padding(.top, 4)
                 }
             }
-            Text("The four small bars are the 20, 50, 100 and 200-day average. Bright means above.").f(13, .r, 18, C.mute).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
+            Text("The four small bars are the 20, 50, 100 and 200-day average. Bright means above.").f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
         }
     }
 }
@@ -181,12 +183,12 @@ private struct MarketsPage: View {
                 var z = Path(); z.move(to: CGPoint(x: 0, y: y(0))); z.addLine(to: CGPoint(x: W, y: y(0))); g.stroke(z, with: .color(C.mute.opacity(0.25)), lineWidth: 1)
                 for (i, l) in L.enumerated() where l.p.count > 1 { var p = Path(); for (j, v) in l.p.enumerated() { let c = CGPoint(x: W * CGFloat(j) / CGFloat(l.p.count - 1), y: y(v)); if j == 0 { p.move(to: c) } else { p.addLine(to: c) } }; let me = l.n == "You"; g.stroke(p, with: .color(me ? C.pop(l.v) : Self.gray[min(2, i)]), style: StrokeStyle(lineWidth: me ? 2.6 : 1.6, lineCap: .round, lineJoin: .round)) }
             }.frame(width: W, height: H)
-            ForEach(Array(L.enumerated()), id: \.offset) { i, l in VStack(alignment: .leading, spacing: 0) { Text(Fmt.pct(l.v)).f(16, .s, 20, l.n == "You" ? C.pop(l.v) : C.ink); Text(l.n).f(12, .r, 16, C.mute).fixedSize() }.offset(x: 288, y: at[i] - 18) }
+            ForEach(Array(L.enumerated()), id: \.offset) { i, l in VStack(alignment: .leading, spacing: 0) { Text(Fmt.pct(l.v)).f(17, .s, 23, l.n == "You" ? C.pop(l.v) : C.ink); Text(l.n).f(15, .r, 20, C.mute).fixedSize() }.offset(x: 288, y: at[i] - 18) }
         }.frame(width: 362, height: H, alignment: .topLeading).padding(.top, 22).accessibilityElement(children: .ignore).accessibilityLabel(L.map { "\($0.n) \(Fmt.pct($0.v))" }.joined(separator: ", "))
-        HStack { Text(k.a).f(12, .r, 16, C.mute); Spacer(); Text(k.b).f(12, .r, 16, C.mute) }.frame(width: W).padding(.top, 4)
+        HStack { Text(k.a).f(15, .r, 20, C.mute); Spacer(); Text(k.b).f(15, .r, 20, C.mute) }.frame(width: W).padding(.top, 4)
         ForEach(k.G) { q in
             H3(q.t).padding(.top, 30)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 28), GridItem(.flexible())], spacing: 0) { ForEach(q.R) { r in VStack(spacing: 0) { Hair(color: C.ring); HStack { Text(r.n).f(16, .r, 22).lineLimit(1).fit(0.85); Spacer(minLength: 4); Text(r.v).f(16, .m, 22, r.z > 0 ? C.gain : r.z < 0 ? C.loss : C.ink) }.frame(height: 45) }.accessibilityElement(children: .combine) } }.padding(.top, 4)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 28), GridItem(.flexible())], spacing: 0) { ForEach(q.R) { r in VStack(spacing: 0) { Hair(color: C.ring); HStack { Text(r.n).f(17, .r, 23).lineLimit(1).fit(0.85); Spacer(minLength: 4); Text(r.v).f(17, .m, 23, r.z > 0 ? C.gain : r.z < 0 ? C.loss : C.ink) }.frame(height: 45) }.accessibilityElement(children: .combine) } }.padding(.top, 4)
         }
     }
     /** The names at the ends keep 41 points from each other. */
@@ -203,10 +205,10 @@ private struct EconPage: View {
         Lead(h: e.v, l: e.l)
         H3("What went up most").padding(.top, 32)
         let big = max(0.1, e.C.map { abs($0.v) }.max() ?? 1)
-        VStack(spacing: 4) { ForEach(e.C) { r in HStack(spacing: 10) { Text(r.n).f(16, .r, 22).lineLimit(1).fit(0.85).frame(width: 104, alignment: .leading); UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 5, topTrailingRadius: 5).fill(r.v < 0 ? Color(0x3A3C41) : C.icon).frame(width: max(3, 176 * CGFloat(abs(r.v) / big)), height: 10).frame(width: 176, alignment: .leading); Text(Fmt.pct1(r.v)).f(16, .m, 22, r.v < 0 ? C.mute : C.ink).frame(width: 62, alignment: .trailing) }.frame(height: 40).accessibilityElement(children: .combine) } }.padding(.top, 12)
+        VStack(spacing: 4) { ForEach(e.C) { r in HStack(spacing: 10) { Text(r.n).f(17, .r, 23).lineLimit(1).fit(0.85).frame(width: 104, alignment: .leading); UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 5, topTrailingRadius: 5).fill(r.v < 0 ? Color(0x3A3C41) : C.icon).frame(width: max(3, 166 * CGFloat(abs(r.v) / big)), height: 10).frame(width: 166, alignment: .leading); Text(Fmt.pct1(r.v)).f(17, .m, 23, r.v < 0 ? C.mute : C.ink).fixedSize().frame(width: 72, alignment: .trailing) }.frame(height: 40).accessibilityElement(children: .combine) } }.padding(.top, 12)
         if !e.B.isEmpty {
             H3("What else changed").padding(.top, 32)
-            VStack(spacing: 0) { ForEach(e.B) { r in if r.id > 0 { Hair() }; HStack(spacing: 16) { VStack(alignment: .leading, spacing: 2) { Text(r.n).f(16, .m, 22); Text(r.s).f(15, .r, 20, C.mute) }; Spacer(minLength: 0); Text(r.v).f(24, .m, 30, tr: -0.02) }.frame(minHeight: 76).accessibilityElement(children: .combine) } }.padding(.top, 4)
+            VStack(spacing: 0) { ForEach(e.B) { r in if r.id > 0 { Hair() }; HStack(spacing: 16) { VStack(alignment: .leading, spacing: 2) { Text(r.n).f(17, .m, 23); Text(r.s).f(15, .r, 20, C.mute) }; Spacer(minLength: 0); Text(r.v).f(24, .m, 30, tr: -0.02) }.frame(minHeight: 76).accessibilityElement(children: .combine) } }.padding(.top, 4)
         }
         Text(e.next).f(15, .r, 20, C.mute).padding(.top, 16)
     }
@@ -217,12 +219,12 @@ private struct NextPage: View {
         Lead(h: n.h.isEmpty ? "Nothing" : n.h, l: n.l.isEmpty ? n.say : n.l)
         VStack(alignment: .leading, spacing: 34) { ForEach(n.D) { d in
             HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 0) { Text(d.w).f(13, .r, 18, C.mute); Text(d.d).f(30, .m, 34, tr: -0.03, d.today ? C.ink : C.ink2) }.frame(width: 52, alignment: .leading)
+                VStack(alignment: .leading, spacing: 0) { Text(d.w).f(15, .r, 20, C.mute); Text(d.d).f(30, .m, 34, tr: -0.03, d.today ? C.ink : C.ink2) }.frame(width: 52, alignment: .leading)
                 VStack(alignment: .leading, spacing: 20) { ForEach(d.E) { e in VStack(alignment: .leading, spacing: 3) {
                     Text(e.n).f(17, .m, 24); Text(e.h).f(15, .r, 20, C.mute)
                     if let r = e.r { VStack(alignment: .leading, spacing: 5) {
                         ZStack { Capsule().fill(Color(0x1F2024)).frame(height: 8); Capsule().fill(C.dim).frame(width: 294 * min(1, r / 10), height: 8); RoundedRectangle(cornerRadius: 1).fill(C.ink).frame(width: 2, height: 14) }.frame(height: 8)
-                        Text("Usually ±\(Fmt.fix(r, 1))%. \(e.c)").f(13, .r, 18, C.mute)
+                        Text("Usually ±\(Fmt.fix(r, 1))%. \(e.c)").f(15, .r, 20, C.mute)
                     }.padding(.top, 9) }
                 } } }
             }.accessibilityElement(children: .combine)
@@ -236,7 +238,7 @@ private struct MoneyPage: View {
         let big = max(1, max(abs(y.r), abs(y.u)))
         HStack(alignment: .top, spacing: 12) { col(y.r, "Realized, in the bank", big); col(y.u, "Unrealized, not sold yet", big) }.padding(.top, 36)
         H3("What it costs you").padding(.top, 44)
-        VStack(spacing: 0) { ForEach(Array(y.C.enumerated()), id: \.offset) { i, r in if i > 0 { Hair() }; HStack { Text(r.0).f(16, .r, 22); Spacer(); Text(Fmt.usd(r.1)).f(16, .m, 22) }.frame(height: 55).accessibilityElement(children: .combine) } }.padding(.top, 4)
+        VStack(spacing: 0) { ForEach(Array(y.C.enumerated()), id: \.offset) { i, r in if i > 0 { Hair() }; HStack { Text(r.0).f(17, .r, 23); Spacer(); Text(Fmt.usd(r.1)).f(17, .m, 23) }.frame(height: 55).accessibilityElement(children: .combine) } }.padding(.top, 4)
         Text(y.b > 0 ? "You have borrowed \(Fmt.usd(y.b)) on margin." : "You have borrowed nothing.").f(15, .r, 20, C.mute).padding(.top, 12)
     }
     private func col(_ v: Double, _ l: String, _ big: Double) -> some View {

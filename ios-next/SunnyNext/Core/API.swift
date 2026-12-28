@@ -64,7 +64,7 @@ actor API {
 
     // ---- rows ----
     private func req(_ path: String, _ method: String) -> URLRequest {
-        var r = URLRequest(url: URL(string: "\(Keys.url)/\(path)")!); r.httpMethod = method
+        var r = URLRequest(url: URL(string: "\(Debug.url ?? Keys.url)/\(path)")!); r.httpMethod = method
         r.setValue(Keys.key, forHTTPHeaderField: "apikey"); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         return r
     }

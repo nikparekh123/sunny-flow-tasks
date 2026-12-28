@@ -79,7 +79,7 @@ struct FillOrLine: View {
     }
 }
 extension SundialTab {
-    var name: String { ["Today", "Forecast", "Planner", "Steps"][rawValue] }
+    var name: String { ["Today", "Forecast", "Planner", "Coverage"][rawValue] }
     var icon: String { [Ic.sun, Ic.hill, Ic.sliders, Ic.steps][rawValue] }
 }
 extension PerfTab {

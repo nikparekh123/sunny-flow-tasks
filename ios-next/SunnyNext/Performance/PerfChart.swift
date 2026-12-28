@@ -19,7 +19,7 @@ import SwiftUI
     @ObservationIgnored private var R: (Double, Double)?
     @ObservationIgnored private var bars: Double?
     @ObservationIgnored private var side = 0.0
-    @ObservationIgnored private var wide = 92.0
+    @ObservationIgnored private var wide = 102.0
     @ObservationIgnored private var grown = 0.0
     @ObservationIgnored private var grownKey = ""
     @ObservationIgnored private var born = false
@@ -40,7 +40,7 @@ import SwiftUI
     func show(_ v: PerfView, key k: String) {
         self.v = v; key = k; near = nil; dates = v.X.count > 4 ? v.X.enumerated().filter { $0.offset % 2 == 0 }.map(\.element) : v.X; if let a = at, a >= v.days { at = nil }; L = v.lines(nil)
         // a word that does not fit beside the lines makes them a little shorter; nothing is ever cut
-        wide = min(126, max(92, 15 + (L.map { l in l.n.split(separator: " ").map { Double(Type.width(String($0), 12, .r)) }.max() ?? 0 }.max() ?? 0))); names = [:]; wake()
+        wide = min(126, max(102, 15 + (L.map { l in l.n.split(separator: " ").map { Double(Type.width(String($0), 15, .r)) }.max() ?? 0 }.max() ?? 0))); names = [:]; wake()
     }
     func hides(_ h: Bool) { if hide != h { hide = h; wake() } }
     func sized(_ z: CGSize) { if size != z { size = z; names = [:]; wake() } }
@@ -92,7 +92,7 @@ import SwiftUI
         for i in mem.indices { let n = mem[i].l.v.count; mem[i].r = n > 0 ? mem[i].l.v[min(J, n - 1)] : 0 }
         let T = mem.indices.filter { mem[$0].l.lab && ids.contains(mem[$0].l.id) }.sorted { mem[$0].r != mem[$1].r ? mem[$0].r > mem[$1].r : mem[$0].l.id < mem[$1].l.id }
         if !T.isEmpty {
-            var h = T.map { name(mem[$0].l.n).count > 1 ? 50.0 : 37 }, foot = T.map { name(mem[$0].l.n).count > 1 ? 30.0 : 17 }
+            var h = T.map { name(mem[$0].l.n).count > 1 ? 56.0 : 39 }, foot = T.map { name(mem[$0].l.n).count > 1 ? 36.0 : 19 }
             let all = h.dropLast().reduce(0, +) + foot[T.count - 1], end = 18 + all > bot + 18 ? H - 22 : bot + 18, f = min(1, (end - 18) / max(1, all)); if f < 1 { h = h.map { $0 * f }; foot = foot.map { $0 * f } }
             var P = T.map { Y(mem[$0].r) }
             for _ in 0..<60 { for j in 1..<max(1, P.count) { let o = h[j - 1] - (P[j] - P[j - 1]); if o > 0 { P[j] += o / 2; P[j - 1] -= o / 2 } } }
@@ -107,7 +107,7 @@ import SwiftUI
     /** A name in one line, or in two when it is longer than the room beside the lines. */
     private func name(_ n: String) -> [String] {
         if let a = names[n] { return a }; let room = wide - 15; var o = [String]()
-        for w in n.split(separator: " ").map(String.init) { if let l = o.last, o.count > 1 || Type.width("\(l) \(w)", 12, .r) <= room { o[o.count - 1] = "\(l) \(w)" } else { o.append(w) } }
+        for w in n.split(separator: " ").map(String.init) { if let l = o.last, o.count > 1 || Type.width("\(l) \(w)", 15, .r) <= room { o[o.count - 1] = "\(l) \(w)" } else { o.append(w) } }
         names[n] = o; return o
     }
 
@@ -127,7 +127,7 @@ import SwiftUI
         func rule(_ x: Double, _ y: Double, _ x2: Double, _ y2: Double, _ c: Color) { var p = Path(); p.move(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x2, y: y2)); g.stroke(p, with: .color(c), lineWidth: 1) }
         rule(0, Y(0).rounded() + 0.5, x1, Y(0).rounded() + 0.5, C.mute.opacity(0.2))
         let few = G.sticks.count < 4, tag = ptr && !few && B > 0.9
-        if !tag { var end = -99.0; for (q, t) in dates { let w = Double(Type.width(t, 12, .r)), at = q > 0 ? x1 * q - w / 2 : 0, x = max(at, end + 14); if x - at > 14 { continue }; Ink.text(g, t, 12, .r, C.mute, x: x, y: H - 6); end = x + w } }
+        if !tag { var end = -99.0; for (q, t) in dates { let w = Double(Type.width(t, 15, .r)), at = q > 0 ? x1 * q - w / 2 : 0, x = max(at, end + 14); if x - at > 14 { continue }; Ink.text(g, t, 15, .r, C.mute, x: x, y: H - 6); end = x + w } }
 
         // the lines
         let order = mem.sorted { $0.l.z < $1.l.z }; var ends: [(Double, Double)] = []
@@ -148,10 +148,10 @@ import SwiftUI
             for (i, b) in S.enumerated() {
                 let xm = x1 * (b.a + b.b) / 2, hq = max(0.5, abs(b.v) / (mx + mn) * hh * eg - bw / 2), fr = Double(J) / Double(m), here = ptr && (J > 0 ? fr > b.a + 1e-9 && fr <= b.b + 1e-9 : i == 0), dn = b.v < 0, ed = dn ? zb + 3 + bw / 2 : zb - 3 - bw / 2
                 var p = Path(); p.move(to: CGPoint(x: xm, y: ed)); p.addLine(to: CGPoint(x: xm, y: dn ? ed + hq : ed - hq)); l.stroke(p, with: .color(Color(PerfNames.white).opacity(here ? 1 : (dn ? 0.24 : 0.55) * (ptr ? 0.6 : 1))), style: StrokeStyle(lineWidth: bw, lineCap: .round))
-                if few { Ink.text(l, cash(b.v), 12, .r, here ? Color(PerfNames.white) : C.mute, x: xm + 10, y: zb - 7) } else if here, tag { let t = "\(b.l)  \(cash(b.v))", w = Type.width(t, 12, .r) / 2; Ink.text(l, t, 12, .r, Color(PerfNames.white), x: max(w, min(W - w, xm)), y: H - 6, align: 0.5) }
+                if few { Ink.text(l, cash(b.v), 15, .r, here ? Color(PerfNames.white) : C.mute, x: xm + 10, y: zb - 7) } else if here, tag { let t = "\(b.l)  \(cash(b.v))", w = Type.width(t, 15, .r) / 2; Ink.text(l, t, 15, .r, Color(PerfNames.white), x: max(w, min(W - w, xm)), y: H - 6, align: 0.5) }
             }
         }
-        if ptr { let x = px.rounded() + 0.5; rule(x, 22, x, bot + 6, C.ink.opacity(0.28)); let t = G.D[min(J, G.D.count - 1)], w = Type.width(t, 13, .m) / 2; Ink.text(g, t, 13, .m, C.ink, x: max(w, min(x1 - w, x)), y: 14, align: 0.5) }
+        if ptr { let x = px.rounded() + 0.5; rule(x, 22, x, bot + 6, C.ink.opacity(0.28)); let t = G.D[min(J, G.D.count - 1)], w = Type.width(t, 15, .m) / 2; Ink.text(g, t, 15, .m, C.ink, x: max(w, min(x1 - w, x)), y: 14, align: 0.5) }
 
         // the dots and the numbers at the right
         for (s, e) in zip(order, ends) where s.l.lab && s.a >= 0.05 {
@@ -162,7 +162,7 @@ import SwiftUI
             guard let y = s.y, L.contains(where: { $0.id == s.l.id }) else { continue }; let a = min(1, s.a * 1.3) * (ptr ? 1 : Ease.cl((s.g - 0.55) * 4)); if a < 0.01 { continue }
             let gw = s.q > 0.5, w: Type.W = gw ? .s : .m, t = cash(s.r), c = gw ? (s.r < 0 ? Color(0xF5927C) : Color(PerfNames.white)) : Self.lit(s.l, s.r) ?? (s.l.pop || s.l.tail ? Color(PerfNames.white) : C.ink2)
             var fz = gw && s.l.big ? 19.0 : 15; let tw = Type.width(t, fz, w); if tw > room { fz = (fz * room / tw * 2).rounded(.down) / 2 }   // a long number gets smaller, never cut
-            Ink.text(g, t, fz, w, c.opacity(a), x: lx, y: y + 1); for (i, n) in name(s.l.n).enumerated() { Ink.text(g, n, 12, .r, C.mute.opacity(a), x: lx, y: y + 17 + Double(i) * 13.5) }
+            Ink.text(g, t, fz, w, c.opacity(a), x: lx, y: y + 1); for (i, n) in name(s.l.n).enumerated() { Ink.text(g, n, 15, .r, C.mute.opacity(a), x: lx, y: y + 18 + Double(i) * 17) }
         }
     }
     /** One gradient for the whole area, never strips: the color goes softly from left to right, and one fade from the top down into the black. */
