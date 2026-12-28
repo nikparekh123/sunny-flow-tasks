@@ -170,7 +170,7 @@ private struct PlanBody: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(l).f(15, .r, 20, C.mute)
             HStack(spacing: 4) { ForEach([-1.0, 1], id: \.self) { k in
-                if k > 0 { Text(v).f(v.count > 5 ? 14 : 18, .s, 24, tr: -0.015).lineLimit(1).fit(0.7).frame(maxWidth: .infinity) }
+                if k > 0 { Text(v).f(v.count > 5 ? 15 : 18, .s, 24, tr: -0.015).lineLimit(1).fit(0.7).frame(maxWidth: .infinity) }
                 Button { withAnimation(Move.go(Move.fade)) { by(k) } } label: { LineIcon(d: k > 0 ? Fc.plus : Fc.less, size: 14, w: 2.4, color: C.ink).frame(width: 24, height: 24).background(.white.opacity(0.08), in: Circle()).contentShape(Rectangle().inset(by: -10)) }.buttonStyle(Press()).disabled(off).accessibilityLabel("\(k < 0 ? "Fewer" : "More") \(l.lowercased()) of \(r.n)")
             } }
         }.padding(10).frame(maxWidth: .infinity, alignment: .leading).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14)).opacity(off ? 0.5 : 1)

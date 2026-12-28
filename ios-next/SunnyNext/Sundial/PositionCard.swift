@@ -49,8 +49,8 @@ struct PositionCard: View, Equatable {
     }
     private func block(_ q: Block) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(q.l).f(15, .r, 20, C.mute); Text(q.v).f(18, .s, 24, tr: -0.015, q.c).padding(.top, 2); Text(q.s.isEmpty ? " " : q.s).f(15, .r, 20, C.mute); Text(q.g.isEmpty ? " " : q.g).f(15, .s, 20, q.gc).padding(.top, 6)
-        }.fit(0.75).frame(maxWidth: .infinity, alignment: .leading)
+            Text(q.l).f(15, .r, 20, C.mute); Text(q.v).f(18, .s, 24, tr: -0.015, q.c).padding(.top, 2); Text(q.s.isEmpty ? " " : q.s).f(15, .r, 20, C.mute); Text(q.g.isEmpty ? " " : q.g.replacingOccurrences(of: Fmt.minus + "$", with: Fmt.minus + "\u{2060}$")).f(15, .s, 20, q.gc).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+        }.fit(0.9).frame(maxWidth: .infinity, alignment: .leading)
     }
     private func row(_ l: String, _ v: String, _ c: Color, _ s: String) -> some View { HStack(spacing: 6) { Text(l).f(15, .r, 20, C.mute); Spacer(minLength: 4); Text(v).f(15, .s, 20, c); if !s.isEmpty { Text(s).f(15, .r, 20, C.mute) } }.fit(0.72) }
     /** One small mark beside delta: an arrow for the way it has to go, a check when it is where he wants it. */
