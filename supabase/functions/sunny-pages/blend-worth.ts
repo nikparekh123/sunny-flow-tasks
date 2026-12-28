@@ -1,5 +1,6 @@
 /** What his companies are worth: growth against price, fair value, what analysts do, and his calls sold against their targets. */
 import { closes, few, r2, r4, type Ctx, type Name } from './blend-base.ts';
+import { targetOf } from './src.ts';
 
 const px = (x: Ctx, n: Name): number | null => n.c.price ?? closes(x.s, n.t).at(-1)?.[1] ?? null;
 /** % under the lowest fair value, a minus is over the highest, 0 is between them. The old numbers on file in `names` are not his fair values and are never shown. */
@@ -20,7 +21,7 @@ export function value(x: Ctx) {
 
 /** The wall: the lowest strike he sold a call at, per company, against the average analyst target. */
 export function wall(x: Ctx) {
-  const W = x.N.map((n) => { const K = Math.min(...(n.c.callLegs as any[]).map((l) => l.K)), t = Number(x.s.targets[n.t]?.mean) || null; return Number.isFinite(K) && t ? { n, K, t, d: r4((K / t - 1) * 100) } : null; }).filter(Boolean) as { n: Name; K: number; t: number; d: number }[];
+  const W = x.N.map((n) => { const K = Math.min(...(n.c.callLegs as any[]).map((l) => l.K)), t = targetOf(x.s, n.t); return Number.isFinite(K) && t ? { n, K, t, d: r4((K / t - 1) * 100) } : null; }).filter(Boolean) as { n: Name; K: number; t: number; d: number }[];
   if (!W.length) return null;
   const lo = W.filter((q) => q.d < 0).sort((p, q) => p.d - q.d), hi = W.filter((q) => q.d >= 0).sort((p, q) => q.d - p.d), usd = (v: number) => `$${v % 1 && v < 20 ? v.toFixed(2) : Math.round(v).toLocaleString('en-US')}`, row = (q: (typeof W)[number]) => ({ l: `${q.n.nm} · wall ${usd(q.K)}`, v: `target ${usd(q.t)}` });
   return { h: lo.length, say: `of your ${W.length} walls sit${lo.length === 1 ? 's' : ''} below the average analyst target. If analysts are right, ${lo.length ? (lo.length === 1 ? 'that one gets' : 'those get') : 'none gets'} called.`, D: W.map((q) => q.d),

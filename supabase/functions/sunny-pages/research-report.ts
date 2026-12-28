@@ -17,9 +17,6 @@ export const BIG = (x: number) => { const a = Math.abs(x), s = x < 0 ? '−' : '
 const show = (x: number, unit: string | null): string => (unit?.startsWith('C$') ? show(x, unit.slice(1)).replace('$', 'C$') : unit === '$B' ? BIG(x) : unit === '$' ? `${x < 0 ? '−' : ''}$${Math.abs(x).toFixed(2)}` : unit === '%' ? `${x < 0 ? '−' : ''}${+Math.abs(x).toFixed(1)}%` : (+x.toFixed(1)).toLocaleString('en-US').replace('-', '−'));
 export const latest = (s: Src, t: string) => (s.reports ?? []).filter((r) => r.ticker === t && r.facts?.length).sort((a, b) => (String(a.report_date) < String(b.report_date) ? 1 : -1))[0] ?? null;
 
-/** The one number its latest report calls its fair value. */
-export const reportFair = (s: Src, t: string): number | null => { const r = latest(s, t); return r ? v(r.facts as Rows, 'report', 'fair_value') : null; };
-
 export function reportOf(s: Src, t: string, price: number) {
   const r = latest(s, t); if (!r) return null;
   const R = r.facts as Rows, F = s.facts[t] ?? {}, T = s.targets[t] ?? {}, day = String(r.report_date), today = nyDate(s.now), age = Math.round((Date.parse(today) - Date.parse(day)) / 864e5);

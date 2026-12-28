@@ -103,9 +103,9 @@ export const Card = memo(function Card(p: P) {
               </span>
               <span style={{ marginTop: "14px", display: "flex", flexDirection: "column", gap: "3px", fontSize: "14px", lineHeight: "20px", color: v.t.mt, whiteSpace: "nowrap" }}>
                 <span style={{ display: "flex", justifyContent: "space-between", gap: "10px" }}>
-                  <span>{v.c.two.l}</span>
+                  <span>Analysts, on average</span>
                   <span>
-                    <span style={{ fontWeight: "600", color: v.c.two.c }}>{v.c.two.v}</span>
+                    <span style={{ fontWeight: "600", color: v.c.tgC }}>{v.c.tg}</span>
                   </span>
                 </span>
                 <span style={{ display: "flex", justifyContent: "space-between", gap: "10px" }}>

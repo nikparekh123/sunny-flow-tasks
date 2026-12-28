@@ -4,8 +4,7 @@
  * His money inside a sentence stands in braces. A sum that another page shows too comes from src.ts or forecast-sums.ts.
  */
 import { wdl } from './blend-cal.ts';
-import { booksOf, dayOf, money, monthOf, nameOf, nyDate, r2, weekOf, type Acct, type Build, type Src } from './src.ts';
-import { reportFair } from './research-report.ts';
+import { booksOf, dayOf, money, monthOf, nameOf, nyDate, r2, targetOf, weekOf, type Acct, type Build, type Src } from './src.ts';
 import { bookMove, companies, cover, hedge, hedgeMove, ivOf, mostYouCanLose, optMove, type Opt } from './forecast-sums.ts';
 
 type Row = Record<string, any>;
@@ -93,14 +92,11 @@ function names(s: Src, acct: Acct, today: string) {
     };
   });
   out.slice().sort((a, b) => b.size - a.size).forEach((n, i) => { (n as Row).rk = i + 1; });
-  return out.sort((a, b) => (a as Row).rk - (b as Row).rk).map(({ size: _s, ...n }) => ({ ...(n as Omit<typeof n, 'size'> & { rk: number }), w: worthOf(s, n.t), rp: reportFair(s, n.t) }));
+  return out.sort((a, b) => (a as Row).rk - (b as Row).rk).map(({ size: _s, ...n }) => ({ ...(n as Omit<typeof n, 'size'> & { rk: number }), tg: targetOf(s, n.t) }));
 }
 
 /** Shares, calls bought, calls and puts sold, puts bought, the hedge: the same groups as Performance. `ps` when puts were sold in it. null = this account has no hedge. */
 function split(p: { usd: number; parts: Row }, has: boolean, ps: boolean) { const x = p.parts; return { v: [x.sh, x.cb, x.cs + x.ps, x.pb, has ? x.he : null], tot: p.usd, ...(ps || x.ps ? { ps: 1 } : {}) }; }
-
-/** The low and the high worked out from the cash a company makes, or why there is none. */
-const worthOf = (s: Src, t: string): [number, number] | 'early' | 'fund' | null => { const x = s.worth?.[t]; return !x ? null : x.none ?? (x.low != null && x.high != null ? [Number(x.low), Number(x.high)] : null); };
 
 function hedgeOf(s: Src, acct: Acct) {
   const h = hedge(s, acct); if (!h || h.state === 'none') return null;
@@ -175,7 +171,7 @@ export const sundial: Build = (s, acct) => {
     legs: { d: split(d, has, ps(d.day)), w: { ...split(w, hd(w.from), ps(w.from)), from: w.from }, m: { ...split(mo, hd(mo.from), ps(mo.from)), from: mo.from } },
     names: N, bets, corr: [kb.corr, kb.corrWas], shares, calls: N.filter((n) => !n.sh).map((n) => n.nm), metrics: BM, hedge: hz,
     // what he set himself. The page asks the database again when it opens, so a change made a second ago is there
-    views: Object.fromEntries(Object.entries(s.views ?? {}).map(([t, x]: [string, any]) => [x.ticker ?? t, { v: x.view == null ? null : VIEW[x.view], lo: x.fair_low, hi: x.fair_high, by: x.fair_from ?? null }])),
+    views: Object.fromEntries(Object.entries(s.views ?? {}).map(([t, x]: [string, any]) => [x.ticker ?? t, { v: x.view == null ? null : VIEW[x.view], lo: x.fair_low, hi: x.fair_high }])),
     rg: Object.fromEntries((s.viewRanges ?? []).map((x) => [String(VIEW[x.view]), [Number(x.keep_low), Number(x.keep_high)]])),
     notes: (s.notes ?? []).filter((x: any) => books.includes(x.book_id) && !x.done_at && !x.removed_at).map((x: any) => ({ id: x.id, b: x.book_id, t: x.ticker, x: x.text })),
     // where a new note goes in Together: the account that holds more of the company

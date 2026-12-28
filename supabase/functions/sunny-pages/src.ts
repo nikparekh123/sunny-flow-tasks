@@ -48,6 +48,8 @@ export const sum = <T,>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + (
 export const r2 = (x: number) => Math.round(x * 100) / 100;
 /** The company's name as the site writes it. */
 export const SHORT: Record<string, string> = { GOOGL: 'Alphabet', SPCX: 'SpaceX', ANT: 'Anthropic', T: 'AT&T', JPM: 'JPMorgan', LULU: 'Lululemon', NOW: 'ServiceNow', NVDA: 'Nvidia', TLT: 'Treasury bonds', F: 'Ford' };
+/** The analysts' average price target: one number for every page. */
+export const targetOf = (s: Src, t: string): number | null => Number(s.facts[t]?.target ?? s.targets[t]?.mean) || null;
 export const nameOf = (s: Src, t: string) => SHORT[t] ?? s.companies[t]?.name ?? t;
 /** An amount of his money inside a sentence: the site hides what stands in braces when amounts are hidden. */
 export function money(v: number, plus = false): string {
