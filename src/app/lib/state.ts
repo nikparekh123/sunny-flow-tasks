@@ -1,4 +1,4 @@
-// What the whole site shares: the account picked on Home, hidden amounts, and which panel is open.
+// What the whole site shares: the account picked on Sundial, hidden amounts, and which panel is open.
 import { useSyncExternalStore } from 'react';
 export type Acct = 'S' | 'N' | 'T';
 export const ACCT_NAME: Record<Acct, string> = { S: 'Sunny', N: 'Nicolay', T: 'Together' };
@@ -19,6 +19,8 @@ export function set(p: Partial<S>) {
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const useApp = () => useSyncExternalStore(subscribe, get, get);
 export const hidden = () => s.hide;
+/** Home, the bell and what opens from them are about every account this login sees. The person picked on Sundial does not change them. */
+export const every = (a: Pick<S, 'accts' | 'acct'>): Acct => (a.accts.includes('T') ? 'T' : a.acct);
 /** The accounts a login may see: both owners see all three, one book sees only itself. */
 export function setBooks(books: string[], uid: string | null) {
   const a: Acct[] = [...(books.includes('S') ? ['S' as const] : []), ...(books.includes('N') ? ['N' as const] : []), ...(books.includes('S') && books.includes('N') ? ['T' as const] : [])];

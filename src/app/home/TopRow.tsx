@@ -1,55 +1,10 @@
-// Under the big chart: the account's name and menu, the six numbers, and the six prices for the part of the day.
-import { useEffect, useRef, useState } from 'react';
-import { full, usd } from '../lib/fmt';
+// Under the big chart: the six numbers, and the six prices for the part of the day.
+import { usd } from '../lib/fmt';
 import { warm } from '../lib/data';
 import type { Moment } from '../lib/days';
-import { saveSettings, signOut } from '../lib/session';
-import { ACCT_NAME, set, useApp, type Acct } from '../lib/state';
-import { cx, st } from '../ui/style';
+import { set, type Acct } from '../lib/state';
 
-const MUTE = 'rgb(139,142,149)', INK = 'rgb(228,229,232)', HAIR = '1px solid rgba(255,255,255,.08)', MONO: Record<Acct, string> = { S: 'S', N: 'N', T: 'S N' };
-
-export function AccountMenu({ values }: { values: Record<Acct, number> | null }) {
-  const app = useApp(), [open, setOpen] = useState(false), btn = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null);
-  const close = (focus = true) => { setOpen(false); if (focus) btn.current?.focus({ preventScroll: true }); };
-  useEffect(() => {
-    if (!open) return;
-    const items = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
-    (items().find((b) => b.getAttribute('aria-checked') === 'true') ?? items()[0])?.focus({ preventScroll: true });
-    const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(); return; }
-      const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0, A = items(); if (!d && e.key !== 'Home' && e.key !== 'End') return;
-      e.preventDefault(); const i = A.indexOf(document.activeElement as HTMLButtonElement); A[e.key === 'Home' ? 0 : e.key === 'End' ? A.length - 1 : (i + d + A.length) % A.length]?.focus();
-    };
-    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
-  }, [open]);
-  const line = (a: Acct) => (values ? `${full(values[a])}${a === 'T' ? ' · Sunny and Nicolay' : ' total balance'}` : '');
-  const row = { all: 'unset', boxSizing: 'border-box', cursor: 'pointer', width: '100%' } as const, hov = cx(st('hover', 'background:rgba(255,255,255,0.05)'), st('focus', 'background:rgba(255,255,255,0.08)'));
-  return (
-    <div style={{ position: 'relative', zIndex: open ? 5 : undefined }}>
-      <button ref={btn} type="button" onClick={() => setOpen(!open)} onPointerEnter={() => app.accts.forEach((a) => warm(a, 'home'))} aria-haspopup="menu" aria-expanded={open} aria-label={`${ACCT_NAME[app.acct]}, choose an account`} className={cx(st('hover', 'opacity:.85'))} style={{ all: 'unset', cursor: 'pointer', marginTop: 8, display: 'flex', alignItems: 'center', gap: 7, fontSize: 18, lineHeight: '24px', fontWeight: 500, letterSpacing: '-.01em', color: 'rgb(174,177,184)' }}>
-        {ACCT_NAME[app.acct]}
-        <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style={{ display: 'block', marginTop: 2 }}><path d="M3.5 6l4.5 4.5L12.5 6" style={{ fill: 'none', stroke: 'rgb(174,177,184)', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }} /></svg>
-      </button>
-      {open && <>
-        <button type="button" tabIndex={-1} aria-label="Close" onClick={() => close()} style={{ all: 'unset', position: 'fixed', inset: 0, zIndex: 40, cursor: 'default' }} />
-        <div ref={menu} role="menu" aria-label="Account" style={{ position: 'absolute', left: -6, top: 42, zIndex: 41, width: 340, background: 'rgba(41,43,47,0.82)', WebkitBackdropFilter: 'blur(28px) saturate(180%)', backdropFilter: 'blur(28px) saturate(180%)', boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,0.18),inset 0 1px 0 rgba(255,255,255,0.12),0 18px 48px rgba(0,0,0,0.55)', borderRadius: 16, overflow: 'hidden' }}>
-          <div style={{ padding: '16px 20px', fontSize: 17, fontWeight: 500, borderBottom: '1px solid rgba(255,255,255,0.14)' }}>Select an account</div>
-          {app.accts.map((a) => (
-            <button key={a} type="button" role="menuitemradio" aria-checked={a === app.acct} onClick={() => { set({ acct: a }); close(); }} className={hov} style={{ ...row, display: 'grid', fontVariantNumeric: 'tabular-nums', gridTemplateColumns: '36px minmax(0,1fr) 20px', gap: 14, alignItems: 'center', padding: '14px 20px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-              <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 400 }}>{MONO[a]}</span>
-              <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}><span style={{ fontSize: 15, fontWeight: 500 }}>{ACCT_NAME[a]}</span><span style={{ fontSize: 13, color: MUTE }}>{line(a)}</span></span>
-              {a === app.acct && <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8" style={{ fill: 'none', stroke: 'rgb(123,163,134)', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }} /></svg>}
-            </button>))}
-          <button type="button" role="menuitemcheckbox" aria-checked={app.hide} onClick={() => { const h = !app.hide; set({ hide: h }); void saveSettings(app.uid, { hide_amounts: h }); }} className={hov} style={{ ...row, display: 'flex', alignItems: 'center', gap: 14, padding: '13px 20px', borderTop: '1px solid rgba(255,255,255,0.14)', fontSize: 14 }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ flex: 'none', fill: 'none', stroke: INK, strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>{app.hide ? 'Show amounts' : 'Hide amounts'}
-          </button>
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); void signOut(); }} className={hov} style={{ ...row, display: 'flex', alignItems: 'center', gap: 14, padding: '13px 20px', borderTop: '1px solid rgba(255,255,255,0.14)', fontSize: 14, color: 'rgb(197,119,121)' }}>Sign out</button>
-        </div>
-      </>}
-    </div>
-  );
-}
+const MUTE = 'rgb(139,142,149)', INK = 'rgb(228,229,232)', HAIR = '1px solid rgba(255,255,255,.08)';
 
 const SIX = [['realized', 'Realized'], ['open', 'Unrealized'], ['tv', 'Time value ›'], ['margin', 'Margin'], ['interest', 'Interest'], ['fees', 'Fees']] as const;
 export function SixNumbers({ d, acct }: { d: any; acct: Acct }) {

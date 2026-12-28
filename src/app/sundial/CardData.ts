@@ -9,7 +9,7 @@ export interface Pos { t: string; nm: string; px: number; mv: number; sh: number
 export interface HedgeD { z: 'on' | 'drift' | 'start' | 'close'; tk: string; long: string; f: string; k: string; gone: number; R: [string, string, string][]; book: number[]; made: number[] }
 export interface Bet { id: string; now: number; was: number; ms: [string, number][] }
 export interface Split { v: (number | null)[]; tot: number; ps?: 1 }
-export interface Data { sess: string; count: number; read: string; marks: [string, string, string][]; legs: { d: Split; w: Split; m: Split }; names: Pos[]; bets: Bet[]; corr: [number, number]; shares: number; calls: string[]; metrics: [string, string, string][]; hedge: HedgeD | null; views: Record<string, Mine>; rg: Ranges; notes: { id: string; b: string; t: string; x: string }[]; book: Record<string, string> }
+export interface Data { sess: string; count: number; read: string; marks: [string, string, string][]; legs: { d: Split; w: Split; m: Split }; names: Pos[]; bets: Bet[]; corr: [number | null, number | null]; /** real bets: now, and the session before */ score?: [number | null, number | null]; shares: number; calls: string[]; metrics: [string, string, string][]; hedge: HedgeD | null; views: Record<string, Mine>; rg: Ranges; notes: { id: string; b: string; t: string; x: string }[]; book: Record<string, string> }
 
 export const VW: [number, string, string, string][] = [[2, 'Extremely bullish', '▲▲', 'g'], [1, 'Bullish', '▲', 'g'], [0, 'Neutral', '', ''], [-1, 'Bearish', '▼', 'r'], [-2, 'Extremely bearish', '▼▼', 'r']];
 export const C: Record<string, string> = { ink: '#E4E5E8', ink2: '#AEB1B8', mu: '#8B8E95', gT: '#8CB29B', rT: '#D0868A', g: '#00ECA0', r: '#FF3D52', y: '#FFF000' };

@@ -7,6 +7,7 @@ import { booksOf, dayOf, money, monthOf, nameOf, nyDate, spanOf, sum, weekOf, ty
 import { betName, hedge, ownMoney, positions } from './forecast-sums.ts';
 import { closeOn, closes, context, num as word, quote, weekMove, type Ctx, type Unit } from './blend-base.ts';
 import { moreStories } from './stories-more.ts';
+import { weave, whose } from './stories-who.ts';
 import { md, monL, monday, nextDay, plus, prevDay, trading, type Mo } from './blend-cal.ts';
 
 export const LIMIT = {
@@ -343,7 +344,10 @@ export function stories(s: Src, a: Acct): { rounds: Record<Mo, Story[]>; x: Ctx 
   comp.sort((p, r) => (r.big ?? 50) - (p.big ?? 50));
   eco.sort((p, r) => (r.big ?? 0) - (p.big ?? 0));
   const seen = new Set<string>(), day1: Q[] = [], take = (L: Q[], n: number) => { for (const z of L) { if (n < 1) break; if (!z.l.length || (z.co && seen.has(z.co))) continue; if (z.co) seen.add(z.co); day1.push(z); n--; } };
-  take(book, 3); take(comp, mo === 'open' ? 3 : 2); take(mkt, 2);
+  take(book, 3);
+  // the ones that name a person: only where both accounts are seen. The company behind it is then told of, once
+  const who = (k: Mo, told: Set<string>): Q[] => (a === 'T' ? whose(s, x, k, { of: (t, w) => line(nm(s, t), w ? weekPts(s, sess, t, from) : dayPts(s, sess, t)), move: (t, w) => x.by.get(t)?.mv[w ? 'w' : 'd'] ?? null, name: (t) => nm(s, t), seen: told }) : []), mine2 = who(mo, seen); for (const z of mine2) if (z.co) seen.add(z.co);
+  take(comp, mo === 'open' ? 3 : 2); take(mkt, 2);
   // quiet only when his own money hardly moved too
   const mine = P.pct;
   if (!day1.length && you && mine != null && Math.abs(mine) >= 0.5) day1.unshift({ id: '34', w: `You ${on && live ? 'are' : 'were'} ${mine < 0 ? 'down' : 'up'} ${Math.abs(mine).toFixed(1)}%${wk ? ' this week' : on && live ? ' today' : ''}`, c: mine < 0 ? 'r' : 'g', l: ok([you, of('QQQ'), of('SPY')]) });
@@ -356,9 +360,9 @@ export function stories(s: Src, a: Acct): { rounds: Record<Mo, Story[]>; x: Ctx 
     // now: everything. The other parts of the day: only what is still true when they come (nothing about "today")
     const N = k === mo ? day1 : eco.filter((z) => !z.till), B = ACC[k].filter((z): z is Q => !!z && z.l.length > 0 && (k === mo || lasts.has(z))), t = k === mo ? tv : tv.filter((z) => z.id === '36');
     // and a few that stay true for days, about companies this round has not told of yet
-    const R = moreStories(s, a, x, k, new Set([...N, ...B].map((z) => z.co ?? (/^(if|more):/.test(z.id) ? z.id.split(':')[1] : '')).filter(Boolean)));
+    const W = k === mo ? mine2 : who(k, new Set()), R = moreStories(s, a, x, k, new Set([...N, ...B, ...W].map((z) => z.co ?? (/^(if|more):/.test(z.id) ? z.id.split(':')[1] : '')).filter(Boolean)));
     const out: Q[] = []; for (let i = 0; i < Math.max(N.length, B.length, R.length); i++) { if (B[i]) out.push(B[i]); if (N[i]) out.push(N[i]); if (R[i]) out.push(R[i]); }
-    rounds[k] = [...t, ...out].filter(two).map(({ co: _c, co2: _d, big: _b, ...z }) => z);
+    rounds[k] = weave([...t, ...out].filter(two), W.filter(two)).map(({ co: _c, co2: _d, big: _b, ...z }) => z);
   }
   // 33 of the list of odd days: a goal reached today comes before everything
   const goal = (s.goals ?? []).find((g: any) => x.books.includes(g.book_id) && g.kind === 'value' && g.reached_at && nyDate(g.reached_at) === day);

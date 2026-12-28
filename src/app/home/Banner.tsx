@@ -3,17 +3,23 @@ import { useEffect, useMemo, useRef } from 'react';
 import { MINUS, full, usd } from '../lib/fmt';
 import { dayStory, left, type Moment } from '../lib/days';
 import { ACCT_NAME, type Acct } from '../lib/state';
-import { mountBanner, type Banner as B, type Feed, type Line, type Story } from './BannerChart';
+import { mountBanner, type Banner as B, type Feed, type Line, type Story, type Turn } from './BannerChart';
 
 const key = (m: Moment) => (m === 'pre' || m === 'weekend' ? m : 'day') as 'pre' | 'day' | 'weekend';
 const LAB = { pre: 'this month', day: 'today', weekend: 'this week' };
 /** Which stretch the small line and the resting line are about. Until the day's first numbers are in, it is the month. */
 const part = (d: any, m: Moment) => { const k = key(m); return d?.line?.[k] && d.rest?.[k]?.length > 1 ? k : 'pre'; };
 const tri = (v: number) => (Math.round(v) ? `${v < 0 ? '▼' : '▲'} ` : ''), amt = (v: number) => tri(v) + usd(Math.abs(v));
-export function smallLine(d: any, m: Moment): [today: string, rest: string] {
-  const k = part(d, m), L = d?.line?.[k]; if (!L) return ['', ''];
-  const t = `${amt(L.v)}${k === 'pre' && L.p != null ? ` · ${Math.abs(L.p).toFixed(1)}%` : ''} ${LAB[k]}`;
-  return [t, L.S == null ? t : `${t} · Sunny ${amt(L.S)} · Nicolay ${amt(L.N)}`];
+type Part = ReturnType<typeof key>;
+const smallLine = (L: { v: number; p: number | null } | null | undefined, k: Part) => (L ? `${amt(L.v)}${k === 'pre' && L.p != null ? ` · ${Math.abs(L.p).toFixed(1)}%` : ''} ${LAB[k]}` : '');
+/** Whose number it is: Together, Sunny, Nicolay, each with their own value, small line and line in the chart. One account: that one, with no name. */
+function turns(d: any, acct: Acct, k: Part, hide: boolean): Turn[] {
+  const one = (a: Acct, x: any, name: string): Turn => {
+    const v = d?.accts?.[a] as number | undefined, p = x?.rest?.[k] as number[] | undefined;
+    return { name, value: v == null ? '' : full(v), num: v == null || hide || v < 0 ? null : v, today: smallLine(x?.line?.[k], k), you: p && p.length > 1 ? { n: 'You', p } : null, youName: `${name || 'You'}, ${LAB[k]}` };
+  };
+  if (acct !== 'T') return [one(acct, d, '')];
+  return [one('T', d, ACCT_NAME.T), ...(['S', 'N'] as const).map((a) => one(a, d?.who?.[a], ACCT_NAME[a])).filter((t) => t.value && t.you && t.today)];
 }
 /** The day is not normal: a holiday, an early close, or closed tomorrow. His own line stops at now and the rest stays empty. */
 function odd(d: any, m: Moment): Story | null {
@@ -29,11 +35,8 @@ export default function Banner({ d, acct, m, at, hide }: { d: any; acct: Acct; m
   const el = useRef<HTMLDivElement>(null), feed = useRef<Feed | null>(null), mb = useRef<B | null>(null);
   // `at` is here so a holiday, an early close or the last ten minutes are looked up again as the clock runs
   const day = useMemo(() => odd(d, m), [d, m, at]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const [today, rest] = smallLine(d, m), k = part(d, m), v = d?.accts?.[acct] as number | undefined;
-  feed.current = {
-    key: `${m}${acct}${hide ? 'h' : ''}${d ? '' : '-'}`, moment: m, value: v == null ? '' : full(v), num: v == null || hide || v < 0 ? null : v, today, rest, cd: m === 'open' ? left() : '',
-    you: d?.rest?.[k]?.length > 1 ? { n: 'You', p: d.rest[k] } : null, youName: `Portfolio, ${LAB[k]}`, round: [...(day ? [day] : []), ...((d?.rounds?.[m] as Story[]) ?? [])],
-  };
+  const who = turns(d, acct, part(d, m), hide);
+  feed.current = { key: `${m}${acct}${hide ? 'h' : ''}${d ? '' : '-'}`, moment: m, turns: who, cd: m === 'open' ? left() : '', round: [...(day ? [day] : []), ...((d?.rounds?.[m] as Story[]) ?? [])] };
   useEffect(() => { const b = (mb.current = mountBanner(el.current!, () => feed.current!)); return () => { mb.current = null; b.stop(); }; }, []);
   useEffect(() => { mb.current?.redraw(); });
   // the last ten minutes count down by the second
@@ -45,7 +48,7 @@ export default function Banner({ d, acct, m, at, hide }: { d: any; acct: Acct; m
     let held = false, y0 = 0; const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
     const top = () => { h.style.position = 'relative'; h.style.top = '0'; y0 = h.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop; h.style.position = 'sticky'; h.style.top = `${y0}px`; };
     const paint = () => {
-      const y = Math.max(0, sc.scrollTop), H = h.offsetHeight || 1, t = cl(y / (H * 0.86)), e = t * t * (3 - 2 * t), sh = y * 0.1, ed = H + 22 - y + sh, bl = Math.round(e * 10) / 2, s = bx.style;
+      const y = Math.max(0, sc.scrollTop), H = h.offsetHeight || 1, t = cl(y / (H * 0.86)), e = t * t * (3 - 2 * t), sh = y * 0.1, ed = H + 26 - y + sh, bl = Math.round(e * 10) / 2, s = bx.style;
       s.opacity = (1 - e).toFixed(3); s.filter = bl ? `blur(${bl}px)` : 'none'; s.transform = `translateY(${(-sh).toFixed(1)}px)`;
       const g = y > 1 ? `linear-gradient(#000 ${(ed - 150).toFixed(0)}px,transparent ${(ed - 8).toFixed(0)}px)` : 'none'; s.webkitMaskImage = s.maskImage = g; s.pointerEvents = e > 0.7 ? 'none' : 'auto';
       const on = e > 0.97; if (on !== held) { held = on; mb.current?.hold(on); }
@@ -54,10 +57,7 @@ export default function Banner({ d, acct, m, at, hide }: { d: any; acct: Acct; m
     return () => { sc.removeEventListener('scroll', paint); window.removeEventListener('resize', rs); };
   }, []);
 
-  const say = `${ACCT_NAME[acct]} ${v == null ? '' : hide ? 'amounts hidden' : full(v)}, ${rest.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}. ${feed.current.round.filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}. Next story`;
-  return (
-    <button type="button" onClick={() => mb.current?.next()} aria-label={say} title="Click for the next one" style={{ all: 'unset', display: 'block', position: 'relative', width: '100%', height: '100%', cursor: 'pointer', borderRadius: 12 }}>
-      <div ref={el} style={{ position: 'relative', width: '100%', height: '100%', fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />
-    </button>
-  );
+  const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${feed.current.round.filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}`;
+  // a click anywhere brings the next story; the dots under the chart are buttons of their own, so this is a group, not a button
+  return <div ref={el} role="group" aria-label={say} title="Click for the next one" onClick={() => mb.current?.next()} style={{ position: 'relative', width: '100%', height: '100%', cursor: 'pointer', fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />;
 }

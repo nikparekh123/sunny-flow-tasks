@@ -13,7 +13,7 @@ const CSS = `
 .csc-x{display:grid;transition:grid-template-rows .32s cubic-bezier(.32,.72,0,1),opacity .25s,visibility .32s}.csc-x>div{min-height:0;overflow:hidden}
 .csc .csc-r{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;column-gap:14px;align-items:center;width:100%;height:76px}.csc-r>span{display:flex;flex-direction:column;gap:1px}.csc-r svg{display:block;transition:transform .28s cubic-bezier(.32,.72,0,1)}
 .csc-b{font-size:17px;line-height:24px;font-weight:500}.csc-m{font-size:15px;line-height:20px;color:#8B8E95}
-.csc-c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;height:44px;padding-right:26px}.csc-g{border-top:1px solid rgba(255,255,255,.08)}
+.csc-c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;height:48px;padding-right:26px;font-size:17px;line-height:24px;font-weight:500}.csc-c .csc-m{font-weight:400}.csc-g{border-top:1px solid rgba(255,255,255,.08)}
 .csc-h{padding-right:26px;display:flex;justify-content:space-between}
 .csc-w{background:#1A1B1E}.csc-w .csc-2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 88px;align-items:start}.csc-w .csc-2>div:first-child{position:sticky;top:72px}.csc-w .csc-2>div+div>.csc-g:first-child{margin-top:0!important;border-top-color:transparent}@media (max-width:900px){.csc-w .csc-2{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.csc-x,.csc-r svg{transition:none}}
@@ -77,7 +77,7 @@ export default function TimeValue({ acct, onClose }: { acct: Acct; onClose: () =
             <h3 style={{ margin: '26px 0 10px', fontSize: 15, lineHeight: '20px', fontWeight: 500, color: '#8B8E95' }}>When they end</h3>
             {d.ends.map((x, i) => <div key={x.l} className="csc-g"><Fold t={x.l} s={x.s} v={usd(x.v)} on={e === i} go={() => setE(e === i ? null : i)}><div style={{ paddingBottom: 12 }}>{x.r.map((r) => <Line key={r.n} r={r} sub={r.k} v={usd(r.v)} />)}</div></Fold></div>)}
           </>}
-          {d.puts && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 56, paddingRight: 26 }} className="csc-g"><span style={{ color: '#8B8E95' }}>Puts you bought for {usd(d.puts.paid)}</span><span style={{ fontWeight: 500 }}>{usd(d.puts.worth)} now</span></div>}
+          {d.puts && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 56, paddingRight: 26, fontSize: 17, lineHeight: '24px' }} className="csc-g"><span style={{ whiteSpace: 'nowrap' }} className="csc-m">Puts you bought for {usd(d.puts.paid)}</span><span style={{ fontWeight: 500 }}>{usd(d.puts.worth)} now</span></div>}
         </div>}
       </div>
     </div>

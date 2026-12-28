@@ -6,7 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { warm } from '../lib/data';
 import { signOut, useSession } from '../lib/session';
-import { get } from '../lib/state';
+import { every, get } from '../lib/state';
 import { useCss } from '../ui/style';
 import { checkCode, sendCode } from './code';
 
@@ -46,7 +46,7 @@ export default function Login() {
     const t = setTimeout(() => { if (seen.current !== 'denied') nav('/home', { replace: true }); }, 1300);
     return () => clearTimeout(t);
   }, [step, nav]);
-  useEffect(() => { if (step === 'in' && who === 'in') warm(get().acct, 'home'); }, [step, who]);
+  useEffect(() => { if (step === 'in' && who === 'in') warm(every(get()), 'home'); }, [step, who]);
   const card = who === 'denied' || (no && late && who === 'loading') ? 'denied' : who === 'loading' && !late && step === 'email' ? '' : who === 'in' && !mine.current ? '' : step;
   useEffect(() => {
     const e = card === 'email' ? em : card === 'code' ? cd : null, t = setTimeout(() => e?.current?.focus({ preventScroll: true }), 80);
