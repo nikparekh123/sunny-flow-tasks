@@ -171,7 +171,7 @@ export const Coming = memo(function Coming({ d, v, mo }: Omit<Part, 'hide'>) {
                 <span style={{ ...val, whiteSpace: 'nowrap' }}>{o.t}</span>
                 <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.n}</span><span style={{ ...small, whiteSpace: 'nowrap' }}>{o.s}</span></span>
                 {(o.n === 'Markets closed' || o.n === 'Markets close early' ? [] : [['Prior', o.p], ['Forecast', o.f], ['Actual', o.a]] as const).map(([l, x]) => <span key={l} style={{ display: 'flex', flexDirection: 'column' }}><span style={small}>{l}</span><span style={{ ...val, color: l === 'Actual' && (x === 'due' || x === 'not in yet') ? T.mu : T.ink }}>{x}</span></span>)}
-                <span style={{ fontSize: 13, lineHeight: '18px', color: T.ink2, textWrap: 'pretty' }}>{words(o.w)}</span>
+                <span style={{ gridColumn: '-2 / -1', fontSize: 13, lineHeight: '18px', color: T.ink2, textWrap: 'pretty' }}>{words(o.w)}</span>
               </span>
             ))}
           </div>
