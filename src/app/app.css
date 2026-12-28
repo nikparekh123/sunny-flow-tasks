@@ -33,3 +33,5 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[r
 .hp-mid{white-space:normal;text-align:center}.rs-g{grid-template-columns:repeat(4,minmax(0,1fr))!important}.al-b{padding-left:8px!important;padding-right:8px!important;font-size:12px!important}.hn-ma{grid-template-columns:minmax(0,1fr)!important}.hp-eco .hp-card>span:last-child>span{width:18px!important}.hp-eco9{column-gap:28px!important}.hp-eco9>span{height:auto!important;min-height:60px;padding:8px 0}
 .rd-t{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px!important}.rd-t>div:nth-child(3n+1){border-left-color:transparent!important;padding-left:0!important}
 }
+/* Allocation in a narrow window: a low block has room for its name only, its percent stands under the column */
+@container (max-width:104px){.al-b{padding-left:6px!important;padding-right:6px!important;font-size:12px!important}.al-1 .al-v{display:none}}

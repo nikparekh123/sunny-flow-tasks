@@ -51,18 +51,18 @@ export function PanelAllocation({ data }: { data: Data }) {
                   <div style={{ display: "grid", gridTemplateColumns: `repeat(${cs.length},minmax(0,1fr))`, gridTemplateRows: `${H0}px auto`, gap: "10px 12px" }}>
                     {v.SP.C.map((c) => (
                       <button key={c.k} type="button" aria-pressed={c.on} aria-label={c.al} onClick={c.go} style={{ all: "unset", cursor: "pointer", minWidth: "0", gridRow: "span 2", display: "grid", gridTemplateRows: "subgrid", opacity: c.op, transition: "opacity .3s ease" }}>
-                        <span style={{ alignSelf: "end", display: "flex", flexDirection: "column", gap: "2px", minWidth: "0" }}>
+                        <span style={{ alignSelf: "end", display: "flex", flexDirection: "column", gap: "2px", minWidth: "0", containerType: "inline-size" }}>
                           {c.B.map((b, i) => (
-                            <span key={i} title={b.tip} className="al-b" style={{ flex: "none", boxSizing: "border-box", height: b.h, borderRadius: b.r, background: c.bg, color: v.T.ink, padding: b.p, display: "flex", flexWrap: b.wrap, justifyContent: "space-between", alignItems: b.ai, alignContent: b.ac, gap: "0 6px", overflow: "hidden", fontSize: b.fs, lineHeight: "16px", fontWeight: "600", whiteSpace: "nowrap" }}>
+                            <span key={i} title={b.tip} className={b.wrap === 'wrap' ? 'al-b' : 'al-b al-1'} style={{ flex: "none", boxSizing: "border-box", height: b.h, borderRadius: b.r, background: c.bg, color: v.T.ink, padding: b.p, display: "flex", flexWrap: b.wrap, justifyContent: "space-between", alignItems: b.ai, alignContent: b.ac, gap: "0 6px", overflow: "hidden", fontSize: b.fs, lineHeight: "16px", fontWeight: "600", whiteSpace: "nowrap" }}>
                               <span style={{ minWidth: "0", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }}>{b.nm}</span>
-                              <span style={{ fontWeight: "500", opacity: ".82" }}>{b.v}</span>
+                              <span className="al-v" style={{ fontWeight: "500", opacity: ".82" }}>{b.v}</span>
                             </span>))}
                         </span>
                         <span style={{ minHeight: "76px", minWidth: "0", display: "flex", flexDirection: "column", gap: "1px" }}>
                           <span style={{ fontSize: "20px", lineHeight: "24px", fontWeight: "600", letterSpacing: "-.02em" }}>{c.v}</span>
                           <span style={{ fontSize: "13px", lineHeight: "17px", fontWeight: "500", color: v.T.ink }} title={c.tip}>{c.t}</span>
                           {c.was && <span style={{ fontSize: "12px", lineHeight: "16px", color: v.T.mu }}>{c.was}</span>}
-                          {c.also && <span title={c.tip} style={{ fontSize: "12px", lineHeight: "16px", color: v.T.mu, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.also}</span>}
+                          {c.also && <span style={{ fontSize: "12px", lineHeight: "16px", color: v.T.mu, overflowWrap: "break-word", textWrap: "pretty" }}>{c.also}</span>}
                         </span>
                       </button>))}
                   </div>
