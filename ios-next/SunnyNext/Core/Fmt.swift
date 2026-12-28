@@ -9,7 +9,9 @@ enum Fmt {
 
     nonisolated private static let whole: NumberFormatter = { let f = NumberFormatter(); f.locale = Locale(identifier: "en_US"); f.numberStyle = .decimal; f.maximumFractionDigits = 0; f.roundingMode = .halfUp; return f }()
     nonisolated static func com(_ v: Double) -> String { whole.string(from: NSNumber(value: v.rounded())) ?? "0" }
-    nonisolated static func fix(_ v: Double, _ d: Int) -> String { String(format: "%.\(d)f", locale: Locale(identifier: "en_US"), v) }
+    nonisolated static func fix(_ v: Double, _ d: Int) -> String { String(format: "%.\(d)f", v) }   // no locale: with one, the system puts a comma in 1,037.69 and it no longer reads as a number
+    /** Halves go up, also under zero, as on the web. */
+    nonisolated static func half(_ v: Double) -> Double { (v + 0.5).rounded(.down) }
     nonisolated private static func grouped(_ v: Double, _ d: Int) -> String {
         let t = fix(abs(v), d), p = t.split(separator: ".", maxSplits: 1).map(String.init)
         return com(Double(p[0]) ?? 0) + (p.count > 1 ? "." + p[1] : "")

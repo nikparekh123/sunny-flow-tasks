@@ -38,7 +38,7 @@ struct SoldPage: View {
         }.buttonStyle(Press()).accessibilityValue(on ? "Open" : "Closed")
     }
     private func sub(_ t: String, _ r: [TimeModel.Row]) -> some View { HStack { Text(t).f(15, .r, 20, C.mute); Spacer(); Text(Fmt.usd(r.reduce(0) { $0 + $1.v }, plus: true)).f(15, .r, 20, C.mute) }.padding(.trailing, 26) }
-    private func one(_ n: String, _ k: String, _ v: String, _ c: Color) -> some View { HStack(alignment: .firstTextBaseline, spacing: 8) { Text(n).f(17, .m, 24).fixedSize(); Text(k).f(15, .r, 20, C.mute).lineLimit(2).minimumScaleFactor(0.85); Spacer(minLength: 4); Text(v).f(17, .m, 24, c).fixedSize() }.padding(.trailing, 26).frame(minHeight: 48).accessibilityElement(children: .combine) }
+    private func one(_ n: String, _ k: String, _ v: String, _ c: Color) -> some View { HStack(alignment: .firstTextBaseline, spacing: 8) { Text(n).f(17, .m, 24).fixedSize(); Text(k).f(15, .r, 20, C.mute).lineLimit(2).fit(0.85); Spacer(minLength: 4); Text(v).f(17, .m, 24, c).fixedSize() }.padding(.trailing, 26).frame(minHeight: 48).accessibilityElement(children: .combine) }
 }
 
 /** Two scenes. Up to now: sold for and worth now, the space between green while buying them back costs less. From now on: dotted,
@@ -76,7 +76,7 @@ private struct SoldPicture: View {
         let T = [d.sold >= d.worth ? (Fmt.usd(d.sold - d.worth), "yours so far, of the \(Fmt.usd(d.sold)) you sold") : (Fmt.usd(d.worth - d.sold), "more than the \(Fmt.usd(d.sold)) you sold them for"), (Fmt.usd(left), "of time value left, gone by \(d.ends.last?.l ?? "")")]
         VStack(alignment: .leading, spacing: 0) {
             Text(t > 90 ? T[s].0 : Self.swap(T[1 - s].0, T[s].0, t, 0.3, 16)).f(52, .m, 56, tr: -0.04).frame(height: 56)
-            Text(t > 90 ? T[s].1 : Self.swap(T[1 - s].1, T[s].1, t, 0.3, 46)).f(17, .r, 24, C.ink2).lineLimit(1).minimumScaleFactor(0.8).frame(height: 24)
+            Text(t > 90 ? T[s].1 : Self.swap(T[1 - s].1, T[s].1, t, 0.3, 46)).f(17, .r, 24, C.ink2).lineLimit(1).fit(0.8).frame(height: 24)
             Canvas { g, z in _ = k; draw(g, z) }.frame(height: 236).padding(.horizontal, -10).padding(.top, 12)
         }.frame(maxWidth: .infinity, alignment: .leading).onAppear { c.begin() }.onDisappear { c.stop() }
     }

@@ -10,6 +10,11 @@ nonisolated enum Debug {
     static let hide: Bool = ProcessInfo.processInfo.arguments.contains("-hideAmounts")
     static let login: String? = arg("-login")
     static let y: CGFloat = CGFloat(Double(arg("-y") ?? "") ?? 0)
+    /** -pop BABA opens that position, -pop filter the filter panel */
+    static let pop: String? = arg("-pop")
+    /** -drv all picks what moves in What if; -plan AMZN,KO puts companies in the Planner */
+    static let drv: String = arg("-drv") ?? ""
+    static let plan: [String] = (arg("-plan") ?? "").split(separator: ",").map(String.init)
     /** -open row:book, sundial:steps, perf:calls, company:AVGO, activity, alerts */
     @MainActor static func go() {
         guard let o = open else { return }; let p = o.split(separator: ":").map(String.init), a = AppState.shared, x = p.count > 1 ? p[1] : ""
@@ -32,6 +37,9 @@ nonisolated enum Debug {
     static let login: String? = nil
     static let books: [String] = []
     static let y: CGFloat = 0
+    static let pop: String? = nil
+    static let drv = ""
+    static let plan: [String] = []
     @MainActor static func go() {}
     #endif
 }

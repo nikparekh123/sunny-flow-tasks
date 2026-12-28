@@ -26,7 +26,7 @@ struct RowPage: View {
 }
 struct Lead: View {
     let h: String, l: String
-    var body: some View { VStack(alignment: .leading, spacing: 0) { Text(h).f(52, .m, 56, tr: -0.04).lineLimit(1).minimumScaleFactor(0.6); Text(l).f(17, .r, 24, C.ink2).fixedSize(horizontal: false, vertical: true) }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader) }
+    var body: some View { VStack(alignment: .leading, spacing: 0) { Text(h).f(52, .m, 56, tr: -0.04).lineLimit(1).fit(0.6); Text(l).f(17, .r, 24, C.ink2).fixedSize(horizontal: false, vertical: true) }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader) }
 }
 struct H3: View { let t: String; init(_ t: String) { self.t = t }; var body: some View { Text(t).f(15, .m, 20, C.mute).accessibilityAddTraits(.isHeader) } }
 /** Opens and closes with its content sliding, never changing the size of anything around it but the room it needs. */
@@ -161,7 +161,7 @@ private struct Averages: View {
                 if !L.isEmpty {
                     (Text("\(L.count)").font(Type.font(15, .s)).foregroundStyle(C.ink) + Text(" \(name)")).f(15, .r, 20, C.mute).padding(.top, 24)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible())], spacing: 0) { ForEach(L) { c in
-                        Button { pick = c.id } label: { HStack(spacing: 8) { Text(c.n).f(16, c.id == h.id ? .s : .r, 22, c.id == h.id ? C.ink : C.icon).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0); HStack(spacing: 3) { ForEach(0..<4, id: \.self) { i in RoundedRectangle(cornerRadius: 2).fill(c.a[i].map { $0 >= 0 ? C.ink : .white.opacity(0.14) } ?? .clear).frame(width: 4, height: 13) } } }.frame(height: 44) }.buttonStyle(Press()).accessibilityLabel("\(c.n), \(name)")
+                        Button { pick = c.id } label: { HStack(spacing: 8) { Text(c.n).f(16, c.id == h.id ? .s : .r, 22, c.id == h.id ? C.ink : C.icon).lineLimit(1).fit(0.8); Spacer(minLength: 0); HStack(spacing: 3) { ForEach(0..<4, id: \.self) { i in RoundedRectangle(cornerRadius: 2).fill(c.a[i].map { $0 >= 0 ? C.ink : .white.opacity(0.14) } ?? .clear).frame(width: 4, height: 13) } } }.frame(height: 44) }.buttonStyle(Press()).accessibilityLabel("\(c.n), \(name)")
                     } }.padding(.top, 4)
                 }
             }
@@ -186,7 +186,7 @@ private struct MarketsPage: View {
         HStack { Text(k.a).f(12, .r, 16, C.mute); Spacer(); Text(k.b).f(12, .r, 16, C.mute) }.frame(width: W).padding(.top, 4)
         ForEach(k.G) { q in
             H3(q.t).padding(.top, 30)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 28), GridItem(.flexible())], spacing: 0) { ForEach(q.R) { r in VStack(spacing: 0) { Hair(color: C.ring); HStack { Text(r.n).f(16, .r, 22).lineLimit(1).minimumScaleFactor(0.85); Spacer(minLength: 4); Text(r.v).f(16, .m, 22, r.z > 0 ? C.gain : r.z < 0 ? C.loss : C.ink) }.frame(height: 45) }.accessibilityElement(children: .combine) } }.padding(.top, 4)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 28), GridItem(.flexible())], spacing: 0) { ForEach(q.R) { r in VStack(spacing: 0) { Hair(color: C.ring); HStack { Text(r.n).f(16, .r, 22).lineLimit(1).fit(0.85); Spacer(minLength: 4); Text(r.v).f(16, .m, 22, r.z > 0 ? C.gain : r.z < 0 ? C.loss : C.ink) }.frame(height: 45) }.accessibilityElement(children: .combine) } }.padding(.top, 4)
         }
     }
     /** The names at the ends keep 41 points from each other. */
@@ -203,7 +203,7 @@ private struct EconPage: View {
         Lead(h: e.v, l: e.l)
         H3("What went up most").padding(.top, 32)
         let big = max(0.1, e.C.map { abs($0.v) }.max() ?? 1)
-        VStack(spacing: 4) { ForEach(e.C) { r in HStack(spacing: 10) { Text(r.n).f(16, .r, 22).lineLimit(1).minimumScaleFactor(0.85).frame(width: 104, alignment: .leading); UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 5, topTrailingRadius: 5).fill(r.v < 0 ? Color(0x3A3C41) : C.icon).frame(width: max(3, 176 * CGFloat(abs(r.v) / big)), height: 10).frame(width: 176, alignment: .leading); Text(Fmt.pct1(r.v)).f(16, .m, 22, r.v < 0 ? C.mute : C.ink).frame(width: 62, alignment: .trailing) }.frame(height: 40).accessibilityElement(children: .combine) } }.padding(.top, 12)
+        VStack(spacing: 4) { ForEach(e.C) { r in HStack(spacing: 10) { Text(r.n).f(16, .r, 22).lineLimit(1).fit(0.85).frame(width: 104, alignment: .leading); UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 5, topTrailingRadius: 5).fill(r.v < 0 ? Color(0x3A3C41) : C.icon).frame(width: max(3, 176 * CGFloat(abs(r.v) / big)), height: 10).frame(width: 176, alignment: .leading); Text(Fmt.pct1(r.v)).f(16, .m, 22, r.v < 0 ? C.mute : C.ink).frame(width: 62, alignment: .trailing) }.frame(height: 40).accessibilityElement(children: .combine) } }.padding(.top, 12)
         if !e.B.isEmpty {
             H3("What else changed").padding(.top, 32)
             VStack(spacing: 0) { ForEach(e.B) { r in if r.id > 0 { Hair() }; HStack(spacing: 16) { VStack(alignment: .leading, spacing: 2) { Text(r.n).f(16, .m, 22); Text(r.s).f(15, .r, 20, C.mute) }; Spacer(minLength: 0); Text(r.v).f(24, .m, 30, tr: -0.02) }.frame(minHeight: 76).accessibilityElement(children: .combine) } }.padding(.top, 4)

@@ -54,6 +54,8 @@ struct Txt: ViewModifier {
     }
 }
 extension View {
+    /** One line that gets a little smaller when it is too long, and only then: without the second part it also shrinks when a fixed height is shared out. */
+    func fit(_ k: CGFloat = 0.8) -> some View { minimumScaleFactor(k).fixedSize(horizontal: false, vertical: true) }
     func f(_ size: CGFloat, _ w: Type.W = .r, _ lh: CGFloat? = nil, tr: CGFloat = 0, _ color: Color? = nil) -> some View { modifier(Txt(size: size, w: w, lh: lh, tr: tr, color: color)) }
 }
 

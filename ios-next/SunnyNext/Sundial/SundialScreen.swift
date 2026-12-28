@@ -1,0 +1,159 @@
+// Sundial on the phone: Today, Forecast, Planner and Steps. A tab stays alive once it was opened, in the place he left it.
+import SwiftUI
+
+/** When IBKR was last asked, for each account. */
+nonisolated struct SyncModel: PageModel { let at: [Date]; init(_ j: J) { at = j["sync"].a.compactMap { $0["at"].str.flatMap { Days.date($0) } } } }
+
+struct SundialScreen: View, Equatable {
+    let on: Bool
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.on == b.on }
+    @State private var app = AppState.shared
+    @State private var seen: Set<SundialTab> = [AppState.shared.sundial]
+    @State private var sc = Scrolled()
+    @State private var ys: [SundialTab: CGFloat] = [:]
+    @Environment(\.scenePhase) private var phase
+    var body: some View {
+        let a = app.acct, s = Pages.shared.slot(a, "sundial", SundialModel.self), t = app.sundial
+        ZStack(alignment: .top) {
+            tab(.today) { TodayTab(on: on && t == .today, a: a, y: move(.today)) }
+            tab(.forecast) { ForecastTab(on: on && t == .forecast, a: a, y: move(.forecast)) }
+            tab(.planner) { PlannerTab(on: on && t == .planner, a: a, y: move(.planner)) }
+            tab(.steps) { StepsTab(a: a, y: move(.steps)) }
+            SundialTop(sc: sc)
+        }
+        .ignoresSafeArea()
+        .keeps(a, "sundial", SundialModel.self, on: on).keeps(a, "forecast", ForecastModel.self, on: on && t != .steps).keeps(a, "activity", SyncModel.self, on: on && t == .today)
+        .onChange(of: s.at, initial: true) { if let m = s.m { MineStore.shared.seed(m) } }
+        .onChange(of: t) { _, n in seen.insert(n); sc.y = ys[n] ?? 0 }
+        .task(id: "\(on)\(phase == .active)") { if on, phase == .active { await MineStore.shared.pull() } }
+    }
+    @ViewBuilder private func tab<V: View>(_ t: SundialTab, @ViewBuilder _ v: () -> V) -> some View { if seen.contains(t) || app.sundial == t { v().opacity(app.sundial == t ? 1 : 0).allowsHitTesting(app.sundial == t).accessibilityHidden(app.sundial != t) } }
+    private func move(_ t: SundialTab) -> (CGFloat) -> Void { { y in ys[t] = y; if app.sundial == t { sc.y = y } } }
+}
+/** Only this small view follows the finger. */
+private struct SundialTop: View { let sc: Scrolled; var body: some View { PhoneTop(y: sc.y) } }
+
+/** A page of Sundial: 120 down, 16 at the sides, and room for the bar. */
+struct TabScroll<V: View>: View {
+    var side: CGFloat = 16, gap: CGFloat = 0
+    let y: (CGFloat) -> Void
+    @ViewBuilder let content: V
+    @State private var pos = ScrollPosition(y: Debug.y)
+    var body: some View {
+        ScrollView { VStack(alignment: .leading, spacing: gap) { content }.padding(.horizontal, side).padding(.top, 120).padding(.bottom, 128).containerRelativeFrame(.horizontal, alignment: .leading) }
+            .scrollIndicators(.hidden).scrollPosition($pos).scrollDismissesKeyboard(.interactively)
+            .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, v in y(max(0, v)) }
+            .task { if Debug.y > 0 { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: Debug.y) } }
+    }
+}
+struct StepsTab: View {
+    let a: Acct, y: (CGFloat) -> Void
+    @State private var mine = MineStore.shared
+    @State private var app = AppState.shared
+    var body: some View {
+        let d = Pages.shared.slot(a, "sundial", SundialModel.self).m
+        TabScroll(y: y) { StepsPage(L: d.map { m in m.names.flatMap { S1.of(m.steps[$0.t], $0.t, $0.nm, mine.set[$0.t] ?? .none) } } ?? [], hide: app.hide, ready: d != nil) { _ in }.equatable() }
+    }
+}
+
+struct TodayTab: View {
+    let on: Bool, a: Acct, y: (CGFloat) -> Void
+    @State private var app = AppState.shared
+    @State private var mine = MineStore.shared
+    @State private var p = Picks.shared
+    @State private var pos = ScrollPosition(y: Debug.y)
+    @State private var row = ScrollPosition(idType: String.self)
+    @FocusState private var typing: Bool
+    @Environment(\.dynamicTypeSize) private var dyn
+    var body: some View {
+        let s = Pages.shared.slot(a, "sundial", SundialModel.self), sync = Pages.shared.slot(a, "activity", SyncModel.self).m, chk = Pages.shared.slot(a, "forecast", ForecastModel.self).m?.check
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                CheckStrip(c: chk, on: on) { app.sundial = .forecast }.padding(.horizontal, 16).padding(.bottom, 24)
+                VStack(alignment: .leading, spacing: 44) {
+                    VStack(alignment: .leading, spacing: 28) {
+                        head(s.m, sync)
+                        if let d = s.m { ReadCard(d: d, set: mine.set, rg: mine.rg, hide: app.hide, key: "\(a.rawValue)\(s.at?.timeIntervalSince1970 ?? 0)").equatable() }
+                    }.padding(.horizontal, 16)
+                    if let d = s.m { every(d) }
+                }
+            }.padding(.top, 120).padding(.bottom, 128).containerRelativeFrame(.horizontal, alignment: .leading)
+        }
+        .scrollIndicators(.hidden).scrollPosition($pos).scrollDismissesKeyboard(.interactively)
+        .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, v in y(max(0, v)) }
+        .task { if Debug.y > 0 { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: Debug.y) }; if let t = Debug.pop { try? await Task.sleep(for: .seconds(1)); if t == "filter" { Sheets.shared.show(.fit) { FilterSheet(N: Pages.shared.slot(a, "sundial", SundialModel.self).m?.names ?? []) } } else { Sheets.shared.show(.part(0.75)) { PopUp(t: t, a: a) } } } }
+        .onChange(of: a) { was, _ in if let id = row.viewID(type: String.self), all { p.at[was] = id }; p.f = "all"; p.auto = nil; p.q = ""; p.find = false; back() }
+        .onChange(of: p.f) { back() }.onChange(of: p.word) { back() }
+    }
+    private var all: Bool { p.f == "all" && p.word.isEmpty }
+    /** Another filter or search starts at the first card. Without one, the row goes back to where it was. */
+    private func back() { if all, let id = p.at[a] { row.scrollTo(id: id, anchor: .leading) } else { row.scrollTo(edge: .leading) } }
+
+    private func head(_ d: SundialModel?, _ sync: SyncModel?) -> some View {
+        let m = app.moment, t = Days.now(), q = Days.D(t), at = sync?.at.min()
+        let when = m == .open ? Days.clock(t) : m == .pre ? "before the open" : m == .post ? "at the close" : d.map { "\(Days.weekday($0.sess))’s close" } ?? "", day = at.map { Days.D($0) == q ? "" : Days.wdays[Days.D($0).w] + " " } ?? ""
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Sundial").f(32, .b, 38, tr: -0.01).accessibilityAddTraits(.isHeader)
+                Text([q.wmd.replacingOccurrences(of: ",", with: ""), when, a.name, d.map { Fmt.many($0.names.count, "company", "companies") } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).f(15, .r, 20, C.mute).lineLimit(1).fit(0.8)
+            }
+            HStack(spacing: 8) { Circle().fill(m == .open ? C.gain : C.mute).frame(width: 8, height: 8); Text((m == .open ? "" : "Closed · ") + (at.map { "IBKR checked \(day)\(Days.clock($0))" } ?? "")).f(13, .r, 18, C.icon) }.opacity(at == nil ? 0 : 1)
+        }
+    }
+
+    // ---- every position ----
+    @ViewBuilder private func every(_ d: SundialModel) -> some View {
+        let N = d.names, rich = Picks.rich(N), lead = p.auto ?? p.lead ?? mine.first, k = Type.grow(dyn), books = a == .T ? ["S", "N"] : [a.rawValue], hz = d.hedge
+        let when = d.sess == Days.today() ? "today" : "on \(Days.weekday(d.sess))", steps = Dictionary(uniqueKeysWithValues: N.map { ($0.t, S1.of(d.steps[$0.t], $0.t, $0.nm, mine.set[$0.t] ?? .none)) }), far = Cards.far(N, mine.set, mine.rg)
+        let of = N.filter { Picks.has(p.f, $0, mine.set, rich) }, w = p.word
+        let L = (w.isEmpty ? of : of.filter { $0.nm.lowercased().contains(w) || $0.t.lowercased().contains(w) }.enumerated().sorted { (first($0.element, w), $0.offset) < (first($1.element, w), $1.offset) }.map(\.element)).sorted { x, z in p.f == "iv" && w.isEmpty ? rich.firstIndex(of: x.t)! < rich.firstIndex(of: z.t)! : false }
+        let notes = Dictionary(grouping: mine.notes.filter { books.contains($0.b) }, by: \.t)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Every position").f(22, .s, 28, tr: -0.01).accessibilityAddTraits(.isHeader)
+                        Text(p.f == "all" ? "All \(N.count) · \(lead == .fair ? "To fair value" : "Delta")" : "\(Picks.name(p.f)) · \(of.count)").f(15, .r, 20, C.mute).lineLimit(1).fit(0.8)
+                    }
+                    Spacer(minLength: 0)
+                    RoundButton(on: p.find, label: p.find ? "Close the search" : "Find a position", d: p.find ? "M6 6l12 12M18 6L6 18" : "M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20 20l-3.8-3.8") { withAnimation(Move.go(Move.fold)) { p.find.toggle() }; if p.find { typing = true } else { p.q = ""; typing = false } }
+                    RoundButton(on: false, label: "Choose what to show", d: "M4 8h7M17 8h3M4 16h3M13 16h7M11.200 8a2.800 2.800 0 1 0 5.600 0a2.800 2.800 0 1 0 -5.600 0M7.200 16a2.800 2.800 0 1 0 5.600 0a2.800 2.800 0 1 0 -5.600 0", dot: p.f != "all") { typing = false; Sheets.shared.show(.fit) { FilterSheet(N: N) } }
+                }
+                if p.find {
+                    HStack(spacing: 10) {
+                        TextField("", text: $p.q, prompt: Text("Find a position").foregroundStyle(C.mute)).font(Type.font(16, .r)).foregroundStyle(C.ink).tint(C.ink).focused($typing).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityLabel("Find a position by name or ticker")
+                        if !w.isEmpty { Text("\(L.count) of \(of.count)").f(13, .r, 18, C.mute) }
+                    }.padding(.horizontal, 18).frame(height: 48).background(C.raised, in: Capsule()).transition(.opacity)
+                }
+                NotesLine(names: N, books: books, hit: N.filter { S1.awake(steps[$0.t] ?? []) }, m: app.moment) { slide($0) }
+                if !w.isEmpty, L.isEmpty { Text("No position matches “\(p.q.trimmingCharacters(in: .whitespaces))”.").f(15, .r, 20, C.mute).padding(.top, 6) }
+            }.padding(.horizontal, 16)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(L) { n in
+                        let st = steps[n.t] ?? [], no = notes[n.t] ?? [], book = d.book[n.t] ?? (a == .T ? "S" : a.rawValue), can = mine.own.contains(book), i = CardIn(n: n, m: mine.set[n.t] ?? .none, rg: mine.rg, hz: hz, lead: lead, iv: p.f == "iv", hot: far.contains(n.t), when: when, tags: p.tags, hide: app.hide)
+                        VStack(spacing: 0) {
+                            Button { open(n, d) } label: { PositionCard(i: i).equatable() }.buttonStyle(Press(to: n.opens ? 0.75 : 1)).disabled(!n.opens)
+                            if !st.isEmpty { StepUnder(A: st, acct: a.rawValue, can: n.opens) { open(n, d) }.padding(.top, 10).zIndex(1) }
+                            if can || !no.isEmpty { NoteDrawer(n: n, ready: no.isEmpty && !p.open.contains(n.t) ? [] : CardText(n, i.m, mine.rg, hz, when: "").ready, L: no, book: book, can: can, open: Binding { p.open.contains(n.t) } set: { if $0 { p.open.insert(n.t) } else { p.open.remove(n.t) } }) }
+                        }.frame(width: 326).id(n.t)
+                    }
+                }.scrollTargetLayout()
+            }
+            .scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned).scrollPosition($row).contentMargins(.horizontal, 16, for: .scrollContent).scrollClipDisabled()
+            .frame(height: tall(L, steps, notes, k), alignment: .top)
+            .background(alignment: .top) { VStack(spacing: 0) { Color.clear.frame(height: 508 * k + 10 + 150); Color.clear.frame(height: 1).id("steps") } }
+        }
+    }
+    private func first(_ n: Pos, _ w: String) -> Int { n.nm.lowercased().hasPrefix(w) || n.t.lowercased().hasPrefix(w) ? 0 : 1 }
+    /** The row is as high as its highest column, so nothing under it moves while he swipes. */
+    private func tall(_ L: [Pos], _ st: [String: [S1]], _ no: [String: [Note]], _ k: CGFloat) -> CGFloat {
+        PositionCard.tall * k + (L.map { n in let A = st[n.t] ?? []; return (A.isEmpty ? 0 : 10 + StepUnder.height(A, k)) + NoteDrawer.height(no[n.t]?.count ?? 0, p.open.contains(n.t), true, k) }.max() ?? 0)
+    }
+    /** A name in the yellow pill: its card slides to the front, and the page goes down to its steps. */
+    private func slide(_ t: String) {
+        if !all { p.set("all"); p.q = "" }
+        withAnimation(Move.go(.smooth(duration: 0.6))) { row.scrollTo(id: t, anchor: .leading); pos.scrollTo(id: "steps", anchor: .center) }
+    }
+    private func open(_ n: Pos, _ d: SundialModel) { typing = false; Sheets.shared.show(.part(0.75)) { PopUp(t: n.t, a: a) } }
+}

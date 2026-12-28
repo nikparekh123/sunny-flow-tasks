@@ -1,0 +1,105 @@
+// The line above the cards: its name, the search, and one button for every choice. The choices are in one panel from the bottom.
+import SwiftUI
+
+/** What he picked on Sundial. It stays while the app is open; another account starts with every position. */
+@Observable final class Picks {
+    static let shared = Picks()
+    var f = "all"
+    /** His own choice for the big number, until then the one saved with his views. */
+    var lead: BigBy?
+    /** A filter about delta shows delta while it is on. */
+    var auto: BigBy?
+    var tags = Tags.views
+    var find = false
+    var q = ""
+    /** Which note boxes are open, and where the row of cards stands in each account. */
+    var open: Set<String> = []
+    @ObservationIgnored var at: [Acct: String] = [:]
+    var word: String { q.trimmingCharacters(in: .whitespaces).lowercased() }
+    func set(_ x: String) { f = x; auto = x == "neg" || (x.hasPrefix("w") && x != "wn") ? .delta : nil }
+    func reset() { f = "all"; auto = nil; lead = nil; tags = .views }
+    static func has(_ f: String, _ n: Pos, _ set: [String: Mine], _ rich: [String]) -> Bool {
+        switch f {
+        case "all": return true
+        case "neg": return n.d < 0
+        case "iv": return rich.contains(n.t)
+        case "wn": return set[n.t]?.v == nil
+        default:
+            if f.hasPrefix("p") { return (n.prot ?? 0) >= Double(f.dropFirst()) ?? 0 }
+            if f.hasPrefix("v"), let k = Int(f.dropFirst()) { return n.el.map { $0.count > 2 && $0[2] == Econ6.names[k] } ?? false }
+            return set[n.t]?.v == Int(f.dropFirst())
+        }
+    }
+    /** The ten with the richest volatility against their own usual, richest first. */
+    static func rich(_ N: [Pos]) -> [String] { N.filter { $0.ivX != nil }.sorted { $0.ivX! > $1.ivX! }.prefix(10).map(\.t) }
+    static let show: [(String, String)] = [("all", "All"), ("neg", "Negative delta"), ("p10", "Calls protect over 10%"), ("p20", "Over 20%"), ("p30", "Over 30%"), ("iv", "High volatility")]
+    static let views: [(String, String)] = View5.all.map { ("w\($0.0)", $0.1) } + [("wn", "Not set")]
+    static let econ: [(String, String)] = Econ6.names.enumerated().map { ("v\($0.offset)", $0.element) }
+    static func name(_ f: String) -> String { (show + views + econ).first { $0.0 == f }?.1 ?? "" }
+}
+struct RoundButton: View { let on: Bool, label: String, d: String; var dot = false; let go: () -> Void
+    var body: some View { Button(action: go) { LineIcon(d: d, size: 18, w: 2.2, color: on ? C.page : C.ink).frame(width: 44, height: 44).background(on ? C.ink : C.raised, in: Circle()).overlay(alignment: .topTrailing) { if dot { Circle().fill(.white).frame(width: 10, height: 10).overlay(Circle().strokeBorder(C.page, lineWidth: 2).padding(-2)) } } }.buttonStyle(Press()).accessibilityLabel(label) }
+}
+struct FilterSheet: View {
+    let N: [Pos]
+    @State private var p = Picks.shared
+    @State private var mine = MineStore.shared
+    var body: some View {
+        let rich = Picks.rich(N), lead = p.auto ?? p.lead ?? mine.first, n = N.filter { Picks.has(p.f, $0, mine.set, rich) }.count
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    group("Show", Picks.show, rich, off: false)
+                    if p.tags == .economy { group("Against its industry", Picks.econ, rich, off: true) } else { group("Your view", Picks.views, rich, off: true) }
+                    box("Big number on the card") { Chip(t: "To fair value", on: lead == .fair) { p.lead = .fair; p.auto = nil }; Chip(t: "Delta", on: lead == .delta) { p.lead = .delta; p.auto = nil } }
+                    box("Tags on the card") { Chip(t: "Views", on: p.tags == .views) { tag(.views) }; Chip(t: "Economy", on: p.tags == .economy) { tag(.economy) } }
+                }.padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 8).frame(maxWidth: .infinity, alignment: .leading)
+            }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+            HStack(spacing: 10) {
+                Button { p.reset() } label: { Text("Reset").f(16, .m, 22, C.ink2).padding(.horizontal, 20).frame(height: 52) }.buttonStyle(Press())
+                Button { Sheets.shared.close() } label: { Text("Show \(n)").f(16, .s, 22, C.page).frame(maxWidth: .infinity).frame(height: 52).background(C.ink, in: Capsule()) }.buttonStyle(Press())
+            }.padding(EdgeInsets(top: 16, leading: 20, bottom: 34, trailing: 20))
+        }
+    }
+    private func tag(_ t: Tags) { guard p.tags != t else { return }; p.tags = t; if t == .economy ? p.f.hasPrefix("w") : p.f.hasPrefix("v") { p.set("all") } }
+    private func box<V: View>(_ t: String, @ViewBuilder _ v: () -> V) -> some View { VStack(alignment: .leading, spacing: 10) { Text(t).f(15, .r, 20, C.mute); Flow { v() } } }
+    /** A choice with nothing in it is left out. */
+    @ViewBuilder private func group(_ t: String, _ O: [(String, String)], _ rich: [String], off: Bool) -> some View {
+        let L = O.map { o in (o.0, o.1, N.filter { Picks.has(o.0, $0, mine.set, rich) }.count) }.filter { $0.2 > 0 || $0.0 == p.f }
+        if !L.isEmpty { box(t) { ForEach(L, id: \.0) { o in Chip(t: o.1, n: "\(o.2)", on: p.f == o.0) { if p.f != o.0 { p.set(o.0) } else if off { p.set("all") } } } } }
+    }
+}
+/** His open notes and the steps that were reached, in one line above the cards. */
+struct NotesLine: View {
+    let names: [Pos], books: [String], hit: [Pos], m: Moment, slide: (String) -> Void
+    @State private var s = MineStore.shared
+    var body: some View {
+        let at = Dictionary(names.enumerated().map { ($1.t, $0) }, uniquingKeysWith: { a, _ in a }), L = s.notes.filter { at[$0.t] != nil && books.contains($0.b) }.enumerated().sorted { (at[$0.element.t]!, $0.offset) < (at[$1.element.t]!, $1.offset) }.map(\.element)
+        let un = s.un.flatMap { u in at[u.n.t] != nil && books.contains(u.n.b) ? u : nil }
+        if !L.isEmpty || un != nil || !s.bad.isEmpty || !hit.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) { Circle().fill(C.yellow).frame(width: 7, height: 7); Text(label).f(14, .s, 20) }.padding(.vertical, 6)
+                if !hit.isEmpty { pill }
+                ForEach(L) { y in
+                    Button { s.end(y.id, done: true) } label: { HStack(spacing: 8) { Tick(on: y.d); Text("\(Text(name(y.t) + " ").foregroundStyle(C.mute))\(Text(y.x))").f(14, .r, 20, y.d ? C.mute : C.ink).strikethrough(y.d).lineLimit(2).multilineTextAlignment(.leading) }.frame(minHeight: 40).frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(Press()).disabled(!s.own.contains(y.b)).accessibilityLabel("Done: \(name(y.t)), \(y.x)")
+                }
+                if !s.bad.isEmpty { let b = s.notes.first { $0.id == s.bad }; Text(b.map { "\(name($0.t)), \(Check.low($0.x)), not saved" } ?? "That note was not saved").f(14, .r, 20, C.mute).frame(minHeight: 36) }
+                else if let u = un { HStack(spacing: 12) { Text("\(name(u.n.t)), \(Check.low(u.n.x)), \(u.w)").f(14, .r, 20, C.mute).lineLimit(1).fit(0.8); Spacer(minLength: 0); Button { s.undo() } label: { Text("Undo").f(14, .s, 20).frame(minWidth: 44, minHeight: 40, alignment: .trailing) }.buttonStyle(Press()) } }
+            }.padding(.horizontal, 20).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading).background(C.card, in: RoundedRectangle(cornerRadius: 18))
+        }
+    }
+    private func name(_ t: String) -> String { names.first { $0.t == t }?.nm ?? t }
+    private var label: String {
+        let q = Days.D(Days.now()), nx = Days.next(q)
+        return m == .open ? "To do today" : m == .weekend ? "To do \(Days.wlong[nx.w])" : m == .pre || Days.mins(Days.now()) < 240 ? "To do when it opens" : nx == q.plus(1) ? "To do tomorrow" : "To do \(Days.wlong[nx.w])"
+    }
+    /** One yellow pill, however many steps are reached: only the names. A name slides to its card. Sunny writes it, he cannot tick it off. */
+    private var pill: some View {
+        let S = Array(hit.prefix(2)), more = hit.count - S.count, bk = Color(0x161616)
+        return Flow(gap: 5, line: 0, hug: true) {
+            Text(hit.count > 1 ? "\(hit.count) steps reached:" : "Step reached:").f(14, .m, 22, bk)
+            ForEach(Array(S.enumerated()), id: \.element.t) { i, n in Button { slide(n.t) } label: { Text(n.nm + (i < S.count - 1 ? "," : "")).f(14, .b, 22, bk) }.buttonStyle(Press()).accessibilityLabel("Go to \(n.nm)") }
+            if more > 0 { Button { slide(hit[2].t) } label: { Text("and \(more) more").f(14, .b, 22, bk) }.buttonStyle(Press()).accessibilityLabel("Go to \(hit[2].nm)") }
+        }.padding(.horizontal, 14).padding(.vertical, 5).background(C.yellow, in: RoundedRectangle(cornerRadius: 16))
+    }
+}

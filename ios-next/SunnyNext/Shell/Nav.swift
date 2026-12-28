@@ -53,9 +53,9 @@ struct PageFor: View, Equatable {
     var body: some View {
         switch route {
         case .row(let r): RowPage(row: r)
-        case .activity: Later(title: "Activity")
-        case .alerts: Later(title: "Notifications")
-        case .company(let t): Later(title: t)
+        case .activity: ActivityPage().equatable()
+        case .alerts: AlertsPage().equatable()
+        case .company(let t): CompanyPage(t: t).equatable()
         }
     }
 }

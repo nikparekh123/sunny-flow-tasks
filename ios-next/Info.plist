@@ -4,4 +4,5 @@
 	<key>UIAppFonts</key><array><string>Inter.ttf</string></array>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
+	<key>NSFaceIDUsageDescription</key><string>Face ID opens Sunny, so only you see your numbers.</string>
 </dict></plist>

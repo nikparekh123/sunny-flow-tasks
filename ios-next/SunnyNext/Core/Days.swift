@@ -65,6 +65,8 @@ nonisolated enum Days {
         let q = D(t), c = cal.dateComponents([.hour, .minute, .second], from: t), s = (early(q) ? 13 : 16) * 3600 - c.hour! * 3600 - c.minute! * 60 - c.second!
         return !shut(q) && s > 0 && s <= 600 ? "closes in \(s / 60):\(String(format: "%02d", s % 60))" : ""
     }
+    static func today() -> String { D(now()).iso }
+    static func weekday(_ iso: String) -> String { D(iso: iso).map { wlong[$0.w] } ?? "" }
     static func clock(_ t: Date) -> String { let c = cal.dateComponents([.hour, .minute], from: t); return "\((c.hour! + 11) % 12 + 1):\(String(format: "%02d", c.minute!)) \(c.hour! < 12 ? "AM" : "PM")" }
     /** Snow: December to February, while the market is closed. */
     static func snowy(_ t: Date = now()) -> Bool { let m = D(t).m; return (m == 12 || m <= 2) && moment(t) == .weekend }

@@ -15,7 +15,7 @@ import SwiftUI
     func books(_ uid: String) async {
         do {
             let j = J(data: try await API.shared.get("book_members?select=book_id&user_id=eq.\(uid)")) ?? J(nil), b = Array(Set(j.a.map { $0["book_id"].s })).filter { !$0.isEmpty }.sorted()
-            if b != UserDefaults.standard.stringArray(forKey: "books") ?? [] { Pages.shared.drop(); UserDefaults.standard.set(b, forKey: "books") }
+            if b != UserDefaults.standard.stringArray(forKey: "books") ?? [] { Pages.shared.drop(); MineStore.shared.drop(); PlanStore.shared.clear(); Lock.shared.drop(); Sheets.shared.close(); UserDefaults.standard.set(b, forKey: "books") }
             AppState.shared.setBooks(b, uid: uid); step = b.isEmpty ? .out : .on
         } catch let e as API.Oops where e.status == 401 { step = .out } catch { if step == .looking { step = .out } }
     }

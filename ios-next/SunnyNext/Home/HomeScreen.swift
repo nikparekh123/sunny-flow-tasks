@@ -19,7 +19,7 @@ struct HomeScreen: View, Equatable {
         GeometryReader { g in
             let H = g.size.height, st = max(360, min(680, H - 326))
             ZStack(alignment: .top) {
-                BannerView(b: banner).frame(height: st).modifier(FadeUnder(sc: sc, st: st)).padding(.top, 104)
+                BannerView(b: banner).frame(height: st).background(alignment: .bottom) { Fun(on: on).frame(height: st + 60) }.modifier(FadeUnder(sc: sc, st: st)).padding(.top, 104)
                 ScrollView {
                     VStack(spacing: 0) {
                         Color.clear.frame(height: 104 + st + 8).contentShape(Rectangle())
@@ -88,7 +88,7 @@ private struct HeadValue: View {
         HStack(spacing: 0) {
             Text(value); if up || dn { Triangle(up: up).fill(up ? C.green : C.red).frame(width: 9, height: 8).padding(.leading, 8) }
             Text(" " + (up || dn ? String(small.dropFirst(2)) : small))
-        }.font(Type.font(14, .r)).foregroundStyle(C.ink2).lineLimit(1).minimumScaleFactor(0.85).opacity(min(1, max(0, (sc.y - 300) / 120))).allowsHitTesting(false).accessibilityHidden(true)
+        }.font(Type.font(14, .r)).foregroundStyle(C.ink2).lineLimit(1).fit(0.85).opacity(min(1, max(0, (sc.y - 300) / 120))).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 /** The bell stands at the same spot on every page. Its dot says there is something new. */

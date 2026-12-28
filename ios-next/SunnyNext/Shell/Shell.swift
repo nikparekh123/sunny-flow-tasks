@@ -15,6 +15,8 @@ struct Shell: View {
                 }
             }
             BottomBar()
+            SheetHost()
+            NoticeHost()
         }
         .ignoresSafeArea()
         .onChange(of: app.tab) { _, t in seen.insert(t) }
@@ -25,7 +27,6 @@ struct Shell: View {
         if seen.contains(t) { v().opacity(app.tab == t ? 1 : 0).allowsHitTesting(app.tab == t).accessibilityHidden(app.tab != t) }
     }
 }
-struct SundialScreen: View, Equatable { let on: Bool; var body: some View { Color.clear } }
 struct PerfScreen: View, Equatable { let on: Bool; var body: some View { Color.clear } }
 
 /** The bar: icons for the three pages. Inside Sundial and Performance it becomes that page's own tabs, with an arrow back. */
