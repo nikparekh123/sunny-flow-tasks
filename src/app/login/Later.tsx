@@ -1,6 +1,5 @@
-// Finished screens that wait for the phone app (design package of 27 Dec 2026, file 08): approve on the phone, Touch ID,
-// and the backup offered once after the first approval. Nothing on the site opens them yet. When the phone can approve,
-// Login.tsx shows <Approve> after the email in place of the code. The number comes from the server, new each time.
+// Approve on the phone (Login.tsx shows it after the email), and two finished screens that still wait for the passkey behind
+// them: Touch ID, and the backup offered once after the first approval. The number comes from the server, new each time.
 import { useEffect, useState } from 'react';
 
 const Finger = () => (
@@ -10,23 +9,25 @@ const Finger = () => (
     </svg>
   </div>
 );
-/** `touch` only on a computer that has it on. A new request (a new `no`) starts the 30 seconds again. */
-export function Approve({ no, again, touch }: { no: string; again: () => void; touch?: () => void }) {
+/** `touch` only on a computer that has it on. Until then `code` stands in its place, so nobody is ever locked out. A new request
+ *  (a new `id`) starts the 30 seconds again. `over` = the two minutes went by without an answer. */
+export function Approve({ id, no, again, over, say, touch, code }: { id: string; no: string; again: () => void; over: boolean; say?: string; touch?: () => void; code?: () => void }) {
   const [left, setLeft] = useState(30);
   useEffect(() => {
     setLeft(30);
-    const id = setInterval(() => setLeft((s) => { if (s <= 1) clearInterval(id); return Math.max(0, s - 1); }), 1000);
-    return () => clearInterval(id);
-  }, [no]);
+    const t = setInterval(() => setLeft((s) => { if (s <= 1) clearInterval(t); return Math.max(0, s - 1); }), 1000);
+    return () => clearInterval(t);
+  }, [id]);
   return (
     <div>
       <h1>Approve on your phone</h1>
-      <p>Open Sunny on your phone. It shows the same number.</p>
+      <p>Open Sunny on your phone and tap this number.</p>
       <div aria-label={`The number is ${no}`} className="lg-no">{no}</div>
-      <div role="status" className="lg-w"><span aria-hidden="true" />Waiting for your phone</div>
+      <div role="status" className="lg-w">{say || (over ? 'No answer in two minutes. Send it again.' : <><span aria-hidden="true" />Waiting for your phone</>)}</div>
       <div className="lg-r">
         <button type="button" onClick={() => { if (!left) again(); }} className="lg-k">{left ? `Send again in 0:${String(left).padStart(2, '0')}` : 'Send again'}</button>
         {touch && <button type="button" onClick={touch} className="lg-k">Use Touch ID instead</button>}
+        {!touch && code && <button type="button" onClick={code} className="lg-k">Email me a code instead</button>}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
-// The login (design package of 27 Dec 2026, file 08). The finished way is: the email, then approve on the phone, then a
-// backup on this computer (Later.tsx). Until the phone app can approve, the second step is the design's own emailed code
-// (Phone Login): 6 digits, 10 minutes, 5 tries, 30 seconds before it can be sent again.
+// The login (design package of 27 Dec 2026, file 08): the email, then he approves it on his phone, where the same two digit
+// number shows. Until a computer can hold a backup (Touch ID, Later.tsx), the emailed code of the phone's login stays behind
+// a small link: 6 digits, 10 minutes, 5 tries, 30 seconds before it can be sent again.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,6 +9,8 @@ import { signOut, useSession } from '../lib/session';
 import { every, get } from '../lib/state';
 import { useCss } from '../ui/style';
 import { checkCode, sendCode } from './code';
+import { Approve } from './Later';
+import { askPhone, phoneSaid, type Asked } from './phone';
 
 const CSS = `.lg *{box-sizing:border-box}.lg button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.lg button:focus-visible{outline:2px solid #E4E5E8;outline-offset:3px;border-radius:8px}
 .lg{position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:520px;overflow-y:auto;background:#101113;color:#E4E5E8;font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
@@ -32,7 +34,7 @@ const SAY = {
 export default function Login() {
   useCss('lg', CSS);
   const nav = useNavigate(), who = useSession(), no = useSearchParams()[0].get('denied') === '1';
-  const [step, setStep] = useState<'email' | 'code' | 'in'>('email');
+  const [step, setStep] = useState<'email' | 'phone' | 'code' | 'in'>('email'), [ask, setAsk] = useState<Asked | null>(null), [over, setOver] = useState(false), [psay, setPsay] = useState('');
   const [email, setEmail] = useState(''), [code, setCode] = useState(''), [er, setEr] = useState(''), [busy, setBusy] = useState(false), [late, setLate] = useState(false), [left, setLeft] = useState(0);
   const em = useRef<HTMLInputElement>(null), cd = useRef<HTMLInputElement>(null), wrong = useRef(0), asked = useRef(0), mine = useRef(false), soon = useRef(0), live = useRef(true), seen = useRef(who);
   seen.current = who;
@@ -67,12 +69,28 @@ export default function Login() {
     setLeft(0); toEmail(a === 'wrong' ? SAY.unknown : SAY[a]);
   };
   const again = () => { if (left || busy) return; clearTimeout(soon.current); wrong.current = 0; setCode(''); setEr(''); void send(); cd.current?.focus({ preventScroll: true }); };
-  const toCode = (e: FormEvent) => {
-    e.preventDefault();
+  const toCode = () => { wrong.current = 0; setAsk(null); setCode(''); setEr(''); setStep('code'); void send(); };
+  // the phone is asked: the server's number shows here and there
+  const toPhone = async (e?: FormEvent) => {
+    e?.preventDefault(); if (busy) return;
     if (!/^\S+@\S+\.\S{2,}$/.test(email.trim())) { setEr('Enter your email address.'); em.current?.focus(); return; }
-    wrong.current = 0; setCode(''); setEr(''); setStep('code'); void send();
+    const n = ++asked.current; setBusy(true); setEr(''); setPsay('');
+    const a = await askPhone(email.trim()); if (!live.current || n !== asked.current) return; setBusy(false);
+    if (typeof a === 'string') { if (step === 'phone') setPsay(SAY[a === 'many' || a === 'network' ? a : 'unknown']); else setEr(SAY[a === 'many' || a === 'network' ? a : 'unknown']); return; }
+    setOver(false); setAsk(a); setStep('phone');
   };
-  const toEmail = useCallback((say = '') => { clearTimeout(soon.current); asked.current++; setCode(''); setEr(say); setStep('email'); }, []);
+  // every two seconds it asks whether he approved, for as long as the request lasts
+  useEffect(() => {
+    if (step !== 'phone' || !ask || over) return; let on = true, t: ReturnType<typeof setTimeout>;
+    const look = async () => {
+      mine.current = true; const a = await phoneSaid(ask.id); if (!on) { return; }
+      if (a === 'ok') { try { sessionStorage.removeItem('sunny.story'); } catch { /* nothing kept */ } setAsk(null); setStep('in'); return; }
+      mine.current = false; if (a === 'unknown') { setPsay(SAY.unknown); setOver(true); return; }
+      if (Date.now() > ask.until + 4000) { setOver(true); return; } t = setTimeout(look, 2000);
+    };
+    t = setTimeout(look, 2000); return () => { on = false; clearTimeout(t); };
+  }, [step, ask, over]);
+  const toEmail = useCallback((say = '') => { clearTimeout(soon.current); asked.current++; setBusy(false); setAsk(null); setCode(''); setEr(say); setStep('email'); }, []);
   const check = async (v: string) => {
     clearTimeout(soon.current);
     if (busy) return;
@@ -107,18 +125,19 @@ export default function Login() {
 
   const CARD: Record<string, () => ReactNode> = {
     email: () => (
-      <form onSubmit={toCode} noValidate>
+      <form onSubmit={(e) => { void toPhone(e); }} noValidate>
         <h1>Client login</h1>
-        <p>We’ll email you a code.</p>
+        <p>Enter your email, then approve it on your phone.</p>
         <label style={{ marginTop: 28 }} className="lg-l">Email
           <span className="lg-i">
             <input ref={em} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setEr(''); }} aria-invalid={!!er} aria-describedby="lg-e" />
           </span>
         </label>
         <div role="status" id="lg-e" className="lg-e">{er}</div>
-        <button type="submit" style={{ marginTop: 12 }} className="lg-g">Email me a code</button>
+        <button type="submit" style={{ marginTop: 12 }} className="lg-g">Continue</button>
       </form>
     ),
+    phone: () => (ask ? <Approve id={ask.id} no={ask.no} over={over} say={psay} again={() => { void toPhone(); }} code={toCode} /> : null),
     code: () => (
       <form onSubmit={(e) => { e.preventDefault(); void check(code); }} noValidate>
         <h1>Enter your code</h1>
