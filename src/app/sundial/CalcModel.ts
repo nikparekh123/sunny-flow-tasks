@@ -73,6 +73,15 @@ export const sizeOf = (P: number[], q: Row, Q: number) => {
   for (let h = 0; h <= 5000; h += 100) { let w = Infinity; for (let i = 0; i < P.length; i++) { const v = P[i] - h * Q * (q[i] ?? 0); if (v < w) w = v; } if (w >= -22_500) return h; if (w > top) { top = w; best = h; } }
   return best;
 };
+/** What a book's days ask of the hedge. Not on yet: its size. On: the change to what he holds, 0 while the short and its
+ *  calls keep the worst day inside $25K (the server's own test, forecast-sums.ts). */
+export const needOf = (h: Hedge, P: number[], q: Row, Q: number) => {
+  if (h.state !== 'run' || !h.short) return sizeOf(P, q, Q);
+  const D = P.map((v, i) => { const m = q[i] ?? 0; return v - h.short * h.S * m + h.legs.reduce((x, l) => x + optMove(l, h.S, h.S * (1 + m), 0), 0); }), at = (x: number) => { let w = Infinity; for (let i = 0; i < D.length; i++) w = Math.min(w, D[i] - x * h.S * (q[i] ?? 0)); return w; };
+  let x = 0, top = at(0);
+  if (top < -25_000) for (let n = 100; n <= 5000 && top < -24_000; n += 100) for (const v of n <= h.short ? [n, -n] : [n]) { const y = at(v); if (y > top && (top < -25_000 || y >= -24_000)) { top = y; x = v; } }
+  return x;
+};
 export interface Pick { t: string; n: string; S: number; r: Row; put: Put | null; none: boolean; sh: number; pu: number }
 export function planBook(p: Pack, rows: Pick[]) {
   const P = p.plan!, I = new Map(P.ts.map((t, i) => [t, i])), N = P.ts.length, q = unpack(P.q), base = new Map(P.rb), extra = new Map(rows.map((r) => [r.t, r.r])), kept = new Map<string, number>();
@@ -83,7 +92,7 @@ export function planBook(p: Pack, rows: Pick[]) {
     const k = a < b ? `${a}|${b}` : `${b}|${a}`, was = kept.get(k); if (was != null) return was;
     const x = ser(a), y = ser(b), v = (x && y ? linkOf(x, y, P.half) : null) ?? P.avg; kept.set(k, v); return v;
   };
-  const r2 = (x: number) => Math.round(x * 100) / 100, now = r2(realBets(base, link)), worst0 = Math.min(...P.P), size0 = sizeOf(P.P, q, P.Q);
+  const r2 = (x: number) => Math.round(x * 100) / 100, now = r2(realBets(base, link)), worst0 = Math.min(...P.P), size0 = needOf(p.hedge, P.P, q, P.Q);
   const one = (R: Pick[]) => {
     const ws = new Map(base), D = [...P.P]; let cost = 0, puts = 0, most = 0;
     for (const r of R) {
@@ -92,7 +101,7 @@ export function planBook(p: Pack, rows: Pick[]) {
       cost += r.sh * r.S + pc; puts += pc; most += r.sh > 0 ? cov * Math.max(0, r.S - (r.put?.K ?? 0)) + pc + (r.sh - cov) * r.S : pc;
       for (let i = 0; i < D.length; i++) D[i] += E * (r.r[P.from + i] ?? 0);
     }
-    return { rb: r2(realBets(ws, link)), cost, puts, most, worst: Math.min(...D), more: sizeOf(D, q, P.Q) - size0 };
+    return { rb: r2(realBets(ws, link)), cost, puts, most, worst: Math.min(...D), more: needOf(p.hedge, D, q, P.Q) - size0 };
   };
   // the bet it moves with most, when that link is 0.3 or more
   const joins = (r: Pick) => {

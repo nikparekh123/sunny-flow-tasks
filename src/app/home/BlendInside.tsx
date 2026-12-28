@@ -68,12 +68,16 @@ function Movers({ L, s }: { L: Pack[]; s: string }) {
 }
 
 const DAYS = [20, 50, 100, 200];
+/** More than 16 companies take turns on two rows of a lane, still in order from left to right. */
+const ROW = 52;
+/** A place on the lane. With two rows the ends are closer than half a chip, so the whole lane is drawn half a chip in. */
+const spot = (at: number, two: boolean) => (two ? `calc(${at.toFixed(2)}% + var(--cw) * ${(0.5 - at / 100).toFixed(4)})` : `${at.toFixed(2)}%`);
 /** One chip on a lane. It starts where it stood the session before and slides to where it is now. */
-function Chip({ q, li, i, at, was, pick, on, go, run }: { q: Pack; li: number; i: number; at: number; was: number; pick: boolean; on: boolean; go: () => void; run: number }) {
+function Chip({ q, li, i, two, at, was, pick, on, go, run }: { q: Pack; li: number; i: number; two: boolean; at: number; was: number; pick: boolean; on: boolean; go: () => void; run: number }) {
   const v = q.a[li] as number, up = v >= 0, y = q.y[li] as number | null, crossed = y != null && y >= 0 !== up, bright = up ? T.g : T.r, fc = up ? T.upF : T.dnF, w = 'var(--cw)';
   return (
     <button type="button" className={`hn-q ${run % 2 ? 'hn-slB' : 'hn-slA'}`} aria-pressed={on} aria-label={`${q.n}, ${Math.abs(v).toFixed(1)}% ${up ? 'above' : 'below'} its ${DAYS[li]}-day average${crossed ? `, just crossed ${up ? 'above' : 'below'}` : ''}`} onClick={go}
-      style={{ left: `${at.toFixed(2)}%`, opacity: pick && !on ? 0.28 : 1, '--dx': `${(was - at).toFixed(2)}cqw`, animationDelay: `${(li * 0.12 + i * 0.012).toFixed(2)}s`, zIndex: on ? 5 : undefined } as CSSProperties}>
+      style={{ left: spot(at, two), ...(two && i % 2 ? { top: 38 + ROW } : null), opacity: pick && !on ? 0.28 : 1, '--dx': two ? `calc((100cqw - var(--cw)) * ${((was - at) / 100).toFixed(4)})` : `${(was - at).toFixed(2)}cqw`, animationDelay: `${(li * 0.12 + i * 0.012).toFixed(2)}s`, zIndex: on ? 5 : undefined } as CSSProperties}>
       {crossed && <><span aria-hidden="true" className="hn-halo" style={{ position: 'absolute', left: `calc(${w} / -2 - 4px)`, top: -16, boxSizing: 'border-box', width: `calc(${w} + 8px)`, height: 32, borderRadius: 16, border: `2px solid ${fc}` }} />
         <svg aria-hidden="true" width="10" height="8" viewBox="0 0 10 8" style={{ position: 'absolute', left: -5, top: -29 }}><path d={up ? 'M5 0L10 8H0Z' : 'M0 0H10L5 8Z'} fill={fc} /></svg></>}
       <span className="hn-chip" style={{ position: 'absolute', left: `calc(${w} / -2)`, top: -12, width: w, height: 24, borderRadius: 12, backgroundColor: on ? bright : 'rgb(57,58,64)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, lineHeight: 1, fontWeight: 600, letterSpacing: '-.01em', color: on ? 'rgb(29,30,33)' : 'rgb(219,220,224)' }}>{q.t}</span>
@@ -83,7 +87,7 @@ function Chip({ q, li, i, at, was, pick, on, go, run }: { q: Pack; li: number; i
 }
 
 function Averages({ d }: { d: Pack }) {
-  const r = d.RC, P = r.P as Pack[], [pick, setPick] = useState<string | null>(null), [run, setRun] = useState(0), q = P.find((x) => x.t === pick) ?? null, slots = P.length + 1;
+  const r = d.RC, P = r.P as Pack[], [pick, setPick] = useState<string | null>(null), [run, setRun] = useState(0), q = P.find((x) => x.t === pick) ?? null, slots = P.length + 1, two = P.length > 16;
   const day = r.on === 'today' ? 'today’s' : `${String(r.on).replace('on ', '')}’s`, foot = { borderTop: `1px solid ${T.hair}` };
   /** Where each one stands on a lane, in slots, with the white bar between below and above. */
   const place = (li: number, k: 'a' | 'y') => { const L = P.filter((x) => x.a[li] != null && x[k][li] != null).sort((a, b) => a[k][li] - b[k][li]), nb = L.filter((x) => x[k][li] < 0).length; return { L, nb, n: L.length + 1, x: new Map(L.map((x, i) => [x.t, ((i + 0.5 + (i >= nb ? 1 : 0)) / (L.length + 1)) * 100])) }; };
@@ -96,19 +100,19 @@ function Averages({ d }: { d: Pack }) {
     };
   }
   return (
-    <Block t="Above or below its averages" s={`${r.all ? `all ${P.length}` : `your ${P.length} biggest`}, furthest below to furthest above · pick one for its summary, pick it again to put it away`}>
+    <Block t="Above or below its averages" s={`all ${P.length}, furthest below to furthest above · pick one for its summary, pick it again to put it away`}>
       <div className="hn-rc" style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6, padding: '26px 30px 22px', borderRadius: 28, background: T.viz, boxShadow: T.ring }}>
         <div className="hp-lane" style={{ display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: '0 16px', fontSize: 12, lineHeight: '16px', color: T.mu }}>
           <span />
-          <span style={{ position: 'relative', height: 18 }}>
-            <span style={{ position: 'absolute', left: 0 }}>furthest below its average</span>
-            <button type="button" onClick={() => setRun(run + 1)} style={{ all: 'unset', cursor: 'pointer', position: 'absolute', right: 120, top: -4, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 12px', borderRadius: 999, background: T.trk, color: T.ink, fontSize: 12, lineHeight: '18px', fontWeight: 600 }}><svg aria-hidden="true" width="9" height="10" viewBox="0 0 9 10" style={{ display: 'block' }}><path d="M0 0L9 5L0 10Z" fill="currentColor" /></svg>Play {day} moves</button>
-            <span style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>the white bar is the average · the number is how far away, in %</span>
-            <span style={{ position: 'absolute', right: 0 }}>furthest above</span>
+          <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, height: 18, whiteSpace: 'nowrap' }}>
+            <span>furthest below its average</span>
+            <span>the white bar is the average · the number is how far away, in %</span>
+            <button type="button" onClick={() => setRun(run + 1)} style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 12px', borderRadius: 999, background: T.trk, color: T.ink, fontSize: 12, lineHeight: '18px', fontWeight: 600 }}><svg aria-hidden="true" width="9" height="10" viewBox="0 0 9 10" style={{ display: 'block' }}><path d="M0 0L9 5L0 10Z" fill="currentColor" /></svg>Play {day} moves</button>
+            <span>furthest above</span>
           </span>
         </div>
         {DAYS.map((n, li) => {
-          const { L, nb, x } = place(li, 'a'), was = place(li, 'y'), bar = `${(((nb + 0.5) / (L.length + 1)) * 100).toFixed(2)}%`, [up, of] = r.L[li], edge = L.filter((p) => Math.abs(p.a[li]) <= 2).map((p) => p.n), eN = [3, 2, 1].find((k) => edge.slice(0, k).join(', ').length + (edge.length > k ? 4 : 0) <= 33) ?? 1, s = `${up} of ${of} above`;
+          const { L, nb, x } = place(li, 'a'), was = place(li, 'y'), bar = spot(((nb + 0.5) / (L.length + 1)) * 100, two), [up, of] = r.L[li], edge = L.filter((p) => Math.abs(p.a[li]) <= 2).map((p) => p.n), eN = [3, 2, 1].find((k) => edge.slice(0, k).join(', ').length + (edge.length > k ? 4 : 0) <= 33) ?? 1, s = `${up} of ${of} above`;
           return (
             <div key={n} className="hp-lane" style={{ display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: '0 16px', alignItems: 'center', ...foot }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -117,11 +121,11 @@ function Averages({ d }: { d: Pack }) {
                 <span role="img" aria-label={s} style={{ display: 'flex', gap: 2, height: 5, width: 118, margin: '3px 0 4px' }}>{of > up && <span style={{ flex: of - up, borderRadius: 3, background: T.dnF }} />}{up > 0 && <span style={{ flex: up, borderRadius: 3, background: T.ink }} />}</span>
                 <span title={edge.length > eN ? edge.join(', ') : undefined} style={{ fontSize: 12, lineHeight: '16px', color: T.ink2 }}>{edge.length ? `At the edge: ${edge.slice(0, eN).join(', ')}${edge.length > eN ? ` +${edge.length - eN}` : ''}` : 'None at the edge'}</span>
               </span>
-              <span data-no-motion style={{ position: 'relative', height: 96, containerType: 'inline-size', '--cw': `min(48px,calc(100cqw / ${Math.max(17, slots)} - 3px))` } as CSSProperties}>
+              <span data-no-motion style={{ position: 'relative', height: two ? 96 + ROW : 96, containerType: 'inline-size', '--cw': `min(48px,calc(${two ? 200 : 100}cqw / ${Math.max(17, slots)} - 3px))` } as CSSProperties}>
                 <span aria-hidden="true" style={{ position: 'absolute', left: 0, width: bar, top: 10, bottom: 10, borderRadius: '14px 0 0 14px', background: T.hi }} />
                 <span aria-hidden="true" style={{ position: 'absolute', left: bar, right: 0, top: 10, bottom: 10, borderRadius: '0 14px 14px 0', background: T.hi }} />
                 <span aria-hidden="true" style={{ position: 'absolute', left: bar, top: 2, bottom: 2, width: 2, marginLeft: -1, borderRadius: 1, background: T.ink }} />
-                {L.map((p, i) => <Chip key={p.t} q={p} li={li} i={i} at={x.get(p.t)!} was={was.x.get(p.t) ?? x.get(p.t)!} pick={!!q} on={p === q} go={() => setPick(p === q ? null : p.t)} run={run} />)}
+                {L.map((p, i) => <Chip key={p.t} q={p} li={li} i={i} two={two} at={x.get(p.t)!} was={was.x.get(p.t) ?? x.get(p.t)!} pick={!!q} on={p === q} go={() => setPick(p === q ? null : p.t)} run={run} />)}
               </span>
             </div>
           );

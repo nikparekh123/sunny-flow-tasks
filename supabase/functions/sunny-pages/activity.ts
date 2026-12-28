@@ -90,7 +90,7 @@ function notes(s: Src, acct: Acct, sync: { b: Book; at: string | null }[]): Note
   }
   const h = hedge(s, acct);
   if (h && (h.drift || h.state === 'start' || h.state === 'close')) {
-    const b = h.drift ? 'Your companies moved, so it drifted.' : h.state === 'start' ? fell(h.fell) : 'Its 20 trading days are up.';
+    const b = h.drift ? 'A bad day could now cost more than $25K.' : h.state === 'start' ? fell(h.fell) : 'Its 20 trading days are up.';
     O.push({ k: 'hedge', tk: null, t: 'Look at your hedge', b });
   }
   const N = (c.names as any[]).filter((n) => n.shares || n.callsSold || n.puts || n.callsBought);

@@ -69,8 +69,9 @@ Deno.serve(async (req) => {
   const last = (id: string, v: any) => { if (v && Object.keys(v).length) { if (age(id) > 240_000 || id === 'tape') save.push({ id, data: v }); return v; } return kept(id); };
   const sd = {} as Src['sd'];
   ACCTS.forEach((a, i) => { sd[a] = { collar: last(`collar:${a}`, boards[i * 2]), forecast: last(`forecast:${a}`, boards[i * 2 + 1]) }; });
-  const src = { ...s, sd, tape: { ...(kept('tape') ?? {}), ...(last('tape', tape) ?? {}) }, world: kept('world') ?? {}, fred: kept('fred') ?? {}, facts: kept('facts') ?? {}, target: targetNow(sd, kept('target')) } as Src;
-  if (src.target && src.target !== kept('target')) save.push({ id: 'target', data: src.target });
+  const src = { ...s, sd, tape: { ...(kept('tape') ?? {}), ...(last('tape', tape) ?? {}) }, world: kept('world') ?? {}, fred: kept('fred') ?? {}, facts: kept('facts') ?? {} } as Src;
+  src.target = targetNow(src, kept('target'));
+  if (src.target && JSON.stringify(src.target) !== JSON.stringify(kept('target'))) save.push({ id: 'target', data: src.target });
   const had = new Map<string, string>((await (await rest('pages?select=book_id,page,stamp')).json()).map((r: any) => [`${r.book_id}/${r.page}`, r.stamp]));
   const rows: any[] = [], errors: string[] = [], seen = new Set<string>();
   for (const [page, build] of Object.entries(PAGES)) for (const acct of ACCTS) {

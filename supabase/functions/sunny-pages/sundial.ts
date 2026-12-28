@@ -109,11 +109,9 @@ function hedgeOf(s: Src, acct: Acct) {
     held: opts ? [`${kind} held with it`, `${opts} at ${kt}`, `paid ${money(f.held.paid)}${opt == null ? '' : `, ${money(opt, true)}`}`] : ['Calls held with it', 'None', k0 ? '' : 'the short alone'],
     ends: ['Short ends', end, left], falls: [`If ${h.ticker} falls 10%`, money(cv.made, true), z === 'start' ? 'what it would give back' : 'what it gives back'],
   };
-  // was it QQQ falling or rising that moved it: against the price the short was opened at
-  const fell = h.S < Number(f.short?.avg ?? h.S);
   return {
     z, tk: h.ticker,
-    long: z === 'on' ? `It is where it should be. Nothing to do until ${end}.` : z === 'drift' ? `${h.grew || (h.calls && fell !== big) ? 'Your companies changed, so the hedge' : h.calls ? `${h.ticker} ${fell ? 'fell, so the calls hold back less' : 'rose, so the calls hold back more'} and the hedge` : 'The hedge'} is now ${n(off)} ${big ? 'bigger' : 'smaller'} than it should be.` : z === 'start' ? `${h.ticker} had a day of 3% or more down. The system asks for ${n(h.asked)} delta for 20 trading days.` : `The 20 trading days are up and ${h.ticker} had no new 3% day, so the hedge has done its job.`,
+    long: z === 'on' ? `It is where it should be. Nothing to do until ${end}.` : z === 'drift' ? `The worst day of the past year would now cost ${h.test?.w != null ? `${money(-h.test.w)} with this hedge, over your $25K` : 'more than $25K across both accounts'}.` : z === 'start' ? `${h.ticker} had a day of 3% or more down. The system asks for ${n(h.asked)} delta for 20 trading days.` : `The 20 trading days are up and ${h.ticker} had no new 3% day, so the hedge has done its job.`,
     f: z === 'on' ? `It gives back ${money(cv.made)} if ${h.ticker} falls 10%` : z === 'drift' ? `It is −${n(h.has)}, the system asks for −${n(h.asked)}` : z === 'start' ? `It would give back ${money(cv.made)} if ${h.ticker} falls 10%` : 'The 20 trading days are up and there was no new 3% day',
     k: z === 'on' ? left : z === 'drift' ? `${n(off)} ${big ? 'too much' : 'too little'}` : z === 'start' ? `${n(h.asked)} to put on` : `${n(h.short)} to buy back`,
     gone: Math.min(20, h.gone),

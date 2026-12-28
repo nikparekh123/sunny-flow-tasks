@@ -54,15 +54,17 @@ export function check(src: Src, h: Hedge, acct: Acct) {
     : Math.abs(h.has - h.asked) < 30 ? [Math.max(100, h.asked - 200), h.has, h.asked + 100] : h.has < h.asked ? [h.has, h.asked, h.asked + 100] : [h.asked - 100, h.asked, h.has];
   const gap = Math.round(h.asked - h.has), over = -gap;
   // 0 close, 1 keep, 2 add, 3 take some off (Nik's fourth answer)
-  const a = h.state === 'close' ? 0 : h.state === 'start' ? 2 : h.state === 'run' && gap > 100 ? 2 : h.state === 'run' && over > 100 ? 3 : 1;
+  const a = h.state === 'close' ? 0 : h.state === 'start' ? 2 : h.drift ? (gap > 0 ? 2 : 3) : 1;
   const pick = a === 0 ? 2 : a === 2 ? 1 : a === 3 ? 1 : Math.max(0, Z.indexOf(h.has));
   const t = a === 0 ? `Close the hedge` : a === 3 ? `Take ${n0(over)} delta of QQQ off` : a === 2 ? (h.state === 'start' ? `New hedge: ${n0(h.asked)} delta of QQQ` : `Hedge ${n0(gap)} more delta of QQQ`) : '';
+  const lost = h.test?.w != null ? money(-h.test.w) : '';
   const r = a === 0 ? 'Its 20 trading days are done and no new −3% day has started the count again.'
     : h.state === 'start' ? `QQQ fell ${pc(Math.abs(h.fell?.q ?? 3))}. ${n0(h.asked)} delta of QQQ covers ${at(h.asked)}% of a 10% drop.`
-    : a >= 2 && h.grew ? `Your companies changed: ${n0(h.asked)} delta now ${h.fits ? 'keeps a bad day under $25K' : 'gives the smallest bad day'} across both accounts, and you have ${n0(h.has)}.`
-    : a >= 2 ? `The hedge has drifted: ${n0(h.has)} delta of QQQ covers ${at(h.has)}% of a 10% drop. The ${n0(h.asked)} asked for covers ${at(h.asked)}%.`
+    : a >= 2 ? `The worst day of the past year would now cost ${lost ? `both accounts ${lost}` : 'more than $25K across both accounts'}. ${n0(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} delta ${h.test!.fits ? 'keeps it under $25K' : 'gets closest to $25K'}.`
     : h.state === 'none' ? 'No hedge is asked for, so there is nothing to change.'
-    : `${n0(h.has)} delta of QQQ still covers ${at(h.has)}% of a 10% drop${h.has === h.asked ? '' : `, and it is within 100 of the ${n0(h.asked)} asked for`}.`;
+    : h.test?.bad ? 'No size of QQQ hedge keeps the worst day of the past year under $25K. This one comes closest.'
+    : h.test ? `With this hedge, the worst day of the past year ${lost ? `would cost both accounts ${lost}, under your $25K` : 'stays under $25K across both accounts'}.`
+    : `${n0(h.has)} delta of QQQ covers ${at(h.has)}% of a 10% drop.`;
   const M = mostYouCanLose(src, acct), hs = src.holdings.filter((x) => (booksOf(acct) as string[]).includes(x.book_id) && x.leg !== 'hedge');
   const px = new Map(companies(src, acct).map((x) => [x.t, x.S])), sh = sum(hs.filter((x) => x.kind === 'share'), (x) => x.qty * (px.get(x.ticker) ?? x.price)), dl = sum(hs, (x) => x.delta_shares * (px.get(x.ticker) ?? 0));
   const all = (f.bets as any[]).filter((b) => b.names?.length), whole = hundred(all.map((b) => Number(b.money) || 0)), bets = all.map((b, i) => ({ ...b, money: whole[i] })), real = bets.filter((b) => b.id !== 'own').sort((x, y) => y.money - x.money), own = bets.find((b) => b.id === 'own'), rest = real.slice(2);
