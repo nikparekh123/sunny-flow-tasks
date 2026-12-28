@@ -11,7 +11,8 @@ import { DROP, plan, setsOf, type Added, type In, type Out, type Sold, type View
 const BEGAN = '2026-12-29', RATE = 0.053;
 const VIEW: Record<string, View> = { extremely_bullish: 2, bullish: 1, neutral: 0, bearish: -1, extremely_bearish: -2 };
 const vOf = (x: string | null | undefined): View | null => (x == null ? null : VIEW[x] ?? null);
-export type Row = Out & { b: 'S' | 'N'; in: In };
+/** `iv` = how much the stock usually moves in a year, in percent, from the option prices of the next month. */
+export type Row = Out & { b: 'S' | 'N'; in: In; iv: number };
 type Ev = { at: string; day: string } & ({ e: 'trade'; t: Trade } | { e: 'view'; was: View | null; now: View | null });
 
 /** The day in New York and whether it is after the close, so a change at night counts from that evening's close. */
@@ -33,7 +34,7 @@ function putPart(H: Holding[], close: number, before: string, iv: number | null)
   return Math.round(bs(1, 1 - DROP, 1, v, true) * 1e4) / 1e4;
 }
 
-function one(s: Src, b: 'S' | 'N', t: string, px: number, iv: number | null, rate: number): Row | null {
+function one(s: Src, b: 'S' | 'N', t: string, px: number, iv: number | null, rate: number): Omit<Row, 'iv'> | null {
   const H = s.holdings.filter((h) => h.book_id === b && h.ticker === t && h.leg !== 'hedge' && h.qty), C = s.closes[t] ?? [], last = C[C.length - 1]; if (!H.length || !last) return null;
   const closeBefore = (at: string) => { const { day, hm } = parts(at); for (let i = C.length - 1; i >= 0; i--) if (C[i][0] < day || (C[i][0] === day && hm >= '16:00')) return C[i][1]; return last[1]; };
   const T = s.trades.filter((x) => x.book_id === b && x.ticker === t && x.leg !== 'hedge').sort((x, y) => (x.at < y.at ? -1 : 1)), key = (k: number, ex: string) => `${k}|${ex}`;
@@ -49,7 +50,7 @@ function one(s: Src, b: 'S' | 'N', t: string, px: number, iv: number | null, rat
   };
   const view = vOf(s.views?.[t]?.view), log = ((s as any).viewLog ?? []) as { t: string; at: string; was: string | null; now: string | null }[];
   const E: Ev[] = [...T.filter((x) => x.day >= BEGAN).map((x) => ({ at: x.at, day: x.day, e: 'trade' as const, t: x })), ...log.filter((x) => x.t === t && parts(x.at).day >= BEGAN).map((x) => ({ at: x.at, day: parts(x.at).day, e: 'view' as const, was: vOf(x.was), now: vOf(x.now) }))].sort((x, y) => (x.at < y.at ? -1 : 1));
-  const own = [...s.accountDays].reverse().find((d) => d.book_id === b), money = own?.value ?? 0, hold = putPart(H, last[1], last[0], iv);
+  const own = [...s.accountDays].reverse().find((d) => d.book_id === b), money = own?.value ?? 0, hold = putPart(H, last[1], last[0], iv), left = Math.round(H.reduce((a, h) => a + (h.leg === 'calls_sold' ? Math.abs(h.value) : 0), 0));
   const st = { sh: now.sh, cb: now.cb, sold: new Map(now.sold) }; for (const x of [...E].reverse()) if (x.e === 'trade') put(st, x.t, -1);
   const first = E.find((x) => x.e === 'view') as Extract<Ev, { e: 'view' }> | undefined; let look = first ? first.was : view, added: Added[] = [], base: Record<string, number> = {};
   // cash that is really his pays for the shares first. Only the rest is borrowed
@@ -58,7 +59,7 @@ function one(s: Src, b: 'S' | 'N', t: string, px: number, iv: number | null, rat
     const open = new Set(o.sold.keys()), by = new Map<number, number>(); for (const x of o.sold.values()) by.set(x.k, (by.get(x.k) ?? 0) + x.n);
     const list = upto ? T.filter((x) => x.at <= upto) : T, sold: Sold[] = [...by].sort((a, c) => a[0] - c[0]).map(([k, n]) => { const { f, n: d } = fromOf(list, k, open); return [k, n, f, d]; });
     const need = setsOf({ sh: o.sh, cb: o.cb, sold, added }).reduce((a, x) => a + x.q * x.k, 0);
-    return { sh: o.sh, cb: o.cb, sold, close, px: p, view: look, own: money, base, added, put: hold, rate: Math.round(rate * (need > 0 ? Math.max(0, 1 - free / need) : 1) * 1e4) / 1e4 };
+    return { sh: o.sh, cb: o.cb, sold, close, px: p, view: look, own: money, base, added, put: hold, rate: Math.round(rate * (need > 0 ? Math.max(0, 1 - free / need) : 1) * 1e4) / 1e4, left };
   };
   for (const x of E) {
     const c = closeBefore(x.at);
@@ -83,8 +84,8 @@ function one(s: Src, b: 'S' | 'N', t: string, px: number, iv: number | null, rat
 }
 
 /** Every position's steps, by ticker: one row for each account that holds it, Sunny first. */
-export function steps(s: Src, acct: Acct, names: { t: string; price: number; iv: number | null }[]): Record<string, Row[]> {
+export function steps(s: Src, acct: Acct, names: { t: string; price: number; iv: number | null; move?: number | null }[]): Record<string, Row[]> {
   const rate = rateOf(s), o: Record<string, Row[]> = {};
-  for (const n of names) { const R = (booksOf(acct)).map((b) => one(s, b, n.t, n.price, n.iv, rate)).filter(Boolean) as Row[]; if (R.length) o[n.t] = R; }
+  for (const n of names) { const iv = Math.round((n.move ?? n.iv ?? 0) * 1e4) / 100, R = booksOf(acct).map((b) => { const o = one(s, b, n.t, n.price, n.iv, rate); return o && { ...o, iv }; }).filter(Boolean) as Row[]; if (R.length) o[n.t] = R; }
   return o;
 }

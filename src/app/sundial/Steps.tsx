@@ -1,12 +1,9 @@
-// The step card under every position (asleep, warm or awake) and the page Steps. It only shows, it never places an order.
-import { memo, useLayoutEffect, useMemo, useRef } from 'react';
-import type { Acct } from '../lib/state';
+// The step card under every position: asleep, warm or awake. It only shows, it never places an order.
+import { memo, useLayoutEffect, useRef } from 'react';
 import { useApp } from '../lib/state';
 import { less } from '../lib/motion';
 import { useCss } from '../ui/style';
-import type { Data } from './CardData';
-import { awake, list, stepsOf, tell, under, type S1 } from './StepsDraw';
-import { mine, useViews } from './ViewsStore';
+import { awake, tell, under, type S1 } from './StepsDraw';
 
 /** Cards that already opened in front of him. Going to another page and back does not open them again. */
 const woke = new Set<string>();
@@ -23,10 +20,4 @@ export const StepCard = memo(function StepCard({ steps, t, nm, acct, can, onOpen
     io.observe(el.current!); return () => { io.disconnect(); e.style.clipPath = ''; };
   }, [up, key]);
   return <button ref={el} type="button" data-step={t} data-no-motion disabled={!can} onClick={() => onOpen(t)} aria-label={tell(steps, nm)} style={{ all: 'unset', cursor: can ? 'pointer' : 'default', position: 'relative', zIndex: 1, display: 'block', width: '100%', marginTop: 10, borderRadius: 28, fontFamily: "'Inter',system-ui,-apple-system,sans-serif", fontVariantNumeric: 'tabular-nums', color: '#E4E5E8', WebkitFontSmoothing: 'antialiased' }}><span aria-hidden="true" style={{ display: 'block' }} dangerouslySetInnerHTML={{ __html: h }} /></button>;
-});
-
-/** The page Steps: every company with shares missing, reached first, then the closest step. After them, all that is covered. */
-export default memo(function Steps({ data }: { acct: Acct; data: Data }) {
-  const s = useViews(), { hide } = useApp(), h = useMemo(() => list([...data.names].sort((a, b) => a.rk - b.rk).flatMap((n) => stepsOf(data.steps, n.t, n.nm, mine(s.set, n.t)))), [data, s.set, hide]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div data-no-motion style={{ boxSizing: 'border-box', maxWidth: 1440, margin: '0 auto', padding: '24px 48px 80px', color: '#E4E5E8', fontVariantNumeric: 'tabular-nums' }} dangerouslySetInnerHTML={{ __html: h }} />;
 });

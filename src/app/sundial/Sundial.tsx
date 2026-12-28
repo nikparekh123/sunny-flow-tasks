@@ -1,4 +1,4 @@
-// Sundial's frame: the title, the tabs Today, Forecast, Planner and Steps (My views opens inside Today), the hedge check and the
+// Sundial's frame: the title, the tabs Today, Forecast, Planner and Coverage (My views opens inside Today), the hedge check and the
 // hedge button beside them. The tab is in the address, so a page can be opened again or sent.
 import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -8,16 +8,16 @@ import { ACCT_NAME, set, useApp, type Acct } from '../lib/state';
 import { useMoment } from '../Shell';
 import { st } from '../ui/style';
 import type { Data } from './CardData';
+import Coverage from './Coverage';
 import Forecast from './Forecast';
 import HedgeCheck from './HedgeCheck';
 import { HedgePill } from './HedgePill';
 import { HedgeNote, HedgeSheet } from './HedgeSheet';
 import Planner from './Planner';
-import Steps from './Steps';
 import Today from './Today';
 import { pull, seed } from './ViewsStore';
 
-const TABS = [['today', 'Today', '/sundial'], ['forecast', 'Forecast', '/sundial/forecast'], ['planner', 'Planner', '/sundial/planner'], ['steps', 'Steps', '/sundial/steps']] as const;
+const TABS = [['today', 'Today', '/sundial'], ['forecast', 'Forecast', '/sundial/forecast'], ['planner', 'Planner', '/sundial/planner'], ['coverage', 'Coverage', '/sundial/coverage']] as const;
 /** "Mon Dec 21 · 11:20 AM" */
 function When() {
   useMoment(); const q = ny(), m = moment(q), t = m === 'open' ? clock(q) : m === 'pre' ? 'before the open' : m === 'post' ? 'at the close' : `${WL[prev(q).getDay()]}’s close`;
@@ -42,7 +42,7 @@ function Shapes({ missing }: { missing: boolean }) {
 
 export default function Sundial() {
   const { tab = 'today' } = useParams(), nav = useNavigate(), { acct, accts, uid, hedge } = useApp(), { data, missing } = usePage<Data>(acct, 'sundial');
-  const i = tab === 'forecast' ? 1 : tab === 'planner' ? 2 : tab === 'steps' ? 3 : 0, H = data?.hedge ?? null, close = useCallback(() => set({ hedge: false }), []), open = useCallback(() => set({ hedge: true }), []);
+  const i = tab === 'forecast' ? 1 : tab === 'planner' ? 2 : tab === 'coverage' || tab === 'steps' ? 3 : 0, H = data?.hedge ?? null, close = useCallback(() => set({ hedge: false }), []), open = useCallback(() => set({ hedge: true }), []);
   // his own views, notes and ranges come with the page. Another person picked here: after the page has drawn, not while it draws
   const sown = useRef(false); if (data && !sown.current) { sown.current = true; seed(acct, data); }
   useLayoutEffect(() => { if (data) seed(acct, data); }, [acct, data]);
@@ -66,7 +66,7 @@ export default function Sundial() {
         </div>
       </div>
       <div key={TABS[i][0]} role="tabpanel" aria-label={TABS[i][1]} style={{ animation: 'snIn20 .35s ease backwards' }}>
-        {i === 1 ? <Forecast acct={acct} /> : i === 2 ? <Planner acct={acct} /> : data ? i === 3 ? <Steps acct={acct} data={data} /> : <Today acct={acct} data={data} views={tab === 'views'} /> : <Shapes missing={missing} />}
+        {i === 1 ? <Forecast acct={acct} /> : i === 2 ? <Planner acct={acct} /> : data ? i === 3 ? <Coverage acct={acct} data={data} /> : <Today acct={acct} data={data} views={tab === 'views'} /> : <Shapes missing={missing} />}
       </div>
       {H && data && <div style={{ position: 'fixed', inset: 0, zIndex: 58, pointerEvents: 'none' }}><HedgeNote h={H} day={data.sess} open={hedge} onOpen={open} /></div>}
       {H && <HedgeSheet h={H} open={hedge} onClose={close} />}

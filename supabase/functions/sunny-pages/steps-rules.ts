@@ -20,13 +20,17 @@ export interface In {
   /** the close when his view last changed, by the strike a set aims at */ base?: Record<string, number>;
   added?: Added[];
   /** what a share costs to protect and carry for a year, as parts of its price */ put: number; rate: number;
+  /** what the calls he sold are worth now, all together, in dollars */ left?: number;
 }
 export type State = 'done' | 'reached' | 'next' | 'waiting';
-export interface Step { p: number; q: number; u: number; st: State; k: number }
+/** `n` = its number in the race, done ones too, lowest price first. */
+export interface Step { p: number; q: number; u: number; st: State; k: number; n: number }
+/** The profit from today if every step is added at its price and the stock ends exactly at the furthest strike. A plan, never called expected. */
+export interface Goal { p: number; held: number; add: number; left: number; fee: number; all: number }
 export interface Out {
   state: 'none' | 'covered' | 'noview' | 'steps' | 'past'; awake: boolean; say: string; tone: '' | 'y' | 'r';
   cs: number; miss: number; sets: { k: number; q: number; f: number }[]; steps: Step[]; done: Step[]; out: number; cost: number;
-  /** how far the next step is from the price now, in percent */ away: number | null; warm: boolean;
+  /** how far the next step is from the price now, in percent */ away: number | null; warm: boolean; goal: Goal | null;
 }
 
 export const whole = (p: number) => (p >= 100 ? Math.round(p) : Math.round(p * 10) / 10);
@@ -48,6 +52,16 @@ export function setsOf(i: Pick<In, 'sh' | 'cb' | 'sold' | 'added'>) {
   return sets.filter((s) => s.q > 0);
 }
 
+/** Every share worth the furthest strike, less what each sold call costs there, less what the shares are worth now and what the
+ *  added ones cost. Then what is left to earn on the calls, the puts and a year of interest. Not counted: puts he already owns,
+ *  calls he bought, the hedge, taxes. Nothing once the price is past the furthest strike. */
+function goalOf(i: In, L: Step[]): Goal | null {
+  const G = Math.max(...i.sold.map((c) => c[0])); if (!(G > i.px)) return null;
+  const add = L.reduce((a, x) => a + x.p * x.q, 0), q = L.reduce((a, x) => a + x.q, 0), all = (i.sh + q) * G - i.sold.reduce((a, c) => a + c[1] * 100 * (G - c[0]), 0) - i.px * i.sh - add;
+  let tk = i.sh, held = 0; for (const c of [...i.sold].sort((a, b) => a[0] - b[0])) { const n = Math.min(tk, c[1] * 100); tk -= n; held += n * (c[0] - i.px); } held += tk * (G - i.px);
+  const left = i.left ?? 0, fee = -add * (i.put + i.rate); return { p: G, held, add: all - held, left, fee, all: all + left + fee };
+}
+
 export function plan(i: In): Out {
   const A = i.added ?? [], sets = setsOf(i), cs = i.sold.reduce((a, c) => a + c[1], 0), miss = sets.reduce((a, s) => a + s.q, 0), part = DROP + i.put + i.rate, risk = (p: number, q: number) => p * q * part;
   const L: Step[] = [], held = new Set<Step>();
@@ -57,7 +71,7 @@ export function plan(i: In): Out {
     if (!P.length) P = [whole(s.f + (s.k - s.f) * 0.9)];
     // a step that is partly filled asks only for the rest, the others share what is left
     const j = half ? P.indexOf(half.p) : -1, rest = j >= 0 ? Math.min(s.q, Math.max(0, half!.of! - half!.q)) : 0, O = P.filter((_, x) => x !== j), Q = split(s.q - (O.length ? rest : s.q), Math.max(1, O.length)); let o = 0;
-    P.forEach((p, x) => { const z: Step = { p, q: x === j ? (O.length ? rest : s.q) : Q[o++], u: 0, st: 'waiting', k: s.k }; if (x === j) held.add(z); L.push(z); });
+    P.forEach((p, x) => { const z: Step = { p, q: x === j ? (O.length ? rest : s.q) : Q[o++], u: 0, st: 'waiting', k: s.k, n: 0 }; if (x === j) held.add(z); L.push(z); });
   }
   L.sort((a, b) => a.p - b.p);
   // the limit counts every step, the done ones too. Over it, every step that is left gets smaller by the same part
@@ -65,11 +79,12 @@ export function plan(i: In): Out {
   if (over) { const kept = [...held].reduce((a, x) => a + risk(x.p, x.q), 0), f = kept < all ? Math.min(1, Math.max(0, lim - dr - kept) / (all - kept)) : 1; for (const x of L) if (!held.has(x)) x.q = Math.floor(x.q * f); }
   // one put for every full 100 shares, counted as the shares add up from step to step
   const count = (S: Step[], from: number) => { let h = from; for (const x of S) { x.u = Math.floor((h + x.q) / 100) - Math.floor(h / 100); h += x.q; } };
-  const done: Step[] = A.map((x) => ({ p: x.p, q: x.q, u: 0, st: 'done', k: x.k }));
+  const done: Step[] = A.map((x) => ({ p: x.p, q: x.q, u: 0, st: 'done', k: x.k, n: 0 }));
   count(L, i.sh); count(done, i.sh - A.reduce((a, x) => a + x.q, 0));
   let next: Step | null = null; for (const x of L) if (i.close > x.p) x.st = 'reached'; else if (!next) { x.st = 'next'; next = x; }
   const R = L.filter((x) => x.st === 'reached'), out = over ? miss - L.reduce((a, x) => a + x.q, 0) : 0, lo = sets[0], start = whole(Math.min(...sets.map((s) => s.f)));
-  const r: Out = { state: 'steps', awake: R.length > 0, say: '', tone: '', cs, miss, sets: sets.map(({ k, q, f }) => ({ k, q, f })), steps: L, done, out, cost: Math.round([...done, ...L].reduce((a, x) => a + x.p * x.q, 0)), away: next ? (next.p / i.px - 1) * 100 : null, warm: false };
+  const r: Out = { state: 'steps', awake: R.length > 0, say: '', tone: '', cs, miss, sets: sets.map(({ k, q, f }) => ({ k, q, f })), steps: L, done, out, cost: Math.round([...done, ...L].reduce((a, x) => a + x.p * x.q, 0)), away: next ? (next.p / i.px - 1) * 100 : null, warm: false, goal: cs && miss && L.length ? goalOf(i, L) : null };
+  [...done, ...L].sort((a, b) => a.p - b.p).forEach((x, j) => { x.n = j + 1; });
   if (!cs) { r.state = 'none'; r.say = 'No calls sold'; r.awake = false; } else if (!miss) { r.state = 'covered'; r.say = 'All calls covered, nothing to add'; r.awake = false; } else if (i.view == null) { r.state = 'noview'; r.say = 'Set your view to see the steps'; r.awake = false; }
   else if (i.close > lo.k) { r.state = 'past'; r.awake = true; r.tone = 'r'; r.say = `Closed above the ${dollars(lo.k)} strike, ${n0(miss)} shares still missing`; }
   else if (R.length && i.px < R[R.length - 1].p) { r.tone = 'y'; r.say = `Closed above ${dollars(R[R.length - 1].p)}. If it closes below today, it goes back to waiting${over ? `. Over the limit, so ${n0(out)} shares are left out` : ''}`; }
