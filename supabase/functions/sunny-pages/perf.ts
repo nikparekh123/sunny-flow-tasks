@@ -92,9 +92,15 @@ export const perf: Build = (s, acct) => {
       const r = at(x.ticker), k = LEG[x.leg]; r[4 + k] += R((x.realized ?? 0) * 10);
       if (k !== 2) { if (x.cash < 0) r[8] -= R(x.cash); else r[9] += R(x.cash); }
     }
-    // the day is Home's number to the dollar: what is left over belongs to a company he sold out of today, else it is rounding
-    const gap = last.usd * 10 - last.hedge * 10 - sum([...c.values()], (r) => r[0] + r[1] + r[2] + r[3]), gone = tr.find((x) => x.leg !== 'hedge' && !info.has(x.ticker))?.ticker ?? T[0];
-    if (gap && gone) at(gone)[0] += gap;
+    // the day is Home's number to the dollar: what is left over belongs to a company he sold out of today, else it is rounding.
+    // Each account keeps its own, on the same company as in its own view, so Sunny plus Nicolay is Together there too
+    for (const b of books) {
+      const l = books.length > 1 ? dayOf(s, b as typeof acct) : last, N = s.sd[b as typeof acct].collar.names as any[], held = new Set(N.map((n) => n.t));
+      const gap = (l.usd - l.hedge) * 10 - sum(l.names as any[], (n) => R(n.sh * 10) + R(n.cb * 10) + R((n.cs + n.ps) * 10) + R(n.pb * 10));
+      const gone = tr.find((x) => x.book_id === b && x.leg !== 'hedge' && !held.has(x.ticker))?.ticker ?? ([...N].sort((x, y) => (y.money ?? -1) - (x.money ?? -1))[0]?.t ?? T[0]);
+      if (gap && gone) at(gone)[0] += R(gap);
+    }
+    const left = R((last.usd - last.hedge) * 10 - sum([...c.values()], (r) => r[0] + r[1] + r[2] + r[3])); if (left && T[0]) at(T[0])[0] += left;
     for (const t of c.keys()) if (!in_.has(t)) { T.push(t); in_.add(t); }
     const px: Record<string, number | null> = {}; for (const t of FUNDS) { const q = quote(s, t); px[t] = q.px == null ? null : c2(q.px); }
     day = { c: Object.fromEntries([...c].filter(([, r]) => r.some(Boolean))), he: [last.hedge * 10, R(hr * 10)], own: last.own == null ? null : R(last.own), px, ps: [...new Set(tr.filter((x) => x.leg === 'puts_sold').map((x) => x.ticker))] };
