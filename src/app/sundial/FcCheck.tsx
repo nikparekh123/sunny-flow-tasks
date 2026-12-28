@@ -90,7 +90,7 @@ export function Knob({ c, onOpen }: { c: Check; onOpen?: () => void }) {
 /** The quiet line on the hedge card. A press shows the last answer again. */
 export function Foot({ c }: { c: Check }) {
   const v = useCheck(c); if (!v) return null;
-  return <button type="button" onClick={() => { S.k = v.A.ans; tell(); tick(); }} aria-label={`${v.left ? `Found a change: ${c.t}` : 'Nothing to change'}. Show the last check`} style={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 9, fontSize: 13, lineHeight: '18px', color: v.left ? INK : MU, alignSelf: 'flex-start' }}>
+  return <button type="button" onClick={() => { S.k = v.A.ans; tell(); tick(); }} aria-label={`${v.left ? `Found a change: ${c.t}` : 'Nothing to change'}. Show the last check`} style={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 9, fontSize: 13, lineHeight: '18px', color: v.left ? INK : MU, alignSelf: 'flex-start', padding: '6px 0', margin: '-6px 0' }}>
     <Dial v={v} size={14} />
     <span style={{ whiteSpace: 'nowrap' }}>{v.left ? `Found ${c.at ? 'at' : 'on'} ${v.short}: ${low(c.t)} ›` : `Last checked ${v.short}, nothing to change`}</span>
   </button>;

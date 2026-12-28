@@ -21,7 +21,7 @@ export function ReportParts({ r, px, put, many, id }: { r: Rep; px: number; put:
       </section>}
       {biz > 0 && <section aria-label="The business" className="co-s">
         <h2 className="co-h">The business</h2>
-        <div style={cols(biz)}>
+        <div className="co-r" style={cols(biz)}>
           {r.biz.map((b) => { const s = spark(b.y.map((v) => v[1])), g = `co${id}${b.l}`; return (
             <div className="co-c" key={b.l}>
               <span className="co-l">{b.l}</span><span className="co-n">{b.v}</span>
@@ -61,7 +61,7 @@ export function ReportParts({ r, px, put, many, id }: { r: Rep; px: number; put:
       </section>}
       <section aria-label="The price" className="co-s">
         <h2 className="co-h">The price</h2>
-        <div style={cols((keys.length ? 2 : 0) + (r.fair ? 1 : 0) + (r.analysts ? 1 : 0) || 1)}>
+        <div className="co-pr" style={cols((keys.length ? 2 : 0) + (r.fair ? 1 : 0) + (r.analysts ? 1 : 0) || 1)}>
           {keys.length > 0 && <Ratio r={r} keys={keys} />}
           {r.fair != null && <Worth fair={r.fair} high={r.high} px={px} put={put} many={many} />}
           {r.analysts && (() => { const a = r.analysts, n = a.buy + a.hold + a.sell; return (

@@ -39,7 +39,7 @@ const wide = (g: Pack) => g.R.some((r: Pack) => r.d.includes('point'));
 const Markets = memo(function Markets({ v }: { v: Pack }) {
   return (
     <Block t="Markets" s={`${v.wS}, and the past month`}>
-      <div className="hp-col" style={{ boxSizing: 'border-box', display: 'grid', gridTemplateColumns: `repeat(${v.OV.length},minmax(0,1fr))`, padding: '10px 0', borderRadius: 28, ...card }}>
+      <div className="hp-col hp-mkt" style={{ boxSizing: 'border-box', display: 'grid', gridTemplateColumns: `repeat(${v.OV.length},minmax(0,1fr))`, padding: '10px 0', borderRadius: 28, ...card }}>
         {v.OV.map((g: Pack, i: number) => (
           <div key={g.t} style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6, padding: '16px 28px 10px', borderLeft: `1px solid ${i ? T.hair : 'transparent'}` }}>
             <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600, paddingBottom: 6 }}>{g.t}<span style={{ fontWeight: 400, color: T.mu }}>{g.s}</span></span>
@@ -105,7 +105,7 @@ const Economy = memo(function Economy({ e }: { e: Pack }) {
           <span key={i.n} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, height: 60, borderTop: `1px solid ${n > 2 ? T.hair : 'transparent'}`, minWidth: 0 }}>
             <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, whiteSpace: 'nowrap' }}>{i.n}</span>
-              <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.s}</span>
+              <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu, textWrap: 'pretty' }}>{i.s}</span>
             </span>
             <span style={{ flex: 'none', fontSize: 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em' }}>{i.v}</span>
           </span>

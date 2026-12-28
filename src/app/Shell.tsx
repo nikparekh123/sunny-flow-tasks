@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { CHIP, clock, left, moment, ny, type Moment } from './lib/days';
 import { useUnread } from './activity/read';
-import { usePage, warm } from './lib/data';
+import { usePage, warm, updated } from './lib/data';
 import { useFresh } from './lib/fresh';
 import { useMotion } from './lib/motion';
 import { every, set, useApp } from './lib/state';
@@ -34,6 +34,8 @@ export function useMoment(): { m: Moment; at: string } {
 const cur0 = (p: string) => p.split('/')[1] ?? '';
 export default function Shell() {
   const app = useApp(), nav = useNavigate(), loc = useLocation(), how = useNavigationType(), { m, at } = useMoment();
+  // the numbers are new every minute while the market is open: when they stop, the bar says from when they are
+  const up = updated(), late = m === 'open' && up > 0 && Date.now() - up > 240_000, from = up ? clock(ny(new Date(up))) : '';
   const all = every(app), act = usePage(all, 'activity');   // the bell is about every account this login sees
   const sc = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), tops = useRef<Record<string, number>>({}), was = useRef(loc.pathname);
   useMotion(root, null); useFresh(cur0(loc.pathname));
@@ -59,9 +61,9 @@ export default function Shell() {
             {TABS.map(([to, l, pg, wd]) => { const on = cur === to; return <button key={to} type="button" aria-current={on ? 'page' : undefined} onPointerEnter={() => { warm(pg === 'home' ? all : app.acct, pg); if (pg === 'perf') warm(app.acct, 'perfdays'); }} onClick={() => nav(to)} className={st('hover', 'color:#E4E5E8')} style={{ all: 'unset', cursor: 'pointer', boxSizing: 'border-box', width: wd, textAlign: 'center', whiteSpace: 'nowrap', fontSize: 14, lineHeight: '20px', fontWeight: on ? 600 : 400, color: on ? '#F2F2F2' : '#8B8E95', transition: 'color .2s ease' }}>{l}</button>; })}
           </nav>
           <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 18 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, boxSizing: 'border-box', padding: '0 12px', borderRadius: 999, background: 'rgba(255,255,255,.08)', fontSize: 13, lineHeight: '20px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-              <span aria-hidden="true" style={{ flex: 'none', width: 7, height: 7, borderRadius: '50%', background: m === 'open' ? '#00ECA0' : m === 'pre' ? '#FFF000' : '#8B8E95' }} />
-              <span style={{ fontWeight: 600, color: '#DBDCE0' }}>{CHIP[m]}</span><span style={{ color: '#90939A' }}>{m === 'weekend' ? 'markets closed' : at}</span>
+            <span title={from ? `Numbers updated ${from}` : undefined} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, boxSizing: 'border-box', padding: '0 12px', borderRadius: 999, background: 'rgba(255,255,255,.08)', fontSize: 13, lineHeight: '20px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+              <span aria-hidden="true" style={{ flex: 'none', width: 7, height: 7, borderRadius: '50%', background: late || m === 'pre' ? '#FFF000' : m === 'open' ? '#00ECA0' : '#8B8E95' }} />
+              <span style={{ fontWeight: 600, color: '#DBDCE0' }}>{CHIP[m]}</span><span style={{ color: '#90939A' }}>{late ? `updated ${from}` : m === 'weekend' ? 'markets closed' : at}</span>
             </span>
             <button type="button" onClick={() => set({ activity: !panel })} aria-haspopup="dialog" aria-expanded={panel} aria-label={unread ? 'Activity, new trades' : 'Activity'} title="Activity" className={cx(st('hover', 'opacity:.7'))} style={{ all: 'unset', cursor: 'pointer', flex: 'none', position: 'relative', width: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#DBDCE0' }}>
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" /></svg>

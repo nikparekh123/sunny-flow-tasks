@@ -18,6 +18,8 @@ export const panel = (i: number) => { const [bg, bg2, mu] = PANEL[i % 8].map((c)
 /** The color of a signed number: by its sign as written, so a move that rounds to 0.0% stays plain. */
 export const tint = (v: number | null | undefined, dp = 1) => { const n = v == null ? 0 : +v.toFixed(dp); return n > 0 ? T.up : n < 0 ? T.dn : T.ink; };
 export const sideC = (z?: number) => (z === 1 ? T.up : z === -1 ? T.dn : T.ink);
+/** The same on the lighter gray panels, where the two colors need more light to be read. */
+export const sideL = (z?: number) => (z === 1 ? 'rgb(172,207,186)' : z === -1 ? 'rgb(242,190,193)' : T.ink);
 
 // Versions of the package: `d.V[moment]`, shared parts beside it. See supabase/functions/sunny-pages/blend.ts.
 export type Pack = Record<string, any>;
@@ -140,12 +142,12 @@ export function MapCard({ t, s, mv, dotC, children }: { t: string; s: string; mv
 }
 /** Label over value over a few words: the small facts in cards. */
 export function Fact({ l, v, s, mu, c }: { l: string; v: string; s: string; mu: string; c?: string }) {
-  const small: CSSProperties = { fontSize: 12, lineHeight: '16px', color: mu, whiteSpace: 'nowrap' };
+  const small: CSSProperties = { fontSize: 12, lineHeight: '16px', color: mu, textWrap: 'pretty' };
   return (
     <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
       <span style={small}>{l}</span>
       <span style={{ fontSize: 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c }}>{v}</span>
-      <span style={{ ...small, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s}</span>
+      <span style={small}>{s}</span>
     </span>
   );
 }

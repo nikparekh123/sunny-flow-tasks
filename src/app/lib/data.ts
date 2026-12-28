@@ -74,6 +74,8 @@ export function usePage<T = any>(acct: Acct, page: string | null): { data: T | n
   useEffect(() => (k ? watch(k) : undefined), [k]);
   return { data: (v?.data as T) ?? null, at: v?.at ?? null, missing: !v && err };
 }
+/** When the numbers on the screen were last updated: the newest page now in use. */
+export const updated = () => { let t = 0; slots.forEach((s) => { if (s.users && s.v) t = Math.max(t, Date.parse(s.v.at) || 0); }); return t; };
 /** Ask for the next page before it is opened (pointing at a tab). */
 export const warm = (acct: Acct, page: string) => { void load(`${acct}/${page}`); };
 export const again = (acct: Acct, page: string) => load(`${acct}/${page}`, true);

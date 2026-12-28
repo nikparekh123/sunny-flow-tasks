@@ -61,7 +61,7 @@ function PhoneHome({ m, seen }: { m: Moment; seen?: Seen }) {
           <defs><linearGradient id="nt-g" gradientUnits="userSpaceOnUse" x1="0" x2="264" y1="0" y2="0"><stop offset="0" stopColor="#E4E5E8" stopOpacity=".06" /><stop offset=".35" stopColor="#E4E5E8" stopOpacity=".45" /><stop offset="1" stopColor="#E4E5E8" /></linearGradient></defs>
           <path d={`M0 ${g.z}H264`} stroke="rgba(139,142,149,.2)" /><path d={g.p} fill="none" stroke="url(#nt-g)" strokeWidth="2.75" strokeLinejoin="round" strokeLinecap="round" />
           <circle cx="264" cy={g.y} r="10" fill="rgba(228,229,232,.14)" /><circle cx="264" cy={g.y} r="4.5" fill="#E4E5E8" />
-          <text x="278" y={g.y + 1} fill="#E4E5E8" fontSize="18" fontWeight="500">{pct1(g.v)}</text><text x="278" y={g.y + 18} fill="#8B8E95" fontSize="13">Portfolio</text><text x="278" y={g.y + 34} fill="#8B8E95" fontSize="13">{lab}</text>
+          <text x="278" y={g.y + 1} fill="#E4E5E8" fontSize="18" fontWeight="500">{pct1(g.v)}</text><text x="278" y={g.y + 18} fill="#8B8E95" fontSize="13">Your book</text><text x="278" y={g.y + 34} fill="#8B8E95" fontSize="13">{lab}</text>
         </svg>}
       </div>}
       <div style={{ position: 'absolute', left: 16, right: 16, top: 668 }}>

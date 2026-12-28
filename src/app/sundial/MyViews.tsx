@@ -8,7 +8,7 @@ import { build, C, VW, type Data } from './CardData';
 import { kept } from './keep';
 import { mine, setFirst, setRange, setView, useViews } from './ViewsStore';
 
-const txt = (v: number | null) => (v == null ? '' : String(v)), money = (t: string) => { const v = parseFloat(t.replace(/[^0-9.]/g, '')); return v > 0 ? v : null; };
+const txt = (v: number | null) => (v == null ? '' : Number.isInteger(v) ? String(v) : v.toFixed(2)), money = (t: string) => { const v = parseFloat(t.replace(/[^0-9.]/g, '')); return v > 0 ? v : null; };
 const part = (t: string) => { const v = parseFloat(t.replace(/[\u2212\u2013]/g, '-').replace(/[^0-9.-]/g, '')); return Number.isNaN(v) ? null : Math.max(-100, Math.min(100, v)); };
 type In = ChangeEvent<HTMLInputElement>;
 export default function MyViews({ data, hot: h0, onBack }: { data: Data; hot: string; onBack: () => void }) {

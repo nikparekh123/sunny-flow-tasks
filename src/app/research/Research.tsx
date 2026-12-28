@@ -74,7 +74,7 @@ export default function Research() {
             </button>); })}
         </div>
         {none ? <span role="status" style={{ fontSize: 15, lineHeight: '22px', color: MU }}>{none}</span> : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6,minmax(0,1fr))', gridAutoRows: 172, gridAutoFlow: 'dense', gap: 12 }} aria-busy={!d}>
+          <div className="rs-g" style={{ display: 'grid', gridTemplateColumns: 'repeat(6,minmax(0,1fr))', gridAutoRows: 172, gridAutoFlow: 'dense', gap: 12 }} aria-busy={!d}>
             {!d && SHAPES.map((z, i) => <span key={i} style={{ gridColumn: `span ${SPAN[z][0]}`, gridRow: `span ${SPAN[z][1]}`, borderRadius: 28, background: CARD }} />)}
             {L.map((t, i) => <One key={t.t} t={t} i={i} go={go} near={near} />)}
             {more.map((m, i) => <One key={m.t} i={L.length + i} go={go} near={near} t={{ ...m, z: 'sm', bet: m.ind || m.t, tint: 'b9', you: '', fl: '', f: [{ l: d!.when === 'today' ? 'Today' : d!.when, v: pct(m.move), x: Math.sign(m.move) }, { l: 'Price', v: price(m.price) }] }} />)}

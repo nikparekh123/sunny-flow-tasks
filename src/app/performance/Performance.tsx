@@ -87,7 +87,7 @@ export default function Performance() {
       <Headline text={v?.say ?? ''} hush={hide} />
       <div role="group" aria-label="Realized or unrealized" style={{ marginTop: 14, display: 'flex', gap: 36 }}>
         {([['b', 'Both'], ['r', 'Realized'], ['u', 'Unrealized']] as const).map(([k, l]) => { const on = pick.ru === k; return (
-          <button key={k} type="button" aria-pressed={on} onClick={() => setPick(() => ({ ru: k }))} style={{ display: 'flex', flexDirection: 'column', gap: 1, opacity: on ? 1 : 0.55, transition: 'opacity .2s' }}>
+          <button key={k} type="button" aria-pressed={on} onClick={() => setPick(() => ({ ru: k }))} style={{ display: 'flex', flexDirection: 'column', gap: 1, opacity: on ? 1 : 0.8, transition: 'opacity .2s' }}>
             <span style={{ fontSize: 13, lineHeight: '18px', color: MU, whiteSpace: 'nowrap' }}>{l}</span>
             <span style={{ fontSize: 20, lineHeight: '26px', minHeight: 26, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap' }}>{usd(both[k], true)}</span>
             <span aria-hidden="true" style={{ height: 2, marginTop: 4, borderRadius: 1, background: on ? '#E4E5E8' : 'transparent' }} />

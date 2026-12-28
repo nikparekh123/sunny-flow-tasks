@@ -4,7 +4,7 @@ import { memo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { pct1, words } from '../lib/fmt';
 import { st } from '../ui/style';
-import { Block, Chapter, circ, cos, dot, Fact, lane, line, panel, sideC, T, tint, type Pack, type Part } from './BlendParts';
+import { Block, Chapter, circ, cos, dot, Fact, lane, line, panel, sideC, sideL, T, tint, type Pack, type Part } from './BlendParts';
 
 const card = { background: T.card, boxShadow: T.ring } as const;
 const Dot = ({ c, s = 7 }: { c: string; s?: number }) => <span aria-hidden="true" style={{ flex: 'none', width: s, height: s, borderRadius: '50%', background: c }} />;
@@ -25,14 +25,14 @@ function Setup({ d }: { d: Pack }) {
                   <span style={{ fontSize: 24, lineHeight: '30px', fontWeight: 600, letterSpacing: '-.02em', textWrap: 'balance', minHeight: 60 }}>{c.nm}</span>
                 </div>
                 <div role="img" aria-label={say} style={{ display: 'flex', gap: 3, height: 8 }}>{B.map((s, i) => <span key={i} style={{ flex: s.f, minWidth: 2, borderRadius: 4, background: s.bg }} />)}</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 14 }}>{c.F.map((f: Pack) => <Fact key={f.l} l={f.l} v={words(f.v)} s={words(f.s)} mu={mu} />)}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '14px 8px' }}>{c.F.map((f: Pack) => <Fact key={f.l} l={f.l} v={words(f.v)} s={words(f.s)} mu={mu} />)}</div>
               </div>
               <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', padding: '22px 26px 24px', background: he ? 'rgb(50,54,64)' : 'rgba(0,0,0,0.2)' }}>
                 <span style={{ fontSize: 13, lineHeight: '18px', color: mu }}>{c.hL}</span>
                 <span style={{ fontSize: 60, lineHeight: '62px', fontWeight: 600, letterSpacing: '-.04em', whiteSpace: 'nowrap' }}>{words(c.h)}</span>
                 <span style={{ marginTop: 4, fontSize: 13, lineHeight: '18px', color: mu }}>{c.hS}</span>
                 <span style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14, lineHeight: '20px', whiteSpace: 'nowrap' }}>
-                  {c.R.map((r: Pack) => <span key={r.l} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span style={{ color: mu }}>{r.l}</span><span style={{ fontWeight: 600, color: sideC(r.z) }}>{words(r.v)}</span></span>)}
+                  {c.R.map((r: Pack) => <span key={r.l} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span style={{ color: mu }}>{r.l}</span><span style={{ fontWeight: 600, color: sideL(r.z) }}>{words(r.v)}</span></span>)}
                 </span>
               </div>
             </div>
@@ -122,12 +122,12 @@ const Inflation = memo(function Inflation({ q }: { q: Pack }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 32, minWidth: 0, paddingTop: 56 }}>
       <Chapter gap k="" t="The economy: inflation" h={q.h} p={q.p} />
-      <div className="hp-col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,2.1fr)', gap: 16, alignItems: 'stretch' }}>
+      <div className="hp-col hp-onx" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,2.1fr)', gap: 16, alignItems: 'stretch' }}>
         <div style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 24, padding: 30, borderRadius: 28, background: T.dark, color: 'rgb(236,237,240)' }}>
           <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, opacity: 0.9 }}>All prices, against a year ago</span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 104, lineHeight: '100px', fontWeight: 700, letterSpacing: '-.05em' }}>{q.v}</span>
-            <span style={{ fontSize: 15, lineHeight: '22px', opacity: 0.9 }}>{q.vs}</span>
+            <span style={{ fontSize: 15, lineHeight: '22px', opacity: 0.9 }}>{String(q.vs).split(' · ').map((w, i, A) => <span key={w} style={{ display: 'inline-block', whiteSpace: 'pre' }}>{w}{i < A.length - 1 ? ' · ' : ''}</span>)}</span>
           </div>
           <div style={{ display: 'flex', gap: 28, paddingTop: 18, borderTop: '1px solid rgba(255,255,255,0.25)' }}>{two('Without food and energy', q.core, q.coreS)}{two('On the month', q.mm, q.mmS)}</div>
         </div>
@@ -247,17 +247,17 @@ function Bets({ v, day, per }: { v: Pack; day: string; per: string }) {
   const sq = (k: number) => (k < b.up ? (k < Math.ceil(b.up / 3) ? T.upF : T.up2) : k < b.n - b.dn ? T.trk : k >= b.n - Math.max(1, Math.floor(b.dn / 3)) ? T.dnF : T.dn2), add = (q: Pack) => { const a = (q.mv * q.w) / 100; return Math.abs(a) < 0.005 ? '0.00%' : `${a < 0 ? '−' : '+'}${Math.abs(a).toFixed(2)}%`; };
   return (
     <Block small t="What is moving, by bet" s={`${per} · pick a bet to see inside it`}>
-      <div className="hp-col" style={{ boxSizing: 'border-box', display: 'grid', gridTemplateColumns: 'minmax(0,1.12fr) minmax(0,1fr)', gap: 28, padding: '28px 28px 28px 20px', borderRadius: 28, ...card }}>
+      <div className="hp-col hp-one" style={{ boxSizing: 'border-box', display: 'grid', gridTemplateColumns: 'minmax(0,1.12fr) minmax(0,1fr)', gap: 28, padding: '28px 28px 28px 20px', borderRadius: 28, ...card }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
           <div className="hp-bet" style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, alignItems: 'center', padding: '0 12px 8px', fontSize: 12, lineHeight: '16px', color: T.mu, whiteSpace: 'nowrap' }}><span>Bet</span><span style={{ textAlign: 'right' }}>Of book</span><span style={{ textAlign: 'center' }}>{day}</span><span style={{ textAlign: 'right' }}>Move</span><span style={{ textAlign: 'right' }}>Adds</span></div>
           {L.map((q) => {
             const w = q.mv == null ? 0 : Math.min(50, (Math.abs(q.mv) / 5.6) * 50), on = q === b;
             return (
               <button key={q.nm} type="button" aria-pressed={on} onClick={() => setPick(q.nm)} className="hp-bet" style={{ all: 'unset', cursor: 'pointer', boxSizing: 'border-box', display: 'grid', gridTemplateColumns: GRID, gap: 14, alignItems: 'center', padding: '9px 12px', borderRadius: 14, background: on ? p.bg : 'transparent', transition: 'background .18s ease' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Dot c={dot(q.u)} /><span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, ...cut }}>{q.nm}</span><span title={q.sec ? `${cos(q.n)} · ${q.sec}` : undefined} style={{ fontSize: 12, lineHeight: '16px', color: T.mu, ...cut }}>{cos(q.n)}{q.sec ? ` · ${q.sec}` : ''}</span></span></span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Dot c={dot(q.u)} /><span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, ...cut }}>{q.nm}</span><span title={q.sec ? `${cos(q.n)} · ${q.sec}` : undefined} style={{ fontSize: 12, lineHeight: '16px', color: on ? p.mu : T.mu, ...cut }}>{cos(q.n)}{q.sec ? ` · ${q.sec}` : ''}</span></span></span>
                 <span style={{ textAlign: 'right', fontSize: 14, lineHeight: '20px', fontWeight: 600 }}>{q.w.toFixed(1)}%</span>
                 <span aria-hidden="true" style={{ position: 'relative', height: 14 }}><span style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 1, background: T.hair2 }} /><span style={{ position: 'absolute', top: 2, bottom: 2, left: `${q.mv < 0 ? 50 - w : 50}%`, width: `${w}%`, borderRadius: 3, background: q.mv < 0 ? 'rgb(190,153,155)' : 'rgb(151,167,157)' }} /></span>
-                <span style={{ textAlign: 'right', fontSize: 14, lineHeight: '20px', fontWeight: 600, color: tint(q.mv) }}>{pct1(q.mv)}</span>
+                <span style={{ textAlign: 'right', fontSize: 14, lineHeight: '20px', fontWeight: 600, color: on && q.mv ? sideL(Math.sign(+q.mv.toFixed(1))) : tint(q.mv) }}>{pct1(q.mv)}</span>
                 <span style={{ textAlign: 'right', fontSize: 13, lineHeight: '20px', color: T.ink2 }}>{q.mv == null ? '' : add(q)}</span>
               </button>
             );
@@ -273,21 +273,21 @@ function Bets({ v, day, per }: { v: Pack; day: string; per: string }) {
             <span role="img" aria-label={heatA} style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{Array.from({ length: b.n }, (_, k) => <span key={k} style={{ width: 22, height: 22, borderRadius: 6, background: sq(k) }} />)}</span>
             <span style={sm}>{heatA}</span>
           </div>
-          <div className="hp-two" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '16px 12px' }}>{b.F.map((f: Pack) => <Fact key={f.l} l={f.l} v={words(f.v)} s={f.s} mu={p.mu} c={sideC(f.z)} />)}</div>
+          <div className="hp-two" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '16px 12px' }}>{b.F.map((f: Pack) => <Fact key={f.l} l={f.l} v={words(f.v)} s={f.s} mu={p.mu} c={sideL(f.z)} />)}</div>
           {b.D.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>What drives it</span>
             <div className="hp-two" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8 }}>
               {b.D.map((q: Pack) => (
                 <span key={q.l} style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 2, padding: '12px 14px', borderRadius: 14, background: p.bg2, minWidth: 0 }}>
                   <span style={{ ...sm, ...cut }}>{q.l}</span>
-                  <span style={{ fontSize: 15, lineHeight: '22px', fontWeight: 600, whiteSpace: 'nowrap' }}>{q.v} <span style={{ fontSize: 12, fontWeight: 400, color: q.d.includes('point') ? p.mu : sideC(q.z) }}>{q.d}</span></span>
+                  <span style={{ fontSize: 15, lineHeight: '22px', fontWeight: 600 }}>{q.v} <span style={{ fontSize: 12, fontWeight: 400, whiteSpace: 'nowrap', color: q.d.includes('point') ? p.mu : sideL(q.z) }}>{q.d}</span></span>
                   <span style={{ ...sm, ...cut }}>{q.n}</span>
                 </span>
               ))}
             </div>
           </div>}
           <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: 14, lineHeight: '20px', whiteSpace: 'nowrap' }}>
-            {([['Up most', b.hi, T.up], ['Down most', b.lo, T.dn]] as const).map(([l, x, c]) => <span key={l} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span style={{ color: p.mu }}>{l}</span><span><span style={{ fontWeight: 600 }}>{x ? x[0] : 'None'}</span>{x && <span style={{ color: c }}> {pct1(x[1])}</span>}</span></span>)}
+            {([['Up most', b.hi, sideL(1)], ['Down most', b.lo, sideL(-1)]] as const).map(([l, x, c]) => <span key={l} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span style={{ color: p.mu }}>{l}</span><span><span style={{ fontWeight: 600 }}>{x ? x[0] : 'None'}</span>{x && <span style={{ color: c }}> {pct1(x[1])}</span>}</span></span>)}
           </div>
         </div>
       </div>

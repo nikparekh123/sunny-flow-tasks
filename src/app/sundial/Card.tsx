@@ -32,7 +32,7 @@ export const Card = memo(function Card(p: P) {
           <div role="group" aria-label={v.c.aria} onClick={v.onOpen} style={{ boxSizing: "border-box", position: "relative", zIndex: "1", cursor: v.cur, boxShadow: v.ring, display: "flex", flexDirection: "column", height: "508px", borderRadius: "28px", overflow: "hidden", background: v.t.cbg, transition: "background .4s ease,box-shadow .22s ease" }}>
             <span style={{ display: "flex", flexDirection: "column", padding: `26px ${v.z.pad} 22px` }}>
               <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", height: "18px" }}>
-                <button type="button" onClick={v.onView} aria-label={v.vAl} tabIndex={v.vTi} style={{ all: "unset", cursor: v.vCu, display: "inline-flex", alignItems: "center", gap: "7px", fontSize: "13px", lineHeight: "18px", fontWeight: "600", color: "#E4E5E8", whiteSpace: "nowrap" }}>
+                <button type="button" onClick={v.onView} aria-label={v.vAl} tabIndex={v.vTi} style={{ all: "unset", cursor: v.vCu, display: "inline-flex", alignItems: "center", gap: "7px", fontSize: "13px", lineHeight: "18px", fontWeight: "600", color: "#E4E5E8", whiteSpace: "nowrap", padding: "6px 0", margin: "-6px 0" }}>
                   <span aria-hidden="true" style={{ display: v.c.arr, fontSize: "12px", lineHeight: "18px", letterSpacing: ".06em", color: v.c.vC }}>{v.c.vA}</span>
                   <span aria-hidden="true" style={{ display: v.c.dash, width: "10px", height: "2px", borderRadius: "1px", background: "#8B8E95" }} />
                   <span aria-hidden="true" style={{ display: v.c.dot, width: "7px", height: "7px", borderRadius: "50%", background: "#FFF000" }} />{v.c.vT}

@@ -40,7 +40,7 @@ function Past({ p }: { p: Pack }) {
   if (!p.past.length) return null;
   return <section aria-label="Past periods" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
     <Head t="Past periods" s="Nice to know: today’s book replayed through five real stretches" />
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: 12 }}>
+    <div className="fc-p" style={{ display: 'grid', gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: 12 }}>
       {p.past.map((x) => <div key={x.t} style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '20px 22px', borderRadius: 22, background: C.card, boxShadow: RING }}>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontSize: 18, lineHeight: '22px', fontWeight: 600 }}>{x.t}</span><span style={{ fontSize: 12, lineHeight: '16px', color: C.mute }}>{when(x.from, x.to)}</span></span>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 14, lineHeight: '20px', color: C.mute, whiteSpace: 'nowrap' }}>{row('QQQ', sp(x.q, x.q % 1 && Math.abs(x.q) < 10 ? 1 : 0), x.q < 0 ? C.loss : C.gain)}{row('No hedge', usd(x.a, true), C.ink)}{x.b != null && row('With the hedge', usd(x.b, true), C.ink)}</span>

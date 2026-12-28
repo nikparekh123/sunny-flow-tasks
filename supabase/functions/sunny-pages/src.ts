@@ -47,7 +47,7 @@ export function nyParts(iso: string) {
 export const sum = <T,>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 export const r2 = (x: number) => Math.round(x * 100) / 100;
 /** The company's name as the site writes it. */
-export const SHORT: Record<string, string> = { GOOGL: 'Alphabet', SPCX: 'SpaceX', ANT: 'Anthropic', T: 'AT&T', JPM: 'JPMorgan', LULU: 'Lululemon', NOW: 'ServiceNow', NVDA: 'Nvidia', TLT: 'Treasury bonds', F: 'Ford' };
+export const SHORT: Record<string, string> = { GOOGL: 'Alphabet', SPCX: 'SpaceX', ANT: 'Anthropic', T: 'AT&T', JPM: 'JPMorgan', LULU: 'Lululemon', NOW: 'ServiceNow', NVDA: 'Nvidia', F: 'Ford', TLT: 'TLT', SPY: 'SPY', QQQ: 'QQQ' };
 /** The analysts' average price target: one number for every page. */
 export const targetOf = (s: Src, t: string): number | null => Number(s.facts[t]?.target ?? s.targets[t]?.mean) || null;
 export const nameOf = (s: Src, t: string) => SHORT[t] ?? s.companies[t]?.name ?? t;
@@ -69,30 +69,43 @@ function settle(p: Record<Part, number>) {
   r.sh += usd - (r.sh + r.cb + r.cs + r.pb + r.ps + r.he);
   return { usd, parts: r };
 }
-/** Is the last session in IBKR's own record yet (it arrives the next morning)? */
-export const closedDay = (s: Src, day: string) => s.legDays.some((l) => l[1] === day);
+const BOTH = ['S', 'N'];
+/** Is the last session in IBKR's own record yet (it arrives the next morning, a few minutes apart for the two accounts)? */
+export const closedDay = (s: Src, day: string, books: string[] = BOTH) => books.every((b) => s.legDays.some((l) => l[1] === day && l[0] === b));
+export interface Day { day: string; usd: number; hedge: number; parts: Record<Part, number>; names: NameDay[]; pct: number | null; own: number | null; closed: boolean }
 /**
  * The last trading day's money, ONE sum for every page. A day IBKR has reported comes from its record (`legDays`, which
  * adds up to IBKR's own account total to the cent) and never changes again. A day it has not reported yet is Sundial's
  * live board, plus the hedge where the board has none (it counts the hedge only until midnight).
  * usd = the parts added up. names = each company's parts. own = the account's money when the day began.
+ * Together is always Sunny and Nicolay added up: their boards are read a moment apart, so a third board would not fit.
  */
-export function dayOf(s: Src, acct: Acct) {
-  const c = s.sd[acct].collar, day = c.sess as string, t = c.today, books = booksOf(acct) as string[], mine = (b: string) => books.includes(b);
-  if (closedDay(s, day)) {
+export function dayOf(s: Src, acct: Acct): Day {
+  if (acct !== 'T') return bookDay(s, acct);
+  const [a, b] = [bookDay(s, 'S'), bookDay(s, 'N')], by = new Map<string, NameDay>(), parts = zero();
+  // in the order of the board of both, so a list looks the same whoever it is for
+  const at = new Map((s.sd.T.collar.names as any[]).map((n, i) => [n.t as string, i]));
+  for (const n of [...a.names, ...b.names]) { const o = by.get(n.t); if (o) for (const k of ['sh', 'cb', 'cs', 'pb', 'ps'] as const) o[k] += n[k]; else by.set(n.t, { ...n }); }
+  for (const k of Object.keys(parts) as Part[]) parts[k] = a.parts[k] + b.parts[k];
+  const usd = a.usd + b.usd, own = a.own != null && b.own != null ? a.own + b.own : null;
+  return { day: a.day, usd, hedge: parts.he, parts, names: [...by.values()].sort((p, q) => (at.get(p.t) ?? 999) - (at.get(q.t) ?? 999)), pct: own != null && own > 0 ? (usd / own) * 100 : null, own, closed: a.closed && b.closed };
+}
+function bookDay(s: Src, acct: 'S' | 'N'): Day {
+  const c = s.sd[acct].collar, day = c.sess as string, t = c.today;
+  if (closedDay(s, day, [acct])) {
     const p = zero(), by = new Map<string, NameDay>();
     for (const l of s.legDays) {
-      if (l[1] !== day || !mine(l[0])) continue;
+      if (l[1] !== day || l[0] !== acct) continue;
       const k = PART[l[3]], v = Number(l[8]) || 0;
       p[k] += v;
       if (k === 'he') continue;
       const n = by.get(l[2]) ?? { t: l[2], sh: 0, cb: 0, cs: 0, pb: 0, ps: 0 };
       n[k] += v; by.set(l[2], n);
     }
-    const own = sum(s.accountDays.filter((d) => d.day === day && mine(d.book_id)), (d) => d.start_value), { usd, parts } = settle(p);
+    const own = sum(s.accountDays.filter((d) => d.day === day && d.book_id === acct), (d) => d.start_value), { usd, parts } = settle(p);
     return { day, usd, hedge: parts.he, parts, names: [...by.values()], pct: own > 0 ? (usd / own) * 100 : null, own: own || null, closed: true };
   }
-  const held = s.holdings.filter((h) => h.leg === 'hedge' && mine(h.book_id) && h.since != null && h.since < day);
+  const held = s.holdings.filter((h) => h.leg === 'hedge' && h.book_id === acct && h.since != null && h.since < day);
   const hedge = Math.round(t.hedge ?? sum(held, (h) => h.made));
   const names: NameDay[] = (c.names as any[]).map((n) => ({ t: n.t as string, sh: +n.day.sh || 0, cb: +n.day.cb || 0, cs: +n.day.cs || 0, pb: +n.day.pb || 0, ps: +n.day.ps || 0 }));
   const usd = Math.round(t.usd) + (t.hedge == null ? hedge : 0), k = (q: 'sh' | 'cb' | 'cs' | 'pb' | 'ps') => sum(names, (n) => n[q]);
@@ -102,12 +115,16 @@ export function dayOf(s: Src, acct: Acct) {
 }
 /** Any stretch of days (both ends counted), the same way: IBKR's record, plus the live day when it belongs to it. */
 export function spanOf(s: Src, acct: Acct, from: string, to: string) {
-  const books = booksOf(acct) as string[], p = zero(), by = new Map<string, NameDay>();
-  const put = (t: string, k: Part, v: number) => { p[k] += v; if (k === 'he') return; const n = by.get(t) ?? { t, sh: 0, cb: 0, cs: 0, pb: 0, ps: 0 }; n[k] += v; by.set(t, n); };
-  for (const l of s.legDays) if (l[1] >= from && l[1] <= to && books.includes(l[0])) put(l[2], PART[l[3]], Number(l[8]) || 0);
-  const d = dayOf(s, acct);
-  if (!d.closed && d.day >= from && d.day <= to) { const seen = zero(); for (const n of d.names) for (const k of ['sh', 'cb', 'cs', 'pb', 'ps'] as const) { put(n.t, k, n[k]); seen[k] += n[k]; } p.he += d.parts.he; p.sh += d.parts.sh - seen.sh; }
-  const own = sum(books.map((b) => s.accountDays.find((x) => x.book_id === b && x.day >= from && x.day <= to)).filter(Boolean) as AccountDay[], (x) => x.start_value), { usd, parts } = settle(p);
+  const books = booksOf(acct) as ('S' | 'N')[], by = new Map<string, NameDay>(), parts = zero(); let usd = 0;
+  // book by book, so that Together is to the dollar what the two make
+  for (const b of books) {
+    const p = zero(), put = (t: string, k: Part, v: number) => { p[k] += v; if (k === 'he') return; const n = by.get(t) ?? { t, sh: 0, cb: 0, cs: 0, pb: 0, ps: 0 }; n[k] += v; by.set(t, n); };
+    for (const l of s.legDays) if (l[1] >= from && l[1] <= to && l[0] === b) put(l[2], PART[l[3]], Number(l[8]) || 0);
+    const d = bookDay(s, b);
+    if (!d.closed && d.day >= from && d.day <= to) { const seen = zero(); for (const n of d.names) for (const k of ['sh', 'cb', 'cs', 'pb', 'ps'] as const) { put(n.t, k, n[k]); seen[k] += n[k]; } p.he += d.parts.he; p.sh += d.parts.sh - seen.sh; }
+    const r = settle(p); usd += r.usd; for (const k of Object.keys(parts) as Part[]) parts[k] += r.parts[k];
+  }
+  const own = sum(books.map((b) => s.accountDays.find((x) => x.book_id === b && x.day >= from && x.day <= to)).filter(Boolean) as AccountDay[], (x) => x.start_value);
   return { from, to, usd, hedge: parts.he, parts, names: [...by.values()], own: own || null, pct: own > 0 ? (usd / own) * 100 : null };
 }
 /** The month of the last session, so far. */

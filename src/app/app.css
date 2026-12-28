@@ -16,3 +16,20 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[r
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.app button:active{scale:.97}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Smaller windows. The pages are drawn for 1440. Under 1240 four in a row stand two by two and the widest cards stack,
+   under 1100 a few more do, so nothing is cut or on top of something else down to 1024. */
+@media (max-width:1240px){
+.hp-row:has(>:nth-child(4):last-child),.co-r:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.co-pr{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.hp-wld{row-gap:28px!important}.hp-wld>div:nth-child(odd){border-left-color:transparent!important}
+.hp-one{grid-template-columns:minmax(0,1fr)!important}
+.hp-mv>div>div{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.hp-mkt svg{display:none!important}.hp-mkt>div>span+span{grid-template-columns:minmax(0,1fr) auto 84px!important}
+}
+@media (max-width:1100px){
+.hp-onx{grid-template-columns:minmax(0,1fr)!important}
+.fc-w{flex-direction:column}.fc-w>div:first-child{width:auto!important;gap:22px!important}
+.fc-p{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.hp-mid{white-space:normal;text-align:center}.rs-g{grid-template-columns:repeat(4,minmax(0,1fr))!important}.al-b{padding-left:8px!important;padding-right:8px!important;font-size:12px!important}.hn-ma{grid-template-columns:minmax(0,1fr)!important}.hp-eco .hp-card>span:last-child>span{width:18px!important}.hp-eco9{column-gap:28px!important}.hp-eco9>span{height:auto!important;min-height:60px;padding:8px 0}
+.rd-t{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px!important}.rd-t>div:nth-child(3n+1){border-left-color:transparent!important;padding-left:0!important}
+}

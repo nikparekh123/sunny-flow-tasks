@@ -50,7 +50,7 @@ export const HedgeCard = memo(function HedgeCard({ p }: { p: Pack; hide: boolean
       <div role="img" aria-label={`QQQ’s moves day by day${h.fell && h.tr >= 0 ? `, with the fall of ${sp(h.fell.q)} on ${md(h.fell.d)}` : ''}`} style={{ position: 'relative', height: 84 }}>
         <span style={{ position: 'absolute', left: 0, right: 0, top: 30, height: 1, background: AX }} />
         <span style={{ position: 'absolute', left: 0, right: 0, top: 72, borderTop: `1px dashed ${DASH}` }} />
-        <span style={{ position: 'absolute', left: 0, top: 56, fontSize: 12, lineHeight: '14px', color: C.mute }}>−3%</span>
+        <span style={{ position: 'absolute', ...(h.now < h.bars.length - 4 ? { right: 0 } : { left: 0 }), top: 56, fontSize: 12, lineHeight: '14px', color: C.mute }}>−3%</span>
         <span style={{ position: 'absolute', top: 0, bottom: 0, left: x(h.now), width: 1, background: DASH }} />
         <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
           {h.bars.map((b, i) => { const q = i <= h.now ? b.q : null, z = q == null ? 0 : Math.max(2, Math.min(q >= 0 ? 30 : 54, Math.round(Math.abs(q) * 14))); return <span key={i} style={{ flex: '1 1 0', position: 'relative' }}><span style={{ position: 'absolute', left: '50%', width: 6, marginLeft: -3, top: q == null ? 29 : q >= 0 ? 30 - z : 30, height: z, borderRadius: 3, background: i === h.tr ? C.red : '#7C7F86' }} /></span>; })}

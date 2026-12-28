@@ -46,7 +46,7 @@ export function PanelRead({ data }: { data: Data }) {
                       </span>
                     </>
                   </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "14px 0" }}>
+                  <div className="rd-t" style={{ display: "flex", flexWrap: "wrap", gap: "14px 0" }}>
                     {(v.LEG.L || []).map((g: any, _i: number) => <Fragment key={_i}>
                       <div style={{ flex: "1 1 150px", minWidth: "0", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "6px", padding: g.pad, borderLeft: g.bl }}>
                         <span style={{ fontSize: "13px", lineHeight: "18px", color: v.T.mu, whiteSpace: "nowrap" }}>{g.l}</span>

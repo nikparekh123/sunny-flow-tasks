@@ -123,7 +123,7 @@ export function WhatIf({ p, acct }: { p: Pack; acct: Acct; hide: boolean }) {
       <span style={{ flex: 'none', width: 188, boxSizing: 'border-box', paddingLeft: 24, ...col(2), justifyContent: 'center' }}><span style={s12}>Over</span><span style={{ fontSize: 20, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>{span[1]}</span></span>
       {SPANS.map((t) => { const on = t[0] === tf; return <button key={t[0]} type="button" aria-pressed={on} onClick={() => setTf(t[0])} className="cq-c" style={{ ...bare, flex: '1 1 0', minWidth: 0, ...col(2), padding: '12px 16px 12px', borderRadius: 18, background: on ? FOOT : C.card, boxShadow: on ? PICK : RING }}><span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, whiteSpace: 'nowrap' }}>{t[1]}</span><span style={{ ...s12, whiteSpace: 'nowrap' }}>{how(amt, D, t[2])}</span></button>; })}
     </div>
-    <div className="cq-c cq-in" style={{ display: 'flex', borderRadius: 28, overflow: 'hidden', background: C.card, boxShadow: RING }}>
+    <div className="cq-c cq-in fc-w" style={{ display: 'flex', borderRadius: 28, overflow: 'hidden', background: C.card, boxShadow: RING }}>
       <div className="cq-c" aria-live="polite" style={{ boxSizing: 'border-box', flex: 'none', width: 310, ...col(28), justifyContent: 'space-between', padding: '28px 28px 26px', background: FOOT }}>
         <span style={col(10)}>
           <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600, color: deep || (hg && still) ? C.ink : C.mute }}>{st}</span>

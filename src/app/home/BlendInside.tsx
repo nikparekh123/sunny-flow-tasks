@@ -47,7 +47,7 @@ function Three({ L, t, s }: { L: Pack[]; t: string; s: string }) {
 function Movers({ L, s }: { L: Pack[]; s: string }) {
   return (
     <Block small t="Movers" s={s}>
-      <div className="hp-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 28 }}>
+      <div className="hp-row hp-one hp-mv" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 28 }}>
         {L.map((g) => (
           <div key={g.t} style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
             <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>{g.t}<span style={{ fontWeight: 400, color: T.mu }}>{g.s}</span></span>
@@ -104,9 +104,9 @@ function Averages({ d }: { d: Pack }) {
       <div className="hn-rc" style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6, padding: '26px 30px 22px', borderRadius: 28, background: T.viz, boxShadow: T.ring }}>
         <div className="hp-lane" style={{ display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: '0 16px', fontSize: 12, lineHeight: '16px', color: T.mu }}>
           <span />
-          <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, height: 18, whiteSpace: 'nowrap' }}>
+          <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 18, whiteSpace: 'nowrap' }}>
             <span>furthest below its average</span>
-            <span>the white bar is the average · the number is how far away, in %</span>
+            <span className="hp-mid">the white bar is the average · the number is how far away, in %</span>
             <button type="button" onClick={() => setRun(run + 1)} style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 12px', borderRadius: 999, background: T.trk, color: T.ink, fontSize: 12, lineHeight: '18px', fontWeight: 600 }}><svg aria-hidden="true" width="9" height="10" viewBox="0 0 9 10" style={{ display: 'block' }}><path d="M0 0L9 5L0 10Z" fill="currentColor" /></svg>Play {day} moves</button>
             <span>furthest above</span>
           </span>
@@ -157,7 +157,7 @@ function Averages({ d }: { d: Pack }) {
 }
 
 function Pattern({ d }: { d: Pack }) {
-  const COL = '220px repeat(4,minmax(0,1fr))', bg = (a: number, of: number) => { const f = of ? a / of : 0; return !of ? T.hi : f >= 0.5 ? `rgba(255,255,255,${(0.05 + (f - 0.5) * 0.5).toFixed(2)})` : `rgba(218,144,146,${(0.14 + (0.5 - f) * 0.9).toFixed(2)})`; };
+  const COL = '220px repeat(4,minmax(0,1fr))', bg = (a: number, of: number) => { const f = of ? a / of : 0; return !of ? T.hi : f >= 0.5 ? `rgba(255,255,255,${(0.05 + (f - 0.5) * 0.5).toFixed(2)})` : `rgba(218,144,146,${(0.14 + (0.5 - f) * 0.72).toFixed(2)})`; };
   return (
     <div style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16, padding: '26px 30px 24px', borderRadius: 28, ...card }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
