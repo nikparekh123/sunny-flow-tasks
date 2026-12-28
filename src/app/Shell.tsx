@@ -6,7 +6,6 @@ import { useUnread } from './activity/read';
 import { usePage, warm } from './lib/data';
 import { useFresh } from './lib/fresh';
 import { useMotion } from './lib/motion';
-import { signOut, useIdleOut } from './lib/session';
 import { set, useApp } from './lib/state';
 import { Room } from './ui/Room';
 import { Sheet } from './ui/Sheet';
@@ -42,8 +41,6 @@ export default function Shell() {
     if (was.current !== loc.pathname) { const y = (loc.state as { back?: boolean } | null)?.back || how === 'POP' ? tops.current[loc.pathname] ?? 0 : 0; el.scrollTop = y; if (y) requestAnimationFrame(() => { el.scrollTop = y; }); }
     was.current = loc.pathname;
   }, [loc.pathname, loc.state, how]);
-  const out = useCallback(() => { void signOut().then(() => nav('/login', { replace: true })); }, [nav]);
-  useIdleOut(true, out);
   const cur = TABS.find((t) => loc.pathname.startsWith(t[0]))?.[0] ?? '/home';
   const unread = useUnread(act.data?.last);
   const panel = app.activity, shut = useCallback(() => set({ activity: false }), []);   // one function, so the panel takes the focus once and not at every tick

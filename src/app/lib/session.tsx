@@ -7,6 +7,17 @@ import { set, setBooks } from './state';
 
 export type Who = 'loading' | 'out' | 'in' | 'denied';
 const books = new Map<string, string[]>();
+/** A sign-in lasts two weeks from the moment the code was typed, used or not (Nik, 27 Dec 2026; the design had 30 minutes without use). */
+const LASTS = 14 * 864e5;
+/** When the code was typed: the token carries it, and a renewed token keeps it. */
+function typedAt(s: Session): number {
+  try {
+    const p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { amr?: { timestamp?: number }[] };
+    const t = Math.max(...(p.amr ?? []).map((x) => Number(x.timestamp)));
+    if (t > 0) return t * 1000;
+  } catch { /* the login's own date, below */ }
+  return Date.parse(s.user.last_sign_in_at ?? '') || Date.now();
+}
 export function useSession(): Who {
   const [who, setWho] = useState<Who>(FX ? 'in' : 'loading');
   useEffect(() => {
@@ -14,6 +25,7 @@ export function useSession(): Who {
     let live = true, again: ReturnType<typeof setTimeout> | undefined;
     const check = async (s: Session | null) => {
       if (!s?.user) { books.clear(); if (live) setWho('out'); return; }
+      if (Date.now() - typedAt(s) > LASTS) { books.clear(); if (live) setWho('out'); await signOut(); return; }
       let b = books.get(s.user.id);
       if (!b) {
         const { data, error } = await supabase.from('book_members' as never).select('book_id').eq('user_id', s.user.id);
@@ -40,18 +52,4 @@ export async function signOut() { dropKept(); await supabase.auth.signOut({ scop
 export async function saveSettings(uid: string | null, p: Record<string, unknown>) {
   if (!uid) return;
   await supabase.from('user_settings' as never).upsert({ user_id: uid, ...p, updated_at: new Date().toISOString() } as never, { onConflict: 'user_id' });
-}
-/** Signed out after 30 minutes without use (file 08). */
-export function useIdleOut(on: boolean, out: () => void, minutes = 30) {
-  useEffect(() => {
-    if (!on || FX) return;
-    // the last use is shared between tabs, so a quiet tab never signs out the one he is working in
-    let at = Date.now(), put = 0;
-    const K = 'sunny.used', last = () => { try { return Math.max(at, Number(localStorage.getItem(K)) || 0); } catch { return at; } };
-    const touch = () => { at = Date.now(); if (at - put > 15_000) { put = at; try { localStorage.setItem(K, String(at)); } catch { /* this tab only */ } } };
-    const ev = ['pointerdown', 'keydown', 'wheel', 'pointermove', 'touchstart'] as const;
-    ev.forEach((e) => window.addEventListener(e, touch, { passive: true }));
-    const id = setInterval(() => { if (Date.now() - last() > minutes * 60_000) out(); }, 30_000);
-    return () => { ev.forEach((e) => window.removeEventListener(e, touch)); clearInterval(id); };
-  }, [on, out, minutes]);
 }
