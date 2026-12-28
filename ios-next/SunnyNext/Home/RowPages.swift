@@ -108,7 +108,7 @@ private struct MoversPage: View {
         H3(m.wt).padding(.top, 28)
         VStack(spacing: 0) { ForEach(m.W) { r in
             if r.id > 0 { Hair() }
-            HStack(spacing: 0) { Text(r.k).f(26, .m, 32, tr: -0.02).frame(width: 48, alignment: .leading); VStack(alignment: .leading, spacing: 1) { Text(r.a).f(16, .m, 22); Text(Fmt.words(r.b)).f(15, .r, 20, C.mute) }; Spacer(minLength: 0) }.frame(minHeight: 68).accessibilityElement(children: .combine)
+            Button { Picks.from(r.a, r.tk, delta: r.d) } label: { HStack(spacing: 0) { Text(r.k).f(26, .m, 32, tr: -0.02).frame(width: 48, alignment: .leading); VStack(alignment: .leading, spacing: 1) { Text(r.a).f(16, .m, 22); Text(Fmt.words(r.b)).f(15, .r, 20, C.mute) }; Spacer(minLength: 0) }.frame(minHeight: 68).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityHint("Opens Sundial")
         } }.padding(.top, 4)
         if !avg.P.isEmpty { Averages(v: avg).padding(.top, 36) }
     }

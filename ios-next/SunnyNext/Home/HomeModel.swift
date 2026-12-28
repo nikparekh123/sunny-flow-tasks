@@ -65,7 +65,7 @@ nonisolated struct PhoneModel: PageModel {
     struct Pair: Sendable, Identifiable { let id: Int; let a: String, b: String }
     struct Book: Sendable { let h: String, l: String, say: String, on: String, B: [Box], R: [Pair] }
     struct Mv: Sendable, Identifiable { let id: Int; let n: String, v: Double, t: String }
-    struct Count: Sendable, Identifiable { let id: Int; let k: String, a: String, b: String }
+    struct Count: Sendable, Identifiable { let id: Int; let k: String, a: String, b: String, tk: [String], d: Bool }
     struct Movers: Sendable { let up: Int, dn: Int, fl: Int, l: String, say: String, M: [Mv], wt: String, W: [Count] }
     struct Ln: Sendable, Identifiable { let n: String, v: Double, p: [Double]; var id: String { n } }
     struct Val: Sendable, Identifiable { let id: Int; let n: String, v: String, z: Int }
@@ -87,7 +87,7 @@ nonisolated struct PhoneModel: PageModel {
             return Time(need: n["t"].str.map { Need(t: $0, s: n["s"].s, c: n["c"].s, to: n["to"].s) },
                 now: w["v"].n.map { Now(v: $0, l: w["l"].s, say: w["say"].s, T: w["T"].a.enumerated().map { Point(id: $0, h: $1["h"].s, t: $1["t"].s, d: $1["d"].s, c: $1["c"].i, k: $1["k"].i) }) },
                 book: Book(h: b["h"].s, l: b["l"].s, say: b["say"].s, on: b["on"].s, B: b["B"].a.enumerated().map { Box(id: $0, n: $1["n"].s, w: $1["w"].d, m: $1["m"].n, s: $1["s"].s, r: $1["r"].nums) }.filter { $0.r.count == 4 }, R: b["R"].a.enumerated().map { Pair(id: $0, a: $1["a"].s, b: $1["b"].s) }),
-                movers: Movers(up: m["up"].i, dn: m["dn"].i, fl: m["fl"].i, l: m["l"].s, say: m["say"].s, M: m["M"].a.enumerated().map { Mv(id: $0, n: $1["n"].s, v: $1["v"].d, t: $1["t"].s) }, wt: m["wt"].s, W: m["W"].a.enumerated().map { Count(id: $0, k: $1["k"].s, a: $1["a"].s, b: $1["b"].s) }),
+                movers: Movers(up: m["up"].i, dn: m["dn"].i, fl: m["fl"].i, l: m["l"].s, say: m["say"].s, M: m["M"].a.enumerated().map { Mv(id: $0, n: $1["n"].s, v: $1["v"].d, t: $1["t"].s) }, wt: m["wt"].s, W: m["W"].a.enumerated().map { Count(id: $0, k: $1["k"].s, a: $1["a"].s, b: $1["b"].s, tk: $1["tk"].a.map(\.s), d: $1["d"].yes) }),
                 markets: Markets(v: k["v"].n, l: k["l"].s, say: k["say"].s, L: k["L"].a.map { Ln(n: $0["n"].s, v: $0["v"].d, p: $0["p"].nums) }, a: k["a"].s, b: k["b"].s, G: k["G"].a.enumerated().map { Group(id: $0, t: $1["t"].s, R: $1["R"].a.enumerated().map { Val(id: $0, n: $1["n"].s, v: $1["v"].s, z: $1["z"].i) }) }),
                 next: Next(h: x["h"].s, l: x["l"].s, say: x["say"].s, D: x["D"].a.enumerated().map { Day(id: $0, w: $1["w"].s, d: $1["d"].s, today: $1["t"].yes, E: $1["E"].a.enumerated().map { Ev(id: $0, n: $1["n"].s, h: $1["h"].s, r: $1["r"].n, c: $1["c"].s) }) }))
         }

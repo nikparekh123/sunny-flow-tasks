@@ -75,7 +75,7 @@ struct WhatIf: View {
                     Text(hg ? (h.state == .start ? "With the hedge" : "With the hedge on") : can ? "Without the hedge" : "Your book").f(13, .r, 18, C.mute)
                     Text(Fmt.usd(hg ? R.net : R.book, plus: true)).f(60, .s, 62, tr: -0.04).lineLimit(1).fit(0.6)
                     Text(S.mine).f(13, .r, 18, C.mute)
-                    VStack(spacing: 3) { ForEach(S.rows, id: \.0) { r in HStack { Text(r.0).f(14, .r, 20, C.mute); Spacer(minLength: 10); Text(r.1).f(14, .s, 20) }.lineLimit(1) } }.padding(.top, 12)
+                    VStack(spacing: 3) { ForEach(S.rows, id: \.0) { r in HStack { Text(r.0).f(14, .r, 20, C.mute); Spacer(minLength: 10); Text(r.1).f(14, .s, 20) }.lineLimit(1).fit(0.75) } }.padding(.top, 12)
                 }
             }.padding(EdgeInsets(top: 28, leading: 28, bottom: 26, trailing: 28)).frame(maxWidth: .infinity, alignment: .leading).background(C.low).accessibilityElement(children: .combine)
             columns(D, amt, hg, R)

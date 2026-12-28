@@ -47,7 +47,9 @@ enum Fmt {
     nonisolated static func pct1(_ v: Double?, plus: Bool = true) -> String { v.map { (abs($0) < 0.05 ? "" : sign($0, plus)) + fix(abs($0), 1) + "%" } ?? "" }
     nonisolated static func num(_ v: Double?, plus: Bool = false) -> String { v.map { sign($0.rounded(), plus) + com(abs($0)) } ?? "" }
     /** Words from the server: his own amounts come as {$14.8K}. Hidden, they become $•••. */
-    static func words(_ s: String) -> String { say(s, hidden) }
+    static func words(_ s: String) -> String { glue(say(s, hidden)) }
+    /** A sign stays with its amount when a sentence breaks into lines. */
+    nonisolated static func glue(_ s: String) -> String { s.replacingOccurrences(of: "+$", with: "+\u{2060}$").replacingOccurrences(of: "\u{2212}$", with: "\u{2212}\u{2060}$") }
     nonisolated static func say(_ s: String, _ hide: Bool) -> String {
         guard s.contains("{") else { return s }
         var out = "", inside = "", on = false

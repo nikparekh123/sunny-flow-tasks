@@ -29,7 +29,7 @@ struct HedgeCard: View {
                     if let c = p.check { foot(c).padding(.top, 10) }
                 }.padding(EdgeInsets(top: 24, leading: 26, bottom: 18, trailing: 26)).frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) { Text("QQQ, day by day").f(12, .r, 16, C.mute); Spacer(minLength: 8); Text(w.cnt).f(12, .s, 16) }.lineLimit(1)
+                    HStack(alignment: .firstTextBaseline) { Text("QQQ, day by day").f(12, .r, 16, C.mute); Spacer(minLength: 8); Text(w.cnt).f(12, .s, 16) }.lineLimit(1).fit(0.75)
                     DayBars(h: h, hot: hot, none: none, day: p.day, wknd: m == .weekend).equatable().frame(height: 112)
                     if on, !h.days.isEmpty { result(h) }
                 }.padding(EdgeInsets(top: 22, leading: 28, bottom: 20, trailing: 28)).frame(maxWidth: .infinity, alignment: .leading).background(C.low)
@@ -119,7 +119,7 @@ struct MostCard: View {
         let keep = p.worth > 0 ? Fmt.half(p.keep / p.worth * 100) : 0, lose = 100 - keep, st = p.hedge?.state ?? .none
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) { Text("The most you can lose").f(13, .r, 18, C.mute); Text(Fmt.usd(-p.lose)).f(20, .s, 26, tr: -0.02); Text("from today").f(12, .r, 16, C.mute) }.lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 8) { Text("The most you can lose").f(13, .r, 18, C.mute); Text(Fmt.usd(-p.lose)).f(20, .s, 26, tr: -0.02); Text("from today").f(12, .r, 16, C.mute) }.lineLimit(1).fit(0.72)
                 Text("Every price at zero while your puts last. " + (st == .none ? "No hedge is on." : "The \(st == .start ? "suggested hedge would be" : "hedge is") extra: \(Fmt.usd(p.q10, plus: true)) if QQQ falls 10%.")).f(12, .r, 16, C.mute).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {

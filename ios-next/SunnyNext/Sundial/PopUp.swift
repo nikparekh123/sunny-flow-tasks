@@ -93,7 +93,7 @@ private struct PayChart: View {
         let x = min(L.hi, max(L.lo, h.x ?? m.n.px)), a = m.at(x, t), v = a.0 + plus, q = m.day(t), other = since ? a.0 : a.0 + m.so
         VStack(alignment: .leading, spacing: 0) {
             Text(Fmt.usd(v, plus: true)).f(42, .s, 46, tr: -0.035).lineLimit(1).fit(0.7)
-            Text("If \(m.n.nm) is at \(em(Payoff.px(x))) on \(Days.wdays[q.w]) \(q.mdy) · \(since ? "from today" : "since bought") \(em(Fmt.usd(other, plus: true)))").f(14, .r, 20, C.mute).padding(.top, 4).frame(minHeight: 44, alignment: .top).fixedSize(horizontal: false, vertical: true)
+            Text("If \(m.n.nm) is at \(em(Payoff.px(x))) on \(Days.wdays[q.w]) \(q.mdy) · \(since ? "from today" : "since bought") \(em(Fmt.glue(Fmt.usd(other, plus: true))))").f(14, .r, 20, C.mute).padding(.top, 4).frame(minHeight: 44, alignment: .top).fixedSize(horizontal: false, vertical: true)
             GeometryReader { g in
                 let G = Geo(L, g.size.width, T, B), labs = labels(G), D = m.L.filter { $0.e >= t && $0.K > L.lo && $0.K < L.hi }
                 ZStack(alignment: .topLeading) {

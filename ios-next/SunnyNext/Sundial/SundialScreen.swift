@@ -40,7 +40,7 @@ struct TabScroll<V: View>: View {
     @ViewBuilder let content: V
     @State private var pos = ScrollPosition(y: Debug.y)
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: gap) { content }.padding(.horizontal, side).padding(.top, 120).padding(.bottom, 128).containerRelativeFrame(.horizontal, alignment: .leading) }
+        ScrollView { VStack(alignment: .leading, spacing: gap) { content }.padding(.horizontal, side).padding(.top, 120).padding(.bottom, 128).coordinateSpace(.named("sun")).containerRelativeFrame(.horizontal, alignment: .leading) }
             .scrollIndicators(.hidden).scrollPosition($pos).scrollDismissesKeyboard(.interactively)
             .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, v in y(max(0, v)) }
             .task { if Debug.y > 0 { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: Debug.y) } }
@@ -63,6 +63,8 @@ struct TodayTab: View {
     @State private var p = Picks.shared
     @State private var pos = ScrollPosition(y: Debug.y)
     @State private var row = ScrollPosition(idType: String.self)
+    /** Where the row of cards begins on the page. */
+    @State private var cards: CGFloat = 0
     @FocusState private var typing: Bool
     @Environment(\.dynamicTypeSize) private var dyn
     var body: some View {
@@ -75,14 +77,15 @@ struct TodayTab: View {
                         head(s.m, sync)
                         if let d = s.m { ReadCard(d: d, set: mine.set, rg: mine.rg, hide: app.hide, key: "\(a.rawValue)\(s.at?.timeIntervalSince1970 ?? 0)").equatable() }
                     }.padding(.horizontal, 16)
-                    if let d = s.m { every(d) }
+                    if let d = s.m { every(d).onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("sun")).minY.rounded() } action: { cards = $0 } }
                 }
             }.padding(.top, 120).padding(.bottom, 128).containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .scrollIndicators(.hidden).scrollPosition($pos).scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, v in y(max(0, v)) }
         .task { if Debug.y > 0 { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: Debug.y) }; if let t = Debug.pop { try? await Task.sleep(for: .seconds(1)); if t == "filter" { Sheets.shared.show(.fit) { FilterSheet(N: Pages.shared.slot(a, "sundial", SundialModel.self).m?.names ?? []) } } else { Sheets.shared.show(.part(0.75)) { PopUp(t: t, a: a) } } } }
-        .onChange(of: a) { was, _ in if let id = row.viewID(type: String.self), all { p.at[was] = id }; p.f = "all"; p.auto = nil; p.q = ""; p.find = false; back() }
+        .onChange(of: a) { was, _ in if p.keep { p.keep = false; return }; if let id = row.viewID(type: String.self), all { p.at[was] = id }; p.f = "all"; p.auto = nil; p.q = ""; p.find = false; back() }
+        .onChange(of: "\(p.jump)\(cards > 0)", initial: true) { if p.jump, cards > 0 { p.jump = false; let y = cards; Task { try? await Task.sleep(for: .milliseconds(60)); pos.scrollTo(y: max(0, y - 126)) } } }
         .onChange(of: p.f) { back() }.onChange(of: p.word) { back() }
     }
     private var all: Bool { p.f == "all" && p.word.isEmpty }

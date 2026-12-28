@@ -110,7 +110,7 @@ struct StepDetail: View, Equatable {
             }
         }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
-    private func stat(_ a: String, _ b: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(a).f(13, .r, 18, C.mute); Text(b).f(17, .s, 24) }.lineLimit(1) }
+    private func stat(_ a: String, _ b: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(a).f(13, .r, 18, C.mute); Text(b).f(17, .s, 24) }.lineLimit(1).fit(0.75) }
     /** Two sets or more: one list in price order, what is done at the end. */
     private var rows: some View {
         VStack(spacing: 0) {
@@ -133,7 +133,7 @@ struct ViewTag: View {
         HStack(spacing: 7) {
             if let v { if v == 0 { Capsule().fill(C.mute).frame(width: 10, height: 2) } else { HStack(spacing: 2) { ForEach(0..<abs(v), id: \.self) { _ in Triangle(up: v > 0).fill(v > 0 ? C.green : C.red).frame(width: 9, height: 8) } } } }
             Text(View5.name(v) ?? none).f(size, w, (size * 1.4).rounded())
-        }.lineLimit(1).fixedSize().accessibilityElement(children: .combine)
+        }.lineLimit(1).fit(0.72).accessibilityElement(children: .combine)
     }
 }
 

@@ -67,7 +67,7 @@ function book(x: Ctx, mo: Mo) {
 function moved(x: Ctx, mo: Mo) {
   const k = basis(x, mo), L = x.N.filter((n) => n.mv[k] != null), up = L.filter((n) => tone(n.mv[k]!) > 0).length, dn = L.filter((n) => tone(n.mv[k]!) < 0).length, fl = L.length - up - dn, w = k === 'w' ? ' this week' : k === 'p' ? ' before the open' : words(x, 'd').on === 'today' ? '' : ` ${words(x, 'd').on}`;
   const G = movers(x, mo) as any[], R = [...(G[0]?.R ?? []).filter((r: any) => r.v > 0).sort((p: any, q: any) => q.v - p.v), ...(G[1]?.R ?? []).filter((r: any) => r.v < 0).sort((p: any, q: any) => q.v - p.v)].map((r: any) => { const m = String(r.d).match(/^\{[^}]*\}/)?.[0]; return { n: r.nm, v: r.v, t: `${String(r.tag).replace(/^(Below|Above) range$/, (_: string, q: string) => `Delta ${q.toLowerCase()} your range`)}${/[.!?]$/.test(r.tag) ? '' : '.'}${m ? ` ${m} for you.` : ''}` }; });
-  const T = three(x, mo).slice(0, 2).map((q: any) => ({ k: q.n, a: q.l, b: q.s })), a = R[0], z = R[R.length - 1], v = (r: any) => `${r.n} ${pc(r.v)}`;
+  const T = three(x, mo).slice(0, 2).map((q: any) => ({ k: q.n, a: q.l, b: q.s, tk: q.t, ...(q.d ? { d: 1 } : {}) })), a = R[0], z = R[R.length - 1], v = (r: any) => `${r.n} ${pc(r.v)}`;
   return { up, dn, fl, l: `${dn} down${fl ? `, ${fl} flat` : ''}${w}`, say: a && z && a !== z ? `${v(a)}, ${v(z)}` : a ? v(a) : 'Nothing moved much', M: R, wt: mo === 'pre' ? 'Worth a thought at the open' : mo === 'open' ? 'Worth a thought' : mo === 'post' ? 'What you did today' : 'What you did this week', W: T };
 }
 

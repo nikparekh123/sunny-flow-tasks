@@ -28,9 +28,9 @@ struct SheetHost: View {
         }.ignoresSafeArea().onChange(of: s.top?.id) { pull = 0 }
     }
     @ViewBuilder private func panel(_ t: Sheets.Item, _ H: CGFloat) -> some View {
-        let inset = t.kind == .inset, shape = UnevenRoundedRectangle(topLeadingRadius: inset ? 28 : 32, bottomLeadingRadius: inset ? 28 : 0, bottomTrailingRadius: inset ? 28 : 0, topTrailingRadius: inset ? 28 : 32, style: .continuous)
+        let inset = t.kind == .inset, shape = UnevenRoundedRectangle(topLeadingRadius: inset ? 30 : 32, bottomLeadingRadius: inset ? 30 : 0, bottomTrailingRadius: inset ? 30 : 0, topTrailingRadius: inset ? 30 : 32, style: .continuous)
         VStack(spacing: 0) {
-            Capsule().fill(Color(0x3A3C41)).frame(width: 36, height: 5).frame(maxWidth: .infinity).frame(height: 24).contentShape(Rectangle()).gesture(drag).accessibilityHidden(true)
+            if !inset { Capsule().fill(Color(0x3A3C41)).frame(width: 36, height: 5).frame(maxWidth: .infinity).frame(height: 24).contentShape(Rectangle()).gesture(drag).accessibilityHidden(true) }
             t.view
         }
         .modifier(High(k: t.kind, H: H))

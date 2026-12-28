@@ -15,7 +15,7 @@ struct PositionCard: View, Equatable {
         let f = i.iv && n.ivX != nil ? Big(l: "IV against its usual", dot: false, v: Fmt.fix(n.ivX!, 1) + "×", c: C.ink, s: "IV \(Int(n.iv.rounded()))% now, usual \(Int((n.ivU ?? 0).rounded()))%", l2: "Delta", v2: Fmt.num(n.d), c2: n.d < 0 ? C.red : C.ink) : dl ? c.delta : c.fair
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 10) { tag; Spacer(minLength: 0); if !c.tag.isEmpty { HStack(spacing: 7) { Circle().fill(C.yellow).frame(width: 7, height: 7); Text(c.tag).f(13, .r, 18) }.fixedSize() } }.frame(height: 18 * k)
+                HStack(spacing: 10) { tag; Spacer(minLength: 0); if !c.tag.isEmpty { HStack(spacing: 7) { Circle().fill(C.yellow).frame(width: 7, height: 7); Text(c.tag).f(13, .r, 18) } } }.lineLimit(1).fit(0.72).frame(height: 18 * k)
                 HStack(spacing: 10) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(n.nm).f(23, .s, 32, tr: -0.02); Text(Fmt.price(n.px)).f(14, .m, 20)
@@ -24,7 +24,7 @@ struct PositionCard: View, Equatable {
                     Spacer(minLength: 0)
                     Text("\(n.rk)").f(15, .s, 20).padding(.horizontal, 9).frame(minWidth: 32, minHeight: 32).background(.white.opacity(0.08), in: Capsule())
                 }.padding(.top, 12)
-                HStack(spacing: 4) { Text("Since bought").f(14, .r, 20, C.mute); Text(n.up == nil ? "Not in yet" : Fmt.pct1(n.up)).f(14, .s, 20, n.up == nil ? C.mute : C.tone(n.up)); if let u = n.upD { Text("(\(Fmt.usd(u, plus: true)))").f(14, .r, 20, C.mute) } }.padding(.top, 8)
+                HStack(spacing: 4) { Text("Since bought").f(14, .r, 20, C.mute); Text(n.up == nil ? "Not in yet" : Fmt.pct1(n.up)).f(14, .s, 20, n.up == nil ? C.mute : C.tone(n.up)); if let u = n.upD { Text("(\(Fmt.usd(u, plus: true)))").f(14, .r, 20, C.mute) } }.fit(0.8).padding(.top, 8)
                 HStack(alignment: .top, spacing: 8) { ForEach(Array(c.q.enumerated()), id: \.offset) { _, q in block(q) } }.padding(.top, 28)
             }.lineLimit(1).padding(EdgeInsets(top: 26, leading: 22, bottom: 22, trailing: 22))
             Spacer(minLength: 0)
@@ -46,14 +46,14 @@ struct PositionCard: View, Equatable {
     }
     @ViewBuilder private var tag: some View {
         if i.tags == .views { ViewTag(v: i.m.v, size: 13, w: .s, none: "No view set") }
-        else if let e = i.n.el, e.count > 2, let k = Econ6.names.firstIndex(of: e[2]) { HStack(spacing: 7) { Circle().fill(Econ6.color[k]).frame(width: 7, height: 7); Text(Econ6.short[k]).f(13, .s, 18) }.fixedSize() }
+        else if let e = i.n.el, e.count > 2, let k = Econ6.names.firstIndex(of: e[2]) { HStack(spacing: 7) { Circle().fill(Econ6.color[k]).frame(width: 7, height: 7); Text(Econ6.short[k]).f(13, .s, 18) } }
     }
     private func block(_ q: Block) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(q.l).f(12, .r, 16, C.mute); Text(q.v).f(18, .s, 24, tr: -0.015, q.c).padding(.top, 2); Text(q.s.isEmpty ? " " : q.s).f(12, .r, 16, C.mute); Text(q.g.isEmpty ? " " : q.g).f(12, .s, 16, q.gc).padding(.top, 6)
         }.fit(0.75).frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func row(_ l: String, _ v: String, _ c: Color, _ s: String) -> some View { HStack(spacing: 6) { Text(l).f(14, .r, 20, C.mute); Spacer(minLength: 4); Text(v).f(14, .s, 20, c); if !s.isEmpty { Text(s).f(14, .r, 20, C.mute) } }.fit(0.85) }
+    private func row(_ l: String, _ v: String, _ c: Color, _ s: String) -> some View { HStack(spacing: 6) { Text(l).f(14, .r, 20, C.mute); Spacer(minLength: 4); Text(v).f(14, .s, 20, c); if !s.isEmpty { Text(s).f(14, .r, 20, C.mute) } }.fit(0.72) }
     /** One small mark beside delta: an arrow for the way it has to go, a check when it is where he wants it. */
     private func mark(_ g: Gap) -> some View { LineIcon(d: g.ok ? "M2 6.4l2.7 2.7L10 3.4" : g.off > 0 ? "M6 1.8v8.4M2.6 6.8L6 10.2l3.4-3.4" : "M6 10.2V1.8M2.6 5.2L6 1.8l3.4 3.4", size: 12, w: 1.8, color: g.ok ? C.gain : i.hot ? C.yellow : C.mute, box: 12) }
 }

@@ -168,7 +168,7 @@ function apart(dv: number, it: number, fe: number, books: number): string | null
 /** The day by the hour, from the account's own readings every 5 minutes (`account_ticks`). Without them the day stays one group. */
 function hours(s: Src, books: string[], P: any, sess: string, live: boolean, nowMin: number, T: string[]) {
   const K: [string, number][] = [['shares', 0], ['calls_bought', 0], ['calls_sold', 1], ['puts_sold', 1], ['puts_bought', 2], ['hedge', 3]];
-  const tk = (s.ticks ?? []).filter((x) => books.includes(x.book_id)).map((x) => ({ ...x, ...nyParts(x.at) })).filter((x) => x.day === sess && x.min >= 570).sort((a, b) => a.min - b.min);
+  const tk = (s.ticks ?? []).filter((x) => books.includes(x.book_id)).map((x) => ({ ...x, ...nyParts(x.at) })).filter((x) => x.day === sess && x.min >= 575).sort((a, b) => a.min - b.min);
   if (books.some((b) => !tk.some((x) => x.book_id === b))) return;
   const end = live ? nowMin : Math.min(960, Math.max(...tk.map((x) => x.min))), marks: number[] = [];
   for (let m = 630; m < end - 4; m += 60) marks.push(m);

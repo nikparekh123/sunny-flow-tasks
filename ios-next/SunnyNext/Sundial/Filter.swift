@@ -10,6 +10,11 @@ import SwiftUI
     /** A filter about delta shows delta while it is on. */
     var auto: BigBy?
     var tags = Tags.views
+    /** Only these companies: a count on Home opens Sundial with them, under Home's own name for them. */
+    var only: (l: String, t: [String]) = ("", [])
+    /** Set by such a press: Sundial then stands on its cards, and the change to both accounts keeps the filter. */
+    var jump = false
+    @ObservationIgnored var keep = false
     var find = false
     var q = ""
     /** Which note boxes are open, and where the row of cards stands in each account. */
@@ -18,9 +23,16 @@ import SwiftUI
     var word: String { q.trimmingCharacters(in: .whitespaces).lowercased() }
     func set(_ x: String) { f = x; auto = x == "neg" || (x.hasPrefix("w") && x != "wn") ? .delta : nil }
     func reset() { f = "all"; auto = nil; lead = nil; tags = .views }
+    /** From Home: Sundial, already filtered. */
+    static func from(_ l: String, _ t: [String], delta: Bool) {
+        let p = shared, app = AppState.shared; p.reset(); p.q = ""; p.find = false; p.keep = app.acct != app.every
+        if !t.isEmpty { p.only = (l, t); p.f = "only"; p.auto = delta ? .delta : nil }
+        app.acct = app.every; Nav.shared.home(); app.tab = .sundial; app.inside = true; app.sundial = .today; p.jump = true
+    }
     static func has(_ f: String, _ n: Pos, _ set: [String: Mine], _ rich: [String]) -> Bool {
         switch f {
         case "all": return true
+        case "only": return shared.only.t.contains(n.t)
         case "neg": return n.d < 0
         case "iv": return rich.contains(n.t)
         case "wn": return set[n.t]?.v == nil
@@ -35,7 +47,7 @@ import SwiftUI
     static let show: [(String, String)] = [("all", "All"), ("neg", "Negative delta"), ("p10", "Calls protect over 10%"), ("p20", "Over 20%"), ("p30", "Over 30%"), ("iv", "High volatility")]
     static let views: [(String, String)] = View5.all.map { ("w\($0.0)", $0.1) } + [("wn", "Not set")]
     static let econ: [(String, String)] = Econ6.names.enumerated().map { ("v\($0.offset)", $0.element) }
-    static func name(_ f: String) -> String { (show + views + econ).first { $0.0 == f }?.1 ?? "" }
+    static func name(_ f: String) -> String { f == "only" ? shared.only.l : (show + views + econ).first { $0.0 == f }?.1 ?? "" }
 }
 struct RoundButton: View { let on: Bool, label: String, d: String; var dot = false; let go: () -> Void
     var body: some View { Button(action: go) { LineIcon(d: d, size: 18, w: 2.2, color: on ? C.page : C.ink).frame(width: 44, height: 44).background(on ? C.ink : C.raised, in: Circle()).overlay(alignment: .topTrailing) { if dot { Circle().fill(.white).frame(width: 10, height: 10).overlay(Circle().strokeBorder(C.page, lineWidth: 2).padding(-2)) } } }.buttonStyle(Press()).accessibilityLabel(label) }

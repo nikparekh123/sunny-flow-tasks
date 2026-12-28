@@ -3,7 +3,7 @@
  * to compare with, and shows only when its own condition is true today. No data or a false condition: no story.
  * The limits are at the top. Kinds are numbered as in the design's list (02-HOME-AND-STORIES), account stories by name.
  */
-import { booksOf, dayOf, money, monthOf, nameOf, nyDate, spanOf, sum, weekOf, type Acct, type Leg, type Src } from './src.ts';
+import { booksOf, dayOf, money, monthOf, nameOf, nyDate, nyParts, spanOf, sum, weekOf, type Acct, type Leg, type Src } from './src.ts';
 import { betName, hedge, ownMoney, positions } from './forecast-sums.ts';
 import { closeOn, closes, context, num as word, quote, weekMove, type Ctx, type Unit } from './blend-base.ts';
 import { moreStories } from './stories-more.ts';
@@ -113,7 +113,8 @@ export function bookPts(s: Src, a: Acct, from: string, to: string): number[] {
     from each company's own price line (its shares exactly; its options by their delta), ending on the real sums. */
 export function dayPath(s: Src, a: Acct): Record<'all' | 'sh' | 'cs' | 'he', number[]> | null {
   const d = dayOf(s, a), books = booksOf(a) as string[], at = new Map<string, any[]>();
-  for (const k of s.ticks ?? []) if (books.includes(k.book_id) && nyDate(k.at) === d.day) at.set(k.at, [...(at.get(k.at) ?? []), k]);
+  // the reading of 9:30 itself is left out: options have no real prices yet at that minute (28 Dec: -22% there, -2% five minutes later)
+  for (const k of s.ticks ?? []) if (books.includes(k.book_id) && nyDate(k.at) === d.day && nyParts(k.at).min >= 575) at.set(k.at, [...(at.get(k.at) ?? []), k]);
   const T = [...at.keys()].sort().filter((k) => at.get(k)!.length === books.length), end = { all: d.usd, sh: d.parts.sh, cs: d.parts.cs, he: d.hedge };
   const fix = (p: number[], e: number) => { const q = [0, ...p]; q[q.length - 1] = e; return q; };
   if (T.length >= 2) {   // two readings are enough for a first line: about ten minutes into the day

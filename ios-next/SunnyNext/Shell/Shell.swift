@@ -27,7 +27,6 @@ struct Shell: View {
         if seen.contains(t) { v().opacity(app.tab == t ? 1 : 0).allowsHitTesting(app.tab == t).accessibilityHidden(app.tab != t) }
     }
 }
-struct PerfScreen: View, Equatable { let on: Bool; var body: some View { Color.clear } }
 
 /** The bar: icons for the three pages. Inside Sundial and Performance it becomes that page's own tabs, with an arrow back. */
 struct BottomBar: View {
