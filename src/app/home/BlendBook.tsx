@@ -25,7 +25,7 @@ function Setup({ d }: { d: Pack }) {
                   <span style={{ fontSize: 24, lineHeight: '30px', fontWeight: 600, letterSpacing: '-.02em', textWrap: 'balance', minHeight: 60 }}>{c.nm}</span>
                 </div>
                 <div role="img" aria-label={say} style={{ display: 'flex', gap: 3, height: 8 }}>{B.map((s, i) => <span key={i} style={{ flex: s.f, minWidth: 2, borderRadius: 4, background: s.bg }} />)}</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '14px 8px' }}>{c.F.map((f: Pack) => <Fact key={f.l} l={f.l} v={words(f.v)} s={words(f.s)} mu={mu} />)}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(calc(50% - 4px),max-content) minmax(0,1fr)', gap: '14px 12px' }}>{c.F.map((f: Pack) => <Fact key={f.l} l={f.l} v={words(f.v)} s={words(f.s)} mu={mu} />)}</div>
               </div>
               <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', padding: '22px 26px 24px', background: he ? 'rgb(50,54,64)' : 'rgba(0,0,0,0.2)' }}>
                 <span style={{ fontSize: 13, lineHeight: '18px', color: mu }}>{c.hL}</span>
@@ -127,7 +127,7 @@ const Inflation = memo(function Inflation({ q }: { q: Pack }) {
           <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, opacity: 0.9 }}>All prices, against a year ago</span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 104, lineHeight: '100px', fontWeight: 700, letterSpacing: '-.05em' }}>{q.v}</span>
-            <span style={{ fontSize: 15, lineHeight: '22px', opacity: 0.9 }}>{String(q.vs).split(' · ').map((w, i, A) => <span key={w} style={{ display: 'inline-block', whiteSpace: 'pre' }}>{w}{i < A.length - 1 ? ' · ' : ''}</span>)}</span>
+            <span style={{ fontSize: 15, lineHeight: '22px', opacity: 0.9 }}>{/not published/.test(q.vs) ? String(q.vs).split(' · ').map((w, i) => <span key={w} style={{ display: i ? 'inline-block' : 'block', whiteSpace: 'pre' }}>{i > 1 ? ' · ' : ''}{w}</span>) : q.vs}</span>
           </div>
           <div style={{ display: 'flex', gap: 28, paddingTop: 18, borderTop: '1px solid rgba(255,255,255,0.25)' }}>{two('Without food and energy', q.core, q.coreS)}{two('On the month', q.mm, q.mmS)}</div>
         </div>

@@ -39,7 +39,7 @@ const wide = (g: Pack) => g.R.some((r: Pack) => r.d.includes('point'));
 const Markets = memo(function Markets({ v }: { v: Pack }) {
   return (
     <Block t="Markets" s={`${v.wS}, and the past month`}>
-      <div className="hp-col hp-mkt" style={{ boxSizing: 'border-box', display: 'grid', gridTemplateColumns: `repeat(${v.OV.length},minmax(0,1fr))`, padding: '10px 0', borderRadius: 28, ...card }}>
+      <div className="hp-col hp-mkt" style={{ boxSizing: 'border-box', display: 'grid', gridTemplateColumns: `repeat(${Math.max(2, v.OV.length)},minmax(0,1fr))`, padding: '10px 0', borderRadius: 28, ...card }}>
         {v.OV.map((g: Pack, i: number) => (
           <div key={g.t} style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6, padding: '16px 28px 10px', borderLeft: `1px solid ${i ? T.hair : 'transparent'}` }}>
             <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600, paddingBottom: 6 }}>{g.t}<span style={{ fontWeight: 400, color: T.mu }}>{g.s}</span></span>
@@ -170,7 +170,7 @@ export const Coming = memo(function Coming({ d, v, mo }: Omit<Part, 'hide'>) {
               <span key={o.t + o.n} className="hp-tab" style={{ display: 'grid', gridTemplateColumns: '92px minmax(0,1.2fr) 64px 64px 64px minmax(0,1.3fr)', gap: 12, alignItems: 'center', padding: '12px 0', borderTop: `1px solid ${T.hair}` }}>
                 <span style={{ ...val, whiteSpace: 'nowrap' }}>{o.t}</span>
                 <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.n}</span><span style={{ ...small, whiteSpace: 'nowrap' }}>{o.s}</span></span>
-                {([['Prior', o.p], ['Forecast', o.f], ['Actual', o.a]] as const).map(([l, x]) => <span key={l} style={{ display: 'flex', flexDirection: 'column' }}><span style={small}>{l}</span><span style={{ ...val, color: l === 'Actual' && (x === 'due' || x === 'not in yet') ? T.mu : T.ink }}>{x}</span></span>)}
+                {(o.n === 'Markets closed' || o.n === 'Markets close early' ? [] : [['Prior', o.p], ['Forecast', o.f], ['Actual', o.a]] as const).map(([l, x]) => <span key={l} style={{ display: 'flex', flexDirection: 'column' }}><span style={small}>{l}</span><span style={{ ...val, color: l === 'Actual' && (x === 'due' || x === 'not in yet') ? T.mu : T.ink }}>{x}</span></span>)}
                 <span style={{ fontSize: 13, lineHeight: '18px', color: T.ink2, textWrap: 'pretty' }}>{words(o.w)}</span>
               </span>
             ))}

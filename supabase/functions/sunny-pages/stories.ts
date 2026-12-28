@@ -116,7 +116,8 @@ export function dayPath(s: Src, a: Acct): Record<'all' | 'sh' | 'cs' | 'he', num
   for (const k of s.ticks ?? []) if (books.includes(k.book_id) && nyDate(k.at) === d.day) at.set(k.at, [...(at.get(k.at) ?? []), k]);
   const T = [...at.keys()].sort().filter((k) => at.get(k)!.length === books.length), end = { all: d.usd, sh: d.parts.sh, cs: d.parts.cs, he: d.hedge };
   const fix = (p: number[], e: number) => { const q = [0, ...p]; q[q.length - 1] = e; return q; };
-  if (T.length >= 6) { const g = (f: (k: any) => number) => T.map((k) => sum(at.get(k)!, f)); return { all: fix(g((k) => k.made), end.all), sh: fix(g((k) => k.shares), end.sh), cs: fix(g((k) => k.calls_sold), end.cs), he: fix(g((k) => k.hedge), end.he) }; }
+  if (T.length >= 2) {   // two readings are enough for a first line: about ten minutes into the day
+    const g = (f: (k: any) => number) => T.map((k) => sum(at.get(k)!, f)); return { all: fix(g((k) => k.made), end.all), sh: fix(g((k) => k.shares), end.sh), cs: fix(g((k) => k.calls_sold), end.cs), he: fix(g((k) => k.hedge), end.he) }; }
   const N = 40, z = () => new Array(N + 1).fill(0), out = { all: z(), sh: z(), cs: z(), he: z() };
   const on = (t: string) => { const q = s.tape[t], e = q?.dayT?.[1] ?? q?.at; return q?.prev && q.day?.length > 5 && e && nyDate(new Date(e * 1000).toISOString()) === d.day ? [q.prev, ...q.day].map((v) => v - q.prev!) : null; };
   if (!on('QQQ')) return null;

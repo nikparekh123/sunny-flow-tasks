@@ -7,6 +7,7 @@
 import { less } from '../lib/motion';
 import { pct1, usd, words } from '../lib/fmt';
 import type { Moment } from '../lib/days';
+import { NEON as LIT, stroke, under, type Frame } from '../ui/stroke';
 
 export interface Line { n: string; p: number[]; /** the text beside its end, when it is not the line's own number */ v?: string; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
 export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; xd?: { en?: [string, string]; band?: [number, string]; stop?: number } }
@@ -86,14 +87,9 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
     const N = 220, p = new Path2D(), x0 = 0; let xe = 0, ye = 0, n = 0;
     for (let i = 0; i <= N; i++) { const x = i / N; if (x > to) break; if (from && x < from) continue; xe = X(x); ye = Y(f(x)); if (n++) p.lineTo(xe, ye); else p.moveTo(xe, ye); }
     if (to < 1) { xe = X(to); ye = Y(f(to)); p.lineTo(xe, ye); }
-    if (fill > 0.003) {
-      const sw = Math.ceil(W / 3), sh = Math.ceil(H / 3), o = sheet.getContext('2d')!, q = new Path2D(p); if (sheet.width !== sw || sheet.height !== sh) { sheet.width = sw; sheet.height = sh; }
-      const fd = (a: number, b: number, ca: string, cz: string) => { const g = o.createLinearGradient(a, 0, b, 0); g.addColorStop(0, ca); g.addColorStop(1, cz); o.fillStyle = g; o.fillRect(0, 0, W, H); };
-      o.setTransform(sw / W, 0, 0, sh / H, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, W, H); q.lineTo(xe, H); q.lineTo(x0, H); q.closePath();
-      const g = o.createLinearGradient(0, TOP - 20, 0, H); g.addColorStop(0, rgb(fill)); g.addColorStop(1, rgb(0)); o.fillStyle = g; o.fill(q); o.globalCompositeOperation = 'destination-in'; fd(x0, x0 + (x1 - x0) * 0.5, 'rgba(0,0,0,0)', '#000'); fd(xe - 90, xe, '#000', 'rgba(0,0,0,0)'); c.drawImage(sheet, 0, 0, W, H);
-    }
-    let s = c.createLinearGradient(x0, 0, x1, 0); s.addColorStop(0, rgb(al * 0.06)); s.addColorStop(0.35, rgb(al * 0.45)); s.addColorStop(1, rgb(al)); c.strokeStyle = dash ? rgb(al) : s; c.lineWidth = wd; c.lineJoin = c.lineCap = 'round'; if (dash) c.setLineDash([0.1, 6]); c.stroke(p); c.setLineDash([]);
-    if (pop && pa > 0.01) { s = c.createLinearGradient(x0, 0, x1, 0); s.addColorStop(0.72, `rgba(${NEON[pop]},0)`); s.addColorStop(1, `rgba(${NEON[pop]},${pa.toFixed(3)})`); c.strokeStyle = s; c.stroke(p); }
+    const f0: Frame = { c, sheet, W, H, x0, x1, top: TOP - 20, bot: H };   // one drawing of a line, shared with Performance
+    if (fill > 0.003) under(f0, p, xe, HI, fill);
+    stroke(f0, p, { color: HI, al, w: wd, dots: dash, neon: pop ? (LIT as Record<string, string>)[pop] ?? '#FFF000' : undefined, tail: pa });
     return [xe, ye];
   }
 

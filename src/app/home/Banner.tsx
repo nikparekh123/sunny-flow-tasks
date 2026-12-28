@@ -1,22 +1,24 @@
 // The first screen of Home: the big chart and the headline, standing still while the page slides over it and it fades.
 import { useEffect, useMemo, useRef } from 'react';
 import { MINUS, full, usd } from '../lib/fmt';
-import { dayStory, left, type Moment } from '../lib/days';
+import { dayStory, isoOf, left, ny, type Moment } from '../lib/days';
 import { ACCT_NAME, type Acct } from '../lib/state';
 import { mountBanner, type Banner as B, type Feed, type Line, type Story, type Turn } from './BannerChart';
 
 const key = (m: Moment) => (m === 'pre' || m === 'weekend' ? m : 'day') as 'pre' | 'day' | 'weekend';
 const LAB = { pre: 'this month', day: 'today', weekend: 'this week' };
-/** Which stretch the small line and the resting line are about. Until the day's first numbers are in, it is the month. */
+/** On the first morning of a new month the last day is still in the old one: "in December", not "this month". */
+const lab = (d: any, k: 'pre' | 'day' | 'weekend') => (k === 'pre' && d?.sess && d.sess.slice(0, 7) !== isoOf(ny()).slice(0, 7) ? `in ${new Date(`${d.sess}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })}` : LAB[k]);
+/** Which stretch the resting line is about. Until the day has two readings to draw, it is the month. The small line says today's number at once. */
 const part = (d: any, m: Moment) => { const k = key(m); return d?.line?.[k] && d.rest?.[k]?.length > 1 ? k : 'pre'; };
 const tri = (v: number) => (Math.round(v) ? `${v < 0 ? '▼' : '▲'} ` : ''), amt = (v: number) => tri(v) + usd(Math.abs(v));
 type Part = ReturnType<typeof key>;
-const smallLine = (L: { v: number; p: number | null } | null | undefined, k: Part) => (L ? `${amt(L.v)}${k === 'pre' && L.p != null ? ` · ${Math.abs(L.p).toFixed(1)}%` : ''} ${LAB[k]}` : '');
+const smallLine = (L: { v: number; p: number | null } | null | undefined, k: Part, d: any) => (L ? `${amt(L.v)}${k === 'pre' && L.p != null ? ` · ${Math.abs(L.p).toFixed(1)}%` : ''} ${lab(d, k)}` : '');
 /** Whose number it is: Together, Sunny, Nicolay, each with their own value, small line and line in the chart. One account: that one, with no name. */
-function turns(d: any, acct: Acct, k: Part, hide: boolean): Turn[] {
+function turns(d: any, acct: Acct, k: Part, now: Part, hide: boolean): Turn[] {
   const one = (a: Acct, x: any, name: string): Turn => {
     const v = d?.accts?.[a] as number | undefined, p = x?.rest?.[k] as number[] | undefined;
-    return { name, value: v == null ? '' : full(v), num: v == null || hide || v < 0 ? null : v, today: smallLine(x?.line?.[k], k), you: p && p.length > 1 ? { n: 'You', p } : null, youName: `${name || 'You'}, ${LAB[k]}` };
+    return { name, value: v == null ? '' : full(v), num: v == null || hide || v < 0 ? null : v, today: x?.line?.[now] ? smallLine(x.line[now], now, d) : smallLine(x?.line?.[k], k, d), you: p && p.length > 1 ? { n: 'You', p } : null, youName: `${name || 'You'}, ${lab(d, k)}` };
   };
   if (acct !== 'T') return [one(acct, d, '')];
   return [one('T', d, ACCT_NAME.T), ...(['S', 'N'] as const).map((a) => one(a, d?.who?.[a], ACCT_NAME[a])).filter((t) => t.value && t.you && t.today)];
@@ -35,7 +37,7 @@ export default function Banner({ d, acct, m, at, hide }: { d: any; acct: Acct; m
   const el = useRef<HTMLDivElement>(null), feed = useRef<Feed | null>(null), mb = useRef<B | null>(null);
   // `at` is here so a holiday, an early close or the last ten minutes are looked up again as the clock runs
   const day = useMemo(() => odd(d, m), [d, m, at]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const who = turns(d, acct, part(d, m), hide);
+  const who = turns(d, acct, part(d, m), key(m), hide);
   feed.current = { key: `${m}${acct}${hide ? 'h' : ''}${d ? '' : '-'}`, moment: m, turns: who, cd: m === 'open' ? left() : '', round: [...(day ? [day] : []), ...((d?.rounds?.[m] as Story[]) ?? [])] };
   useEffect(() => { const b = (mb.current = mountBanner(el.current!, () => feed.current!)); return () => { mb.current = null; b.stop(); }; }, []);
   useEffect(() => { mb.current?.redraw(); });

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePage } from '../lib/data';
 import { clock, isoOf, md, moment, ny, wd, type Moment } from '../lib/days';
 import { full, pct1, usd } from '../lib/fmt';
-import { ACCT_NAME, useApp } from '../lib/state';
+import { ACCT_NAME, every, useApp } from '../lib/state';
 import { useCss } from '../ui/style';
 import { Mark } from './Notice';
 import { allowed, flip, useRead } from './read';
@@ -38,7 +38,7 @@ const Two = ({ a, b }: { a: string; b: string }) => <><span style={{ flex: 1, mi
 
 /** Home on the phone, standing still: his value, the line it rests on, and the first rows. */
 function PhoneHome({ m, seen }: { m: Moment; seen?: Seen }) {
-  const { acct } = useApp(), d = usePage(acct, 'home').data, k0 = m === 'pre' || m === 'weekend' ? m : 'day', k = d?.line?.[k0] && d.rest?.[k0]?.length > 1 ? k0 : 'pre';
+  const app = useApp(), acct = every(app), d = usePage(acct, 'home').data, k0 = m === 'pre' || m === 'weekend' ? m : 'day', k = d?.line?.[k0] && d.rest?.[k0]?.length > 1 ? k0 : 'pre';
   const L = d?.line?.[k] as { v: number } | undefined, P = d?.rest?.[k] as number[] | undefined, lab = k === 'pre' ? 'this month' : k === 'day' ? 'today' : 'this week';
   // the design's own frame: the chart is 264 wide and its names stand to the right of it
   const g = useMemo(() => {
@@ -50,13 +50,13 @@ function PhoneHome({ m, seen }: { m: Moment; seen?: Seen }) {
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', fontVariantNumeric: 'tabular-nums' }}>
       <div style={{ position: 'absolute', left: 20, right: 10, top: 60, height: 44, display: 'flex', alignItems: 'center' }}>
-        <span style={{ marginRight: 8, fontSize: 22, lineHeight: '28px', fontWeight: 600, letterSpacing: '-.02em' }}>{ACCT_NAME[acct]}</span><svg width="14" height="14" viewBox="0 0 24 24" stroke="#8B8E95" strokeWidth="2.6" style={I}><path d="M5 9l7 7 7-7" /></svg><span style={{ flex: 1 }} />
+        <span style={{ flex: 1 }} /><span style={{ width: 44, display: 'flex', justifyContent: 'center' }}><svg width="20" height="20" viewBox="0 0 24 24" style={{ flex: 'none', fill: '#C6C8CD' }}><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></span>
         <span style={{ width: 44, display: 'flex', justifyContent: 'center', opacity: 0.8 }}><svg width="20" height="20" viewBox="0 0 24 24" stroke="#8B8E95" strokeWidth="1.8" style={I}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></svg></span>
         <span style={{ width: 44, display: 'flex', justifyContent: 'center' }}><svg width="20" height="20" viewBox="0 0 24 24" stroke="#C6C8CD" strokeWidth="1.8" style={I}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" /></svg></span>
       </div>
       {d && <div style={{ position: 'absolute', left: 20, top: 104, width: 362, height: 548 }}>
         <div style={{ fontSize: 50, lineHeight: '60px', fontWeight: 500, letterSpacing: '-1.5px' }}>{full(d.accts?.[acct])}</div>
-        {L && <div style={{ fontSize: 16, lineHeight: '24px', color: '#8B8E95', whiteSpace: 'pre' }}>{Math.round(L.v) !== 0 && <span style={{ color: L.v < 0 ? '#FF3D52' : '#00ECA0' }}>{L.v < 0 ? '▼' : '▲'} </span>}{usd(Math.abs(L.v))} {lab}</div>}
+        {L && <div style={{ fontSize: 16, lineHeight: '24px', color: '#8B8E95', whiteSpace: 'pre' }}><span style={{ marginRight: 8, color: '#C6C8CD' }}>{ACCT_NAME[acct]}</span>{Math.round(L.v) !== 0 && <span style={{ color: L.v < 0 ? '#FF3D52' : '#00ECA0' }}>{L.v < 0 ? '▼' : '▲'} </span>}{usd(Math.abs(L.v))} {lab}</div>}
         {g && <svg width="362" height="548" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
           <defs><linearGradient id="nt-g" gradientUnits="userSpaceOnUse" x1="0" x2="264" y1="0" y2="0"><stop offset="0" stopColor="#E4E5E8" stopOpacity=".06" /><stop offset=".35" stopColor="#E4E5E8" stopOpacity=".45" /><stop offset="1" stopColor="#E4E5E8" /></linearGradient></defs>
           <path d={`M0 ${g.z}H264`} stroke="rgba(139,142,149,.2)" /><path d={g.p} fill="none" stroke="url(#nt-g)" strokeWidth="2.75" strokeLinejoin="round" strokeLinecap="round" />
@@ -86,7 +86,7 @@ const LIST = { marginTop: 10, padding: '0 18px', borderRadius: 20, background: '
 export default function Messages() {
   useCss('messages', CSS);
   useEffect(() => { const t = document.title; document.title = 'Notifications · Sunny'; return () => { document.title = t; }; }, []);
-  const { acct } = useApp(), seen = usePage<{ seen?: Seen }>(acct, 'activity').data?.seen, { notify: n } = useRead(), q = useClock(), m = moment(q);
+  const app = useApp(), acct = every(app), seen = usePage<{ seen?: Seen }>(acct, 'activity').data?.seen, { notify: n } = useRead(), q = useClock(), m = moment(q);
   const mv = seen?.move, hd = seen?.hedge, top = mv ?? hd, L = [mv, hd].filter((x): x is Msg => !!x).sort((a, b) => b.d.localeCompare(a.d)), say = (x?: Msg | null) => (x ? `${x.t}. ${x.b}` : '');
   return (
     <div className="app nt" style={{ height: '100vh', overflow: 'auto', background: '#0C0D0E', color: '#E4E5E8' }}>
