@@ -31,7 +31,7 @@ struct CompanyPage: View, Equatable {
         }
         .background(C.page).ignoresSafeArea()
         .keeps(a, "company:\(t)", CompanyModel.self)
-        .onChange(of: "\(slot.at?.timeIntervalSince1970 ?? 0)\(a)\(app.hide)", initial: true) { if let m = slot.m { kept = m; chart.feed = .init(key: "\(a)/\(m.t)/\(m.st.map(\.id).joined())", value: Fmt.price(m.price), today: m.day, you: m.you, st: m.st, hide: app.hide) } }
+        .onChange(of: "\(slot.at?.timeIntervalSince1970 ?? 0)\(a.rawValue)\(app.hide)", initial: true) { if let m = slot.m { kept = m; chart.feed = .init(key: "\(a)/\(m.t)/\(m.st.map(\.id).joined())", value: Fmt.price(m.price), today: m.day, you: m.you, st: m.st, hide: app.hide) } }
         .onChange(of: nav.pile.last?.route, initial: true) { hold() }.onChange(of: phase) { hold() }.onDisappear { chart.hold(true) }
     }
     private func hold() { chart.hold(sc.y > Self.STAGE * 0.8 || nav.pile.last?.route != .company(t) || phase == .background) }

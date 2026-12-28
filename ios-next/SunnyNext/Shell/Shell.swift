@@ -21,10 +21,11 @@ struct Shell: View {
         .ignoresSafeArea()
         .onChange(of: app.tab) { _, t in seen.insert(t) }
         .task { if Debug.open != nil { try? await Task.sleep(for: .seconds(0.4)); Debug.go() } }
+        .task { await Debug.tour() }
         .task { try? await Task.sleep(for: .seconds(1.6)); seen.formUnion([.sundial, .performance]) }   // the other two are made while he reads the first
     }
     @ViewBuilder private func screen<V: View>(_ t: Tab, @ViewBuilder _ v: () -> V) -> some View {
-        if seen.contains(t) { v().opacity(app.tab == t ? 1 : 0).allowsHitTesting(app.tab == t).silent(app.tab != t) }
+        if seen.contains(t) { v().swap(app.tab == t, up: t == .home ? nil : true) }   // Sundial and Performance move only what is under their top line
     }
 }
 
@@ -33,12 +34,14 @@ struct BottomBar: View {
     @State private var app = AppState.shared
     @State private var nav = Nav.shared
     var body: some View {
-        let sub = app.tab != .home && app.inside
+        let sub = app.tab != .home && app.inside, w: CGFloat = !sub ? 218 : app.tab == .sundial ? 352 : 362
         ZStack {
-            if !sub { main.transition(.opacity) }
-            if sub, app.tab == .sundial { SubBar(all: SundialTab.allCases, at: $app.sundial, w: 352, name: \.name, icon: \.icon).transition(.opacity) }
-            if sub, app.tab == .performance { SubBar(all: PerfTab.allCases, at: $app.perf, w: 362, name: \.name, icon: \.icon).transition(.opacity) }
+            main.swap(!sub, up: true)
+            SubBar(all: SundialTab.allCases, at: $app.sundial, w: 352, name: \.name, icon: \.icon).swap(sub && app.tab == .sundial, up: true)
+            SubBar(all: PerfTab.allCases, at: $app.perf, w: 362, name: \.name, icon: \.icon).swap(sub && app.tab == .performance, up: true)
         }
+        .frame(width: w, height: 62).clipShape(Capsule()).glassBar()   // one bar that grows and shrinks, only what is in it changes
+        .animation(Move.go(Move.bar), value: w)
         .padding(.bottom, 28)
         .offset(y: nav.pile.isEmpty && !app.sheet ? 0 : 130)
         .animation(Move.go(Move.page), value: nav.pile.isEmpty && !app.sheet)
@@ -50,7 +53,7 @@ struct BottomBar: View {
             tab(.performance, "Performance") { FillOrLine(d: Ic.bars, color: $0) }
         }
         .background(alignment: .leading) { Thumb(w: 70).offset(x: CGFloat(app.tab.rawValue) * 70).animation(Move.go(Move.thumb), value: app.tab) }
-        .padding(4).glassBar()
+        .padding(4)
     }
     private func tab<V: View>(_ t: Tab, _ name: String, @ViewBuilder _ icon: (Color) -> V) -> some View {
         Button { app.go(t) } label: { icon(app.tab == t ? C.ink : C.mute).frame(width: 70, height: 54) }.buttonStyle(Press()).accessibilityLabel(name).accessibilityAddTraits(app.tab == t ? .isSelected : [])
@@ -73,6 +76,6 @@ struct SubBar<T: Hashable>: View {
             }
         }
         .background(alignment: .leading) { Thumb(w: one).offset(x: 40 + i * one).animation(Move.go(Move.thumb), value: at) }
-        .padding(4).frame(width: w, height: 62).glassBar()
+        .padding(4).frame(width: w, height: 62)
     }
 }

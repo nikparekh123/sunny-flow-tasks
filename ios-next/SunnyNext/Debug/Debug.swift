@@ -34,6 +34,19 @@ nonisolated enum Debug {
         }
     }
     static let books: [String] = (arg("-books") ?? "SN").map(String.init)
+    /** -tour 3 presses Sundial, its four pages, the arrow back and Performance, three times, and prints how long the screen stood still at each press */
+    @MainActor static func tour() async {
+        guard let n = arg("-tour").flatMap({ Int($0) }) else { return }; let a = AppState.shared, w = Watch(); w.start(); try? await Task.sleep(for: .seconds(6))
+        let L: [(String, () -> Void)] = [("sundial", { a.go(.sundial) }), ("forecast", { a.sundial = .forecast }), ("planner", { a.sundial = .planner }), ("coverage", { a.sundial = .coverage }), ("today", { a.sundial = .today }), ("back", { a.leave() }), ("performance", { a.go(.performance) }), ("hedge", { a.perf = .hedge }), ("book", { a.perf = .book }), ("back", { a.leave() }), ("home", { a.go(.home) })]
+        if arg("-first") != nil { w.start(); a.go(.performance); try? await Task.sleep(for: .seconds(0.9)); print("TOUR 0 performance still \(w.worst) ms, frames over 25 ms: \(w.late)"); w.start(); a.go(.home); try? await Task.sleep(for: .seconds(0.9)); print("TOUR 0 home still \(w.worst) ms, frames over 25 ms: \(w.late)") }
+        for i in 1...n { for (k, f) in L { w.start(); f(); try? await Task.sleep(for: .seconds(arg("-pace").flatMap(Double.init) ?? 0.9)); print("TOUR \(i) \(k) still \(w.worst) ms, frames over 25 ms: \(w.late)") } }
+        print("TOUR done")
+    }
+    @MainActor private final class Watch: NSObject {
+        private var last = 0.0, link: CADisplayLink?; var worst = 0, late = 0
+        func start() { if link == nil { link = CADisplayLink(target: self, selector: #selector(tick)); link?.add(to: .main, forMode: .common) }; last = CACurrentMediaTime(); worst = 0; late = 0 }
+        @objc private func tick() { let t = CACurrentMediaTime(), d = Int(((t - last) * 1000).rounded()); last = t; if d > worst { worst = d }; if d > 25 { late += 1 } }
+    }
     #else
     static let fx: String? = nil
     static let at: Date? = nil
@@ -49,5 +62,6 @@ nonisolated enum Debug {
     static let plan: [String] = []
     static let stay: Double? = nil
     @MainActor static func go() {}
+    @MainActor static func tour() async {}
     #endif
 }

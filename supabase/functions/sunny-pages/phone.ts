@@ -37,7 +37,7 @@ function rightNow(x: Ctx) {
   const drive = n.C.find((c: any) => c.k === 'drive'), past = n.P.filter((p) => !p.f).map((p) => { const c = [...by.values()].find((c) => p.a.startsWith(`${c.nm} `)), m = c?.mv.d, o = c ? d.names.find((r) => r.t === c.t) : null, h = o && m != null ? ([['your puts', o.pb], ['its calls', o.cs]] as [string, number][]).filter((r) => r[1] * m < 0 && Math.abs(r[1]) >= Math.abs(o.sh) * 0.15).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0] : null;
     const why = !c || m == null ? '' : canSell(c, 'd') ? ', up enough to sell calls' : canBuy(c, 'd') ? ', down enough to buy' : h ? (m < 0 ? `, ${h[0]} gave back ${money(Math.abs(h[1]))}` : `, ${h[0]} cost ${money(Math.abs(h[1]))}`) : ''; return { h: t12(p.m), t: p.a, d: m == null ? '' : `${pc(m)} now${why}`, c: m == null ? 0 : tone(m), k: 0 }; });
   const soon = n.P.filter((p) => p.f).map((p) => ({ h: t12(p.m), t: p.a, d: 'Still to come', c: 0, k: 2 })), next = n.C.find((c: any) => c.k === 'next'), after = next?.w0 != null ? `${next.v}: ${next.s}`.replace(/^(.+?): (Reports .+)$/, '$1 r$2').replace(/ rReports/, ' reports') : '';
-  return { v: d.usd, l: v == null || flat(v) ? 'today, about the same as QQQ' : `today, ${v > 0 ? 'better than' : 'behind'} QQQ`, say: drive ? (x.N.some((c) => c.nm === drive.v) ? `${drive.v} is most of today’s ${drive.z < 0 ? 'fall' : 'rise'}` : `${drive.v} made most of the difference`) : 'Nothing has moved much yet',
+  return { v: d.usd, l: v == null || flat(v) ? 'today, about the same as QQQ' : `today, ${v > 0 ? 'better than' : 'behind'} QQQ`, say: drive ? (x.N.some((c) => c.nm === drive.v) ? `${drive.v} is most of today’s ${drive.z < 0 ? 'fall' : 'rise'}` : `${drive.v} made most of the difference`) : 'Nothing has moved much yet', brief: drive ? `Mostly ${String(drive.v).replace(/^The /, 'the ')}` : 'Nothing much yet',
     T: [...(past.length ? past : [{ h: '9:30', t: 'The open', d: drive ? drive.s.replace(/^It is/, `${drive.v} is`) : 'Nothing of yours moved more than 5% yet', c: 0, k: 0 }]), { h: '', t: 'Now', d: drive && past.length ? drive.s.replace(/^It is/, `${drive.v} is`) : '', c: 0, k: 1 }, ...soon, { h: n.end === 780 ? '1:00' : '4:00', t: n.end === 780 ? 'The early close' : 'The close', d: after, c: 0, k: 2 }] };
 }
 
@@ -93,7 +93,7 @@ function econ(x: Ctx) {
   const I = inflation(x) as any, B = (economy(x)?.B ?? []) as any[], cpi = plans(x.s).find((m) => m.cat === 'inflation' && m.d >= x.day && !(m.d === x.day && m.t && +m.t.slice(0, 2) * 60 + +m.t.slice(3, 5) <= x.min));
   if (!I) return null;
   const C = [...I.I].map((r: any) => ({ n: r.n === 'Energy' ? 'All energy' : r.n, v: r4(r.v) })).sort((p, q) => q.v - p.v);
-  return { v: I.v, l: `${String(I.v).startsWith('−') ? 'lower' : 'higher'} prices than a year ago`, say: `Prices are up ${I.v} from a year ago`, C, B: B.map((b) => ({ n: b.n, s: b.s, v: b.v })), next: cpi ? `Next inflation number: ${wmd(cpi.d)}, ${clock(cpi.t)}.` : '' };
+  return { v: I.v, l: `${String(I.v).startsWith('−') ? 'lower' : 'higher'} prices than a year ago`, say: `Prices are up ${I.v} from a year ago`, brief: `Prices up ${I.v} in a year`, C, B: B.map((b) => ({ n: b.n, s: b.s, v: b.v })), next: cpi ? `Next inflation number: ${wmd(cpi.d)}, ${clock(cpi.t)}.` : '' };
 }
 
 const EV: Record<string, string> = { inflation: 'Inflation', jobs: 'Jobs report', rates: 'The Fed decides' };
@@ -109,11 +109,12 @@ function next(x: Ctx, mo: Mo) {
   for (let i = 0, d = from; i < 24; i++, d = plus(d, 1)) { const h = holiday(d); if (h) put(d, { n: 'Markets closed', h, k: 'h' }); else if (early(d) && trading(d)) put(d, { n: 'Markets close early', h: '1:00 PM', k: 'h' }); }
   for (const r of reports(x)) { const n = x.by.get(r.t)!, u = usual(x, r.t), c = -sum(n.H.filter((h) => h.leg === 'calls_sold'), (h) => h.qty); put(r.d, { n: n.nm, h: `${r.when === 'amc' ? 'After the close' : r.when === 'bmo' ? 'Before the open' : 'Earnings'}${r.est ? ', day not confirmed' : ''}`, k: 'e', ...(u ? { r: u, c: c ? `${c} ${c === 1 ? 'call' : 'calls'} sold.` : 'No calls sold.' } : {}) }); }
   const D = [...by.keys()].sort().slice(0, 6).map((d) => ({ w: wd(d), d: String(+d.slice(8, 10)), m: md(d).split(' ')[0], t: d === x.day, E: by.get(d)!.sort((p, q) => (p.k < q.k ? 1 : p.k > q.k ? -1 : 0)) }));
-  const k0 = [...by.keys()].sort()[0]; if (!k0) return { h: '', l: '', say: 'Nothing planned', D: [] };
+  const k0 = [...by.keys()].sort()[0]; if (!k0) return { h: '', l: '', say: 'Nothing planned', brief: '', D: [] };
   const e = by.get(k0)!, r0 = e.filter((q) => q.k === 'e'), wh = day(x, k0), one = r0.length ? `${few(r0.map((q) => q.n), 2)} ${r0.length > 1 ? 'report' : 'reports'}` : e[0].k === 'h' ? (e[0].n === 'Markets closed' ? 'Markets are closed' : e[0].n) : e[0].n, first = reports(x)[0];
-  return { h: cap(wh), l: `${one === 'Markets are closed' ? `markets are closed, ${e[0].h}` : r0.length ? `${one}${r0[0].h.startsWith('After') ? ' after the close' : r0[0].h.startsWith('Before') ? ' before the open' : ''}` : `${one}${e[0].h ? `, ${e[0].h}` : ''}`}.${!r0.length && first ? ` ${x.by.get(first.t)!.nm} is the first of yours to report, ${wmd(first.d)}.` : ''}`, say: `${one} ${on(wh)}`, D };
+  return { h: cap(wh), l: `${one === 'Markets are closed' ? `markets are closed, ${e[0].h}` : r0.length ? `${one}${r0[0].h.startsWith('After') ? ' after the close' : r0[0].h.startsWith('Before') ? ' before the open' : ''}` : `${one}${e[0].h ? `, ${e[0].h}` : ''}`}.${!r0.length && first ? ` ${x.by.get(first.t)!.nm} is the first of yours to report, ${wmd(first.d)}.` : ''}`, say: `${one} ${on(wh)}`, brief: r0.length > 1 ? `${r0.length} companies report ${on(wh)}` : one, D };
 }
 
+// `brief` is the same answer said shorter, for a gray line on Home that has no second fact to leave out (D12)
 export const phone: Build = (s, a) => {
   const x = context(s, a); if (!x) return { none: true };
   const M: Mo[] = x.mo === 'post' && !trading(plus(x.lday, 1)) ? ['post', 'weekend'] : [x.mo], sess = x.sess, m0 = `${sess.slice(0, 7)}-01`;

@@ -60,7 +60,7 @@ nonisolated struct HomeModel: PageModel {
 nonisolated struct PhoneModel: PageModel {
     struct Need: Sendable, Equatable { let t: String, s: String, c: String, to: String }
     struct Point: Sendable, Identifiable { let id: Int; let h: String, t: String, d: String, c: Int, k: Int }
-    struct Now: Sendable { let v: Double, l: String, say: String, T: [Point] }
+    struct Now: Sendable { let v: Double, l: String, say: String, brief: String, T: [Point] }
     struct Box: Sendable, Identifiable { let id: Int; let n: String, w: Double, m: Double?, s: String, r: [Double] }
     struct Pair: Sendable, Identifiable { let id: Int; let a: String, b: String }
     struct Book: Sendable { let h: String, l: String, say: String, on: String, B: [Box], R: [Pair] }
@@ -73,10 +73,10 @@ nonisolated struct PhoneModel: PageModel {
     struct Markets: Sendable { let v: Double?, l: String, say: String, L: [Ln], a: String, b: String, G: [Group] }
     struct Bar: Sendable, Identifiable { let id: Int; let n: String, v: Double }
     struct Read: Sendable, Identifiable { let id: Int; let n: String, s: String, v: String }
-    struct Econ: Sendable { let v: String, l: String, say: String, C: [Bar], B: [Read], next: String }
+    struct Econ: Sendable { let v: String, l: String, say: String, brief: String, C: [Bar], B: [Read], next: String }
     struct Ev: Sendable, Identifiable { let id: Int; let n: String, h: String, r: Double?, c: String }
     struct Day: Sendable, Identifiable { let id: Int; let w: String, d: String, today: Bool, E: [Ev] }
-    struct Next: Sendable { let h: String, l: String, say: String, D: [Day] }
+    struct Next: Sendable { let h: String, l: String, say: String, brief: String, D: [Day] }
     struct Money: Sendable { let v: Double, l: String, r: Double, u: Double, C: [(String, Double)], b: Double, say: String }
     struct Time: Sendable { let need: Need?, now: Now?, book: Book, movers: Movers, markets: Markets, next: Next }
     let V: [String: Time], econ: Econ?, money: Money, avg: Avg, key: String
@@ -85,14 +85,14 @@ nonisolated struct PhoneModel: PageModel {
         V = j["V"].o.mapValues { v in
             let n = v["need"], w = v["now"], b = v["book"], m = v["movers"], k = v["markets"], x = v["next"]
             return Time(need: n["t"].str.map { Need(t: $0, s: n["s"].s, c: n["c"].s, to: n["to"].s) },
-                now: w["v"].n.map { Now(v: $0, l: w["l"].s, say: w["say"].s, T: w["T"].a.enumerated().map { Point(id: $0, h: $1["h"].s, t: $1["t"].s, d: $1["d"].s, c: $1["c"].i, k: $1["k"].i) }) },
+                now: w["v"].n.map { Now(v: $0, l: w["l"].s, say: w["say"].s, brief: w["brief"].s, T: w["T"].a.enumerated().map { Point(id: $0, h: $1["h"].s, t: $1["t"].s, d: $1["d"].s, c: $1["c"].i, k: $1["k"].i) }) },
                 book: Book(h: b["h"].s, l: b["l"].s, say: b["say"].s, on: b["on"].s, B: b["B"].a.enumerated().map { Box(id: $0, n: $1["n"].s, w: $1["w"].d, m: $1["m"].n, s: $1["s"].s, r: $1["r"].nums) }.filter { $0.r.count == 4 }, R: b["R"].a.enumerated().map { Pair(id: $0, a: $1["a"].s, b: $1["b"].s) }),
                 movers: Movers(up: m["up"].i, dn: m["dn"].i, fl: m["fl"].i, l: m["l"].s, say: m["say"].s, M: m["M"].a.enumerated().map { Mv(id: $0, n: $1["n"].s, v: $1["v"].d, t: $1["t"].s) }, wt: m["wt"].s, W: m["W"].a.enumerated().map { Count(id: $0, k: $1["k"].s, a: $1["a"].s, b: $1["b"].s, tk: $1["tk"].a.map(\.s), d: $1["d"].yes) }),
                 markets: Markets(v: k["v"].n, l: k["l"].s, say: k["say"].s, L: k["L"].a.map { Ln(n: $0["n"].s, v: $0["v"].d, p: $0["p"].nums) }, a: k["a"].s, b: k["b"].s, G: k["G"].a.enumerated().map { Group(id: $0, t: $1["t"].s, R: $1["R"].a.enumerated().map { Val(id: $0, n: $1["n"].s, v: $1["v"].s, z: $1["z"].i) }) }),
-                next: Next(h: x["h"].s, l: x["l"].s, say: x["say"].s, D: x["D"].a.enumerated().map { Day(id: $0, w: $1["w"].s, d: $1["d"].s, today: $1["t"].yes, E: $1["E"].a.enumerated().map { Ev(id: $0, n: $1["n"].s, h: $1["h"].s, r: $1["r"].n, c: $1["c"].s) }) }))
+                next: Next(h: x["h"].s, l: x["l"].s, say: x["say"].s, brief: x["brief"].s, D: x["D"].a.enumerated().map { Day(id: $0, w: $1["w"].s, d: $1["d"].s, today: $1["t"].yes, E: $1["E"].a.enumerated().map { Ev(id: $0, n: $1["n"].s, h: $1["h"].s, r: $1["r"].n, c: $1["c"].s) }) }))
         }
         let e = j["econ"], y = j["money"]
-        econ = e["v"].str.map { Econ(v: $0, l: e["l"].s, say: e["say"].s, C: e["C"].a.enumerated().map { Bar(id: $0, n: $1["n"].s, v: $1["v"].d) }, B: e["B"].a.enumerated().map { Read(id: $0, n: $1["n"].s, s: $1["s"].s, v: $1["v"].s) }, next: e["next"].s) }
+        econ = e["v"].str.map { Econ(v: $0, l: e["l"].s, say: e["say"].s, brief: e["brief"].s, C: e["C"].a.enumerated().map { Bar(id: $0, n: $1["n"].s, v: $1["v"].d) }, B: e["B"].a.enumerated().map { Read(id: $0, n: $1["n"].s, s: $1["s"].s, v: $1["v"].s) }, next: e["next"].s) }
         money = Money(v: y["v"].d, l: y["l"].s, r: y["r"].d, u: y["u"].d, C: y["C"].a.map { ($0[0].s, $0[1].d) }, b: y["b"].d, say: y["say"].s)
         avg = Avg(j["RC"])
     }

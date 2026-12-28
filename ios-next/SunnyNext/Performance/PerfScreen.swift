@@ -53,7 +53,11 @@ struct PerfScreen: View, Equatable {
         let a = app.acct, days = Pages.shared.slot(a, "perfdays", PerfDays.self), now = Pages.shared.slot(a, "perf", PerfNow.self), hedge = app.perf == .hedge
         ZStack(alignment: .top) {
             ScrollView {
-                Group { if hedge { PerfHedgePage(a: a, on: on) } else { PerfBookPage(roll: roll, on: on, lost: now.missing && now.m == nil || days.missing && days.m == nil) } }
+                // both stay alive; the one that is not on screen takes no room
+                ZStack(alignment: .top) {
+                    PerfBookPage(roll: roll, lost: now.missing && now.m == nil || days.missing && days.m == nil).swap(!hedge, up: on && !hedge).frame(height: hedge ? 0 : nil, alignment: .top)
+                    PerfHedgePage(a: a, on: on && hedge).swap(hedge, up: on && hedge).frame(height: hedge ? nil : 0, alignment: .top)
+                }
                     .padding(.top, 120).padding(.horizontal, 20).padding(.bottom, lift ? 238 : 128).coordinateSpace(.named("perf")).containerRelativeFrame(.horizontal)
             }
             .scrollIndicators(.hidden).scrollPosition($pos)
@@ -61,8 +65,9 @@ struct PerfScreen: View, Equatable {
             Over(roll: roll)
         }
         .ignoresSafeArea()
+        .task { Pages.shared.warm(a, "perfdays", PerfDays.self); Pages.shared.warm(a, "perf", PerfNow.self) }   // ready before he opens it
         .keeps(a, "perfdays", PerfDays.self, on: on).keeps(a, "perf", PerfNow.self, on: on)
-        .onChange(of: "\(a)\(app.accts.count)\(days.at?.timeIntervalSince1970 ?? 0)\(now.at?.timeIntervalSince1970 ?? 0)", initial: true) { perf.feed(a, days.m, now.m, many: app.accts.contains(.T)) }
+        .onChange(of: "\(a.rawValue)\(app.accts.count)\(days.at?.timeIntervalSince1970 ?? 0)\(now.at?.timeIntervalSince1970 ?? 0)", initial: true) { perf.feed(a, days.m, now.m, many: app.accts.contains(.T)) }
         .onChange(of: now.m != nil) { _, y in if y { for o in app.accts where o != a { Pages.shared.warm(o, "perfdays", PerfDays.self); Pages.shared.warm(o, "perf", PerfNow.self) }; Pages.shared.warm(a, "performance", PerfHedge.self) } }
         .onChange(of: app.hide, initial: true) { perf.chart.hides(app.hide) }
         .onChange(of: on && !hedge, initial: true) { _, y in perf.chart.shown(y) }
@@ -82,12 +87,12 @@ struct PerfScreen: View, Equatable {
 }
 
 private struct PerfBookPage: View {
-    let roll: PerfRoll, on: Bool, lost: Bool
+    let roll: PerfRoll, lost: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Performance").f(32, .b, 38, tr: -0.01).accessibilityAddTraits(.isHeader)
             PerfSentence().padding(.top, 6)
-            PerfHeadline(on: on).padding(.top, 20)
+            PerfHeadline().padding(.top, 20)
             PerfSplit().padding(.top, 14)
             PerfChartBox(lost: lost).frame(height: 430).padding(.top, 18).onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("perf")).minY + 18 } action: { roll.chart = $0; roll.moved?() }
             PerfWays().padding(.top, 17)
@@ -117,21 +122,21 @@ private struct PerfSentence: View {
 
 /** The headline. It keeps the room of the longest sentence the switches under it can bring, so a switch never moves the page. */
 private struct PerfHeadline: View {
-    let on: Bool
     @State private var perf = Perf.shared
     @State private var app = AppState.shared
     @State private var w: CGFloat = 362
     @Environment(\.dynamicTypeSize) private var dyn
     var body: some View {
         let t = Fmt.say(perf.v?.say ?? "", app.hide), g = Type.grow(dyn), s = (48 * g).rounded() / 2, n = perf.says.map { Self.lines(Fmt.say($0, app.hide), s, w) }.max() ?? 2
-        PerfTyped(text: t, hush: app.hide, on: on).frame(maxWidth: .infinity, minHeight: CGFloat(max(2, n)) * (30 * g).rounded(), alignment: .topLeading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w = $0 }
+        PerfTyped(text: t, hush: app.hide).frame(maxWidth: .infinity, minHeight: CGFloat(max(2, n)) * (30 * g).rounded(), alignment: .topLeading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w = $0 }
             .accessibilityElement(children: .ignore).accessibilityLabel(t).accessibilityAddTraits(.isHeader)
     }
     private static func lines(_ t: String, _ s: CGFloat, _ w: CGFloat) -> Int { let f = Type.uiFont(s, .m); return whole(((t as NSString).boundingRect(with: CGSize(width: w, height: 900), options: [.usesLineFragmentOrigin], attributes: [.font: f, .kern: -0.03 * s], context: nil).height / f.lineHeight).rounded()) }
 }
 /** Words are typed, as on Home. A number that only ticks is put in its place at once, and so is everything while amounts are hidden. */
 private struct PerfTyped: View {
-    let text: String, hush: Bool, on: Bool
+    let text: String, hush: Bool
+    @State private var app = AppState.shared
     @State private var was = ""
     @State private var upTo: Int?
     var body: some View {
@@ -143,6 +148,7 @@ private struct PerfTyped: View {
             }
     }
     /** The rest of the sentence is there already, only without color, so no word jumps to the next line while it is typed. */
+    private var on: Bool { app.atBook }
     private var shown: AttributedString {
         var a = AttributedString(text.glued); let n = !on && was.isEmpty || was != text && !hush && !Move.less && Self.shape(was) != Self.shape(text) ? 0 : upTo ?? text.count
         if n < text.count { a[a.index(a.startIndex, offsetByCharacters: min(n, a.characters.count))...].foregroundColor = .clear }; return a

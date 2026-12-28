@@ -21,6 +21,9 @@ nonisolated enum PerfTab: Int, Sendable, CaseIterable { case book, shares, calls
         if tab == t { if t == .home { top += 1 } else { withAnimation(Move.go(Move.fade)) { inside = true } }; return }
         tab = t; withAnimation(Move.go(Move.fade)) { inside = t != .home }
     }
+    /** Is this page of Sundial, or Performance's book, on screen? Only the small views that must know read it: a whole page that did would redraw at every switch. */
+    func at(_ t: SundialTab) -> Bool { tab == .sundial && sundial == t }
+    var atBook: Bool { tab == .performance && perf != .hedge }
     /** The arrow in the bar: the three pages again. */
     func leave() { withAnimation(Move.go(Move.fade)) { inside = false } }
     /** Goes up by one when Home is pressed while it is open: the page goes back to its top. */

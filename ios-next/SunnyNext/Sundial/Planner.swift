@@ -75,8 +75,9 @@ import SwiftUI
     func clear() { rows = []; live = [:]; far = .none }
 }
 
-struct PlannerTab: View {
-    let on: Bool, a: Acct, y: (CGFloat) -> Void
+struct PlannerTab: View, Equatable {
+    let a: Acct, y: (CGFloat) -> Void
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.a == b.a }
     @State private var s = PlanStore.shared
     @State private var app = AppState.shared
     @State private var q = Debug.pop == "find" ? "am" : ""

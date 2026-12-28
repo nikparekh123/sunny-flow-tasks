@@ -25,7 +25,7 @@ struct HomeScreen: View, Equatable {
                         Color.clear.frame(height: 104 + st + 8).contentShape(Rectangle())
                             .onTapGesture { p in if p.y > 104 + st - 36, p.x < 170, let d = Dots.hit(p.x - 20, banner) { banner.go(d) } else { banner.next() } }
                             .accessibilityElement().accessibilityLabel(says(home.m, m)).accessibilityAddTraits(.isButton).accessibilityHint("Shows the next story")
-                        Rows(p: rows.m, sold: time.m?.line(app.hide) ?? "Time value", m: m, hide: app.hide).equatable()
+                        Rows(p: rows.m, sold: time.m?.line(app.hide) ?? "Time value", m: m, hide: app.hide, w: g.size.width).equatable()
                     }.padding(.bottom, 112).containerRelativeFrame(.horizontal)
                 }
                 .scrollIndicators(.hidden).scrollPosition($pos)
@@ -40,7 +40,7 @@ struct HomeScreen: View, Equatable {
         .onChange(of: app.top) { withAnimation(Move.go(Move.page)) { pos.scrollTo(edge: .top) } }
         .task(id: "\(m.rawValue)\(on)") { while m == .open, on, !Task.isCancelled { banner.seconds(Days.left()); try? await Task.sleep(for: .seconds(1)) }; banner.seconds("") }   // the last ten minutes count down by the second
     }
-    private func key(_ s: Slot<HomeModel>, _ a: Acct, _ m: Moment) -> String { "\(s.at?.timeIntervalSince1970 ?? 0)\(a)\(m)\(app.hide)" }
+    private func key(_ s: Slot<HomeModel>, _ a: Acct, _ m: Moment) -> String { "\(s.at?.timeIntervalSince1970 ?? 0)\(a.rawValue)\(m.rawValue)\(app.hide)" }
     private func hold() { banner.hold(!on || sc.y > 330 || !nav.pile.isEmpty || phase == .background) }
     private func says(_ h: HomeModel?, _ m: Moment) -> String {
         guard let h else { return "Home" }; let f = h.feed(m, app.every, app.hide)
@@ -118,29 +118,46 @@ private struct MoreMenu: View {
 }
 struct Toggled: View { let on: Bool; var body: some View { Capsule().fill(on ? C.gain : .white.opacity(0.14)).frame(width: 38, height: 24).overlay(alignment: .leading) { Circle().fill(on ? C.page : C.ink2).frame(width: 18, height: 18).offset(x: on ? 17 : 3) }.accessibilityHidden(true) } }
 
-/** The card when something needs him, and the rows. Their order never changes, only their answers do. */
+/** The card when something needs him, and the rows. Their order never changes, only their answers do. Every row is 82 high and its gray
+    line is always one line (Nik, 28 Dec, D12): two facts when they fit up to the arrow, else the first one. All gray lines have one size:
+    15, or larger with his own text size as far as every line still fits. */
 private struct Rows: View, Equatable {
-    let p: PhoneModel?, sold: String, m: Moment, hide: Bool
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.m == b.m && a.sold == b.sold && a.hide == b.hide && a.p?.key == b.p?.key }
+    let p: PhoneModel?, sold: String, m: Moment, hide: Bool, w: CGFloat
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.m == b.m && a.sold == b.sold && a.hide == b.hide && a.w == b.w && a.p?.key == b.p?.key }
+    @Environment(\.dynamicTypeSize) private var dyn
     var body: some View {
-        let t = p?.at(m)
+        let t = p?.at(m), room = w - 128, n = t?.need
+        let S: [Row: String] = [
+            .sold: Self.line(sold, "", room), .now: Self.line(t?.now?.say, t?.now?.brief, room), .book: Self.line(t?.book.say, "", room), .movers: Self.line(t?.movers.say, "", room), .markets: Self.line(t?.markets.say, "", room),
+            .economy: Self.line(p?.econ?.say, p?.econ?.brief, room), .next: Self.line(t?.next.say, t?.next.brief, room), .money: Self.line(hide ? "Realized and unrealized" : p.map { Fmt.words($0.money.say) }, "", room)]
+        let under = n.map { Self.line($0.s, "", room) }, most = (S.values + [under ?? ""]).map { Type.width($0, 15, .r) }.max() ?? 0
+        let size = min(15 * Type.grow(dyn), max(15, (15 * (room - 1) / max(1, most) * 2).rounded(.down) / 2))
         VStack(spacing: 0) {
-            if let n = t?.need {
+            if let n, let under {
                 Button { Nav.shared.open(.company(n.to)) } label: {
-                    HStack(spacing: 14) { Circle().fill(n.c == "r" ? C.red : n.c == "g" ? C.green : C.yellow).frame(width: 9, height: 9).frame(width: 22); words(n.t, n.s); chev }.padding(.vertical, 12).padding(.leading, 16).padding(.trailing, 14).frame(minHeight: 72)
+                    HStack(spacing: 14) { Circle().fill(n.c == "r" ? C.red : n.c == "g" ? C.green : C.yellow).frame(width: 9, height: 9).frame(width: 22); words(n.t, under, size, 2); chev }.padding(.vertical, 12).padding(.leading, 16).padding(.trailing, 14).frame(minHeight: 72)
                         .background(C.card, in: RoundedRectangle(cornerRadius: 18))
                 }.buttonStyle(Press(to: 0.75)).padding(.top, 8).padding(.horizontal, 16)
             }
             VStack(spacing: 0) {
-                row(.sold, Ic.sold, sold); if m == .open { row(.now, Ic.now, t?.now?.say) }
-                row(.book, Ic.book, t?.book.say); row(.movers, Ic.movers, t?.movers.say); row(.markets, Ic.markets, t?.markets.say)
-                row(.economy, Ic.economy, p?.econ?.say); row(.next, Ic.next, t?.next.say); row(.money, Ic.money, hide ? "Realized and unrealized" : p.map { Fmt.words($0.money.say) })
+                row(.sold, Ic.sold, S, size); if m == .open { row(.now, Ic.now, S, size) }
+                row(.book, Ic.book, S, size); row(.movers, Ic.movers, S, size); row(.markets, Ic.markets, S, size)
+                row(.economy, Ic.economy, S, size); row(.next, Ic.next, S, size); row(.money, Ic.money, S, size)
             }.padding(.top, 10).padding(.horizontal, 16)
         }
     }
+    /** The whole line, else its first fact, else the short way to say it. A date holds a comma too, so a line with a short way is never cut at one. */
+    nonisolated static func line(_ s: String?, _ brief: String?, _ room: CGFloat) -> String {
+        guard let s, !s.isEmpty else { return " " }
+        let b = brief ?? "", cut = [", ", ". "].compactMap { s.range(of: $0)?.lowerBound }.min() ?? s.endIndex, first = b.isEmpty ? String(s[..<cut]) : b
+        return MainActor.assumeIsolated { Type.width(s, 15, .r) } <= room - 1 ? s : first
+    }
     private var chev: some View { LineIcon(d: Ic.right, size: 16, w: 2.4, color: C.dim) }
-    private func words(_ a: String, _ b: String) -> some View { VStack(alignment: .leading, spacing: 2) { Text(a).f(18, .s, 23).fixedSize(horizontal: false, vertical: true); Text(b).f(15, .r, 20, C.mute).lineLimit(2).multilineTextAlignment(.leading) }.frame(maxWidth: .infinity, alignment: .leading) }
-    private func row(_ r: Row, _ ic: String, _ s: String?) -> some View {
-        Button { Nav.shared.open(.row(r)) } label: { HStack(spacing: 14) { FillIcon(d: ic, size: 22, color: C.mute); words(r.title, s ?? " "); chev }.padding(.leading, 16).padding(.trailing, 14).frame(minHeight: 66) }.buttonStyle(RowPress())
+    /** The gray line's size is worked out above, so it does not grow a second time here. */
+    private func words(_ a: String, _ b: String, _ size: CGFloat, _ gap: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: gap) { Text(a).f(18, .s, 23).fixedSize(horizontal: false, vertical: true); Text(b).f(size, .r, 20, C.mute).environment(\.dynamicTypeSize, .large).lineLimit(1).fit(0.7) }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
+    }
+    private func row(_ r: Row, _ ic: String, _ S: [Row: String], _ size: CGFloat) -> some View {
+        Button { Nav.shared.open(.row(r)) } label: { HStack(spacing: 14) { FillIcon(d: ic, size: 22, color: C.mute); words(r.title, S[r] ?? " ", size, 4); chev }.padding(.leading, 16).padding(.trailing, 14).frame(height: 82) }.buttonStyle(RowPress())
     }
 }

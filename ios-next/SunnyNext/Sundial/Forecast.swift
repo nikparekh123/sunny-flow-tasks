@@ -2,8 +2,9 @@
 // then the hedge. The sums are the web's (Calc). Nothing here places an order.
 import SwiftUI
 
-struct ForecastTab: View {
-    let on: Bool, a: Acct, y: (CGFloat) -> Void
+struct ForecastTab: View, Equatable {
+    let a: Acct, y: (CGFloat) -> Void
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.a == b.a }
     @State private var app = AppState.shared
     @State private var ck = Checker.shared
     var body: some View {
@@ -14,7 +15,7 @@ struct ForecastTab: View {
                 Asked(p: d, h: h, hide: app.hide)
                 Most(p: d, h: h, hide: app.hide).padding(.top, 52)
                 TheHedge(p: d, h: h, hide: app.hide).padding(.top, 44)
-                    .onChange(of: d.check, initial: true) { _, n in ck.give(n) }.onChange(of: on, initial: true) { was, n in if n { ck.look(true) } else if was != n { ck.look(false) } }
+                    .onChange(of: d.check, initial: true) { _, n in ck.give(n) }.background { Comes(t: .forecast) { was, n in if n { ck.look(true) } else if was != n { ck.look(false) } } }
             } else { VStack(alignment: .leading, spacing: 18) { RoundedRectangle(cornerRadius: 12).fill(C.card).frame(height: 70); RoundedRectangle(cornerRadius: 12).fill(C.card).frame(width: 220, height: 60); RoundedRectangle(cornerRadius: 12).fill(C.card).frame(height: 190) }.padding(.top, 18) }
         }
     }

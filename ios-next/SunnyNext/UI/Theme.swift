@@ -76,10 +76,26 @@ nonisolated enum Move {
     static let page = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.44)
     static let fold = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.32)
     static let fade = Animation.easeOut(duration: 0.2)
+    /** A page that comes, and one that goes. */
+    static let come = Animation.timingCurve(0.2, 0.7, 0.2, 1, duration: 0.3).delay(0.08)
+    static let leave = Animation.easeOut(duration: 0.11)
+    /** The page that left goes back to its waiting place only once it cannot be seen. */
+    static let after = Animation.linear(duration: 0.01).delay(0.12)
+    static let bar = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.36)
     static let thumb = Animation.timingCurve(0.3, 1.5, 0.5, 1, duration: 0.45)
     static var less: Bool { UIAccessibility.isReduceMotionEnabled }
     static func go(_ a: Animation) -> Animation? { less ? nil : a }
 }
+
+/** One page takes the place of another (Nik, 28 Dec: smooth, very simple): the old one goes first, where it is, then the new one comes
+    in softly and up a few points, so the words of two pages never lie over each other. `up` is only for what moves; the names and the bell at the top stay where they are. */
+struct Swap: ViewModifier {
+    let on: Bool, up: Bool
+    /** A page that waits is drawn once, too faint to see, so the first press on it does not have to. */
+    @State private var drawn = false
+    func body(content: Content) -> some View { content.offset(y: up ? 0 : 10).animation(Move.go(up ? Move.come : Move.after), value: up).opacity(on ? 1 : drawn ? 0 : 0.006).animation(Move.go(on ? Move.come : Move.leave), value: on).allowsHitTesting(on).silent(!on).task { try? await Task.sleep(for: .seconds(2)); drawn = true } }
+}
+extension View { func swap(_ on: Bool, up: Bool? = nil) -> some View { modifier(Swap(on: on, up: up ?? on)) } }
 
 extension AnyTransition {
     /** One line of words takes the place of another: the old one leaves first, so the two never lie over each other. */

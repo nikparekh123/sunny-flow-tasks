@@ -15,20 +15,32 @@ struct SundialScreen: View, Equatable {
     var body: some View {
         let a = app.acct, s = Pages.shared.slot(a, "sundial", SundialModel.self), t = app.sundial
         ZStack(alignment: .top) {
-            tab(.today) { TodayTab(on: on && t == .today, a: a, y: move(.today)) }
-            tab(.forecast) { ForecastTab(on: on && t == .forecast, a: a, y: move(.forecast)) }
-            tab(.planner) { PlannerTab(on: on && t == .planner, a: a, y: move(.planner)) }
-            tab(.coverage) { CoverageTab(on: on && t == .coverage, a: a, y: move(.coverage)) }
+            tab(.today) { TodayTab(a: a, y: move(.today)).equatable() }
+            tab(.forecast) { ForecastTab(a: a, y: move(.forecast)).equatable() }
+            tab(.planner) { PlannerTab(a: a, y: move(.planner)).equatable() }
+            tab(.coverage) { CoverageTab(a: a, y: move(.coverage)).equatable() }
             SundialTop(sc: sc)
         }
         .ignoresSafeArea()
         .keeps(a, "sundial", SundialModel.self, on: on).keeps(a, "forecast", ForecastModel.self, on: on && t != .coverage).keeps(a, "activity", SyncModel.self, on: on && t == .today)
         .onChange(of: s.at, initial: true) { if let m = s.m { MineStore.shared.seed(m) } }
         .onChange(of: t) { _, n in seen.insert(n); sc.y = ys[n] ?? 0 }
-        .task(id: "\(on)\(phase == .active)") { if on, phase == .active { await MineStore.shared.pull() } }
+        .task(id: "\(on)\(phase == .active)") { if on, phase == .active { try? await Task.sleep(for: .seconds(0.45)); if !Task.isCancelled { await MineStore.shared.pull() } } }
+        .task { Pages.shared.warm(a, "sundial", SundialModel.self); Pages.shared.warm(a, "activity", SyncModel.self); Pages.shared.warm(a, "forecast", ForecastModel.self); for t in SundialTab.allCases { try? await Task.sleep(for: .seconds(0.6)); seen.insert(t) } }   // the other pages are made one by one before he presses them
     }
-    @ViewBuilder private func tab<V: View>(_ t: SundialTab, @ViewBuilder _ v: () -> V) -> some View { if seen.contains(t) || app.sundial == t { v().opacity(app.sundial == t ? 1 : 0).allowsHitTesting(app.sundial == t).silent(app.sundial != t) } }
+    @ViewBuilder private func tab<V: View>(_ t: SundialTab, @ViewBuilder _ v: () -> V) -> some View { if seen.contains(t) || app.sundial == t { v().swap(app.sundial == t, up: on && app.sundial == t) } }
     private func move(_ t: SundialTab) -> (CGFloat) -> Void { { y in ys[t] = y; if app.sundial == t { sc.y = y } } }
+}
+/** Tells a page of Sundial that it comes on screen, or leaves, without drawing it again. */
+struct Comes: View {
+    let t: SundialTab, go: (Bool, Bool) -> Void
+    @State private var app = AppState.shared
+    var body: some View { Color.clear.onChange(of: app.at(t), initial: true) { was, n in go(was, n) }.accessibilityHidden(true) }
+}
+private struct TodayCheck: View {
+    let c: Check?, go: () -> Void
+    @State private var app = AppState.shared
+    var body: some View { CheckStrip(c: c, on: app.at(.today), go: go) }
 }
 /** Only this small view follows the finger. */
 private struct SundialTop: View { let sc: Scrolled; var body: some View { PhoneTop(y: sc.y) } }
@@ -50,8 +62,9 @@ struct TabScroll<V: View>: View {
         }
     }
 }
-struct TodayTab: View {
-    let on: Bool, a: Acct, y: (CGFloat) -> Void
+struct TodayTab: View, Equatable {
+    let a: Acct, y: (CGFloat) -> Void
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.a == b.a }
     @State private var app = AppState.shared
     @State private var mine = MineStore.shared
     @State private var p = Picks.shared
@@ -67,7 +80,7 @@ struct TodayTab: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 44) {
                     VStack(alignment: .leading, spacing: 28) {
-                        head(s.m, sync).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .topTrailing) { CheckStrip(c: chk, on: on) { app.sundial = .forecast }.frame(width: 226).padding(.top, 3) }
+                        head(s.m, sync).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .topTrailing) { TodayCheck(c: chk) { app.sundial = .forecast }.frame(width: 226).padding(.top, 3) }
                         if let d = s.m { ReadCard(d: d, set: mine.set, rg: mine.rg, hide: app.hide, key: "\(a.rawValue)\(s.at?.timeIntervalSince1970 ?? 0)").equatable() }
                     }.padding(.horizontal, 20)
                     if let d = s.m { every(d).onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("sun")).minY.rounded() } action: { cards = $0 } }

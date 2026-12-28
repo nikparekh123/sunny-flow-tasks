@@ -95,6 +95,10 @@ final class Pages {
 extension View {
     /** Keeps a page's package fresh while this view is on screen and `on` is true. */
     func keeps<M: PageModel>(_ acct: Acct, _ page: String?, _ type: M.Type, on: Bool = true) -> some View {
-        task(id: "\(acct.rawValue)/\(page ?? "")/\(on)") { if on, let p = page { await Pages.shared.watch(acct, p, type) } }
+        task(id: "\(acct.rawValue)/\(page ?? "")/\(on)") {
+            guard on, let p = page else { return }
+            if Pages.shared.slot(acct, p, type).m != nil { try? await Task.sleep(for: .seconds(0.45)); if Task.isCancelled { return } }   // what it has stands still while the page comes in; the newer numbers follow
+            await Pages.shared.watch(acct, p, type)
+        }
     }
 }

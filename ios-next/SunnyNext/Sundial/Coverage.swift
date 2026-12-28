@@ -2,8 +2,9 @@
 // filters, then one row a company, what needs him first. A row opens in its place. It only shows. Nothing here can place an order.
 import SwiftUI
 
-struct CoverageTab: View {
-    let on: Bool, a: Acct, y: (CGFloat) -> Void
+struct CoverageTab: View, Equatable {
+    let a: Acct, y: (CGFloat) -> Void
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.a == b.a }
     enum Show { case all, now, close, weeks }
     /** How far ahead he looks stays while the app is open. */
     @State private var days = 10
@@ -24,7 +25,7 @@ struct CoverageTab: View {
             if d != nil { board(Cover.sorted(A, days, ids == key ? at : [:]), app.hide) }
         }
         .onChange(of: key, initial: true) { sort(A); ids = key }
-        .onChange(of: "\(on)\(phase == .active)") { if on, phase == .active { sort(A) } }
+        .background { Comes(t: .coverage) { was, n in if n, was != n { sort(A) } } }.onChange(of: phase) { if phase == .active, app.at(.coverage) { sort(A) } }
         .onChange(of: a) { f = .all; open = ""; cov = false }
         .environment(\.openURL, OpenURLAction { u in if u.scheme == "row", let id = u.host(percentEncoded: false) { sort(A); reveal(id) }; return .handled })
     }
