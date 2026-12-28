@@ -112,7 +112,7 @@ function build(s: Src, acct: Acct, t: string) {
       own ? (n.since == null ? null : { l: 'Since bought', usd: n.sinceUsd, s: `${n.since > 0 ? '+' : n.since < 0 ? '−' : ''}${Math.abs(n.since).toFixed(1)}%`, x: Math.sign(n.since) }) : n.callsSince != null ? { l: 'Since bought', v: `${sg(n.callsSince)}${Math.abs(n.callsSince).toFixed(1)}%`, s: 'calls bought', x: Math.sign(n.callsSince) } : null,
       own ? { l: 'Shares', v: N0(n.shares), s: paid ? `at ${P2(paid)}` : '' } : bought.length ? { l: 'Calls bought', v: N0(qty(bought)), s: `${bought.length > 1 ? 'from' : 'at'} ${KK(bought[0].K)}` } : null,
       opt ?? { l: 'Options', v: 'None', s: '' },
-      d == null ? null : { l: 'Delta', v: `${d < 0 ? '−' : ''}${N0(Math.abs(d))}`, s: !own ? 'no range, no shares' : rg ? `keep ${N0((n.shares * rg.keep_low) / 100).replace('-', '−')} to ${N0((n.shares * rg.keep_high) / 100).replace('-', '−')}` : 'no range set' },
+      d == null ? null : { l: 'Delta', v: `${d < 0 ? '−' : ''}${N0(Math.abs(d))}`, s: !own ? 'no range, no shares' : rg ? `keep ${[...new Set([rg.keep_low, rg.keep_high].map((v) => N0((n.shares * v) / 100).replace('-', '−')))].join(' to ')}` : 'no range set' },
     ].filter(Boolean);
   }
   // where the price sits: his puts, what he paid, now, the first call sold. With only the price, its year low and high

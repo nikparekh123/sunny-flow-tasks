@@ -8,7 +8,7 @@ import { mine, useViews } from './ViewsStore';
 const T = { mu: '#8B8E95', ink: '#E4E5E8', card: '#1A1B1E', ring: 'inset 0 0 0 1px rgba(255,255,255,.06)', hair: 'rgba(255,255,255,.08)', trk: 'rgba(255,255,255,.12)' };
 export function PanelMetrics({ data }: { data: Data }) {
   useApp(); const s = useViews(), bad = data.names.filter((q: Pos) => { const m = mine(s.set, q.t), w = m.v == null || !q.sh ? null : s.rg[String(m.v)]; return w ? q.d < (q.sh * w[0]) / 100 : q.bad; }).length, last = data.metrics.length - 1;
-  const v = { T, BM: data.metrics.map((m, i) => ({ l: m[0], d: m[1], v: `${words(m[2])}${i === last && bad ? ` · ${bad} in danger` : ''}`, bb: i === last || (i === last - 1 && last % 2) ? 'transparent' : T.hair })) };
+  const v = { T, BM: data.metrics.map((m, i) => ({ l: m[0], d: m[1], v: words(m[2]), w: i === last && bad ? `${bad} in danger` : '', bb: i === last || (i === last - 1 && last % 2) ? 'transparent' : T.hair })) };
   return (
               <section aria-label="Book metrics" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap" }}>
@@ -22,7 +22,7 @@ export function PanelMetrics({ data }: { data: Data }) {
                         <span style={{ fontSize: "15px", lineHeight: "20px", fontWeight: "600" }}>{m.l}</span>
                         <span style={{ fontSize: "13px", lineHeight: "18px", color: v.T.mu, textWrap: "pretty" }}>{m.d}</span>
                       </span>
-                      <span style={{ flex: "none", maxWidth: "46%", textAlign: "right", fontSize: "15px", lineHeight: "20px", fontWeight: "600" }}>{m.v}</span>
+                      <span style={{ flex: "none", maxWidth: "46%", textAlign: "right", fontSize: "15px", lineHeight: "20px", fontWeight: "600" }}>{m.v}{m.w && <span style={{ display: "block" }}>{m.w}</span>}</span>
                     </div>
                   </Fragment>)}
                 </div>

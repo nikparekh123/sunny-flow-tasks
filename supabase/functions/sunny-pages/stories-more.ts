@@ -21,7 +21,7 @@ export const MORE = {
 };
 const last = <T,>(a: T[]) => a[a.length - 1], p2 = (v: number) => `$${Math.abs(v).toFixed(2)}`, d1 = (v: number) => v.toFixed(1).replace(/\.0$/, ''), n0 = (v: number) => Math.round(v).toLocaleString('en-US');
 const bn = (v: number) => (Math.abs(v) >= 1e9 ? `$${d1(v / 1e9)}B` : `$${Math.round(v / 1e6)}M`);
-const of1 = (k: string) => `${k}'s`;
+const of1 = (k: string) => `${k}’s`;
 /** Its price since a day, and its group's fund or a rival since the same day, in percent. */
 const beside = (s: Src, sess: string, t: string, from: string): Line[] => { const f = fundOf(s, t), g = [f, ...rivals(s, t)].find((z) => z && sincePts(s, sess, z, from)), p = sincePts(s, sess, t, from), q = g ? sincePts(s, sess, g, from) : null; return [...(p ? [{ n: 'Its price', p }] : []), ...(q ? [{ n: G[g!]?.[0] ?? nm(s, g!), p: q }] : [])]; };
 /** The past year as the companies' own pages count it: from the first close on or after today's date a year ago. */
@@ -143,7 +143,7 @@ function economy(s: Src, sess: string): Q[] {
   const yr = (n: string, A: S2 | undefined, u: Line['u']): Line | null => (A && A.length > 4 ? { n, p: thin(year(A)), u } : null), full = (L: (Line | null)[]): Line[] => L.filter((l): l is Line => !!l && l.p.length > 1);
   const CPI = yoy(f.CPIAUCNS ?? []), infl = CPI.length > 13 ? last(CPI)[1] : null, pc = (v: number, d: 1 | 2) => `${v.toFixed(d)}%`;
   const moved = (A: S2 | undefined, min: number) => { if (!A || A.length < 5) return null; const y = ago(A, 12), now = last(A)[1]; return y == null || Math.abs(now - y) < min ? null : { now, y }; };
-  { const a = moved(f.UNRATE, MORE.jobless); if (a && infl != null) put({ id: 'jobless', w: `${pc(a.now, 1)} of workers have no job, prices rise ${pc(infl, 1)} a year`, c: 'w', o: 'now', l: full([yr('Out of work', f.UNRATE, 1), yr('Prices', CPI, 1), yr("The Fed's rate", f.DFEDTARU, 2)]) }); }
+  { const a = moved(f.UNRATE, MORE.jobless); if (a && infl != null) put({ id: 'jobless', w: `${pc(a.now, 1)} of workers have no job, prices rise ${pc(infl, 1)} a year`, c: 'w', o: 'now', l: full([yr('Out of work', f.UNRATE, 1), yr('Prices', CPI, 1), yr("The Fed’s rate", f.DFEDTARU, 2)]) }); }
   { const a = moved(f.MORTGAGE30US, MORE.mortgage), H = yoy(f.CUUR0000SAH1 ?? []), t = f.DGS10; if (a && t?.length) put({ id: 'mortgage', w: `A 30-year mortgage costs ${pc(a.now, 2)}, the 10-year rate is ${pc(last(t)[1], 2)}`, c: 'w', o: 'now', l: full([yr('30-year mortgage', f.MORTGAGE30US, 2), yr('10-year rate', t, 2), yr('Housing costs', H, 1)]) }); }
   { const a = moved(f.DRCCLACBS, MORE.late), z = f.UNRATE; if (a && z?.length) put({ id: 'late', w: `${pc(a.now, 2)} of card debt is paid late, ${pc(last(z)[1], 1)} of workers have no job`, c: 'w', o: 'now', l: full([yr('Card debt paid late', f.DRCCLACBS, 2), yr('Out of work', z, 1)]) }); }
   { const A = f.PAYEMS ?? [], D = A.slice(1).map((r, i): [string, number] => [r[0], (r[1] - A[i][1]) * 1000]), C = f.ICSA ?? []; if (D.length > 12 && C.length > 53) { const a = last(D), t = (v: number) => `${n0(Math.abs(v) / 1000)}K`; put({ id: 'hired', w: `Employers ${a[1] >= 0 ? 'added' : 'cut'} ${t(a[1])} jobs in ${monL(a[0])}, ${t(last(C)[1])} people a week ask for jobless pay`, c: 'w', o: 'a month', l: full([{ n: a[1] >= 0 ? 'Jobs added' : 'Jobs cut', p: thin(D.slice(-13).map((r) => r[1])), u: 'c' }, yr('Ask for jobless pay', C, 'c')]) }); } }

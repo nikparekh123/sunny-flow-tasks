@@ -12,6 +12,8 @@ type Rows = Fact[];
 const MD = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const v = (R: Rows, part: string, item: string, period = '') => { const x = R.find((r) => r.part === part && r.item === item && r.period === period)?.value; return x == null ? null : Number(x); };
 const w = (R: Rows, part: string, item: string, period = '') => R.find((r) => r.part === part && r.item === item && r.period === period)?.words ?? null;
+/** A report's own words, with the apostrophe the rest of the site uses. */
+const curl = (x: string) => x.replace(/(?<=\w)'(?=\w|\s|$)/g, '’');
 /** Big dollars as the design writes them: $35.4B, $125B, $820M. */
 export const BIG = (x: number) => { const a = Math.abs(x), s = x < 0 ? '−' : ''; return a >= 1e12 ? `${s}$${(a / 1e12).toFixed(2)}T` : a >= 1e11 ? `${s}$${+(a / 1e9).toFixed(1)}B` : a >= 1e9 ? `${s}$${(a / 1e9).toFixed(1)}B` : `${s}$${Math.round(a / 1e6)}M`; };
 const show = (x: number, unit: string | null): string => (unit?.startsWith('C$') ? show(x, unit.slice(1)).replace('$', 'C$') : unit === '$B' ? BIG(x) : unit === '$' ? `${x < 0 ? '−' : ''}$${Math.abs(x).toFixed(2)}` : unit === '%' ? `${x < 0 ? '−' : ''}${+Math.abs(x).toFixed(1)}%` : (+x.toFixed(1)).toLocaleString('en-US').replace('-', '−'));
@@ -44,8 +46,8 @@ export function reportOf(s: Src, t: string, price: number) {
   const ratio = Object.fromEntries((['pe', 'ps', 'pfcf'] as const).map((k) => [k, R.filter((x) => x.part === 'ratio' && x.item === k && x.value != null).sort((a, b) => (a.period < b.period ? -1 : 1)).slice(0, 5).map((x) => { const y = x.period.slice(0, 4), live = v(R, 'report', 'year') ?? +day.slice(0, 4); return [y, +(Number(x.value) * (+y >= live ? again : 1)).toFixed(2), x.period.endsWith('e') ? 1 : 0]; })]).filter((x) => (x[1] as unknown[]).length >= 3));
   const fair = v(R, 'report', 'fair_value'), high = v(R, 'report', 'target_high') ?? T.high ?? F.tHigh ?? null;
   const buy = v(R, 'rating', 'buy') ?? T.buy ?? null, hold = (v(R, 'rating', 'hold') ?? T.hold ?? 0) as number, sell = (v(R, 'rating', 'sell') ?? T.sell ?? 0) as number, up = v(R, 'rating', 'raised') ?? F.up30 ?? null, cut = v(R, 'rating', 'cut') ?? F.down30 ?? null;
-  const side = (p: string) => R.filter((x) => x.part === p && x.words).sort((a, b) => +a.item - +b.item).slice(0, 4).map((x) => x.words!);
-  const news = R.filter((x) => x.part === 'news' && x.words && /^\d{4}-\d\d-\d\d$/.test(x.period)).sort((a, b) => +a.item - +b.item).slice(0, 3).map((x) => ({ d: MD(x.period), h: x.words!, c: Math.sign(x.value ?? 0) }));
+  const side = (p: string) => R.filter((x) => x.part === p && x.words).sort((a, b) => +a.item - +b.item).slice(0, 4).map((x) => curl(x.words!));
+  const news = R.filter((x) => x.part === 'news' && x.words && /^\d{4}-\d\d-\d\d$/.test(x.period)).sort((a, b) => +a.item - +b.item).slice(0, 3).map((x) => ({ d: MD(x.period), h: curl(x.words!), c: Math.sign(x.value ?? 0) }));
   const next = nextOf(s, t, today), usual = v(R, 'report', 'usual_move');
   if (next) news.unshift({ d: MD(next.d), h: `Next report${next.est ? ', a guess at the day' : ''}.${usual ? ` It usually moves the price about ${Math.round(usual)}%` : ''}`.replace(/\.$/, ''), c: 2 });
   const G = R.find((x) => x.part === 'goal' && x.period === 'now' && x.value != null), before = G ? v(R, 'goal', G.item, 'before') : null;
@@ -56,7 +58,7 @@ export function reportOf(s: Src, t: string, price: number) {
   const lastDay = w(R, 'report', 'last_quarter');
   return {
     at: day, old: age > 10 ? age : null, atS: MD(day), lastS: lastDay ? MD(lastDay) : null, last, biz: biz.filter(Boolean), dollar: fine ? { kept: Math.round(kept!), p: dol.map((x) => Math.round(x!)) } : null, mix: mixOk ? mix : null, score: score.length === 3 ? score : null,
-    ratio: Object.keys(ratio).length ? ratio : null, now: String(v(R, 'report', 'year') ?? day.slice(0, 4)), fair, high, analysts: buy != null && buy + hold + sell > 0 ? { buy, hold, sell, up, cut } : null, pro: side('for'), con: side('against'), news, goal, headline: w(R, 'report', 'headline'),
+    ratio: Object.keys(ratio).length ? ratio : null, now: String(v(R, 'report', 'year') ?? day.slice(0, 4)), fair, high, analysts: buy != null && buy + hold + sell > 0 ? { buy, hold, sell, up, cut } : null, pro: side('for'), con: side('against'), news, goal, headline: curl(w(R, 'report', 'headline') ?? '') || null,
   };
 }
 /** A goal it raised or cut, when the report has no earlier years to draw it from: the goal before, and since the day it said so. */

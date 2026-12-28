@@ -1,6 +1,6 @@
 // The parts a report fills: the last report, the business, its health, the price, for and against, news. A part without
 // its numbers is left out, and the others fill the row.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Mark } from './Mark';
 import { G, INK, MU, Q, R, along, spark, type Rep } from './parts';
 
@@ -143,11 +143,13 @@ function Ratio({ r, keys }: { r: Rep; keys: ('pe' | 'ps' | 'pfcf')[] }) {
 }
 /** The report's own fair value: from his put to the highest target, with now and the report as dots. */
 function Worth({ fair, high, px, put, many }: { fair: number; high: number | null; px: number; put: number | null; many: boolean }) {
-  const D = ([put != null && [many ? 'Your puts' : 'Your put', put, MU], ['Now', px, INK], ['The report', fair, G], high != null && ['Highest', high, MU]].filter(Boolean) as [string, number, string][]).sort((a, b) => a[1] - b[1]), L = along(D, (p, q) => (p === 'The report' || q === 'The report' ? 37 : 30), 27), a = L.find((x) => x.l === 'Now')!.at, z = L.find((x) => x.l === 'The report')!.at;
+  const box = useRef<HTMLDivElement>(null), [w, setW] = useState(258);   // the names need the same room at every width, so the wide card keeps them under their dots
+  useEffect(() => { const e = box.current; if (!e) return; const f = () => setW(Math.max(200, e.clientWidth)); f(); const o = new ResizeObserver(f); o.observe(e); return () => o.disconnect(); }, []);
+  const k = 258 / w, D = ([put != null && [many ? 'Your puts' : 'Your put', put, MU], ['Now', px, INK], ['The report', fair, G], high != null && ['Highest', high, MU]].filter(Boolean) as [string, number, string][]).sort((a, b) => a[1] - b[1]), L = along(D, (p, q) => (p === 'The report' || q === 'The report' ? 37 : 30) * k, 27 * k), a = L.find((x) => x.l === 'Now')!.at, z = L.find((x) => x.l === 'The report')!.at;
   return (
     <div className="co-c">
       <span className="co-l">The report says</span><span className="co-n">${usd(fair)}</span>
-      <div role="img" aria-label={D.map((q) => `${q[0]} $${Math.round(q[1])}`).join(', ')} style={{ position: 'relative', height: 66, margin: '10px 6px 0' }}>
+      <div ref={box} role="img" aria-label={D.map((q) => `${q[0]} $${Math.round(q[1])}`).join(', ')} style={{ position: 'relative', height: 66, margin: '10px 6px 0' }}>
         <span style={{ ...line, left: 0, right: 0, top: 6, background: 'rgba(255,255,255,.12)' }} /><span style={{ position: 'absolute', left: `${Math.min(a, z)}%`, width: `${Math.abs(z - a)}%`, top: 6, height: 2, background: fair >= px ? G : R }} />
         {L.map((r) => <Mark key={r.l} r={r} whole />)}
       </div>

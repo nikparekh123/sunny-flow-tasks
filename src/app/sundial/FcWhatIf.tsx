@@ -13,6 +13,8 @@ const NAME: Record<string, [string, string, string]> = { qqq: ['QQQ', 'Nasdaq 10
 const IC: Record<string, string> = { idx: 'M3 17l5-5 4 3 8-9M15 6h5v5', usd: 'M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.300-4.500 3.200c0 4.300 9 2.300 9 6.600 0 1.900-2 3.200-4.500 3.200s-4.500-1.300-4.500-3', y10: 'M6 18L18 6M7.5 10a2.2 2.2 0 100-4.400 2.200 2.200 0 000 4.400zM16.500 18.400a2.200 2.200 0 100-4.400 2.200 2.200 0 000 4.400z', gld: 'M9 6h6l2 5H7l2-5zM4 13h6l2 5H2l2-5zM14 13h6l2 5H12l2-5z', slv: 'M12 4c4 0 7 1.300 7 3s-3 3-7 3-7-1.300-7-3 3-3 7-3zM5 7v5c0 1.700 3 3 7 3s7-1.300 7-3V7M5 12v5c0 1.700 3 3 7 3s7-1.300 7-3v-5', oil: 'M12 3c3.500 4.500 6 7.800 6 11a6 6 0 01-12 0c0-3.200 2.500-6.500 6-11z' };
 
 const Icon = ({ d }: { d: string }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+/** The shares of the bets are whole numbers that add up to 100, so a tiny bet arrives as 0. */
+const part = (w: number) => (w < 1 ? 'Under 1' : String(Math.round(w)));
 export const Pm = ({ up }: { up?: boolean }) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ display: 'block', flex: 'none' }}><path d={up ? 'M12 6v12M6 12h12' : 'M6 12h12'} /></svg>;
 export const Head = ({ t, s }: { t: string; s: string }) => <div style={{ display: 'flex', alignItems: 'center', gap: '10px 14px', flexWrap: 'wrap' }}><h2 style={{ margin: 0, fontSize: 22, lineHeight: '28px', fontWeight: 600, letterSpacing: '-.01em' }}>{t}</h2><span style={{ flex: 1, minWidth: 200, fontSize: 15, lineHeight: '20px', color: C.mute }}>{s}</span></div>;
 
@@ -54,7 +56,7 @@ export function WhatIf({ p, acct }: { p: Pack; acct: Acct; hide: boolean }) {
   };
   const note = (b: Driver) => {
     if (b.id === D.id) return b.own ? 'you moved them' : 'you moved it';
-    if (D.k === 'all') return `${Math.round(b.w ?? 0)}% of the book`;
+    if (D.k === 'all') return `${part(b.w ?? 0)}% of the book`;
     const cs = p.cs.filter((c) => (c.bet ?? 'own') === b.id);
     if (D.k === 'factor') { const top = [...cs].sort((x, y) => Math.abs(R.byCo.get(y.t) ?? 0) - Math.abs(R.byCo.get(x.t) ?? 0))[0]; return top ? `mostly ${top.n.length > 11 ? top.t : top.n}` : ''; }
     const w = cs.reduce((x, c) => x + c.w, 0), v = w > 0 ? cs.reduce((x, c) => x + (c.b[D.id] ?? 0) * c.w, 0) / w : 0;
@@ -98,7 +100,7 @@ export function WhatIf({ p, acct }: { p: Pack; acct: Acct; hide: boolean }) {
               {ic && <span style={{ display: 'flex', width: 30, height: 30, borderRadius: '50%', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,.08)', color: C.ink2 }}><Icon d={IC[ic[2]]} /></span>}
               <span style={{ ...col(2), minWidth: 0 }}>
                 <span style={{ fontSize: 15, lineHeight: '19px', fontWeight: 600, letterSpacing: '-.01em' }}>{label(d)}</span>
-                {d.k !== 'index' && d.k !== 'factor' && <span style={{ fontSize: 12, lineHeight: '14px', fontWeight: 600, color: C.mute }}>{d.k === 'all' ? usd(whole) : `${Math.round(d.w ?? 0)}% of the book`}</span>}
+                {d.k !== 'index' && d.k !== 'factor' && <span style={{ fontSize: 12, lineHeight: '14px', fontWeight: 600, color: C.mute }}>{d.k === 'all' ? usd(whole) : `${part(d.w ?? 0)}% of the book`}</span>}
               </span>
             </span>
             <span style={{ fontSize: 12, lineHeight: '14px', color: C.mute, textWrap: 'pretty' }}>{ic ? ic[1] : d.k === 'all' ? `All ${p.n} companies move together` : some(d, 3)}</span>
