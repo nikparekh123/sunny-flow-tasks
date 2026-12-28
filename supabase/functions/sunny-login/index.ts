@@ -33,15 +33,13 @@ const num = () => { const a = new Uint32Array(1); do crypto.getRandomValues(a); 
 const isKey = (k: unknown): k is string => typeof k === 'string' && /^[A-Za-z0-9_-]{32,128}$/.test(k), isId = (k: unknown): k is string => typeof k === 'string' && /^[0-9a-f-]{36}$/.test(k);
 const log = (what: string, user_id: string | null, device_id: string | null, detail: Row) => db('login_log', 'POST', { what, user_id, device_id, detail }, 'return=minimal');
 
-/** The person behind an email, only when that login has an account. Never makes one. */
+/** The person behind an email, only when that login has an account. Never makes one. Asks for the few members one by one: the
+ *  whole list of logins fails on the real system, because one old login is blocked until "infinity", which that list cannot read. */
 async function person(email: string): Promise<{ id: string; email: string } | null> {
-  for (let p = 1; p < 50; p++) {
-    const r = await fetch(`${URL_}/auth/v1/admin/users?page=${p}&per_page=200`, { headers: head }); if (!r.ok) throw new Error(`users ${r.status}`);
-    const L = ((await r.json()).users ?? []) as Row[], u = L.find((x) => String(x.email ?? '').toLowerCase() === email);
-    if (u) { const banned = u.banned_until && Date.parse(u.banned_until) > Date.now(); return !banned && (await db(`book_members?user_id=eq.${u.id}&select=book_id&limit=1`)).length ? { id: u.id, email: u.email } : null; }
-    if (L.length < 200) return null;
-  }
-  return null;
+  const ids = [...new Set((await db('book_members?select=user_id&limit=500')).map((x) => String(x.user_id)))];
+  const L = await Promise.all(ids.map(async (id) => { const r = await fetch(`${URL_}/auth/v1/admin/users/${id}`, { headers: head }); if (!r.ok) { await r.body?.cancel(); console.error('member', r.status); return null; } return (await r.json()) as Row; }));
+  const u = L.find((x) => x && String(x.email ?? '').toLowerCase() === email); if (!u) return null;
+  return u.banned_until && !(Date.parse(u.banned_until) <= Date.now()) ? null : { id: u.id, email: u.email };
 }
 /** "Chrome on a Mac": what the browser says it is. The place is left out, we do not know it. */
 function label(ua: string): string {
