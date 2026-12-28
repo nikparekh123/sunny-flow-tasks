@@ -80,3 +80,13 @@ nonisolated enum Move {
     static var less: Bool { UIAccessibility.isReduceMotionEnabled }
     static func go(_ a: Animation) -> Animation? { less ? nil : a }
 }
+
+extension AnyTransition {
+    /** One line of words takes the place of another: the old one leaves first, so the two never lie over each other. */
+    static var words: AnyTransition { .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.24).delay(0.16)), removal: .opacity.animation(.easeIn(duration: 0.14))) }
+}
+
+extension View {
+    /** Not read out: a page that waits behind another, or a picture whose words are said elsewhere. Hiding alone left the parts inside readable. */
+    func silent(_ on: Bool) -> some View { accessibilityElement(children: on ? .ignore : .contain).accessibilityHidden(on) }
+}

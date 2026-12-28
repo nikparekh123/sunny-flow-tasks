@@ -18,7 +18,7 @@ struct WhatIf: View {
                 VStack(alignment: .leading, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) { Text(S.said + (amt != 0 ? " \(S.verb)" : "")).f(12, .r, 16, C.mute).lineLimit(1).fit(0.8); Text(Fc.amt(D, amt)).f(32, .s, 38, tr: -0.03).lineLimit(1) }
                     VStack(spacing: 4) {
-                        HStack(spacing: 16) { pm(Fc.less, "Less") { set(amt - D.step) }; Slider1(v: Binding(get: { Int((amt / D.step).rounded()) }, set: { set(Double($0) * D.step) }), r: -Int(D.mx / D.step)...Int(D.mx / D.step), label: "How much it moves", say: Fc.amt(D, amt), round: true); pm(Fc.plus, "More") { set(amt + D.step) } }
+                        HStack(spacing: 16) { pm(Fc.less, "Less") { set(amt - D.step) }; Slider1(v: Binding(get: { whole((amt / D.step).rounded()) }, set: { set(Double($0) * D.step) }), r: -whole(D.mx / D.step)...Int(D.mx / D.step), label: "How much it moves", say: Fc.amt(D, amt), round: true); pm(Fc.plus, "More") { set(amt + D.step) } }
                         GeometryReader { g in ForEach(Array((D.pts ? [-1, -0.5, 0, 0.5, 1] : [-20, -10, 0, 10, 20.0]).enumerated()), id: \.offset) { i, v in Text(v != 0 ? Fc.amt(D, v) : "0").f(12, .r, 14, C.mute).fixedSize().position(x: 12 + (g.size.width - 24) * CGFloat(i) / 4, y: 7) } }.frame(height: 14).padding(.horizontal, D.pts ? 52 : 48).accessibilityHidden(true)
                     }
                 }.padding(.horizontal, 18).padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading).background(C.card, in: RoundedRectangle(cornerRadius: 22)).overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.05)))

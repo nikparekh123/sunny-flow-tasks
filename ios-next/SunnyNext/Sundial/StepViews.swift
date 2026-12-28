@@ -157,7 +157,7 @@ struct StepsPage: View, Equatable {
                     HStack(alignment: .firstTextBaseline, spacing: 10) { Text("All calls covered").f(18, .s, 25, tr: -0.01); Text("nothing to add").f(15, .r, 21, C.mute) }.padding(.bottom, 6)
                     ForEach(rest) { s in
                         Hair()
-                        HStack(alignment: .firstTextBaseline, spacing: 10) { Text(s.nm).f(16, .m, 22); if !s.who.isEmpty { Text(s.who).f(15, .r, 21, C.mute) }; Spacer(minLength: 12); Text("\(Fmt.many(Int(s.o.cs), "call", "calls")), \(s.i.sh > 0 ? S1.shs(s.i.sh) : "\(Fmt.many(Int(s.i.cb), "call", "calls")) bought")").f(15, .r, 21, C.mute) }.lineLimit(1).fit(0.85).padding(.vertical, 13).accessibilityElement(children: .combine)
+                        HStack(alignment: .firstTextBaseline, spacing: 10) { Text(s.nm).f(16, .m, 22); if !s.who.isEmpty { Text(s.who).f(15, .r, 21, C.mute) }; Spacer(minLength: 12); Text("\(Fmt.many(whole(s.o.cs), "call", "calls")), \(s.i.sh > 0 ? S1.shs(s.i.sh) : "\(Fmt.many(whole(s.i.cb), "call", "calls")) bought")").f(15, .r, 21, C.mute) }.lineLimit(1).fit(0.85).padding(.vertical, 13).accessibilityElement(children: .combine)
                     }
                 }.padding(.top, go.isEmpty ? 0 : 16).padding(.horizontal, 2)
             } else if go.isEmpty, ready { Text("No calls sold in this account.").f(16, .r, 24, C.mute) }

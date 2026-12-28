@@ -12,7 +12,7 @@ struct PositionCard: View, Equatable {
     static let tall: CGFloat = 508
     var body: some View {
         let n = i.n, c = CardText(n, i.m, i.rg, i.hz, when: i.when), g = Cards.gap(n, i.m, i.rg), k = Type.grow(dyn), dl = i.lead == .delta && !i.iv
-        let f = i.iv && n.ivX != nil ? Big(l: "IV against its usual", dot: false, v: Fmt.fix(n.ivX!, 1) + "×", c: C.ink, s: "IV \(Int(n.iv.rounded()))% now, usual \(Int((n.ivU ?? 0).rounded()))%", l2: "Delta", v2: Fmt.num(n.d), c2: n.d < 0 ? C.red : C.ink) : dl ? c.delta : c.fair
+        let f = i.iv && n.ivX != nil ? Big(l: "IV against its usual", dot: false, v: Fmt.fix(n.ivX!, 1) + "×", c: C.ink, s: "IV \(whole(n.iv.rounded()))% now, usual \(whole((n.ivU ?? 0).rounded()))%", l2: "Delta", v2: Fmt.num(n.d), c2: n.d < 0 ? C.red : C.ink) : dl ? c.delta : c.fair
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) { tag; Spacer(minLength: 0); if !c.tag.isEmpty { HStack(spacing: 7) { Circle().fill(C.yellow).frame(width: 7, height: 7); Text(c.tag).f(13, .r, 18) } } }.lineLimit(1).fit(0.72).frame(height: 18 * k)
@@ -97,7 +97,7 @@ struct NoteDrawer: View {
         let x = Said.read(y.x)
         return HStack(spacing: 6) {
             Button { MineStore.shared.end(y.id, done: true) } label: { Tick(on: y.d).frame(width: 32, height: 40) }.buttonStyle(Press()).disabled(!can).accessibilityLabel("Done: \(y.x)")
-            Text(y.x).f(14, .m, 20, y.d ? C.mute : C.ink).strikethrough(y.d).fit(0.8).frame(maxWidth: .infinity, alignment: .leading)
+            Text(y.x).f(14, .m, 18, y.d ? C.mute : C.ink).strikethrough(y.d).lineLimit(2).fit(0.8).frame(maxWidth: .infinity, alignment: .leading)
             if open, let x, !y.d, can {
                 HStack(spacing: 2) { small("M2 6h8", "Fewer") { MineStore.shared.edit(y.id, x.less.t) }; small("M2 6h8M6 2v8", "More") { MineStore.shared.edit(y.id, x.more.t) } }.padding(2).background(.white.opacity(0.07), in: Capsule())
             }

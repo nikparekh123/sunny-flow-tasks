@@ -75,7 +75,7 @@ private struct PerfCalendar: View {
     var body: some View {
         if let b = perf.b, let a = b.D.first, let z = b.D.last {
             let at = b.D[min(b.n - 1, perf.v?.i0 ?? 0)]
-            DatePicker("Your own date", selection: Binding(get: { Self.date(at) }, set: { t in let x = Days.D(n: Int((t.timeIntervalSince1970 / 86400).rounded(.down))).iso; perf.pick.since = x <= a ? "start" : min(x, z) }), in: Self.date(a)...Self.date(z), displayedComponents: .date)
+            DatePicker("Your own date", selection: Binding(get: { Self.date(at) }, set: { t in let x = Days.D(n: whole((t.timeIntervalSince1970 / 86400).rounded(.down))).iso; perf.pick.since = x <= a ? "start" : min(x, z) }), in: Self.date(a)...Self.date(z), displayedComponents: .date)
                 .datePickerStyle(.graphical).labelsHidden().environment(\.calendar, Self.utc).environment(\.timeZone, Self.utc.timeZone).padding(.horizontal, 6).frame(height: 320)
         }
     }

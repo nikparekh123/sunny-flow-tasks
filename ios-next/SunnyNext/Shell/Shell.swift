@@ -24,7 +24,7 @@ struct Shell: View {
         .task { try? await Task.sleep(for: .seconds(1.6)); seen.formUnion([.sundial, .performance]) }   // the other two are made while he reads the first
     }
     @ViewBuilder private func screen<V: View>(_ t: Tab, @ViewBuilder _ v: () -> V) -> some View {
-        if seen.contains(t) { v().opacity(app.tab == t ? 1 : 0).allowsHitTesting(app.tab == t).accessibilityHidden(app.tab != t) }
+        if seen.contains(t) { v().opacity(app.tab == t ? 1 : 0).allowsHitTesting(app.tab == t).silent(app.tab != t) }
     }
 }
 

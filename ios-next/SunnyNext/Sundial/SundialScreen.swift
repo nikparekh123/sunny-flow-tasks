@@ -27,7 +27,7 @@ struct SundialScreen: View, Equatable {
         .onChange(of: t) { _, n in seen.insert(n); sc.y = ys[n] ?? 0 }
         .task(id: "\(on)\(phase == .active)") { if on, phase == .active { await MineStore.shared.pull() } }
     }
-    @ViewBuilder private func tab<V: View>(_ t: SundialTab, @ViewBuilder _ v: () -> V) -> some View { if seen.contains(t) || app.sundial == t { v().opacity(app.sundial == t ? 1 : 0).allowsHitTesting(app.sundial == t).accessibilityHidden(app.sundial != t) } }
+    @ViewBuilder private func tab<V: View>(_ t: SundialTab, @ViewBuilder _ v: () -> V) -> some View { if seen.contains(t) || app.sundial == t { v().opacity(app.sundial == t ? 1 : 0).allowsHitTesting(app.sundial == t).silent(app.sundial != t) } }
     private func move(_ t: SundialTab) -> (CGFloat) -> Void { { y in ys[t] = y; if app.sundial == t { sc.y = y } } }
 }
 /** Only this small view follows the finger. */
@@ -138,7 +138,7 @@ struct TodayTab: View {
                         VStack(spacing: 0) {
                             Button { open(n, d) } label: { PositionCard(i: i).equatable() }.buttonStyle(Press(to: n.opens ? 0.75 : 1)).disabled(!n.opens)
                             if !st.isEmpty { StepUnder(A: st, acct: a.rawValue, can: n.opens) { open(n, d) }.padding(.top, 10).zIndex(1) }
-                            if can || !no.isEmpty { NoteDrawer(n: n, ready: no.isEmpty && !p.open.contains(n.t) ? [] : CardText(n, i.m, mine.rg, hz, when: "").ready, L: no, book: book, can: can, open: Binding { p.open.contains(n.t) } set: { if $0 { p.open.insert(n.t) } else { p.open.remove(n.t) } }) }
+                            if can || !no.isEmpty { NoteDrawer(n: n, ready: no.isEmpty && !p.open.contains(n.t) ? [] : CardText(n, i.m, mine.rg, hz, when: "").ready, L: no, book: book, can: can, open: Binding { p.open.contains(n.t) } set: { if $0 { p.open.insert(n.t); reveal() } else { p.open.remove(n.t) } }) }
                         }.frame(width: 326).id(n.t)
                     }
                 }.scrollTargetLayout()
@@ -158,5 +158,7 @@ struct TodayTab: View {
         if !all { p.set("all"); p.q = "" }
         withAnimation(Move.go(.smooth(duration: 0.6))) { row.scrollTo(id: t, anchor: .leading); pos.scrollTo(id: "steps", anchor: .center) }
     }
+    /** The notes open under the last thing on the page: it slides up, so none of them sits behind the bar. */
+    private func reveal() { Task { try? await Task.sleep(for: .milliseconds(80)); withAnimation(Move.go(Move.fold)) { pos.scrollTo(edge: .bottom) } } }
     private func open(_ n: Pos, _ d: SundialModel) { typing = false; Sheets.shared.show(.part(0.75)) { PopUp(t: n.t, a: a) } }
 }

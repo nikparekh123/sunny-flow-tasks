@@ -98,7 +98,7 @@ private struct CheckInside: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) { CheckDial(size: 20, k: k, run: run, wait: !live, color: run ? C.ink : c.change ? C.yellow : C.ink); Text(run ? "Hedge check" : c.change ? "Found a change" : "Ran \(c.when)").f(13, .r, 18, mu) }
-                Text(ans && c.change ? c.t : Check.cap(c.say(max(1, min(k, c.answer))))).f(21, .s, 32, tr: -0.02).lineLimit(2).fit(0.8).padding(.top, 14).id(k).transition(.opacity)
+                Text(ans && c.change ? c.t : Check.cap(c.say(max(1, min(k, c.answer))))).f(21, .s, 32, tr: -0.02).lineLimit(2).fit(0.8).padding(.top, 14).id(k).transition(.words)
                 Text(k == 1 ? c.names : why).f(13, .r, 18, mu).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
                 Spacer(minLength: 14)
                 HStack(spacing: 22) { ForEach(Array(N.enumerated()), id: \.offset) { i, l in let lit = ans && c.a == i; HStack(spacing: 8) { RoundedRectangle(cornerRadius: 1).fill(lit ? (c.a == 1 ? C.ink : C.yellow) : .white.opacity(0.1)).frame(width: 5, height: 5); Text(l).f(13, .r, 18, lit ? C.ink : mu) } } }

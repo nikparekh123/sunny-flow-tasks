@@ -46,7 +46,7 @@ nonisolated enum Cards {
         guard let v = m.v, n.sh != 0, let w = rg[v] else { return nil }
         func t(_ x: Double) -> Double { Fmt.half(x / 10) * 10 + 0 }
         let lo = n.sh * w.lo / 100, hi = n.sh * w.hi / 100, off = t(n.d > hi ? n.d - hi : n.d < lo ? n.d - lo : 0)
-        return Gap(have: Int(Fmt.half(n.d / n.sh * 100)), want: w, lo: t(lo), hi: t(hi), off: off, usd: abs(off) * n.px)
+        return Gap(have: whole(Fmt.half(n.d / n.sh * 100)), want: w, lo: t(lo), hi: t(hi), off: off, usd: abs(off) * n.px)
     }
     /** The three furthest from what he wants to keep, in dollars: their small arrow is yellow. */
     static func far(_ N: [Pos], _ set: [String: Mine], _ rg: [Int: Keep]) -> Set<String> { Set(N.compactMap { n in gap(n, set[n.t] ?? .none, rg).flatMap { $0.ok ? nil : (n.t, $0.usd) } }.sorted { $0.1 > $1.1 }.prefix(3).map(\.0)) }
@@ -62,7 +62,7 @@ struct CardText {
         let has = (m.lo ?? 0) > 0 && (m.hi ?? 0) > 0 && m.hi! >= m.lo!, lo = m.lo ?? 0, hi = m.hi ?? 0, under = has && n.px < lo, over = has && n.px > hi
         func none(_ l: String) -> Block { Block(l: l, v: "None", s: "", c: C.ink2, g: "", gc: C.gain) }
         func block(_ l: String, _ v: Double, _ s: String, _ g: Gain?) -> Block { Block(l: l, v: Fmt.num(v), s: s, c: C.ink, g: g.map { Cards.sg($0.p) } ?? "", gc: (g?.d ?? 0) < 0 ? C.loss : C.gain) }
-        let first = n.sh != 0 ? Block(l: "Shares", v: Fmt.num(n.sh), s: "at \(Fmt.price(n.avg))", c: C.ink, g: n.cb > 0 && n.cbG != nil ? Fmt.many(Int(n.cb), "call", "calls") + " " + Fmt.usd(n.cbG!.d, plus: true) : "", gc: (n.cbG?.d ?? 0) < 0 ? C.loss : C.gain) : block("Calls bought", n.cb, Cards.strikes(n) { !$0.put && $0.q > 0 }, nil)
+        let first = n.sh != 0 ? Block(l: "Shares", v: Fmt.num(n.sh), s: "at \(Fmt.price(n.avg))", c: C.ink, g: n.cb > 0 && n.cbG != nil ? Fmt.many(whole(n.cb), "call", "calls") + " " + Fmt.usd(n.cbG!.d, plus: true) : "", gc: (n.cbG?.d ?? 0) < 0 ? C.loss : C.gain) : block("Calls bought", n.cb, Cards.strikes(n) { !$0.put && $0.q > 0 }, nil)
         q = [first, n.cs > 0 ? block("Calls sold", n.cs, Cards.strikes(n) { !$0.put && $0.q < 0 }, n.csG) : none("Calls sold"), n.ph > 0 ? block("Puts bought", n.ph, Cards.strikes(n) { $0.put && $0.q > 0 }, n.phG) : none("Puts bought")]
         let neg = n.d < 0, dv = Fmt.num(n.d), w = m.v.flatMap { rg[$0] }
         func kn(_ x: Double) -> String { Fmt.num((n.sh * x / 1000).rounded() * 10) }
@@ -79,7 +79,7 @@ struct CardText {
         let vw = View5.name(m.v) ?? "No view set", up = n.up ?? 0
         say = "\(n.nm). \(vw). \(n.mv < 0 ? "Down" : "Up") \(Fmt.pct(abs(n.mv), plus: false)) \(when)" + (n.up == nil ? "." : ", \(Fmt.pct1(up)) since bought.") + (has ? " \(worth), \(fl.lowercased()) \(fv)." : " No fair value set.") + (n.tg == nil ? "" : " Analysts, on average, \(tg), \(tgP).") + (n.fall == nil ? "" : " If it falls 20 percent, \(fall).") + (tag.isEmpty ? "" : " \(tag).")
         // ready notes, from what the position is missing and what he thinks of it
-        let need = max(0, Int(n.sh / 100)), cs = Int(n.cs), ph = Int(n.ph), free = need - cs, pu = need - ph, v = m.v ?? 0, stp = n.sh >= 500 || n.sh == 0 ? 100 : 50; var T: [Said] = []
+        let need = max(0, whole(n.sh / 100)), cs = whole(n.cs), ph = whole(n.ph), free = need - cs, pu = need - ph, v = m.v ?? 0, stp = n.sh >= 500 || n.sh == 0 ? 100 : 50; var T: [Said] = []
         if v > 0 { T.append(Said("Add", stp, "shares")) }; if v < 0, n.sh != 0 { T.append(Said("Sell", stp, "shares")) }; if free > 0 { T.append(Said("Sell", min(free, 2), "calls")) }; if pu > 0 { T.append(Said("Buy", min(pu, 5), "puts")) }; if cs > 0 { T.append(Said("Close", min(cs, 2), "calls")) }
         if v == 0 { T.append(Said("Add", stp, "shares")) }; if ph > 0, v > 0 { T.append(Said("Close", min(ph, 5), "puts")) }; if ph == 0, pu <= 0, n.sh != 0 { T.append(Said("Buy", 1, "puts")) }; if v >= 0, n.sh != 0 { T.append(Said("Sell", stp, "shares")) }
         ready = Array(T.prefix(5))

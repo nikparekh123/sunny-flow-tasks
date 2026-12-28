@@ -62,7 +62,7 @@ struct PopUp: View {
     private func back(_ g: Gap, _ W: [Payoff.Way], _ view: String) -> some View {
         func s(_ v: Int) -> String { v < 0 ? "\(Fmt.minus)\(-v)" : "\(v)" }
         return VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) { Text("\(Fmt.num(abs(g.off))) delta too \(g.off > 0 ? "high" : "low")").f(17, .s, 24, tr: -0.01); Text("You have \(s(g.have))%. \(view) is \(s(Int(g.want.lo))) to \(s(Int(g.want.hi)))%.").f(13, .r, 18, C.mute) }
+            VStack(alignment: .leading, spacing: 2) { Text("\(Fmt.num(abs(g.off))) delta too \(g.off > 0 ? "high" : "low")").f(17, .s, 24, tr: -0.01); Text("You have \(s(g.have))%. \(view) is \(s(whole(g.want.lo))) to \(s(whole(g.want.hi)))%.").f(13, .r, 18, C.mute) }
             VStack(alignment: .leading, spacing: 14) { ForEach(Array(W.enumerated()), id: \.offset) { i, w in VStack(alignment: .leading, spacing: 0) { Text(i > 0 ? "Or " + Check.low(w.a) : w.a).f(15, .s, 20); Text((w.b.isEmpty ? "B" : w.b + ", b") + "rings you to \(s(w.to))%").f(13, .r, 18, C.mute) } } }
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(C.low, in: RoundedRectangle(cornerRadius: 22)).padding(.top, 36)
     }
@@ -125,7 +125,7 @@ private struct PayChart: View {
     }
     private func labels(_ G: Geo) -> [Lab] {
         func half(_ c: Lab) -> CGFloat { max(CGFloat(c.t.count) * 6.2, CGFloat(c.v.count) * 7.9) / 2 + 6 }
-        func name(_ c: Lab) -> Lab { var c = c; let n = Int(abs(c.q)); c.t = "\(c.q < 0 ? "Sold" : "Bought") \(n) \(c.c ? "call" : "put")\(n == 1 ? "" : "s")"; c.v = (c.o < 0 ? "← " : "") + (c.lo == c.hi ? Payoff.px(c.lo) : "\(Payoff.px(c.lo)) to \(Payoff.px(c.hi))") + (c.o > 0 ? " →" : ""); c.x = c.o != 0 ? (c.o > 0 ? G.w + 6 : -6) : (G.X(c.lo) + G.X(c.hi)) / 2; c.w = half(c); return c }
+        func name(_ c: Lab) -> Lab { var c = c; let n = whole(abs(c.q)); c.t = "\(c.q < 0 ? "Sold" : "Bought") \(n) \(c.c ? "call" : "put")\(n == 1 ? "" : "s")"; c.v = (c.o < 0 ? "← " : "") + (c.lo == c.hi ? Payoff.px(c.lo) : "\(Payoff.px(c.lo)) to \(Payoff.px(c.hi))") + (c.o > 0 ? " →" : ""); c.x = c.o != 0 ? (c.o > 0 ? G.w + 6 : -6) : (G.X(c.lo) + G.X(c.hi)) / 2; c.w = half(c); return c }
         var A = m.L.filter { $0.e >= t }.map { l in name(Lab(c: l.c, q: l.q, lo: l.K, hi: l.K, o: l.K <= L.lo ? -1 : l.K >= L.hi ? 1 : 0)) }.sorted { $0.lo < $1.lo }
         // the same kind, too close to read: joined into one label
         var g = 1; while g < A.count { let p = A[g - 1], n = A[g]; if p.c == n.c, p.q * n.q > 0, p.o == n.o, n.x - p.x < p.w + n.w { A.replaceSubrange(g - 1...g, with: [name(Lab(c: p.c, q: p.q + n.q, lo: p.lo, hi: n.hi, o: p.o))]); g = 1 } else { g += 1 } }

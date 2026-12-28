@@ -26,7 +26,7 @@ struct NoticeHost: View {
                 Self.keep(x.about); n = x; try? await Task.sleep(for: .milliseconds(30)); withAnimation(Move.less ? .easeOut(duration: 0.2) : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.5)) { on = true }
                 AccessibilityNotification.Announcement("\(x.t). \(x.b)").post()
             }
-            .task(id: "\(on)|\(pull == nil)") { guard on, pull == nil else { return }; try? await Task.sleep(for: .seconds(Self.STAY)); if !Task.isCancelled { shut() } }
+            .task(id: "\(on)|\(pull == nil)") { guard on, pull == nil else { return }; try? await Task.sleep(for: .seconds(Debug.stay ?? Self.STAY)); if !Task.isCancelled { shut() } }
     }
     private func next(_ L: [ActivityModel.Note]) -> ActivityModel.Note? { let was = Self.shown(), h = Days.mins(Days.now()) / 60; return was.count < 3 && h >= 7 && h < 21 ? L.first { seen.on($0.k) && !was.contains($0.about) } : nil }
     private func shut() { left = Date(); withAnimation(Move.less ? .easeOut(duration: 0.2) : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.5)) { on = false } }
@@ -38,8 +38,17 @@ struct NoticeHost: View {
         switch n.k {
         case "ibkr": Nav.shared.open(.activity)
         case "hedge": Nav.shared.home(); app.tab = .sundial; app.inside = true; app.sundial = .forecast
-        case "calls": if let t = n.tk { Nav.shared.home(); app.tab = .sundial; app.inside = true; app.sundial = .today; let a = app.acct; Task { try? await Task.sleep(for: .milliseconds(450)); Sheets.shared.show(.part(0.75)) { PopUp(t: t, a: a) } } }
+        case "calls": if let t = n.tk { calls(t) }
         default: if let t = n.tk { Nav.shared.open(.company(t)) }
+        }
+    }
+    /** The position the notice is about. If the account on screen does not hold it, all his accounts do; if it was sold since, its company page. */
+    private func calls(_ t: String) {
+        let app = AppState.shared, holds = { (a: Acct) in Pages.shared.slot(a, "sundial", SundialModel.self).m?.names.contains { $0.t == t } }
+        Nav.shared.home(); app.tab = .sundial; app.inside = true; app.sundial = .today
+        Task {
+            try? await Task.sleep(for: .milliseconds(450)); if holds(app.acct) == false, app.acct != app.every { app.acct = app.every; try? await Task.sleep(for: .milliseconds(250)) }
+            let a = app.acct; if holds(a) == false { Nav.shared.open(.company(t)) } else { Sheets.shared.show(.part(0.75)) { PopUp(t: t, a: a) } }
         }
     }
     private func card(_ n: ActivityModel.Note) -> some View {

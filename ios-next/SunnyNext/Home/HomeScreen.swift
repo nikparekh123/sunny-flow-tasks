@@ -19,7 +19,7 @@ struct HomeScreen: View, Equatable {
         GeometryReader { g in
             let H = g.size.height, st = max(360, min(680, H - 326))
             ZStack(alignment: .top) {
-                BannerView(b: banner).frame(height: st).background(alignment: .bottom) { Fun(on: on).frame(height: st + 60) }.modifier(FadeUnder(sc: sc, st: st)).padding(.top, 104)
+                BannerView(b: banner).frame(height: st).background(alignment: .bottom) { Fun(on: on).frame(height: st + 60) }.modifier(FadeUnder(sc: sc, st: st)).padding(.top, 104).silent(true)   // a picture; its words are on the button over it
                 ScrollView {
                     VStack(spacing: 0) {
                         Color.clear.frame(height: 104 + st + 8).contentShape(Rectangle())

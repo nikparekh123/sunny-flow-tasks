@@ -35,6 +35,8 @@ nonisolated struct Check: Sendable, Equatable {
         }
     }
     static func cap(_ t: String) -> String { t.prefix(1).uppercased() + t.dropFirst() }
+    /** Three things or more at once are too long for a phone: the first two and how many more, never cut with dots. */
+    static func brief(_ t: String) -> String { let p = t.components(separatedBy: ", "); return p.count > 2 ? "\(p[0]), \(p[1]) and \(p.count - 2) more" : t }
     static func low(_ t: String) -> String { t.prefix(1).lowercased() + t.dropFirst() }
 }
 @Observable final class Checker {
@@ -66,17 +68,36 @@ nonisolated struct Check: Sendable, Equatable {
 /** The circle: one arc that turns while it works, a second one inside it, and a dot that breathes while it rests. */
 struct CheckDial: View {
     let size: CGFloat, k: Int, run: Bool, wait: Bool, color: Color
-    @State private var turn = false
-    var body: some View {
-        let u = size / 20
-        TimelineView(.animation(minimumInterval: run ? 1 / 60 : 0.1, paused: Move.less)) { tl in
-            let s = tl.date.timeIntervalSinceReferenceDate, a = Move.less ? 0 : run ? s / 1.8 * 360 : wait ? (s.truncatingRemainder(dividingBy: 12)).rounded(.down) * 30 : 0, b = Move.less ? 0 : -s / 1.2 * 360, br = Move.less ? 1 : 0.5 - 0.5 * cos(s / 4 * 2 * .pi)
-            ZStack {
-                Circle().inset(by: 1.5 * u).trim(from: 0, to: run ? 18 / 53.4 : wait ? 9 / 53.4 : 1).stroke(color, style: StrokeStyle(lineWidth: 1.5 * u, lineCap: .round)).rotationEffect(.degrees(a.truncatingRemainder(dividingBy: 360))).opacity(wait ? 0.85 : 1)
-                if run { Circle().inset(by: 4.8 * u).trim(from: 0, to: 9 / 32.7).stroke(color, style: StrokeStyle(lineWidth: 1.5 * u, lineCap: .round)).rotationEffect(.degrees(b.truncatingRemainder(dividingBy: 360))) }
-                Circle().fill(color).frame(width: 4 * u, height: 4 * u).scaleEffect(wait ? 0.8 + 0.45 * br : 1).opacity(wait ? 0.55 + 0.45 * br : 1)
+    var body: some View { Dial(size: size, run: run, wait: wait, still: Move.less, color: UIColor(color)).frame(width: size, height: size).accessibilityHidden(true) }
+}
+/** The turning is done by the phone itself (Core Animation), so the app rests while it turns. */
+private struct Dial: UIViewRepresentable {
+    let size: CGFloat, run: Bool, wait: Bool, still: Bool, color: UIColor
+    func makeUIView(context: Context) -> DialView { let v = DialView(); v.isUserInteractionEnabled = false; v.set(self); return v }
+    func updateUIView(_ v: DialView, context: Context) { v.set(self) }
+    func sizeThatFits(_ p: ProposedViewSize, uiView: DialView, context: Context) -> CGSize? { CGSize(width: size, height: size) }
+    final class DialView: UIView {
+        private let ring = CAShapeLayer(), inner = CAShapeLayer(), dot = CAShapeLayer()
+        private var now = ""
+        override init(frame: CGRect) { super.init(frame: frame); for l in [ring, inner, dot] { l.actions = ["transform": NSNull(), "opacity": NSNull(), "path": NSNull(), "strokeEnd": NSNull(), "strokeColor": NSNull(), "fillColor": NSNull(), "hidden": NSNull(), "bounds": NSNull(), "position": NSNull(), "lineWidth": NSNull()]; layer.addSublayer(l) } }
+        required init?(coder: NSCoder) { nil }
+        func set(_ d: Dial) {
+            let u = d.size / 20, box = CGRect(x: 0, y: 0, width: d.size, height: d.size), mid = CGPoint(x: d.size / 2, y: d.size / 2)
+            func circle(_ i: CGFloat) -> CGPath { let r = d.size / 2 - i; return UIBezierPath(arcCenter: mid, radius: r, startAngle: 0, endAngle: 2 * .pi, clockwise: true).cgPath }
+            for (l, i, end) in [(ring, 1.5 * u, d.run ? 18 / 53.4 : d.wait ? 9 / 53.4 : 1), (inner, 4.8 * u, 9 / 32.7)] as [(CAShapeLayer, CGFloat, CGFloat)] { l.bounds = box; l.position = mid; l.path = circle(i); l.fillColor = nil; l.strokeColor = d.color.cgColor; l.lineWidth = 1.5 * u; l.lineCap = .round; l.strokeEnd = end }
+            ring.opacity = d.wait ? 0.85 : 1; inner.isHidden = !d.run
+            dot.bounds = box; dot.position = mid; dot.path = UIBezierPath(arcCenter: mid, radius: 2 * u, startAngle: 0, endAngle: 2 * .pi, clockwise: true).cgPath; dot.fillColor = d.color.cgColor
+            let key = "\(d.run)\(d.wait)\(d.still)"; guard key != now else { return }; now = key
+            for l in [ring, inner, dot] { l.removeAllAnimations() }
+            guard !d.still else { return }
+            func forever(_ a: CAAnimation, _ s: Double) -> CAAnimation { a.duration = s; a.repeatCount = .infinity; a.isRemovedOnCompletion = false; return a }
+            if d.run {
+                for (l, s, way) in [(ring, 1.8, 1.0), (inner, 1.2, -1.0)] { let a = CABasicAnimation(keyPath: "transform.rotation.z"); a.fromValue = 0; a.toValue = way * 2 * .pi; l.add(forever(a, s), forKey: "turn") }
+            } else if d.wait {
+                let a = CAKeyframeAnimation(keyPath: "transform.rotation.z"); a.values = (0..<12).map { Double($0) * .pi / 6 }; a.keyTimes = (0...12).map { NSNumber(value: Double($0) / 12) }; a.calculationMode = .discrete; ring.add(forever(a, 12), forKey: "tick")
+                for (k, lo, hi) in [("transform.scale", 0.8, 1.25), ("opacity", 0.55, 1.0)] { let b = CABasicAnimation(keyPath: k); b.fromValue = lo; b.toValue = hi; b.autoreverses = true; b.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut); dot.add(forever(b, 2), forKey: k) }
             }
-        }.frame(width: size, height: size).accessibilityHidden(true)
+        }
     }
 }
 nonisolated enum Glow { static let colors = [Color(0x0B3BD9), Color(0x3D5BFF), Color(0x6A35D9), Color(0xB4276E), Color(0xC92A3A)]
@@ -93,7 +114,8 @@ struct CheckStrip: View {
                 Button(action: go) {
                     HStack(spacing: 10) {
                         CheckDial(size: 16, k: k, run: run, wait: wait, color: col)
-                        if !wait { Text(Check.cap(c.say(k)) + (ans && c.change ? ": \(Check.low(c.t))" : "")).f(13, .m, 18).id(k).transition(.opacity); Spacer(minLength: 0); if ans, c.change { Text("See it").f(13, .m, 18, C.yellow) } }
+                        if !wait { let line = Check.cap(c.say(k)) + (ans && c.change ? ": \(Check.low(c.t))" : "")
+                            ViewThatFits(in: .horizontal) { Text(line).f(13, .m, 18); if k == 1 { Text(Check.brief(line)).f(13, .m, 18) }; Text(line).f(13, .m, 18).fit(0.7) }.id(k).transition(.words); Spacer(minLength: 0); if ans, c.change { Text("See it").f(13, .m, 18, C.yellow) } }
                     }.lineLimit(1).padding(.leading, 8).padding(.trailing, wait ? 8 : 14).frame(height: 32).frame(maxWidth: wait ? 32 : .infinity)
                         .background { Capsule().fill(C.card); Glow.line.opacity(k == 1 ? 0.5 : run ? 0.32 : 0).mask(LinearGradient(stops: [.init(color: .black, location: 0.15), .init(color: .black.opacity(0.25), location: 1)], startPoint: .leading, endPoint: .trailing)).clipShape(Capsule()) }
                         .overlay(Capsule().strokeBorder(.white.opacity(0.07))).frame(maxWidth: .infinity, alignment: .trailing).padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)

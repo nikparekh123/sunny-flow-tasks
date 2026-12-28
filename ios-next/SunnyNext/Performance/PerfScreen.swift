@@ -127,7 +127,7 @@ private struct PerfHeadline: View {
         PerfTyped(text: t, hush: app.hide, on: on).frame(maxWidth: .infinity, minHeight: CGFloat(max(2, n)) * (30 * g).rounded(), alignment: .topLeading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w = $0 }
             .accessibilityElement(children: .ignore).accessibilityLabel(t).accessibilityAddTraits(.isHeader)
     }
-    private static func lines(_ t: String, _ s: CGFloat, _ w: CGFloat) -> Int { let f = Type.uiFont(s, .m); return Int(((t as NSString).boundingRect(with: CGSize(width: w, height: 900), options: [.usesLineFragmentOrigin], attributes: [.font: f, .kern: -0.03 * s], context: nil).height / f.lineHeight).rounded()) }
+    private static func lines(_ t: String, _ s: CGFloat, _ w: CGFloat) -> Int { let f = Type.uiFont(s, .m); return whole(((t as NSString).boundingRect(with: CGSize(width: w, height: 900), options: [.usesLineFragmentOrigin], attributes: [.font: f, .kern: -0.03 * s], context: nil).height / f.lineHeight).rounded()) }
 }
 /** Words are typed, as on Home. A number that only ticks is put in its place at once, and so is everything while amounts are hidden. */
 private struct PerfTyped: View {

@@ -31,7 +31,7 @@ nonisolated struct Payoff {
     func at(_ S: Double, _ t: Int) -> (Double, Double) { let r = Self.raw(n, L, S, t), f = 1 - Double(min(t, end)) / Double(end); return (r.0 + gapv * f - V0, r.1 + gapd * f * max(0, 1 - abs(S / n.px - 1) * 10)) }
     /** Delta far above every strike, with the options that are still there on that day. */
     func up(_ t: Int) -> Double { L.reduce(n.sh) { $0 + ($1.c && $1.e >= t ? $1.q * 100 : 0) } }
-    var wide: Int { min(120, Int((max(26, L.map { abs($0.K / n.px - 1) * 100 }.max() ?? 0) * 1.15 / 5).rounded(.up)) * 5) }
+    var wide: Int { min(120, whole((max(26, L.map { abs($0.K / n.px - 1) * 100 }.max() ?? 0) * 1.15 / 5).rounded(.up)) * 5) }
     func day(_ x: Int) -> Days.D { T0.plus(x) }
     /** A price on the chart: whole dollars from $200, cents under it. */
     static func px(_ v: Double) -> String { v >= 200 ? "$" + Fmt.com(v) : { let t = Fmt.fix(v, 2); return "$" + (t.hasSuffix(".00") ? String(t.dropLast(3)) : t) }() }
@@ -66,13 +66,13 @@ extension Payoff {
     /** The ways back into the range his view asks for. Each says where it leaves him. Only strikes he already has are named. */
     func ways(_ g: Gap) -> [Way] {
         guard g.off != 0 else { return [] }; let a = abs(g.off), Q = L.filter { $0.c && $0.q < 0 }.sorted { $0.K < $1.K }, px = Self.px; var W: [Way] = []
-        func pc(_ d: Double) -> Int { Int(Fmt.half((n.d + d) / n.sh * 100)) }; func dl(_ l: O) -> Double { BS.opt(false, n.px, l.K, max(Double(l.e), 0.5) / 365, l.iv).1 * 100 }
+        func pc(_ d: Double) -> Int { whole(Fmt.half((n.d + d) / n.sh * 100)) }; func dl(_ l: O) -> Double { BS.opt(false, n.px, l.K, max(Double(l.e), 0.5) / 365, l.iv).1 * 100 }
         if g.off > 0 {
-            if let l = Q.first { let c = min((n.sh / 100).rounded(.down) - n.cs, (a / dl(l)).rounded(.up)); if c > 0 { W.append(Way(a: "Sell \(Int(c)) more \(c == 1 ? "call" : "calls") at \(px(l.K))", b: day(l.e).my, to: pc(-c * dl(l)))) } }
+            if let l = Q.first { let c = min((n.sh / 100).rounded(.down) - n.cs, (a / dl(l)).rounded(.up)); if c > 0 { W.append(Way(a: "Sell \(whole(c)) more \(c == 1 ? "call" : "calls") at \(px(l.K))", b: day(l.e).my, to: pc(-c * dl(l)))) } }
             W.append(Way(a: "Sell \(Fmt.num(a)) shares", b: "", to: pc(-a)))
         } else {
             var left = a, got = 0.0, cnt = 0.0, lo: Double?, hi = 0.0; for l in Q { if left <= 0 { break }; let d = dl(l), c = min(-l.q, max(1, (left / d).rounded())); cnt += c; got += c * d; left -= c * d; lo = lo ?? l.K; hi = l.K }
-            if cnt > 0 { W.append(Way(a: "Buy back \(Int(cnt)) \(cnt == 1 ? "call" : "calls")", b: lo == hi ? px(hi) : "\(px(lo!)) to \(px(hi))", to: pc(got))) }; W.append(Way(a: "Buy \(Fmt.num(a)) shares", b: "", to: pc(a)))
+            if cnt > 0 { W.append(Way(a: "Buy back \(whole(cnt)) \(cnt == 1 ? "call" : "calls")", b: lo == hi ? px(hi) : "\(px(lo!)) to \(px(hi))", to: pc(got))) }; W.append(Way(a: "Buy \(Fmt.num(a)) shares", b: "", to: pc(a)))
         }
         return W
     }

@@ -93,12 +93,14 @@ private struct CompanyParts: View, Equatable {
     /** The report's own number: from his put to the highest target, with now and the report as dots. */
     private func worth(_ fair: Double, _ high: Double?) -> some View {
         let many = d.sits.contains { $0.0 == "Your puts" }, D = ([d.put.map { (many ? "Your puts" : "Your put", $0) }, ("Now", d.price), ("The report", fair), high.map { ("Highest target", $0) }].compactMap { $0 }).sorted { $0.1 < $1.1 }, k = 258 / 326.0 * Double(Type.grow(dyn))
-        let L = along(D, edge: { a, b in (a == "The report" || b == "The report" ? 37 : 30) * k }, mid: 27 * k), a = L.first { $0.l == "Now" }!.at, z = L.first { $0.l == "The report" }!.at
+        // how wide each name is, so the one at the end never runs into the one beside it
+        let wide = ["Your put": 52.0, "Your puts": 58, "Now": 38, "The report": 64, "Highest target": 90], room = { (x: String, y: String) in ((wide[x] ?? 60) + (wide[y] ?? 60) / 2 + 4) / 258 * 100 * k }
+        let L = along(D, edge: { a, b in a == D.first?.0 && b != D.last?.0 ? max(room(a, b), 30 * k) : max(room(b, a), 30 * k) }, mid: 27 * k), a = L.first { $0.l == "Now" }!.at, z = L.first { $0.l == "The report" }!.at
         return Card { Text("The report says").f(15, .s, 20); Text("$" + tidy(fair)).f(28, .s, 32, tr: -0.03); PriceLine(L: L, from: a, to: z, tone: fair >= d.price ? C.gain : C.loss, here: "The report", whole: true).padding(.top, 10).padding(.horizontal, 6) }
     }
     private func analysts(_ a: (buy: Double, hold: Double, sell: Double, up: Int?, cut: Int?)) -> some View {
         let n = max(1, a.buy + a.hold + a.sell)
-        return Card { Text("Analysts").f(15, .s, 20); Text("\(Int((a.buy / n * 100).rounded()))% buy").f(28, .s, 32, tr: -0.03); Pieces(f: [(a.buy, C.gain), (a.hold, Color(0x46484E)), (a.sell, C.loss)], h: 14).accessibilityLabel("\(Int(a.buy)) of \(Int(n)) say buy, \(Int(a.hold)) say hold, \(Int(a.sell)) say sell"); if let u = a.up, let c = a.cut { Text("\(u) raised, \(c) cut").f(13, .r, 18, C.mute) } }
+        return Card { Text("Analysts").f(15, .s, 20); Text("\(whole((a.buy / n * 100).rounded()))% buy").f(28, .s, 32, tr: -0.03); Pieces(f: [(a.buy, C.gain), (a.hold, Color(0x46484E)), (a.sell, C.loss)], h: 14).accessibilityLabel("\(whole(a.buy)) of \(whole(n)) say buy, \(whole(a.hold)) say hold, \(whole(a.sell)) say sell"); if let u = a.up, let c = a.cut { Text("\(u) raised, \(c) cut").f(13, .r, 18, C.mute) } }
     }
     private func says(_ t: String, _ c: Color, _ L: [String]) -> some View {
         Card(gap: 4) {
@@ -218,11 +220,11 @@ private struct Business: View {
     }
     private func dollar(_ kept: Double) -> some View {
         let p = r.parts, q = Color(0x46484E), lost = kept < 0
-        return Card(tall: true) { Text("Each $1 of sales").f(15, .s, 20); big("\(Int(abs(kept)))¢ \(lost ? "lost" : "kept")"); Pieces(f: p.map { ($0, q) } + [(max(0, kept), C.gain)], h: 56).accessibilityLabel(p.count > 2 ? "\(Int(p[0])) cents makes it, \(Int(p[1])) cents runs the company, \(Int(p[2])) cents is tax and other" : ""); Text(lost && p.count > 1 ? "\(Int(p[0]))¢ to make it, \(Int(p[1]))¢ to run it" : "The rest is costs, tax").f(13, .r, 18, C.mute).fixedSize(horizontal: false, vertical: true) }
+        return Card(tall: true) { Text("Each $1 of sales").f(15, .s, 20); big("\(whole(abs(kept)))¢ \(lost ? "lost" : "kept")"); Pieces(f: p.map { ($0, q) } + [(max(0, kept), C.gain)], h: 56).accessibilityLabel(p.count > 2 ? "\(whole(p[0])) cents makes it, \(whole(p[1])) cents runs the company, \(whole(p[2])) cents is tax and other" : ""); Text(lost && p.count > 1 ? "\(whole(p[0]))¢ to make it, \(whole(p[1]))¢ to run it" : "The rest is costs, tax").f(13, .r, 18, C.mute).fixedSize(horizontal: false, vertical: true) }
     }
     private var mix: some View {
         let m = r.mix, c = [C.ink2, Color(0x5C5E65), Color(0x46484E), Color(0x35373C)]
-        return Card(tall: true) { Text("Sales mix").f(15, .s, 20); if let a = m.first { big("\(Int(a.1))% \(a.0)") }; Pieces(f: m.enumerated().map { ($0.element.1, c[min(3, $0.offset)]) }, h: 56).accessibilityLabel(m.map { "\(Int($0.1))% \($0.0)" }.joined(separator: ", ")); if m.count > 1 { Text("\(Int(m[1].1))% is \(m[1].0)").f(13, .r, 18, C.mute).fixedSize(horizontal: false, vertical: true) } }
+        return Card(tall: true) { Text("Sales mix").f(15, .s, 20); if let a = m.first { big("\(whole(a.1))% \(a.0)") }; Pieces(f: m.enumerated().map { ($0.element.1, c[min(3, $0.offset)]) }, h: 56).accessibilityLabel(m.map { "\(whole($0.1))% \($0.0)" }.joined(separator: ", ")); if m.count > 1 { Text("\(whole(m[1].1))% is \(m[1].0)").f(13, .r, 18, C.mute).fixedSize(horizontal: false, vertical: true) } }
     }
 }
 /** A soft line through a few yearly values, a dot at its end. */

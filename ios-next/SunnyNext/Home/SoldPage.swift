@@ -70,7 +70,7 @@ struct SoldPage: View {
 }
 private struct SoldPicture: View {
     let c: SoldChart, d: TimeModel, hide: Bool
-    private static func swap(_ o: String, _ n: String, _ t: Double, _ d: Double, _ r: Double) -> String { t < d ? String(o.prefix(max(0, Int((Double(o.count) - t * Double(o.count) / d).rounded(.up))))) : String(n.prefix(max(0, Int((t - d) * r)))) }
+    private static func swap(_ o: String, _ n: String, _ t: Double, _ d: Double, _ r: Double) -> String { t < d ? String(o.prefix(max(0, whole((Double(o.count) - t * Double(o.count) / d).rounded(.up))))) : String(n.prefix(max(0, whole((t - d) * r)))) }
     var body: some View {
         let k = c.pic, left = d.ends.reduce(0) { $0 + $1.tv }, t = c.t, s = c.scene
         let T = [d.sold >= d.worth ? (Fmt.usd(d.sold - d.worth), "yours so far, of the \(Fmt.usd(d.sold)) you sold") : (Fmt.usd(d.worth - d.sold), "more than the \(Fmt.usd(d.sold)) you sold them for"), (Fmt.usd(left), "of time value left, gone by \(d.ends.last?.l ?? "")")]

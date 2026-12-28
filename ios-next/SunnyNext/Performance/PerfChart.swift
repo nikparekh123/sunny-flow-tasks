@@ -58,7 +58,7 @@ import SwiftUI
     }
     func leave() { guard finger != nil || at != nil || near != nil else { return }; finger = nil; at = nil; if near != nil, let v { near = nil; L = v.lines(nil) }; wake() }
     func step(by k: Int) { guard let v else { return }; let j = max(0, min(v.days, (at ?? v.days) + k)); finger = nil; at = j == v.days ? nil : j; wake() }
-    private func day(_ x: Double, _ x1: Double, _ m: Int) -> Int { Int((Ease.cl(x / max(1, x1)) * Double(m)).rounded()) }
+    private func day(_ x: Double, _ x1: Double, _ m: Int) -> Int { whole((Ease.cl(x / max(1, x1)) * Double(m)).rounded()) }
 
     // ---- the clock: only while something moves
     private final class Weak: NSObject { weak var b: PerfChart?; init(_ b: PerfChart) { self.b = b }; @objc func tick(_ l: CADisplayLink) { if let b { b.tick(l) } else { l.invalidate() } } }
@@ -132,13 +132,13 @@ import SwiftUI
         // the lines
         let order = mem.sorted { $0.l.z < $1.l.z }; var ends: [(Double, Double)] = []
         for s in order {
-            let V = s.v, E = s.e * Double(N - 1), n = Int(E), sm = { (i: Int) in i <= 0 || i >= N - 1 ? V[max(0, min(N - 1, i))] : (V[i - 1] + 2 * V[i] + V[i + 1]) / 4 }
+            let V = s.v, E = s.e * Double(N - 1), n = whole(E), sm = { (i: Int) in i <= 0 || i >= N - 1 ? V[max(0, min(N - 1, i))] : (V[i - 1] + 2 * V[i] + V[i + 1]) / 4 }
             var p = Path(), q = CGPoint(x: X(0), y: Y(sm(0))); p.move(to: q)
             if n > 0 { for i in 1...n { let e = CGPoint(x: X(Double(i)), y: Y(sm(i))); p.addQuadCurve(to: CGPoint(x: (q.x + e.x) / 2, y: (q.y + e.y) / 2), control: q); q = e } }; p.addLine(to: q)
             if E > Double(n) { q = CGPoint(x: X(E), y: Y(sm(n) + (sm(n + 1) - sm(n)) * (E - Double(n)))); p.addLine(to: q) }
             if s.q > 0 { money(g, s, p, x1, Y, top, bot, q.x) }
             let al = s.a * (1 - s.q); if al > 0.004 { if s.l.fill { Ink.under(g, f, p, q.x, C.ink, 0.1 * al) }; Ink.stroke(g, f, p, Color(s.l.c), al: al, w: s.w, dots: s.l.dot, neon: Self.lit(s.l, s.l.v.last ?? 0), tail: ptr ? 0 : Ease.cl((s.e - 0.8) / 0.2)) }
-            let j = min(N - 2, Int(jx)); ends.append(ptr ? (px, Y(sm(j) + (sm(j + 1) - sm(j)) * (jx - Double(j)))) : (q.x, q.y))
+            let j = min(N - 2, whole(jx)); ends.append(ptr ? (px, Y(sm(j) + (sm(j + 1) - sm(j)) * (jx - Double(j)))) : (q.x, q.y))
         }
 
         // the little sticks: thin and white, up is made, down is lost and fainter. Never green or red

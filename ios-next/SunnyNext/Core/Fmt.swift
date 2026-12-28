@@ -71,3 +71,7 @@ enum Fmt {
     }
     nonisolated static func many(_ n: Int, _ one: String, _ more: String) -> String { "\(n) \(n == 1 ? one : more)" }
 }
+
+/** A number as a whole one. Something that cannot be worked out (nothing to divide by) is 0, never a crash. */
+nonisolated func whole(_ x: Double) -> Int { x.isFinite && abs(x) < 9e15 ? Int(x) : 0 }
+nonisolated func whole(_ x: CGFloat) -> Int { whole(Double(x)) }

@@ -9,7 +9,7 @@ nonisolated struct StepIn: Sendable, Equatable {
     struct Added: Sendable, Equatable { let p: Double, q: Double, k: Double, of: Double? }
     var sh: Double, cb: Double, sold: [Sold], close: Double, px: Double, view: Int?, own: Double, base: [String: Double], added: [Added], put: Double, rate: Double
     init(_ j: J) {
-        sh = j["sh"].d; cb = j["cb"].d; sold = j["sold"].a.map { Sold(k: $0[0].d, c: $0[1].d, f: $0[2].d, d: $0[3].d) }; close = j["close"].d; px = j["px"].d; view = j["view"].n.map { Int($0) }; own = j["own"].d
+        sh = j["sh"].d; cb = j["cb"].d; sold = j["sold"].a.map { Sold(k: $0[0].d, c: $0[1].d, f: $0[2].d, d: $0[3].d) }; close = j["close"].d; px = j["px"].d; view = j["view"].n.map { whole($0) }; own = j["own"].d
         base = j["base"].o.mapValues(\.d); added = j["added"].a.map { Added(p: $0["p"].d, q: $0["q"].d, k: $0["k"].d, of: $0["of"].n) }; put = j["put"].d; rate = j["rate"].d
     }
 }
@@ -30,7 +30,7 @@ nonisolated enum StepsRules {
     static let limit = 0.2, drop = 0.15
     static func whole(_ p: Double) -> Double { p >= 100 ? p.rounded() : (p * 10).rounded() / 10 }
     static func dollars(_ p: Double) -> String { "$" + (p >= 100 || p.truncatingRemainder(dividingBy: 1) == 0 ? Fmt.com(p) : Fmt.fix(p, 2)) }
-    private static func key(_ k: Double) -> String { k.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(k)) : "\(k)" }
+    private static func key(_ k: Double) -> String { k.truncatingRemainder(dividingBy: 1) == 0 ? String(whole(k)) : "\(k)" }
     private static func split(_ n: Double, _ k: Int) -> [Double] { let b = (n / Double(k)).rounded(.down), r = n - b * Double(k); return (0..<k).map { b + (Double($0) < r ? 1 : 0) } }
 
     static func sets(_ i: StepIn) -> [SetK] {
@@ -84,7 +84,7 @@ nonisolated struct S1: Sendable, Equatable, Identifiable {
         let L = rows ?? []
         return L.map { r in
             var o = r.o, i = r.i
-            if m.v != r.i.view { i.view = m.v; i.base = Dictionary(r.o.sets.map { ($0.k.truncatingRemainder(dividingBy: 1) == 0 ? String(Int($0.k)) : "\($0.k)", r.i.close) }, uniquingKeysWith: { a, _ in a }); o = StepsRules.plan(i) }
+            if m.v != r.i.view { i.view = m.v; i.base = Dictionary(r.o.sets.map { ($0.k.truncatingRemainder(dividingBy: 1) == 0 ? String(whole($0.k)) : "\($0.k)", r.i.close) }, uniquingKeysWith: { a, _ in a }); o = StepsRules.plan(i) }
             return S1(t: t, nm: nm, who: L.count > 1 ? (r.b == "S" ? "Sunny" : "Nicolay") : "", b: r.b, view: m.v, i: i, o: o)
         }
     }

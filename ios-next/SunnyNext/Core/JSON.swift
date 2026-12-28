@@ -17,7 +17,7 @@ nonisolated struct J: @unchecked Sendable {
     /** A number, or nil when there is none (never a silent zero). */
     var n: Double? { guard let x = v as? NSNumber else { return nil }; return x.doubleValue.isFinite ? x.doubleValue : nil }
     var d: Double { n ?? 0 }
-    var i: Int { Int(d.rounded()) }
+    var i: Int { whole(d.rounded()) }
     /** True for true, for any number but 0 and for any words, as in the web's code. */
     var yes: Bool { if let x = v as? NSNumber { return x.doubleValue != 0 }; if let t = v as? String { return !t.isEmpty }; return v != nil }
     var nums: [Double] { (v as? [Any])?.compactMap { ($0 as? NSNumber)?.doubleValue } ?? [] }
