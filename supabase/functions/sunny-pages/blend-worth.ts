@@ -16,7 +16,7 @@ export function value(x: Ctx) {
     return { u: x.U.indexOf(u), r: up, f: no2, c: cut };
   }).filter((q) => q.r + q.f + q.c);
   return { P, D: has.map((q) => q.f), n: un.length + at.filter((q) => q.f > 0).length, of: has.length, say, AN,
-    L: [...(un.length ? [{ z: 0, t: 'Most under fair value', n: '', R: un.slice(0, 3).map((q) => ({ l: q.n.nm, v: `${Math.round(q.f)}% under` })) }] : []), ...(ov.length ? [{ z: 1, t: 'Over fair value', n: String(ov.length), R: ov.slice(0, 3).map((q) => ({ l: q.n.nm, v: `${Math.round(-q.f)}% over` })) }] : [])] };
+    L: [...(un.length ? [{ z: 0, t: 'Most under fair value', n: '', R: un.slice(0, 3).map((q) => ({ l: q.n.nm, v: `${Math.round((1 / (1 - q.f / 100) - 1) * 100)}% to go` })) }] : []), ...(ov.length ? [{ z: 1, t: 'Over fair value', n: String(ov.length), R: ov.slice(0, 3).map((q) => ({ l: q.n.nm, v: `${Math.round(-q.f)}% over` })) }] : [])] };
 }
 
 /** The wall: the lowest strike he sold a call at, per company, against the average analyst target. */

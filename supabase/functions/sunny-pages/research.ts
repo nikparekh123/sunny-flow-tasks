@@ -71,7 +71,8 @@ function fairOf(s: Src, t: string, rep: number | null): One['fair'] {
   const v = s.views?.[t], lo = v?.fair_low ?? v?.fair_high, hi = v?.fair_high ?? v?.fair_low;
   return lo != null && v?.fair_from !== 'report' ? { lo: Number(lo), hi: Number(hi), own: true } : rep != null ? { lo: rep, hi: rep, own: false } : lo != null ? { lo: Number(lo), hi: Number(hi), own: false } : null;
 }
-const fairSay = (p: number, f: One['fair']) => { if (!f) return null; const u = p < f.lo ? Math.round((1 - p / f.lo) * 100) : p > f.hi ? -Math.round((p / f.hi - 1) * 100) : 0; return u > 0 ? `${u}% under` : u < 0 ? `${-u}% over` : 'In range'; };
+/** The same number as on Sundial: how far the price still has to go to his lowest fair value (Nik, 28 Dec 2026). */
+const fairSay = (p: number, f: One['fair']) => (!f ? null : p < f.lo ? `${Math.max(1, Math.round((f.lo / p - 1) * 100))}% to go` : p > f.hi ? `${Math.max(1, Math.round((p / f.hi - 1) * 100))}% over` : 'In range');
 /** Which bet a company belongs to: the group moves with its largest member; the color goes by the size of the bet. */
 const TINT = ['b0', 'b3', 'b5', 'b7', 'b2', 'b8', 'b6', 'b1'];
 function betOf(s: Src, acct: Acct, n: any): { l: string; c: string } {
