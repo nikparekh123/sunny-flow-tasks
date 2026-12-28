@@ -45,11 +45,28 @@ export const bookMove = (cs: Co[], id: string, m: number, D = 0) => cs.reduce((x
 export interface Hedge {
   /** none: nothing asked and nothing on. start: asked, not on yet. run: on. close: its days are up and it is still on. */
   state: 'none' | 'start' | 'run' | 'close';
-  /** more than 100 delta away from what was asked */ drift: boolean;
+  /** more than 100 delta away from what is asked */ drift: boolean; /** it drifted because the companies changed, not because QQQ moved */ grew: boolean;
+  /** the size asked for keeps every replayed day under his limit (else it is the size with the smallest worst day) */ fits: boolean; /** the other account holds the hedge for both */ other: boolean;
   who: Book; ticker: string; S: number;
   /** delta asked, and the delta he has: the short and the options together (both as positive numbers) */ asked: number; has: number;
   short: number; legs: Opt[]; calls: number; puts: number; ends: string | null;
   fell: { d: string; q: number } | null; since: string | null; gone: number; left: number; end: string | null; quiet: number;
+}
+/**
+ * The target (Nik, 28 Dec 2026): the size his $25K-a-day rule asks for on both accounts together. It is worked out again
+ * after each close and whenever a position changes, and holds still in between: prices alone move the rule across a
+ * hundred several times a day. A new size counts once two readings in a row agree on it.
+ */
+export interface Target { key: string; n: number; v: number; ok: boolean; next?: { key: string; v: number } }
+export function targetNow(sd: Src['sd'], was: Target | null): Target | null {
+  const f = sd.T?.forecast; if (!f?.names?.length || f.hedge?.sizeRule == null) return was;
+  const at = (f.names as any[]).map((x) => `${x.t}:${x.sh}:${(x.legs as any[]).map((l) => `${l.K}${l.put ? 'p' : 'c'}${l.q}`).sort().join(',')}`).sort().join('|');
+  let k = 2166136261; for (let i = 0; i < at.length; i++) k = Math.imul(k ^ at.charCodeAt(i), 16777619) >>> 0;
+  // n: how many companies had a year of prices. Fewer than before is a reading that failed, not a change
+  const key = `${f.hedge.qAt}/${k.toString(36)}`, n = Object.keys(f.plan?.rets ?? {}).length, v = Math.round(f.hedge.sizeRule), now = { key, n, v, ok: f.hedge.sizeOk !== false };
+  if (!was) return now;
+  if (was.key === key && n <= was.n) return was.next ? { key, n: was.n, v: was.v, ok: was.ok } : was;
+  return was.next?.key === key && was.next.v === v ? now : { ...was, next: { key, v } };
 }
 export const hedgeBook = (s: Src, a: Acct): Book => {
   if (a !== 'T') return a;
@@ -59,14 +76,18 @@ export const hedgeBook = (s: Src, a: Acct): Book => {
 };
 export function hedge(s: Src, a: Acct): Hedge | null {
   const who = hedgeBook(s, a), h = s.sd[who]?.forecast?.hedge; if (!h) return null;
-  const row = (s.hedge ?? []).find((x: any) => x.book_id === who && !x.ended_on) as any, on = !!h.short, asked = Math.round(row?.asked_delta ?? h.sizeRule ?? 0);
+  const row = (s.hedge ?? []).find((x: any) => x.book_id === who && !x.ended_on) as any, on = !!h.short;
+  // one target for both accounts, asked of the account that holds the hedge; the other one is asked for nothing
+  const mine = who === hedgeBook(s, 'T'), both = s.target ?? (s.sd.T?.forecast?.hedge?.sizeRule != null ? { v: s.sd.T.forecast.hedge.sizeRule, ok: s.sd.T.forecast.hedge.sizeOk !== false } : null);
+  const asked = Math.round(mine ? both?.v ?? row?.asked_delta ?? h.sizeRule ?? 0 : on ? h.sizeRule ?? 0 : 0);
   const held = (h.held?.legs ?? []) as any[], S = h.held?.S || h.S || h.Q, has = on ? Math.abs(h.held ? h.held.net : h.short.shares) : 0;
   const state = on ? (h.state === 'close' ? 'close' : 'run') : h.state === 'start' && asked > 0 ? 'start' : 'none';
+  const drift = state === 'run' && Math.abs(has - asked) > 100;
   return {
-    state, drift: state === 'run' && Math.abs(has - asked) > 100, who, ticker: 'QQQ', S, asked, has, short: on ? h.short.shares : 0,
+    state, drift, grew: drift && mine && row?.asked_delta != null && Math.abs(has - row.asked_delta) <= 100, fits: both?.ok !== false, other: !mine && !on && (h.sizeRule ?? 0) > 0, who, ticker: 'QQQ', S, asked, has, short: on ? h.short.shares : 0,
     legs: held.map((l): Opt => [l.K, l.d, l.n, l.mid ? ivOf(l.mid, S, l.K, Math.max(l.d, 0.5) / 365, !!l.put) : l.iv, l.put ? 1 : 0]),
     calls: held.filter((l) => !l.put).reduce((x, l) => x + l.n, 0), puts: held.filter((l) => l.put).reduce((x, l) => x + l.n, 0), ends: held.map((l) => String(l.ex)).sort()[0] ?? null,
-    fell: h.trig ?? null, since: row?.started_on ?? h.short?.opened ?? null, gone: h.gone ?? 0, left: h.left ?? 0, end: row?.planned_end ?? h.end ?? null, quiet: h.quiet ?? 0,
+    fell: h.trig ?? null, since: row?.started_on ?? h.short?.opened ?? null, gone: h.gone ?? 0, left: h.left ?? 0, end: h.end ?? row?.planned_end ?? null, quiet: h.quiet ?? 0,
   };
 }
 /** What the hedge makes when QQQ moves by `m` (a fraction). Not on yet: the size asked for, sold short. */

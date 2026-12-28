@@ -59,6 +59,7 @@ export function check(src: Src, h: Hedge, acct: Acct) {
   const t = a === 0 ? `Close the hedge` : a === 3 ? `Take ${n0(over)} delta of QQQ off` : a === 2 ? (h.state === 'start' ? `New hedge: ${n0(h.asked)} delta of QQQ` : `Hedge ${n0(gap)} more delta of QQQ`) : '';
   const r = a === 0 ? 'Its 20 trading days are done and no new −3% day has started the count again.'
     : h.state === 'start' ? `QQQ fell ${pc(Math.abs(h.fell?.q ?? 3))}. ${n0(h.asked)} delta of QQQ covers ${at(h.asked)}% of a 10% drop.`
+    : a >= 2 && h.grew ? `Your companies changed: ${n0(h.asked)} delta now ${h.fits ? 'keeps a bad day under $25K' : 'gives the smallest bad day'} across both accounts, and you have ${n0(h.has)}.`
     : a >= 2 ? `The hedge has drifted: ${n0(h.has)} delta of QQQ covers ${at(h.has)}% of a 10% drop. The ${n0(h.asked)} asked for covers ${at(h.asked)}%.`
     : h.state === 'none' ? 'No hedge is asked for, so there is nothing to change.'
     : `${n0(h.has)} delta of QQQ still covers ${at(h.has)}% of a 10% drop${h.has === h.asked ? '' : `, and it is within 100 of the ${n0(h.asked)} asked for`}.`;

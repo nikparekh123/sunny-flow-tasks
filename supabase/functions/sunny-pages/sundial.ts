@@ -113,7 +113,7 @@ function hedgeOf(s: Src, acct: Acct) {
   const fell = h.S < Number(f.short?.avg ?? h.S);
   return {
     z, tk: h.ticker,
-    long: z === 'on' ? `It is where it should be. Nothing to do until ${end}.` : z === 'drift' ? `${h.calls ? `${h.ticker} ${fell ? 'fell, so the calls hold back less' : 'rose, so the calls hold back more'} and the hedge` : 'The hedge'} is now ${n(off)} ${big ? 'bigger' : 'smaller'} than it should be.` : z === 'start' ? `${h.ticker} had a day of 3% or more down. The system asks for ${n(h.asked)} delta for 20 trading days.` : `The 20 trading days are up and ${h.ticker} had no new 3% day, so the hedge has done its job.`,
+    long: z === 'on' ? `It is where it should be. Nothing to do until ${end}.` : z === 'drift' ? `${h.grew || (h.calls && fell !== big) ? 'Your companies changed, so the hedge' : h.calls ? `${h.ticker} ${fell ? 'fell, so the calls hold back less' : 'rose, so the calls hold back more'} and the hedge` : 'The hedge'} is now ${n(off)} ${big ? 'bigger' : 'smaller'} than it should be.` : z === 'start' ? `${h.ticker} had a day of 3% or more down. The system asks for ${n(h.asked)} delta for 20 trading days.` : `The 20 trading days are up and ${h.ticker} had no new 3% day, so the hedge has done its job.`,
     f: z === 'on' ? `It gives back ${money(cv.made)} if ${h.ticker} falls 10%` : z === 'drift' ? `It is −${n(h.has)}, the system asks for −${n(h.asked)}` : z === 'start' ? `It would give back ${money(cv.made)} if ${h.ticker} falls 10%` : 'The 20 trading days are up and there was no new 3% day',
     k: z === 'on' ? left : z === 'drift' ? `${n(off)} ${big ? 'too much' : 'too little'}` : z === 'start' ? `${n(h.asked)} to put on` : `${n(h.short)} to buy back`,
     gone: Math.min(20, h.gone),

@@ -22,6 +22,7 @@ function words(p: Pack) {
   }
   if (h.state === 'start') return { st: 'Hedge suggested / worked out by the system', t: `Hedge ${A} delta of QQQ`, cnt: `${h.gone} of 20 trading days gone · ${h.left} left`, s: `QQQ fell ${sp(Math.abs(h.fell?.q ?? 3)).slice(1)} on ${h.fell ? md(h.fell.d) : ''}. The hedge stays on until ${end}. This turns to Hedge on by itself once IBKR shows it.` };
   if (h.state === 'close') return { st: 'Close the hedge', t: 'Close the QQQ hedge', cnt: '20 of 20 trading days', s: `20 trading days done and no new −3% day. You still have ${cm(h.has)}: ${holds(h)}${whose}. This clears by itself once IBKR shows it closed.` };
+  if (h.other) return { st: 'No hedge needed here', t: 'Nothing to do', cnt: '', s: 'The hedge for both accounts is in the other account.' };
   const near = h.tr >= 0 && h.fell && h.gone <= 20;
   return { st: 'No hedge needed', t: 'Nothing to do', cnt: h.fell && h.tr >= 0 ? `${days(h.gone)} since ${md(h.fell.d)}` : '', s: near ? `QQQ fell ${sp(Math.abs(h.fell!.q)).slice(1)} on ${md(h.fell!.d)}, but no day of the past year would cost this account ${usd(22500)} or more, so it needs no hedge.` : `No −3% day in the last ${days(h.quiet)}.` };
 }
