@@ -14,11 +14,11 @@ const col = (n: number): CSSProperties => ({ display: 'flex', flexDirection: 'co
 /** What he holds with the hedge: "short 1,000 with 12 calls". */
 export const holds = (h: Hedge) => { const o = [h.calls ? `${cm(h.calls)} call${h.calls === 1 ? '' : 's'}` : '', h.puts ? `${cm(h.puts)} put${h.puts === 1 ? '' : 's'}` : ''].filter(Boolean); return `short ${cm(h.short)}${o.length ? ` with ${and(o)}` : ''}`; };
 function words(p: Pack) {
-  const h = p.hedge, A = cm(h.asked), days = (n: number) => `${n} trading day${n === 1 ? '' : 's'}`, end = h.end ? md(h.end) : '', whose = p.holder ? `, in ${p.holder}’s account` : '', cnt = `${h.gone} of 20 trading days · ${h.left} left`;
+  const h = p.hedge, A = cm(h.asked), days = (n: number) => `${n} trading day${n === 1 ? '' : 's'}`, end = h.end ? md(h.end) : '', whose = p.holder ? `, in ${p.holder}’s account` : '', cnt = h.stay ? `On for ${days(h.gone)}` : `${h.gone} of 20 trading days · ${h.left} left`;
   if (h.state === 'run') {
     const more = Math.round(h.has - h.asked);
-    return { st: `${h.drift ? 'The hedge has drifted' : 'Hedge on'} / ${days(h.left)} left`, t: `Hold ${A} delta of QQQ`, cnt,
-      s: `You have ${cm(h.has)}: ${holds(h)}${whose}. ${h.drift ? `That is ${cm(Math.abs(more))} ${more > 0 ? 'more' : 'less'} than it should be.` : `Close it on ${end}, unless a new −3% day starts the 20 again.`}` };
+    return { st: `${h.drift ? 'The hedge has drifted' : 'Hedge on'} / ${h.stay ? 'until you end it' : `${days(h.left)} left`}`, t: `Hold ${A} delta of QQQ`, cnt,
+      s: `You have ${cm(h.has)}: ${holds(h)}${whose}. ${h.drift ? `That is ${cm(Math.abs(more))} ${more > 0 ? 'more' : 'less'} than it should be.` : h.stay ? 'It stays on until you end it.' : `Close it on ${end}, unless a new −3% day starts the 20 again.`}` };
   }
   if (h.state === 'start') return { st: 'Hedge suggested / worked out by the system', t: `Hedge ${A} delta of QQQ`, cnt: `${h.gone} of 20 trading days gone · ${h.left} left`, s: `QQQ fell ${sp(Math.abs(h.fell?.q ?? 3)).slice(1)} on ${h.fell ? md(h.fell.d) : ''}. The hedge stays on until ${end}. This turns to Hedge on by itself once IBKR shows it.` };
   if (h.state === 'close') return { st: 'Close the hedge', t: 'Close the QQQ hedge', cnt: '20 of 20 trading days', s: `20 trading days done and no new −3% day. You still have ${cm(h.has)}: ${holds(h)}${whose}. This clears by itself once IBKR shows it closed.` };
@@ -31,7 +31,8 @@ export const HedgeCard = memo(function HedgeCard({ p }: { p: Pack; hide: boolean
   const h = p.hedge, w = words(p), none = h.state === 'none', on = h.state === 'run' || h.state === 'close', hot = on ? (h.state === 'run' && !h.drift ? C.green : C.yellow) : none ? C.mute : C.yellow;
   const n = h.bars.length || 1, x = (i: number) => `${(((i + 0.5) / n) * 100).toFixed(3)}%`, day = new Map(h.days.map((d) => [d.d, d.b + d.h]));
   const big = Math.max(...h.days.map((d) => Math.abs(d.b + d.h)), 0) / 1000, px = big > 0 ? Math.min(4, 16 / big) : 4;   // the biggest day still fits its half
-  const book = h.days.reduce((s, d) => s + d.b, 0), hedge = h.days.reduce((s, d) => s + d.h, 0), net = book + hedge;
+  const book = h.sum ? h.sum.b : h.days.reduce((s, d) => s + d.b, 0), hedge = h.sum ? h.sum.h : h.days.reduce((s, d) => s + d.h, 0), net = book + hedge;
+  const on0 = Math.max(0, h.bars.findIndex((b) => b.d != null && h.since != null && b.d >= h.since));   // the first day it was on, or the first day shown
   const td = h.bars[h.now]?.d, isToday = td === p.day && moment(ny()) !== 'weekend', close = h.endI - h.now < 6 && h.endI > h.now, L: { t: string; i: number; w: number; c: string; a: string }[] = [];
   if (h.tr >= 0 && h.fell && h.now - h.tr > 4) L.push({ t: md(h.fell.d), i: h.tr, w: 600, c: C.ink, a: '-50%' });
   if (td) L.push({ t: isToday ? `today, ${md(td)}` : md(td), i: h.now, w: 600, c: C.ink, a: close && !none ? '-92%' : h.now > n - 4 ? '-85%' : '-50%' });
@@ -58,7 +59,7 @@ export const HedgeCard = memo(function HedgeCard({ p }: { p: Pack; hide: boolean
         {h.tr >= 0 && h.fell && <span style={{ position: 'absolute', left: `calc(${x(h.tr)} + 9px)`, top: 50, fontSize: 12, lineHeight: '16px', fontWeight: 600, whiteSpace: 'nowrap' }}>{md(h.fell.d)} {sp(h.fell.q)}</span>}
       </div>
       <div aria-hidden="true" style={{ display: 'flex', height: 6 }}>
-        {h.bars.map((_, i) => { const k = h.tr >= 0 ? i - h.tr : 0, span = k >= 1 && k <= 20, used = span && k <= h.gone;
+        {h.stay ? h.bars.map((_, i) => <span key={i} style={{ flex: '1 1 0', height: 6, background: i >= on0 ? hot : 'transparent', borderRadius: i === on0 ? '3px 0 0 3px' : i === h.bars.length - 1 ? '0 3px 3px 0' : 0 }} />) : h.bars.map((_, i) => { const k = h.tr >= 0 ? i - h.tr : 0, span = k >= 1 && k <= 20, used = span && k <= h.gone;
           // what is lit is what is left, as on Sundial's hedge button; asked for but not on yet: the days gone are striped
           const bg = !span ? 'transparent' : none ? FAINT : h.state === 'run' ? (used ? FAINT : hot) : used ? (on ? hot : `repeating-linear-gradient(135deg, ${hot} 0 2px, transparent 2px 5px)`) : FAINT;
           return <span key={i} style={{ flex: '1 1 0', height: 6, background: bg, borderRadius: !span ? 0 : k === 1 ? '3px 0 0 3px' : k === 20 ? '0 3px 3px 0' : 0 }} />; })}
@@ -67,7 +68,7 @@ export const HedgeCard = memo(function HedgeCard({ p }: { p: Pack; hide: boolean
       {on && h.days.length > 0 && <div style={{ ...col(4), marginTop: 6, paddingTop: 12, borderTop: `1px solid ${HAIR}` }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, fontSize: 12, lineHeight: '16px', color: C.mute }}>
           <span>Your result per day, book and hedge together</span>
-          <span>{h.state === 'close' ? 'Over the 20 trading days' : `Since ${h.since ? md(h.since) : ''}`}: book {usd(book, true)}, hedge {usd(hedge, true)}, net <span style={{ fontWeight: 600, fontSize: 14, color: net < 0 ? C.loss : C.gain }}>{usd(net, true)}</span></span>
+          <span>{h.state === 'close' ? 'Over the 20 trading days' : `Since ${h.since ? md(h.since) : ''}`}: book {usd(book, true)}, hedge {usd(hedge, true)}, net <span style={{ whiteSpace: 'nowrap', fontWeight: 600, fontSize: 14, color: net < 0 ? C.loss : C.gain }}>{usd(net, true)}</span></span>
         </div>
         <div role="img" aria-label={`Each day since the hedge went on: ${h.days.map((d) => `${md(d.d)} ${usd(d.b + d.h, true)}`).join(', ')}`} style={{ position: 'relative', height: 34 }}>
           <span style={{ position: 'absolute', left: 0, right: 0, top: 17, height: 1, background: AX }} />

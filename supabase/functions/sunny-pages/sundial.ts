@@ -102,19 +102,19 @@ function hedgeOf(s: Src, acct: Acct) {
   const h = hedge(s, acct); if (!h || h.state === 'none') return null;
   const f = s.sd[h.who].forecast.hedge as Row, row = (s.hedge ?? []).find((x: any) => x.book_id === h.who && !x.ended_on) as Row | undefined, cs = companies(s, acct), cv = cover(s, h, acct)!, held = (f.held?.legs ?? []) as Row[];
   const at = [0, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20], z = h.state === 'close' ? 'close' : h.state === 'start' ? 'start' : h.drift ? 'drift' : 'on';
-  const big = h.has > h.asked, off = Math.round(Math.abs(h.has - h.asked)), n = (v: number) => Math.round(v).toLocaleString('en-US'), end = h.end ? md(h.end) : '', left = `${h.left} trading ${h.left === 1 ? 'day' : 'days'} left`, kind = h.calls ? 'Calls' : 'Puts', k0 = held[0], opts = h.calls + h.puts;
+  const big = h.has > h.asked, off = Math.round(Math.abs(h.has - h.asked)), n = (v: number) => Math.round(v).toLocaleString('en-US'), end = h.end ? md(h.end) : '', left = h.stay ? `${h.gone} trading ${h.gone === 1 ? 'day' : 'days'} on` : `${h.left} trading ${h.left === 1 ? 'day' : 'days'} left`, kind = h.calls ? 'Calls' : 'Puts', k0 = held[0], opts = h.calls + h.puts;
   const mv = f.short?.since ?? null, opt = f.held?.now != null ? f.held.now - f.held.paid : null, ks = [...new Set(held.map((l) => l.K))].sort((a, b) => a - b), kt = ks.length > 1 ? `$${ks[0]} to $${ks[ks.length - 1]}` : `$${ks[0]}`;
   const F = {
     short: ['Short', `${n(h.short)} ${h.ticker}`, `at $${Number(f.short?.avg ?? 0).toFixed(2)}${mv == null ? '' : `, ${money(mv, true)}`}`],
     held: opts ? [`${kind} held with it`, `${opts} at ${kt}`, `paid ${money(f.held.paid)}${opt == null ? '' : `, ${money(opt, true)}`}`] : ['Calls held with it', 'None', k0 ? '' : 'the short alone'],
-    ends: ['Short ends', end, left], falls: [`If ${h.ticker} falls 10%`, money(cv.made, true), z === 'start' ? 'what it would give back' : 'what it gives back'],
+    ends: h.stay ? ['Short ends', 'When you end it', h.since ? `on since ${md(h.since)}` : ''] : ['Short ends', end, left], falls: [`If ${h.ticker} falls 10%`, money(cv.made, true), z === 'start' ? 'what it would give back' : 'what it gives back'],
   };
   return {
     z, tk: h.ticker,
-    long: z === 'on' ? `It is where it should be. Nothing to do until ${end}.` : z === 'drift' ? `The worst day of the past year would now cost ${h.test?.w != null ? `${money(-h.test.w)} with this hedge, over your $25K` : 'more than $25K across both accounts'}.` : z === 'start' ? `${h.ticker} had a day of 3% or more down. The system asks for ${n(h.asked)} delta for 20 trading days.` : `The 20 trading days are up and ${h.ticker} had no new 3% day, so the hedge has done its job.`,
+    long: z === 'on' ? h.stay ? 'It is where it should be. It stays on until you end it.' : `It is where it should be. Nothing to do until ${end}.` : z === 'drift' ? `The worst day of the past year would now cost ${h.test?.w != null ? `${money(-h.test.w)} with this hedge, over your $25K` : 'more than $25K across both accounts'}.` : z === 'start' ? `${h.ticker} had a day of 3% or more down. The system asks for ${n(h.asked)} delta for 20 trading days.` : `The 20 trading days are up and ${h.ticker} had no new 3% day, so the hedge has done its job.`,
     f: z === 'on' ? `It gives back ${money(cv.made)} if ${h.ticker} falls 10%` : z === 'drift' ? `It is −${n(h.has)}, the system asks for −${n(h.asked)}` : z === 'start' ? `It would give back ${money(cv.made)} if ${h.ticker} falls 10%` : 'The 20 trading days are up and there was no new 3% day',
     k: z === 'on' ? left : z === 'drift' ? `${n(off)} ${big ? 'too much' : 'too little'}` : z === 'start' ? `${n(h.asked)} to put on` : `${n(h.short)} to buy back`,
-    gone: Math.min(20, h.gone),
+    gone: Math.min(20, h.gone), ...(h.stay ? { stay: 1 } : {}),
     R: z === 'on' ? [F.short, F.held, F.ends, F.falls] : z === 'drift' ? [[big ? 'Too much' : 'Too little', `${n(off)} delta`, `about ${n(off)} shares to ${big ? 'buy back' : 'short'}`], F.short, F.held, F.ends]
       : z === 'start' ? [['Short only', `${n(h.asked)} ${h.ticker}`, 'no calls'], [`${h.ticker} fell`, h.fell ? `${Math.abs(h.fell.q).toFixed(1)}%` : '', h.fell ? `on ${md(h.fell.d)}` : ''], ['It would end', end, 'after 20 trading days'], F.falls]
       : [['Buy back', `${n(h.short)} ${h.ticker}`, `short at $${Number(f.short?.avg ?? 0).toFixed(2)}`], ['The hedge made', row?.made == null ? 'Not in yet' : money(row.made, true), 'over 20 trading days'], F.held, ['It ended', end, '']],

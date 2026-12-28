@@ -15,8 +15,8 @@ function Setup({ d }: { d: Pack }) {
       <div className="hp-row" style={{ display: 'grid', gridTemplateColumns: `repeat(${d.SET.length},minmax(0,1fr))`, gap: 12 }}>
         {d.SET.map((c: Pack) => {
           const he = c.id === 'hedge', mu = he ? 'rgb(206,210,222)' : 'rgba(255,255,255,0.74)';
-          const B: { f: number; bg: string }[] = (c.BAR ? c.BAR.map((f: number, i: number) => ({ f, bg: dot(i) })) : c.days ? Array.from({ length: c.days[1] }, (_, i) => ({ f: 1, bg: i < c.days[0] ? T.blue : T.trk })) : c.rng ? [{ f: c.rng[0], bg: T.trk }, { f: c.rng[1], bg: T.ink }, { f: c.rng[2], bg: T.hair }] : [{ f: c.bar, bg: T.ink }, { f: 100 - c.bar, bg: T.trk }]).filter((q: { f: number }) => q.f > 0);
-          const say = c.BAR ? `Bet weights, biggest ${Math.round(c.BAR[0])} percent` : c.days ? `${c.days[0]} of ${c.days[1]} trading days gone` : c.rng ? `${c.rng[0]} in range, ${c.rng[1]} outside it, ${c.rng[2]} without a view` : `Puts under ${c.bar} percent of the shares`;
+          const B: { f: number; bg: string }[] = (c.BAR ? c.BAR.map((f: number, i: number) => ({ f, bg: dot(i) })) : c.days ? Array.from({ length: c.days[1] }, (_, i) => ({ f: 1, bg: i < c.days[0] ? T.blue : T.trk })) : he ? [{ f: 1, bg: T.blue }] : c.rng ? [{ f: c.rng[0], bg: T.trk }, { f: c.rng[1], bg: T.ink }, { f: c.rng[2], bg: T.hair }] : [{ f: c.bar, bg: T.ink }, { f: 100 - c.bar, bg: T.trk }]).filter((q: { f: number }) => q.f > 0);
+          const say = c.BAR ? `Bet weights, biggest ${Math.round(c.BAR[0])} percent` : c.days ? `${c.days[0]} of ${c.days[1]} trading days gone` : he ? 'The hedge is on, with no end date' : c.rng ? `${c.rng[0]} in range, ${c.rng[1]} outside it, ${c.rng[2]} without a view` : `Puts under ${c.bar} percent of the shares`;
           return (
             <div key={c.id} style={{ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', borderRadius: 28, overflow: 'hidden', background: he ? 'rgb(37,39,45)' : T.dark, color: he ? T.ink : 'rgb(236,237,240)' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '26px 26px 22px' }}>

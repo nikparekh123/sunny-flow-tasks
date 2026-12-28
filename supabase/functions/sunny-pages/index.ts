@@ -3,7 +3,7 @@
  * {"job":"build"} every minute in market hours · {"job":"outside"} the outside world, a few times a day.
  * Reads only. It never trades, never sends anything, and writes to nothing but `pages` and `pages_kept`.
  */
-import { ACCTS, SD, type Acct, type Src } from './src.ts';
+import { ACCTS, hedgeEnds, SD, type Acct, type Src } from './src.ts';
 import { PAGES } from './pages.ts';
 import { targetNow } from './forecast-sums.ts';
 import { dayLines, facts, FRED, fred, WORLD, yearCloses } from './tape.ts';
@@ -70,6 +70,7 @@ Deno.serve(async (req) => {
   const sd = {} as Src['sd'];
   ACCTS.forEach((a, i) => { sd[a] = { collar: last(`collar:${a}`, boards[i * 2]), forecast: last(`forecast:${a}`, boards[i * 2 + 1]) }; });
   const src = { ...s, sd, tape: { ...(kept('tape') ?? {}), ...(last('tape', tape) ?? {}) }, world: kept('world') ?? {}, fred: kept('fred') ?? {}, facts: kept('facts') ?? {} } as Src;
+  hedgeEnds(src);
   src.target = targetNow(src, kept('target'));
   if (src.target && JSON.stringify(src.target) !== JSON.stringify(kept('target'))) save.push({ id: 'target', data: src.target });
   const had = new Map<string, string>((await (await rest('pages?select=book_id,page,stamp')).json()).map((r: any) => [`${r.book_id}/${r.page}`, r.stamp]));

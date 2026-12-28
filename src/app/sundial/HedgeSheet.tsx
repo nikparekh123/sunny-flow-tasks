@@ -48,7 +48,7 @@ function Inside({ h, onClose }: { h: HedgeD; onClose: () => void }) {
   const v = {
     X: { t: HT[z], long: words(h.long), k: h.k, kc: z === 'on' ? '#8B8E95' : Y, go: start ? 0.14 : 0.3, da: start ? '1 7' : '0', R: h.R.map((q) => ({ l: q[0], v: words(q[1]), s: words(q[2]) })) }, shut: onClose, tk: h.tk,
     C: { a: `${a}%`, av: a, n: usd(-(start ? v0 : v1), true), o: usd(-(start ? v1 : v0), true), ol: start ? 'with the hedge on' : 'without the hedge', g: usd(v0 - v1, true), gc: 'rgba(0,236,160,.6)', d0: P(N0), d1: P(N1), ar: `${P(N1)}${A.slice().reverse().map((q, k) => `L${q * 50} ${yy(N0[8 - k]).toFixed(1)}`).join('')}Z`, x: `${a * 5}%`, y1: `${(y1 / 2.1).toFixed(2)}%`, y0: `${(y0 / 2.1).toFixed(2)}%`, yt: `${(up / 2.1).toFixed(2)}%`, gh: `${((dn - up) / 2.1).toFixed(2)}%`, gm: `${((y0 + y1) / 4.2).toFixed(2)}%`, gt: a > 17 ? 'translate(calc(-100% - 14px),-50%)' : 'translate(14px,-50%)' },
-    SG: Array.from({ length: 20 }, (_, k) => (start || (z !== 'close' && k < h.gone) ? 'rgba(255,255,255,.12)' : z === 'close' ? 'rgba(255,255,255,.3)' : c)),
+    SG: h.stay ? null : Array.from({ length: 20 }, (_, k) => (start || (z !== 'close' && k < h.gone) ? 'rgba(255,255,255,.12)' : z === 'close' ? 'rgba(255,255,255,.3)' : c)),
     TX: [0, 5, 10, 15, 20].map((q) => ({ l: q ? `\u2212${q}%` : `${h.tk} now`, x: `${q * 5}%`, tf: q === 0 ? 'none' : q === 20 ? 'translateX(-100%)' : 'translateX(-50%)' })),
     chRef: ch, pd: (e: PointerEvent) => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }, pm: (e: PointerEvent) => { if (e.pointerType === 'mouse' || e.buttons) move(e); },
     kd: (e: KeyboardEvent) => { const d = { ArrowLeft: -0.5, ArrowRight: 0.5, ArrowDown: -0.5, ArrowUp: 0.5 }[e.key]; if (d) { e.preventDefault(); setA((q) => Math.max(1, Math.min(20, q + d))); } },
@@ -72,11 +72,11 @@ function Inside({ h, onClose }: { h: HedgeD; onClose: () => void }) {
                   <span style={{ fontSize: "52px", lineHeight: "58px", fontWeight: "600", letterSpacing: "-.04em" }}>{v.C.n}</span>
                   <span style={{ fontSize: "15px", lineHeight: "22px" }} className="hi-m">{v.C.o}{" "}{v.C.ol}</span>
                   <span style={{ marginTop: "auto", paddingTop: "20px", fontSize: "15px", lineHeight: "20px", color: v.X.kc }}>{v.X.k}</span>
-                  <span style={{ marginTop: "12px" }} className="hi-seg">
-                    {(v.SG || []).map((g: any, _i: number) => <Fragment key={_i}>
+                  {v.SG && <span style={{ marginTop: "12px" }} className="hi-seg">
+                    {v.SG.map((g: any, _i: number) => <Fragment key={_i}>
                       <span style={{ background: g }} />
                     </Fragment>)}
-                  </span>
+                  </span>}
                 </div>
                 <div ref={v.chRef} role="slider" tabIndex={0} aria-label={`How far ${v.tk} falls`} aria-valuetext={`${v.C.a}, ${v.C.n}`} aria-valuenow={v.C.av} aria-valuemin={0} aria-valuemax={20} onPointerDown={v.pd} onPointerMove={v.pm} onKeyDown={v.kd} style={{ position: "relative", height: "100%", minHeight: "200px" }} className="hi-ch">
                   <div style={{ position: "absolute", left: "0", right: "0", top: "0", bottom: "34px" }}>

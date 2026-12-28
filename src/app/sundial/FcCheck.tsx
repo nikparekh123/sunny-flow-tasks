@@ -101,7 +101,7 @@ const cells = (color: string) => `repeating-linear-gradient(90deg,${color} 0 2px
 export function Inside({ c }: { c: Check }) {
   const v = useCheck(c); if (!v) return null;
   const { A, k } = v, live = k > 0 && k < A.rest, on = live ? k : 99;
-  const txt = (t: string) => <span style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: INK }}>{t}</span>;
+  const txt = (t: string) => <span style={{ flex: '1 1 auto', minWidth: 0, textWrap: 'pretty', color: INK }}>{t}</span>;
   const cell = (t: string, n: string, w: number | null, was: boolean, best: boolean, tw: number) => <span key={t} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, whiteSpace: 'nowrap', opacity: was ? 1 : 0.4, transition: 'opacity .35s ease', color: best ? INK : v.mu }}>
     <span style={{ flex: 'none', width: tw }}>{t}</span>
     <span aria-hidden="true" style={{ display: 'block', flex: 1, height: 7, background: cells(CELL) }}><span style={{ display: 'block', height: 7, width: was && w != null ? `${Math.max(0, Math.min(100, w))}%` : '0%', background: cells(best ? LIT : v.mu), transition: 'width .7s steps(12)' }} /></span>

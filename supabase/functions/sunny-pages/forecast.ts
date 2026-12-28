@@ -16,12 +16,14 @@ export const forecast = (src: Src, acct: Acct) => {
   const at = bars.findIndex((b) => b.d === sess), now = at >= 0 ? at : (q.todayI as number);
   // the result of each day since the hedge went on: the same day sums as Home and Performance
   const on = h.state === 'run' || h.state === 'close', days = !on || !h.since ? [] : bars.filter((b) => b.d && b.d >= h.since! && b.d <= sess && b.q != null).map((b) => { const x = spanOf(src, acct, b.d!, b.d!); return { d: b.d!, b: x.usd - x.hedge, h: x.hedge }; });
+  // the strip shows about two months, the hedge can be on for longer: its whole result comes from every day it was on
+  const all = on && h.since ? spanOf(src, acct, h.since, sess) : null;
   const cs = companies(src, acct), cv = cover(src, h, acct), past = (f.past ?? []) as any[], size = f.hedge.size || 0, k = size > 0 ? h.asked / size : 0;
   const part = (f.drivers as any[]).filter((d) => d.kind === 'bet'), pct = hundred(part.map((d) => Number(d.money) || 0));
   return {
     at: f.at, day: today, sess, live, own: Math.round(ownMoney(src, acct)), n: positions(src, acct), holder: acct === 'T' && h.state !== 'none' ? (h.who === 'N' ? 'Nicolay' : 'Sunny') : null,
     max: mostYouCanLose(src, acct), q10: Math.round(hedgeMove(h, -0.1)), cover: cv,
-    hedge: { ...h, bars, tr: q.trI, now, endI: q.endI, days },
+    hedge: { ...h, bars, tr: q.trI, now, endI: q.endI, days, sum: all && { b: all.usd - all.hedge, h: all.hedge } },
     drivers: (f.drivers as any[]).map((d) => ({ id: d.id, k: d.kind, own: !!d.own, tk: d.kind === 'bet' ? d.tk : [], w: d.kind === 'bet' ? pct[part.indexOf(d)] : null, at: d.at, pts: !!d.pts, mx: d.mx, step: d.step, sig: d.sig, ix: d.ix, link: d.link ?? null, mkt: d.mkt ?? null })),
     cs: cs.map((x) => ({ ...x, S: r2(x.S), n: nameOf(src, x.t), w: Math.round(x.w), b: Object.fromEntries(Object.entries(x.b).map(([i, v]) => [i, r4(v)])) })),
     // a replayed period with the hedge on by its own rule, at the size asked for (the server replays its own size)

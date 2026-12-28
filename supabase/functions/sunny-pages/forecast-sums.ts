@@ -3,7 +3,8 @@
  * Every option is repriced from its own strike, end date and volatility (Black-Scholes, zero drift). The volatility is
  * worked out from the option's own price, so nothing moving gives exactly zero.
  */
-import { booksOf, nameOf, type Acct, type Holding, type Src } from './src.ts';
+import { count } from './letters-days.ts';
+import { booksOf, nameOf, nyDate, type Acct, type Holding, type Src } from './src.ts';
 
 export type Book = 'S' | 'N';
 /** One option line: strike, days left, count (sold is negative), volatility, a put. */
@@ -51,6 +52,7 @@ export interface Hedge {
   /** delta asked (what he has, while that passes), and the delta he has: the short and the options together (both as positive numbers) */ asked: number; has: number;
   short: number; legs: Opt[]; calls: number; puts: number; ends: string | null;
   fell: { d: string; q: number } | null; since: string | null; gone: number; left: number; end: string | null; quiet: number;
+  /** it stays on until he ends it himself (Nik, 28 Dec 2026): no count of 20 trading days. gone = the trading days it has been on, left = 0, end = null */ stay: boolean;
 }
 /** The most he wants to lose in a day, and what a change aims for: $1K inside it. */
 const DAY = 25_000, AIM = 24_000;
@@ -100,17 +102,18 @@ export const hedgeBook = (s: Src, a: Acct): Book => {
 export function hedge(s: Src, a: Acct): Hedge | null {
   const who = hedgeBook(s, a), h = s.sd[who]?.forecast?.hedge; if (!h) return null;
   const row = (s.hedge ?? []).find((x: any) => x.book_id === who && !x.ended_on) as any, on = !!h.short;
+  const stay = on && !!row && row.planned_end == null;
   // one hedge for both accounts, asked of the account that holds it; the other one is asked for nothing
   const mine = who === hedgeBook(s, 'T'), rule = Math.round(mine ? s.target?.v ?? s.sd.T?.forecast?.hedge?.sizeRule ?? row?.asked_delta ?? h.sizeRule ?? 0 : 0);
   const held = (h.held?.legs ?? []) as any[], S = h.held?.S || h.S || h.Q, has = on ? Math.abs(h.held ? h.held.net : h.short.shares) : 0;
-  const state = on ? (h.state === 'close' ? 'close' : 'run') : h.state === 'start' && rule > 0 ? 'start' : 'none';
+  const state = on ? (h.state === 'close' && !stay ? 'close' : 'run') : h.state === 'start' && rule > 0 ? 'start' : 'none';
   // while it is on, what he holds is the size, until the test of what he holds fails
   const t = mine && on ? s.target?.test ?? null : null, drift = state === 'run' && !!t?.bad && t.x !== 0, asked = state === 'run' ? Math.max(0, Math.round(has + (drift ? t!.x : 0))) : rule;
   return {
     state, drift, test: t && { bad: t.bad, fits: t.fits, w: a === 'T' ? t.w : null }, other: !mine && !on && (h.sizeRule ?? 0) > 0, who, ticker: 'QQQ', S, asked, has, short: on ? h.short.shares : 0,
     legs: held.map((l): Opt => [l.K, l.d, l.n, l.mid ? ivOf(l.mid, S, l.K, Math.max(l.d, 0.5) / 365, !!l.put) : l.iv, l.put ? 1 : 0]),
     calls: held.filter((l) => !l.put).reduce((x, l) => x + l.n, 0), puts: held.filter((l) => l.put).reduce((x, l) => x + l.n, 0), ends: held.map((l) => String(l.ex)).sort()[0] ?? null,
-    fell: h.trig ?? null, since: row?.started_on ?? h.short?.opened ?? null, gone: h.gone ?? 0, left: h.left ?? 0, end: h.end ?? row?.planned_end ?? null, quiet: h.quiet ?? 0,
+    fell: h.trig ?? null, since: row?.started_on ?? h.short?.opened ?? null, gone: stay ? count(row.started_on, s.sd[who].collar?.sess ?? nyDate(s.now)) : h.gone ?? 0, left: stay ? 0 : h.left ?? 0, end: stay ? null : h.end ?? row?.planned_end ?? null, quiet: h.quiet ?? 0, stay,
   };
 }
 /** What the hedge makes when QQQ moves by `m` (a fraction). Not on yet: the size asked for, sold short. */

@@ -131,6 +131,15 @@ export function spanOf(s: Src, acct: Acct, from: string, to: string) {
 export function monthOf(s: Src, acct: Acct) { const d = s.sd[acct].collar.sess as string; return spanOf(s, acct, `${d.slice(0, 7)}-01`, d); }
 /** The trading week of the last session (Monday to that day). */
 export function weekOf(s: Src, acct: Acct) { const d = s.sd[acct].collar.sess as string, m = new Date(`${d}T12:00:00Z`); m.setUTCDate(m.getUTCDate() - ((m.getUTCDay() + 6) % 7)); return spanOf(s, acct, m.toISOString().slice(0, 10), d); }
+/** Nobody has to say that a hedge ended: it did on the day the last of its short was bought back. Read from the trades, once for every page. */
+export function hedgeEnds(s: Src) {
+  for (const h of s.hedge ?? []) {
+    if (h.ended_on) continue;
+    const net = new Map<string, number>();   // short shares put on less bought back, day by day
+    for (const t of s.trades) if (t.leg === 'hedge' && t.kind === 'share' && t.book_id === h.book_id && t.ticker === h.ticker && t.day >= h.started_on) net.set(t.day, (net.get(t.day) ?? 0) + (t.opens ? t.qty : -t.qty));
+    let left = 0; for (const d of [...net.keys()].sort()) { left += net.get(d)!; if (left <= 0) { h.ended_on = d; break; } }
+  }
+}
 /** Every company and fund the account holds in any form (the hedge apart): the one count every page and letter uses. */
 export const heldBy = (s: Src, acct: Acct) => { const b = booksOf(acct) as string[]; return [...new Set(s.holdings.filter((h) => b.includes(h.book_id) && h.leg !== 'hedge' && h.qty !== 0).map((h) => h.ticker))].sort(); };
 /** A company's part of the book, in percent: Sundial's rule, the money in shares. Null when he holds it only through options. */

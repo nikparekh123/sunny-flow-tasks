@@ -6,8 +6,8 @@ import { MINUS } from '../lib/fmt';
 export type Opt = [K: number, d: number, q: number, iv: number, put: 0 | 1];
 export interface Co { t: string; n: string; S: number; sh: number; legs: Opt[]; b: Record<string, number>; bet: string | null; w: number }
 export interface Driver { id: string; k: 'bet' | 'all' | 'index' | 'factor'; own: boolean; tk: string[]; w: number | null; at: number; pts: boolean; mx: number; step: number; sig: number; ix: Record<'QQQ' | 'SPY' | 'IWM', number>; link: number | null; mkt: number | null }
-export interface Hedge { state: 'none' | 'start' | 'run' | 'close'; drift: boolean; other?: boolean; S: number; asked: number; has: number; short: number; legs: Opt[]; calls: number; puts: number; ends: string | null; fell: { d: string; q: number } | null; since: string | null; gone: number; left: number; end: string | null; quiet: number;
-  bars: { d: string | null; q: number | null }[]; tr: number; now: number; endI: number; days: { d: string; b: number; h: number }[] }
+export interface Hedge { state: 'none' | 'start' | 'run' | 'close'; drift: boolean; other?: boolean; S: number; asked: number; has: number; short: number; legs: Opt[]; calls: number; puts: number; ends: string | null; fell: { d: string; q: number } | null; since: string | null; gone: number; left: number; end: string | null; quiet: number; /** on until he ends it himself: gone counts the trading days it has been on */ stay?: boolean;
+  bars: { d: string | null; q: number | null }[]; tr: number; now: number; endI: number; days: { d: string; b: number; h: number }[]; /** the result of every day it was on, the ones left of the strip too */ sum?: { b: number; h: number } | null }
 export interface Check { id: string; day: string; at: string | null; w: string; names: string; hedge: string; book: string; delta: string; bets: string; funds: { t: string; c: number | null }[]; n: number; match: string; sizes: { l: string; c: number }[]; pick: number; a: 0 | 1 | 2 | 3; t: string; r: string }
 export interface Plan { list: [string, string, string][]; days: string[]; r: Record<string, string>; px: Record<string, number>; put: Record<string, Put>; ts: string[]; L: number[]; avg: number; half: number; rb: [string, number][]; from: number; P: number[]; q: string; Q: number; asked: number }
 export interface Put { K: number; ex: string; mid: number; delta: number }
@@ -35,7 +35,7 @@ export function whatIf(p: Pack, d: Driver, amt: number, span: number) {
   }
   const ix = [d.ix.QQQ, d.ix.SPY, d.ix.IWM].map((b) => b * m * 100), h = p.hedge;
   // the hedge runs only its trading days that are left, so over a longer stretch it meets that part of the move
-  const run = h.state === 'start' ? 20 : h.left || 1, q = (ix[0] / 100) * Math.min(1, run / span), Dh = span > 1 ? Math.round((Math.min(run, span) * 365) / 252) : 0;
+  const run = h.state === 'start' ? 20 : h.stay ? span : h.left || 1, q = (ix[0] / 100) * Math.min(1, run / span), Dh = span > 1 ? Math.round((Math.min(run, span) * 365) / 252) : 0;
   const hedge = h.state === 'none' ? 0 : h.short ? -h.short * h.S * q + h.legs.reduce((x, l) => x + optMove(l, h.S, h.S * (1 + q), Dh), 0) : -h.asked * h.S * q;
   return { book, hedge, net: book + hedge, byBet, byCo, ix, cut: span > run };
 }

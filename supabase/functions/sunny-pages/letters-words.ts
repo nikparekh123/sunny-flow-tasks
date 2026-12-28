@@ -74,8 +74,8 @@ function ideas(f: Facts): Idea[] {
   }
   // the hedge: what it did in a week the market moved, and its last days
   if (f.hedge) {
-    const left = count(a, f.hedge.end), y = week ? f.you(monday(last)) : null, h = y && y.own ? (y.hedge / y.own) * 100 : 0, q = f.mv('QQQ');
-    if (left <= 5) out.push({ s: 64, k: 'hedge', t: `The hedge ends ${f.on(f.hedge.end)}.`, b: `It has been on since ${date(f.hedge.from)}. ${client ? 'It softens the fall when the whole market drops.' : `That leaves ${word(left)} trading ${left === 1 ? 'day' : 'days'}.`}`, tease: `the hedge ends ${f.on(f.hedge.end)}` });
+    const end = f.hedge.end, left = end ? count(a, end) : 99, y = week ? f.you(monday(last)) : null, h = y && y.own ? (y.hedge / y.own) * 100 : 0, q = f.mv('QQQ');
+    if (end && left <= 5) out.push({ s: 64, k: 'hedge', t: `The hedge ends ${f.on(end)}.`, b: `It has been on since ${date(f.hedge.from)}. ${client ? 'It softens the fall when the whole market drops.' : `That leaves ${word(left)} trading ${left === 1 ? 'day' : 'days'}.`}`, tease: `the hedge ends ${f.on(end)}` });
     else if (Math.abs(h) >= 0.7 && q != null && Math.sign(q) !== Math.sign(h)) out.push({ s: 63, k: 'hedge', bad: h < 0, t: h < 0 ? 'The hedge cost you this week.' : 'The hedge helped you this week.', b: `It ${h < 0 ? `took ${size(h)} off ${Your}` : `added ${size(h)} to ${Your}`} while QQQ ${rose(q)}. ${h < 0 ? 'It pays when the market falls, and costs when it rises.' : 'That is what it is there for.'}`, tease: `the hedge ${h < 0 ? 'cost you' : 'helped you'}` });
   }
   // the whole market
@@ -258,7 +258,7 @@ function yours(f: Facts) {
     if (over) rows.push(value(over, `${every && fair.filter((x) => x.gap > 0).length === 1 ? 'The only company you own that costs more than its fair value' : 'Costs more than its fair value'}, by about ${Math.round(over.gap)}%.`));
     if (under) rows.push(value(under, `The cheapest against its fair value, with about ${Math.round(-under.gap)}% to go.`));
     const near = f.calls[0], safe = !client && near ? (near.away >= 10 ? 'No price is within 10% of a call you sold.' : `${near.name} is ${near.away < 0 ? 'above' : 'close to'} a call you sold.`) : '';
-    if (f.hedge) { const n = count(f.day, f.hedge.end); rows.push({ name: 'Your hedge', text: `On, with ${n} trading ${n === 1 ? 'day' : 'days'} left. ${client ? 'It softens the fall when the whole market drops.' : safe}`.trim(), v: 'On' }); }
+    if (f.hedge) { const n = f.hedge.end ? count(f.day, f.hedge.end) : 0; rows.push({ name: 'Your hedge', text: `${f.hedge.end ? `On, with ${n} trading ${n === 1 ? 'day' : 'days'} left.` : client ? 'On, with no end date.' : 'On until you end it.'} ${client ? 'It softens the fall when the whole market drops.' : safe}`.trim(), v: 'On' }); }
     else if (safe) rows.push({ name: 'Calls you sold', text: near.away >= 10 ? `${near.name} is the closest. ${safe}` : safe, v: near.away < 0 ? 'Over' : `${Math.round(near.away)}% away` });
     return { part: { title, p, nums, rowsTitle: 'What stands out', rows }, y, month: q != null && y?.pct != null && s != null ? { v: y.pct, hi: Math.max(q, s), lo: Math.min(q, s), now } : null };
   }
@@ -303,7 +303,8 @@ function yours(f: Facts) {
   if (n) bit.push(client ? `sold call options this week on ${who.length > 3 ? `${word(who.length)} companies` : and(who)}, which bring in income` : `sold ${word(n)} ${n === 1 ? 'call' : 'calls'} this week on ${who.length > 3 ? `${word(who.length)} companies` : and(who)}${ends && ends >= add(last, 200) ? `, all for ${month(ends)} ${ends.slice(0, 4)} or later` : ''}`);
   if (buy.length) bit.push(`${!more ? 'bought shares of' : client ? 'added to' : 'bought more'} ${fewNames(uniq(buy))}`); if (out.length) bit.push(`sold some ${fewNames(uniq(out))}`);
   let didIt = bit.length ? `${cap(we)} ${bit.length > 2 ? `${bit[0]}, ${bit[1]}, and ${bit[2]}` : bit.length === 2 && / and |,/.test(bit.join()) ? bit.join(', and ') : and(bit)}${bit[0].includes('this week') ? '' : ' this week'}.` : '';
-  if (f.hedge) didIt = `${didIt} ${f.hedge.from >= monday(last) ? `On ${dayName(f.hedge.from)} ${we} put on the hedge${client ? ', which softens a market fall' : ''}. It stays on until ${date(f.hedge.end)}.` : client ? `The hedge, which softens a market fall, stays on until ${date(f.hedge.end)}.` : `The hedge stays on until ${date(f.hedge.end)}.`}`.trim();
+  const till = f.hedge?.end ? `until ${date(f.hedge.end)}` : client ? 'for now' : 'until you end it';
+  if (f.hedge) didIt = `${didIt} ${f.hedge.from >= monday(last) ? `On ${dayName(f.hedge.from)} ${we} put on the hedge${client ? ', which softens a market fall' : ''}. It stays on ${till}.` : client ? `The hedge, which softens a market fall, stays on ${till}.` : `The hedge stays on ${till}.`}`.trim();
   const gr = [...rest].sort((a, b) => b.move! - a.move!).slice(0, 6), lead = gr.length > 1 ? gr.map((g, k) => ({ name: `${g.name}, ${Math.round(g.w)}%${k ? '' : ` of your ${book}`}`, v: pct(g.move!), tone: tone(g.move!) })) : [];
   return { part: { title, p, nums, rowsTitle: 'What stood out', rows, groupsTitle: 'Your groups', groups: lead, didTitle: client ? 'What we did' : 'What you did', did: didIt || undefined }, y, lift: l, q, s };
 }

@@ -95,8 +95,8 @@ export function facts(src: Src, acct: Acct, kind: Kind, day: string) {
   for (const h of src.holdings) if (h.leg === 'calls_sold' && books.includes(h.book_id)) { const k = key(h.ticker, h.strike!, h.expiry!); open.set(k, (open.get(k) ?? 0) + Math.abs(h.qty)); }
   for (const t of src.trades) if (t.leg === 'calls_sold' && t.day >= cut && books.includes(t.book_id)) { const k = key(t.ticker, t.strike!, t.expiry!); open.set(k, (open.get(k) ?? 0) + (t.opens ? -t.qty : t.qty)); }
   const calls: Call[] = [...open].filter(([k, n]) => n > 0 && k.split('|')[2] >= cut).flatMap(([k, n]) => { const [t, s, expiry] = k.split('|'), p = close(t, last); return p ? [{ t, name: called(t), strike: +s, expiry, n, away: (+s / p[1] - 1) * 100 }] : []; }).sort((a, b) => a.away - b.away);
-  const h = (src.hedge ?? []).find((x) => books.includes(x.book_id) && x.started_on <= last && (!x.ended_on || x.ended_on >= day) && x.planned_end >= day) ?? null;
-  const hedge = h && { from: h.started_on as string, end: h.planned_end as string };
+  const h = (src.hedge ?? []).find((x) => books.includes(x.book_id) && x.started_on <= last && (!x.ended_on || x.ended_on >= day) && (x.planned_end ? x.planned_end >= day : src.holdings.some((y) => y.book_id === x.book_id && y.leg === 'hedge' && y.kind === 'share' && y.qty < 0))) ?? null;   // no end date: on while he still holds the short
+  const hedge = h && { from: h.started_on as string, end: (h.planned_end ?? null) as string | null };
 
   // ---- how companies moved with oil, the 10-year rate and Hong Kong over the past year (daily, same day)
   const steps = (t: string, points = false) => { const m = new Map<string, number>(), l = line(t).filter(([d]) => d <= last); for (let i = Math.max(1, l.length - 250); i < l.length; i++) m.set(l[i][0], points ? l[i][1] - l[i - 1][1] : l[i][1] / l[i - 1][1] - 1); return m; };
