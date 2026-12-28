@@ -22,7 +22,8 @@ export function whose(s: Src, x: Ctx, k: Mo, ask: Ask): Q[] {
   // the day: only while it is the day. The month and the week also hold for the part of the day that comes next
   if ((k === 'open' && !(now && x.live)) || (k === 'post' && !(now && x.today)) || (k === 'pre' && x.mo === 'open') || (wk && !now && !(x.mo === 'post' && monday(next) !== monday(x.sess)))) return [];
   if (k === 'pre' && (x.mo === 'pre' ? x.day : next).slice(0, 7) !== x.sess.slice(0, 7)) return [];   // a new month has no days yet
-  const part = k === 'pre' ? 'pre' : wk ? 'weekend' : 'day', o = k === 'pre' ? 'this month' : wk ? 'this week' : 'today';
+  // the first half hour of the day has no line yet: Home rests on the month then, and so does this
+  const mth = k === 'pre' || (k === 'open' && !paths(s, 'T', x).day), part = mth ? 'pre' : wk ? 'weekend' : 'day', o = mth ? 'this month' : wk ? 'this week' : 'today';
   const own = (a: Acct): Line | null => { const p = paths(s, a, x)[part]; return p && p.length > 1 ? { n: NAME[a], p } : null; };
   const S = own('S'), N = own('N'), T = own('T'); if (!S || !N || !T) return [];
   const [A, B] = end(N) > end(S) ? [N, S] : [S, N], a = end(A), b = end(B), out: Q[] = [];
@@ -36,7 +37,7 @@ export function whose(s: Src, x: Ctx, k: Mo, ask: Ask): Q[] {
       : `${A.n} had the better week, ${way(a)} ${abs1(a)}%${flat(b) ? `, ${B.n} was flat` : Math.sign(a) === Math.sign(b) ? ` to ${B.n}’s ${abs1(b)}%` : `, ${B.n} fell ${abs1(b)}%`}`;
     out.push({ id: 'who', w, c: hue(a), o, l: [A, B, T] });
   }
-  if (k === 'pre') return out;
+  if (mth) return out;
 
   // what made it: one company is over half of all that was lost, or gained, the hedge counted too. The one who moved most first
   for (const L of [S, N].sort((p, q) => Math.abs(end(q)) - Math.abs(end(p)))) {
