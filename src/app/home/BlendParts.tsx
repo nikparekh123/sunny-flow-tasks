@@ -33,13 +33,8 @@ export const CSS = `@keyframes hnIn{from{opacity:0;transform:translateY(6px)}to{
 @keyframes hnWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}.hn-wipe{animation:hnWipe 2.2s cubic-bezier(.3,.6,.2,1) both}
 @keyframes hnFlow{to{stroke-dashoffset:-48}}.hn-flow{stroke-dasharray:2 22;animation:hnFlow 2.8s linear infinite}
 .hn-b{transition:opacity .2s ease}.hn-k{opacity:0;transition:opacity .2s ease}.hn-base{transition:opacity .2s ease}.hn-rl:has(.hn-lab:hover,.hn-lab:focus-visible) .hn-base{opacity:.18}.hn-lab{cursor:default}${lab}
-.hn-nm{transition:transform .15s ease}.hn-nm:hover{transform:scale(1.06);z-index:3}
-.hn-q{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;position:absolute;width:0;height:0;top:38px;transition:opacity .2s ease}.hn-q:hover{z-index:6}.app .hn-q:focus-visible{outline:none!important;z-index:6}.hn-q:focus-visible .hn-chip{outline:2px solid rgb(228,229,232);outline-offset:2px}
-@keyframes hnSm{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}.hn-sm{animation:hnSm .28s ease both}
-@keyframes hnSlide{from{transform:translateX(var(--dx))}to{transform:none}}@keyframes hnSlide2{from{transform:translateX(var(--dx))}to{transform:none}}.hn-slA,.hn-slB{animation:hnSlide 1.5s cubic-bezier(.3,.7,.2,1) both}.hn-slB{animation-name:hnSlide2}
-@keyframes hnHalo{0%{transform:scale(.75);opacity:.95}100%{transform:scale(1.4);opacity:0}}.hn-halo{animation:hnHalo 1.9s ease-out infinite}
 .hn-hs{overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;min-width:0}.hn-hs::-webkit-scrollbar{display:none}.hn-hs>*{scroll-snap-align:start}
-@media (prefers-reduced-motion:reduce){.hn-in,.hn-sm,.hn-slA,.hn-slB,.hn-halo,.hn-wipe,.hn-flow{animation:none!important}.hn-flow{display:none}}`;
+@media (prefers-reduced-motion:reduce){.hn-in,.hn-wipe,.hn-flow{animation:none!important}.hn-flow{display:none}}`;
 
 const sub: CSSProperties = { fontSize: 15, lineHeight: '20px', color: T.mu };
 /** The opening of a chapter: a small line, a big one, and a quieter one under it. */
@@ -114,7 +109,7 @@ export function TileMap({ items, tick }: { items: Tile[]; tick?: boolean }) {
       {tiles([...items].sort((a, b) => b.v - a.v), 400, 250).map((o) => {
         const ft = tick ? { t: o.w > 34 && o.h > 18 ? o.s : '', f: 13, n: 1 } : fit(o.s, o.w - 4, o.h - 4), big = tick ? o.w > 52 && o.h > 36 : ft.n > 0 && o.w > 48 && o.h > ft.n * ft.f * 1.25 + 22;
         return (
-          <span key={o.s} title={o.tip} className="hn-nm" style={{ position: 'absolute', boxSizing: 'border-box', left: `${((o.x / 400) * 100).toFixed(2)}%`, top: `${((o.y / 250) * 100).toFixed(2)}%`, width: `${((o.w / 400) * 100).toFixed(2)}%`, height: `${((o.h / 250) * 100).toFixed(2)}%`, padding: 2 }}>
+          <span key={o.s} title={o.tip} style={{ position: 'absolute', boxSizing: 'border-box', left: `${((o.x / 400) * 100).toFixed(2)}%`, top: `${((o.y / 250) * 100).toFixed(2)}%`, width: `${((o.w / 400) * 100).toFixed(2)}%`, height: `${((o.h / 250) * 100).toFixed(2)}%`, padding: 2 }}>
             <span style={{ boxSizing: 'border-box', width: '100%', height: '100%', borderRadius: 8, background: heat(o.p), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', color: T.ink }}>
               <span style={{ fontSize: ft.f, lineHeight: 1.25, fontWeight: 600, letterSpacing: tick ? '.01em' : 0, textAlign: 'center' }}>{ft.t}</span>
               <span style={{ fontSize: 12, lineHeight: 1.25 }}>{big && o.p != null ? pct1(o.p) : ''}</span>
@@ -132,7 +127,7 @@ export function MapCard({ t, s, mv, dotC, children }: { t: string; s: string; mv
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
         <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 20, lineHeight: '26px', fontWeight: 700, letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>{dotC && <span aria-hidden="true" style={{ flex: 'none', width: 10, height: 10, borderRadius: 3, background: dotC }} />}{t}</span>
-          <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s}</span>
+          <span style={{ fontSize: 13, lineHeight: '18px', color: T.mu }}>{s}</span>
         </span>
         <span style={{ fontSize: 24, lineHeight: '32px', fontWeight: 700, letterSpacing: '-.02em', color: tint(mv) }}>{mv == null ? '' : pct1(mv)}</span>
       </div>

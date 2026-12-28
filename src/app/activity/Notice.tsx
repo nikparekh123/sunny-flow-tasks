@@ -9,7 +9,7 @@ import { useCss } from '../ui/style';
 import type { ActivityData, Note } from './ActivityPanel';
 import { allowed, useRead } from './read';
 
-const CSS = `.no button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.no button:focus-visible{outline:2px solid #E4E5E8;outline-offset:2px;border-radius:22px!important}.app .no button:active{scale:none}`;
+const CSS = `.no button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.no button:focus-visible{outline:2px solid #E4E5E8;outline-offset:2px;border-radius:22px!important}`;
 const STAY = 7000, FIRST = 1500, APART = 60_000;   // the next one waits a minute, so two never follow each other at once
 const KEY = 'sunny.notes';
 const about = (n: Note) => n.tk ?? n.k;

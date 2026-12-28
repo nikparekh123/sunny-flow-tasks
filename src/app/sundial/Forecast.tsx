@@ -14,7 +14,7 @@ export const CSS = `.cq-sl{-webkit-appearance:none;appearance:none;display:block
 .cq-sl::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--cq-fill) 0,var(--cq-fill) var(--cq-pct),var(--cq-trk) var(--cq-pct),var(--cq-trk) 100%)}
 .cq-sl::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;border:none;background:var(--cq-th);box-shadow:0 1px 6px rgba(0,0,0,.35);transition:transform .15s ease}
 .cq-sl::-moz-range-thumb{width:24px;height:24px;border-radius:50%;border:none;background:var(--cq-th);box-shadow:0 1px 6px rgba(0,0,0,.35)}
-.cq-sl:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(127,127,127,.4)}.cq-sl:active::-webkit-slider-thumb{transform:scale(1.12)}
+.cq-sl:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(127,127,127,.4)}
 .cq-b,.cq-p{transition:height .42s cubic-bezier(.22,.9,.24,1)}.cq-c{transition:background-color .45s ease,box-shadow .3s ease,color .3s ease!important}
 @keyframes cqIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}.cq-in{animation:cqIn .5s cubic-bezier(.22,.9,.24,1) both}
 /* the planner's plus and minus boxes; three cards in a narrow window leave them little room */.cq-n{container-type:inline-size;padding:10px 0}.cq-nl{padding:0 10px}.cq-nr{gap:4px;padding:0 10px}.cq-nv{font-size:18px}.cq-nw{font-size:14px}

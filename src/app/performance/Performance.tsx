@@ -14,7 +14,6 @@ const CSS = `
 .pz button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pz .pz-t{border-bottom:1px solid rgba(228,229,232,.36);color:#E4E5E8;transition:border-color .2s}
 .pz .pz-t:hover,.pz .pz-t[aria-expanded=true]{border-color:#E4E5E8}
-.pz .pz-t:active,.pz .pz-m:active{scale:none}
 .pz .pz-m:hover,.pz .pz-m:focus-visible{background:rgba(255,255,255,.07)}
 .pz .pz-m:focus-visible{outline-offset:-2px!important}
 .pz-s{scrollbar-width:none}.pz-s::-webkit-scrollbar{display:none}

@@ -2,6 +2,7 @@
 // the page's package, his views and fair values from ViewsStore. Notes are only notes: nothing here can place an order.
 import { num, pct, pct1, price, strike, usd } from '../lib/fmt';
 import { mine, type Mine, type Ranges } from './ViewsStore';
+import type { StepsData } from './StepsDraw';
 
 /** One option of a position: [1 = put, how many (sold is negative), strike, its last day, its own volatility, price now, price then]. */
 export type Leg = [number, number, number, string, number, number | null, number];
@@ -9,7 +10,7 @@ export interface Pos { t: string; nm: string; px: number; mv: number; sh: number
 export interface HedgeD { z: 'on' | 'drift' | 'start' | 'close'; tk: string; long: string; f: string; k: string; gone: number; stay?: 1; R: [string, string, string][]; book: number[]; made: number[] }
 export interface Bet { id: string; now: number; was: number; ms: [string, number][] }
 export interface Split { v: (number | null)[]; tot: number; ps?: 1 }
-export interface Data { sess: string; count: number; read: string; marks: [string, string, string][]; legs: { d: Split; w: Split; m: Split }; names: Pos[]; bets: Bet[]; corr: [number | null, number | null]; /** real bets: now, and the session before */ score?: [number | null, number | null]; shares: number; calls: string[]; metrics: [string, string, string][]; hedge: HedgeD | null; views: Record<string, Mine>; rg: Ranges; notes: { id: string; b: string; t: string; x: string }[]; book: Record<string, string> }
+export interface Data { /** where shares are added on the way up, by company, one row for each account */ steps?: StepsData; sess: string; count: number; read: string; marks: [string, string, string][]; legs: { d: Split; w: Split; m: Split }; names: Pos[]; bets: Bet[]; corr: [number | null, number | null]; /** real bets: now, and the session before */ score?: [number | null, number | null]; shares: number; calls: string[]; metrics: [string, string, string][]; hedge: HedgeD | null; views: Record<string, Mine>; rg: Ranges; notes: { id: string; b: string; t: string; x: string }[]; book: Record<string, string> }
 
 export const VW: [number, string, string, string][] = [[2, 'Extremely bullish', '▲▲', 'g'], [1, 'Bullish', '▲', 'g'], [0, 'Neutral', '', ''], [-1, 'Bearish', '▼', 'r'], [-2, 'Extremely bearish', '▼▼', 'r']];
 export const C: Record<string, string> = { ink: '#E4E5E8', ink2: '#AEB1B8', mu: '#8B8E95', gT: '#8CB29B', rT: '#D0868A', g: '#00ECA0', r: '#FF3D52', y: '#FFF000' };
@@ -39,13 +40,13 @@ export function build(n: Pos, m: Mine, rg: Ranges, hz: HedgeD['z'] | null, when 
   const neg = n.d < 0, dv = nf(n.d), w = vw ? rg[String(m.v)] : null, kn = (q: number) => nf(Math.round((n.sh * q) / 1000) * 10);
   const fv = !has ? 'Not set' : st === 'in' ? 'Reached' : sg((st === 'under' ? lo / n.px - 1 : n.px / hi - 1) * 100, 0), fl = !has || st === 'in' ? 'Fair value' : st === 'over' ? 'Past fair value' : 'To fair value';
   const prot = n.prot ? pct1(n.prot, false) : 'None', to = n.prot && n.prot < 100 ? `to ${strike(Math.round(n.px * (1 - n.prot / 100)))}` : '';
-  const tg = !n.tg ? 'None' : strike(n.tg < 20 ? Math.round(n.tg * 100) / 100 : Math.round(n.tg));
+  const tg = !n.tg ? 'None' : strike(n.tg < 20 ? Math.round(n.tg * 100) / 100 : Math.round(n.tg)), tgP = n.tg ? `${sg((n.tg / n.px - 1) * 100, 0) || '0%'}` : '';   // the analysts' own line. It never fills his fair value
   const hb = hz == null ? 'No hedge on' : hz === 'start' ? 'Not on yet' : n.hb ? k(n.hb) : 'No help';
   // the line from what he paid to his fair value
   const J = has ? (() => { const L = [n.px, lo, hi, ...(n.avg ? [n.avg] : [])], a = Math.min(...L) * 0.94, b = Math.max(...L) * 1.04, X = (v: number) => `${(((v - a) / (b - a)) * 100).toFixed(1)}%`; return { xN: X(n.px), xL: X(lo), wZ: `${(((hi - lo) / (b - a)) * 100).toFixed(1)}%`, dC: st === 'over' ? C.y : st === 'in' ? C.g : '#FFFFFF' }; })() : { xN: '0', xL: '0', wZ: '0', dC: C.ink };
   const F: Record<'fair' | 'delta', Big> = {
     fair: { l: fl, dot: st === 'over' || !has ? 'block' : 'none', v: fv, c: has ? C.ink : C.mu, s: has ? `Worth ${fvR}` : 'Add a low and a high', l2: 'Delta', v2: dv, c2: neg ? C.r : C.ink },
-    delta: { l: 'Delta', dot: 'none', v: dv, c: neg ? C.r : C.ink, s: n.sh && w ? `Keep ${kn(w[0])} to ${kn(w[1])}` : n.sh ? `of ${nf(n.sh)} shares` : 'from the calls', l2: fl, v2: fv, c2: has ? C.ink : C.mu },
+    delta: { l: 'Delta', dot: 'none', v: dv, c: neg ? C.r : C.ink, s: n.sh && w ? `Keep ${kn(w[0])} to ${kn(w[1])}` : n.sh ? `of ${nf(n.sh)} shares` : 'from the calls', l2: has ? fl : '', v2: has ? fv : '', c2: C.ink },
   };
   // ready notes, from what the position is missing and what he thinks of it
   const need = Math.max(0, Math.floor(n.sh / 100)), free = need - n.cs, pu = need - n.ph, v = m.v ?? 0, stp = n.sh >= 500 || !n.sh ? 100 : 50, T: Say[] = [];
@@ -55,9 +56,9 @@ export function build(n: Pos, m: Mine, rg: Ranges, hz: HedgeD['z'] | null, when 
   return {
     nm: n.nm, px: price(n.px), tA: n.mv < 0 ? '▼' : '▲', tC: n.mv < 0 ? C.r : C.g, tV: pct(Math.abs(n.mv), false), s: n.up == null ? 'Not in yet' : pct1(up), sD: n.upD == null ? '' : `(${k(n.upD)})`, sC: n.up == null ? C.mu : up < 0 ? C.rT : C.gT,
     vT: vw ? vw[1] : 'Set your view', vA: vw ? vw[2] : '', vC: vw ? (vw[3] ? C[vw[3]] : C.mu) : C.y, dash: vw && !vw[2] ? 'block' : 'none', dot: vw ? 'none' : 'block', arr: vw && vw[2] ? 'inline' : 'none',
-    Q, F, tg, tgC: n.tg ? C.ink : C.ink2, d2: n.fall == null ? 'Not in yet' : k(n.fall), prot, protC: n.prot ? C.ink : C.ink2, prS: to, prG: to ? '6px' : '0', hb, hbC: n.hb && hz !== 'start' && hz != null ? C.ink : C.ink2,
+    Q, F, tg, tgP, tgC: n.tg ? C.ink : C.ink2, d2: n.fall == null ? 'Not in yet' : k(n.fall), prot, protC: n.prot ? C.ink : C.ink2, prS: to, prG: to ? '6px' : '0', hb, hbC: n.hb && hz !== 'start' && hz != null ? C.ink : C.ink2,
     eOn, eT: !eOn ? '' : n.eD === 0 ? 'Earnings today' : `Earnings in ${n.eD}${n.eD === 1 ? ' day' : ' days'}`, has, st, jT, jC: st === 'over' ? C.y : C.ink, ...J, RT: T.slice(0, 5),
-    aria: `${n.nm}. ${vw ? vw[1] : 'No view set'}. ${n.mv < 0 ? 'Down' : 'Up'} ${pct(Math.abs(n.mv), false)} ${when}${n.up == null ? '' : `, ${pct1(up)} since bought`}.${has ? ` Fair value ${fvR}, ${jT}.` : ' No fair value set.'}${n.tg ? ` Analysts, on average, ${tg}.` : ''}${n.fall == null ? '' : ` If it falls 20 percent, ${k(n.fall)}.`}`,
+    aria: `${n.nm}. ${vw ? vw[1] : 'No view set'}. ${n.mv < 0 ? 'Down' : 'Up'} ${pct(Math.abs(n.mv), false)} ${when}${n.up == null ? '' : `, ${pct1(up)} since bought`}.${has ? ` Fair value ${fvR}, ${jT}.` : ' No fair value set.'}${n.tg ? ` Analysts, on average, ${tg}, ${tgP}.` : ''}${n.fall == null ? '' : ` If it falls 20 percent, ${k(n.fall)}.`}`,
   };
 }
 export type Say = [string, number, string];

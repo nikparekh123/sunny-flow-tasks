@@ -5,6 +5,7 @@
  */
 import { wdl } from './blend-cal.ts';
 import { booksOf, dayOf, money, monthOf, nameOf, nyDate, r2, targetOf, weekOf, type Acct, type Build, type Src } from './src.ts';
+import { steps } from './steps.ts';
 import { bookMove, companies, cover, hedge, hedgeMove, ivOf, mostYouCanLose, optMove, type Opt } from './forecast-sums.ts';
 
 type Row = Record<string, any>;
@@ -167,6 +168,8 @@ export const sundial: Build = (s, acct) => {
   return {
     v: 1, sess: d.day, count: N.length, read: readOf(s, raw, { usd: d.usd, pct: d.pct, on: d.day === today ? 'today' : `on ${wdl(d.day)}` }), marks,
     legs: { d: split(d, has, ps(d.day)), w: { ...split(w, hd(w.from), ps(w.from)), from: w.from }, m: { ...split(mo, hd(mo.from), ps(mo.from)), from: mo.from } },
+    // where shares are added on the way up, for every call that is not covered yet
+    steps: steps(s, acct, raw.map((n) => ({ t: n.t as string, price: Number(n.price), iv: n.ivUsual ?? n.iv ?? null }))),
     names: N, bets, corr: [kb.corr, kb.corrWas], score: [kb.v, kb.was], shares, calls: N.filter((n) => !n.sh).map((n) => n.nm), metrics: BM, hedge: hz,
     // what he set himself. The page asks the database again when it opens, so a change made a second ago is there
     views: Object.fromEntries(Object.entries(s.views ?? {}).map(([t, x]: [string, any]) => [x.ticker ?? t, { v: x.view == null ? null : VIEW[x.view], lo: x.fair_low, hi: x.fair_high }])),

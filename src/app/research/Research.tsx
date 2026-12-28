@@ -15,7 +15,7 @@ const DOT = { b0: '#8FA9DB', b1: '#8FC0C2', b2: '#CDB48A', b3: '#B79FDC', b4: '#
 const CSS = `@keyframes rsCyc{0%{opacity:0;transform:translateY(8px)}5%{opacity:1;transform:none}30%{opacity:1;transform:none}35%{opacity:0;transform:translateY(-8px)}100%{opacity:0}}
 .rs-t{position:absolute;left:0;right:0;bottom:0;opacity:0;animation:rsCyc 9s infinite}.rs-one .rs-t{opacity:1;animation:none}
 @keyframes rsIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-.app .rs-tile{animation:rsIn .5s cubic-bezier(.2,.7,.2,1) both;transition:filter .22s ease,scale .2s ease}.rs-tile:hover{filter:brightness(1.12)}.app .rs-tile:focus-visible{outline-offset:3px;border-radius:28px!important}
+.app .rs-tile{animation:rsIn .5s cubic-bezier(.2,.7,.2,1) both;transition:filter .22s ease}.rs-tile:hover{filter:brightness(1.12)}.app .rs-tile:focus-visible{outline-offset:3px;border-radius:28px!important}
 .rs-find input::placeholder{color:#AAADB4;opacity:1}.rs-find input::-webkit-search-cancel-button{display:none}
 @media (prefers-reduced-motion:reduce){.rs-t:first-child{opacity:1}}`;
 const INK = '#E4E5E8', MU = '#8B8E95', TINT = 'rgba(255,255,255,.12)', CARD = '#1A1B1E', G = '#8CB29B', R = '#D0868A';

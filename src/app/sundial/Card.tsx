@@ -3,9 +3,11 @@ import { Fragment, memo, useEffect, useRef, useState, type KeyboardEvent, type M
 import { useApp } from '../lib/state';
 import { cx, st } from '../ui/style';
 import { build, C, gap, nf, read, say, tidy, type Big, type HedgeD, type Pos, type Say } from './CardData';
+import { StepCard } from './Steps';
+import type { S1 } from './StepsDraw';
 import { addNote, editNote, endNote, type Mine, type Note, type Ranges } from './ViewsStore';
 
-interface P { n: Pos; m: Mine; rg: Ranges; hz: HedgeD['z'] | null; lead: 'fair' | 'delta'; big: Big | null; hot: boolean; notes: Note[]; book: string; can: boolean; edit: boolean; when: string; onOpen: (t: string) => void; onView: (t: string) => void }
+interface P { steps: S1[]; acct: string; n: Pos; m: Mine; rg: Ranges; hz: HedgeD['z'] | null; lead: 'fair' | 'delta'; big: Big | null; hot: boolean; notes: Note[]; book: string; can: boolean; edit: boolean; when: string; onOpen: (t: string) => void; onView: (t: string) => void }
 const W = { mt: '#8B8E95', cbg: '#1A1B1E', pbg: '#222327' }, Z = { pad: '26px', nm: '24px', px: '15px', gn: '10px', gq: '12px' };
 export const Card = memo(function Card(p: P) {
   useApp();   // hidden amounts
@@ -106,6 +108,7 @@ export const Card = memo(function Card(p: P) {
                   <span>Analysts, on average</span>
                   <span>
                     <span style={{ fontWeight: "600", color: v.c.tgC }}>{v.c.tg}</span>
+                    {v.c.tgP && <span style={{ marginLeft: "6px" }}>{v.c.tgP}</span>}
                   </span>
                 </span>
                 <span style={{ display: "flex", justifyContent: "space-between", gap: "10px" }}>
@@ -130,6 +133,7 @@ export const Card = memo(function Card(p: P) {
               </span>
             </span>
           </div>
+          {p.steps.length > 0 && <StepCard steps={p.steps} t={n.t} nm={n.nm} acct={p.acct} can={can} onOpen={p.onOpen} />}
           {v.bare && <>
             <button ref={press} type="button" onClick={v.tog} aria-label={`Add a note for ${v.c.nm}`} style={{ all: "unset", cursor: "pointer", alignSelf: "flex-start", marginLeft: v.z.pad, height: "44px", fontSize: "13px", lineHeight: "44px", color: "#8B8E95" }} className={cx(st('hover', "color:#E4E5E8"))}>Add a note</button>
           </>}

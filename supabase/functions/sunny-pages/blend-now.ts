@@ -13,6 +13,11 @@ function passed(x: Ctx, n: Name, line: number): number | null {
   const at = new Date((T[0] + (i / (q.day.length - 1)) * (T[1] - T[0])) * 1000), [h, m] = at.toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }).split(':').map(Number);
   return h * 60 + m;
 }
+/** Its way today in percent from last night's close, at most sixty points, ending where the price is now. */
+function wayOf(x: Ctx, n: Name): number[] | undefined {
+  const q = x.s.tape[n.t]; if (!q?.prev || q.day.length < 2) return undefined;
+  const L = q.day, k = Math.max(1, Math.ceil(L.length / 60)), W = L.filter((_, i) => i % k === 0 || i === L.length - 1).map((p) => r1((p / q.prev! - 1) * 100)); W[W.length - 1] = r1(n.mv.d!); return W;
+}
 const EVN: Record<string, string> = { inflation: 'Inflation', jobs: 'Jobs report', rates: 'The Fed decides' };
 /** How far the price is from what he paid, after a big move. */
 const paid = (n: Name, m: number) => { const c = n.sh > 0 ? n.c.avgCost : null, p = c ? Math.round((n.c.price / c - 1) * 100) : null; return p == null ? '' : p === 0 ? ' That is about what you paid.' : ` ${p > 0 === m > 0 ? 'Now' : 'Still'} ${Math.abs(p)}% ${p > 0 ? 'above' : 'below'} what you paid.`; };
@@ -39,7 +44,7 @@ export function now(x: Ctx) {
   if (d.pct != null && q != null) { const v = r1(d.pct) - r1(q), top = Math.max(Math.abs(d.pct), Math.abs(q), 0.05), say = (m: number) => (Math.abs(m) < 0.05 ? 'flat' : `${m > 0 ? 'up' : 'down'} ${pc(Math.abs(m), false)}`); C.push({ k: 'vs', l: 'Against the market', v: pc(v), s: `You are ${say(d.pct)} and QQQ is ${say(q)}.`, w: [r1(Math.abs(d.pct) / top * 70), r1(Math.abs(q) / top * 70)] }); }
   if (X.length) {
     const a = X[0], same = X.slice(1).filter((o) => (a.s ? o.s : a.b ? o.b : !o.s && !o.b && o.L === a.L)).map((o) => o.n.nm), m = a.n.mv.d!;
-    C.push({ k: 'line', l: 'Crossed a line', v: a.n.nm, s: `${a.s ? 'Up enough to sell calls.' : a.b ? 'Down enough to buy.' : `${m > 0 ? 'Rose' : 'Fell'} more than 5%.`}${same.length ? ` So ${same.length > 1 ? 'are' : a.s || a.b ? 'is' : 'did'} ${few(same, 2)}.`.replace('So are', a.s || a.b ? 'So are' : 'So did') : a.s || a.b ? '' : paid(a.n, m)}`, pin: pin(a.n.t), ls: `${m > 0 ? 'up' : 'down'} ${pc(Math.abs(m), false)} today` });
+    C.push({ k: 'line', l: 'Crossed a line', v: a.n.nm, s: `${a.s ? 'Up enough to sell calls.' : a.b ? 'Down enough to buy.' : `${m > 0 ? 'Rose' : 'Fell'} more than 5%.`}${same.length ? ` So ${same.length > 1 ? 'are' : a.s || a.b ? 'is' : 'did'} ${few(same, 2)}.`.replace('So are', a.s || a.b ? 'So are' : 'So did') : a.s || a.b ? '' : paid(a.n, m)}`, pin: pin(a.n.t), m: r1(m), ln: a.L, sp: wayOf(x, a.n) });
   }
   const cs = d.parts.cs, CS = d.names.filter((n) => Math.sign(n.cs) === Math.sign(cs) && Math.abs(n.cs) >= 1).sort((p, w) => Math.abs(w.cs) - Math.abs(p.cs));
   if (x.N.some((n) => n.c.callsSold > 0)) {

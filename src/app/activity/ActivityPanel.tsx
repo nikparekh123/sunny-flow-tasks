@@ -16,7 +16,7 @@ interface Day { d: string; n: number; c: number; g: Group[] }
 export interface Note { k: 'ibkr' | 'hedge' | 'move' | 'calls'; tk: string | null; t: string; b: string; in?: Book[] }
 export interface ActivityData { sync: { b: Book; at: string | null }[]; days: Day[]; last: string | null; notes: Note[] }
 
-const CSS = `.ap button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.ap .ap-day{background:rgba(255,255,255,.06);transition:background .2s ease}.ap .ap-day:hover,.ap .ap-day[aria-expanded=true]{background:rgba(255,255,255,.09)}.ap .ap-day:active{scale:none}`;
+const CSS = `.ap button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.ap .ap-day{background:rgba(255,255,255,.06);transition:background .2s ease}.ap .ap-day:hover,.ap .ap-day[aria-expanded=true]{background:rgba(255,255,255,.09)}`;
 const card: CSSProperties = { background: 'rgba(255,255,255,.06)', borderRadius: 22 }, s13: CSSProperties = { fontSize: 13, lineHeight: '18px' };
 const trades = (n: number) => `${n} ${n === 1 ? 'trade' : 'trades'}`;
 const at = (iso: string) => clock(ny(new Date(iso)));

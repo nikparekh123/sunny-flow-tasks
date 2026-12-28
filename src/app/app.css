@@ -12,9 +12,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[r
 @keyframes s138ray{from{opacity:0;stroke-dashoffset:8}to{opacity:1;stroke-dashoffset:0}}
 @keyframes shUp{from{transform:translateY(100%)}to{transform:none}}
 @keyframes shFade{from{opacity:0}to{opacity:1}}
-.app button{transition-property:background-color,color,box-shadow,opacity,transform,scale,width}
+.app button{transition-property:background-color,color,box-shadow,opacity,transform,width}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (prefers-reduced-motion:no-preference){.app button:active{scale:.97}}
+/* nothing changes size when it is pressed or pointed at (Nik, 28 December) */
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* Smaller windows. The pages are drawn for 1440. Under 1240 four in a row stand two by two and the widest cards stack,
    under 1100 a few more do, so nothing is cut or on top of something else down to 1024. */
@@ -30,7 +30,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[r
 .hp-onx{grid-template-columns:minmax(0,1fr)!important}
 .fc-w{flex-direction:column}.fc-w>div:first-child{width:auto!important;gap:22px!important}
 .fc-p{grid-template-columns:repeat(3,minmax(0,1fr))!important}
-.hp-mid{white-space:normal;text-align:center}.rs-g{grid-template-columns:repeat(4,minmax(0,1fr))!important}.al-b{padding-left:8px!important;padding-right:8px!important;font-size:12px!important}.hn-ma{grid-template-columns:minmax(0,1fr)!important}.hp-eco .hp-card>span:last-child>span{width:18px!important}.hp-eco9{column-gap:28px!important}.hp-eco9>span{height:auto!important;min-height:60px;padding:8px 0}
+.rs-g{grid-template-columns:repeat(4,minmax(0,1fr))!important}.al-b{padding-left:8px!important;padding-right:8px!important;font-size:12px!important}.hn-ma{grid-template-columns:minmax(0,1fr)!important}.hp-eco .hp-card>span:last-child>span{width:18px!important}.hp-eco9{column-gap:28px!important}.hp-eco9>span{height:auto!important;min-height:60px;padding:8px 0}
 .rd-t{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px!important}.rd-t>div:nth-child(3n+1){border-left-color:transparent!important;padding-left:0!important}
 }
 /* Allocation in a narrow window: a low block has room for its name only, its percent stands under the column */

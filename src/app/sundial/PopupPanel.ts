@@ -84,12 +84,13 @@ const CSS = '.pp{position:absolute;inset:0;z-index:60;font-family:Inter,system-u
     + '.pp-e{display:flex;justify-content:space-between;font-size:12px;line-height:16px;color:#8B8E95}'
     + '.pp-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px;margin-top:32px}.pp-g>div{min-width:0}.pp-g span{display:block;font-size:13px;line-height:18px;color:#8B8E95}.pp-g b{display:block;margin:2px 0;font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}'
     + '.pp-w{margin-top:36px;padding:22px 26px;border-radius:22px;background:#111112;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr);gap:24px;align-items:center}.pp-w h4{margin:0;font-size:17px;line-height:24px;font-weight:600;letter-spacing:-.01em}.pp-w p{margin:2px 0 0;font-size:13px;line-height:18px;color:#8B8E95}.pp-ws{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.pp-ws b{display:block;font-size:15px;line-height:20px;font-weight:600}.pp-ws span{display:block;font-size:13px;line-height:18px;color:#8B8E95}'
+    + '.pp-st{--cs-bg:#1A1B1E;padding:8px 0 28px;margin-bottom:28px;border-bottom:1px solid rgba(255,255,255,.08)}.pp-st h4{margin:0 0 14px;font-size:17px;line-height:24px;font-weight:600;letter-spacing:-.01em}'
     + '.pp-g .pp-pe{color:#E4E5E8}.pp-pe:empty{display:none}'
     + '.pp.lk-gray .pp-b{background:rgba(0,0,0,.62);-webkit-backdrop-filter:none;backdrop-filter:none}.pp.lk-gray .pp-s{background:#1A1B1E}.pp.lk-gray .pp-w{background:#222327}.pp.lk-gray .pp-seg{background:#25262A}.pp.lk-gray .pp button.pp-x,.pp.lk-gray button.pp-x{background:#25262A}@media (prefers-reduced-motion:reduce){.pp-s,.pp-b{transition:none!important}}';
 let uid = 0;
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export interface Panel { close: () => void; kill: () => void; update: (n: Pos) => void }
-export function openPanel(n0: Pos, o: { today: string; mine: Mine; rg: Ranges; onClose: () => void }): Panel {
+export function openPanel(n0: Pos, o: { today: string; mine: Mine; rg: Ranges; /** its steps, drawn, or nothing */ steps?: () => string; onClose: () => void }): Panel {
     let ro: ResizeObserver | null = null;
     if (!document.getElementById('pp-css')) { const s = document.createElement('style'); s.id = 'pp-css'; s.textContent = CSS; document.head.appendChild(s); }
     let m = model(n0, o.today), n = m.n; const root = document.createElement('div'), id = 'pp' + (++uid), last = document.activeElement as HTMLElement | null, nm = esc(n.nm), el = n.el;
@@ -97,6 +98,8 @@ export function openPanel(n0: Pos, o: { today: string; mine: Mine; rg: Ranges; o
     root.className = 'pp fx lk-gray'; root.setAttribute('data-no-motion', '');
     const far0 = Math.max(...m.L.map((x) => Math.abs(x.K / n.px - 1) * 100), 26), r0 = Math.min(120, Math.ceil(far0 * 1.15 / 5) * 5), W = ways(m, o.mine, o.rg), g = gap(n, o.mine, o.rg), vw = VW.find((v) => v[0] === o.mine.v)?.[1];
     root.innerHTML = '<div class="pp-b"></div><section class="pp-s" role="dialog" aria-modal="true" tabindex="-1" aria-label="' + nm + '"><div class="pp-h"><i></i><div class="pp-t">' + '<b>' + nm + '</b>' + '<span data-r="px">' + px$(n.px) + '</span></div><button class="pp-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12" stroke="#E4E5E8" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><div class="pp-sc">'
+      /* where shares are added on the way up comes first, above the chart */
+      + '<div data-r="st">' + (o.steps?.() ?? '') + '</div>'
       /* the outside number: [what it says, the two sides, its group]. A company with no line shows nothing */
       + (el ? '<p class="pp-el"><i style="background:' + (/^Helped|^Ahead/.test(el[2]) ? '#8CB29B' : /^Hurt/.test(el[2]) ? '#D0868A' : /^Behind/.test(el[2]) ? Y : MU) + '"></i><b>' + el[0] + '</b> <span>' + el[1] + '</span></p>' : '')
       + '<div class="pp-top"><div><div class="pp-big" data-r="big"></div><div class="pp-sub" data-r="sub"></div></div><div class="pp-seg" role="group" aria-label="Count profit"><button data-b="0">From today</button><button data-b="1">Since bought</button></div></div>'
@@ -107,7 +110,7 @@ export function openPanel(n0: Pos, o: { today: string; mine: Mine; rg: Ranges; o
       + '</div></section>';
     document.body.appendChild(root);
     const q = (s: string) => root.querySelector(s) as HTMLElement, E: Record<string, HTMLElement> = {}; root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => { E[e.getAttribute('data-r')!] = e; });
-    const box = q('.pp-c'), sh = q('.pp-s'), In = root.querySelectorAll('input'), S: { t: number; r: number; b: number; x: number; hov: boolean; pop: { id: string; K: number } | null } = { t: m.end, r: r0, b: 0, x: n.px, hov: false, pop: null }, A: any = {}; let dead = false, atEnd = true;
+    const box = q('.pp-c'), sh = q('.pp-s'), In = root.querySelectorAll('input'), S: { t: number; r: number; b: number; x: number; hov: boolean; pop: { id: string; K: number } | null } = { t: m.end, r: r0, b: 0, x: n.px, hov: false, pop: null }, A: any = {}; let dead = false, atEnd = true, stepH = o.steps?.() ?? '';
     function bas(v: number) { return v + (S.b ? m.so : 0); }
     function set(k: string, v: string) { if (E[k].textContent !== v) E[k].textContent = v; }
     /* a price that is really a strike is shown as the strike */
@@ -179,5 +182,5 @@ export function openPanel(n0: Pos, o: { today: string; mine: Mine; rg: Ranges; o
     void root.offsetWidth; root.classList.add('up'); sh.focus({ preventScroll: true });
     return { close, kill: () => { dead = true; document.removeEventListener('keydown', key); ro?.disconnect(); root.remove(); },
       /* new prices while it is open: the numbers move, what he picked stays */
-      update: (x: Pos) => { if (dead || S.pop) return; m = model(x, o.today); n = m.n; set('px', px$(n.px)); if (atEnd) S.t = m.end; S.t = Math.min(S.t, m.end); if (!S.hov) S.x = n.px; calc(); draw(); } };
+      update: (x: Pos) => { if (dead || S.pop) return; m = model(x, o.today); n = m.n; set('px', px$(n.px)); { const h = o.steps?.() ?? ''; if (h !== stepH) { stepH = h; E.st.innerHTML = h; } } if (atEnd) S.t = m.end; S.t = Math.min(S.t, m.end); if (!S.hov) S.x = n.px; calc(); draw(); } };
 }

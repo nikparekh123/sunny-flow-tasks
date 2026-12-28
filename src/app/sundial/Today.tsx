@@ -15,9 +15,10 @@ import { PanelAllocation } from './PanelAllocation';
 import { PanelMetrics } from './PanelMetrics';
 import { PanelRead } from './PanelRead';
 import { openPanel, type Panel } from './PopupPanel';
+import { opened, stepsOf, type S1 } from './StepsDraw';
 import { mine, useViews, views, type Note } from './ViewsStore';
 
-const NOTE: Note[] = [], BOOKS: Record<Acct, string[]> = { S: ['S'], N: ['N'], T: ['S', 'N'] };
+const NOTE: Note[] = [], NOSTEPS: S1[] = [], BOOKS: Record<Acct, string[]> = { S: ['S'], N: ['N'], T: ['S', 'N'] };
 const asked = (q: string) => (new URLSearchParams(q).get('open') ?? '').toUpperCase();
 export default function Today({ acct, data, views: open }: { acct: Acct; data: Data; views: boolean }) {
   const s = useViews(), nav = useNavigate(), loc = useLocation(), how = useNavigationType(), sec = useRef<HTMLElement>(null), row = useRef<HTMLDivElement>(null), [away, setAway] = useState(false), hot = (loc.state as { hot?: string } | null)?.hot ?? '';
@@ -40,9 +41,12 @@ export default function Today({ acct, data, views: open }: { acct: Acct; data: D
   useLayoutEffect(() => { if (open) return; setLd(kept.lead); if (at.current) row.current?.scrollTo({ left: at.current }); }, [open]);
   const F3 = useMemo(() => far(N, s.set, s.rg), [N, s.set, s.rg]), sess = data.sess, when = sess === isoOf(ny()) ? 'today' : `on ${WL[new Date(`${sess}T12:00:00Z`).getUTCDay()]}`;
 
+  // where shares are added on the way up, worked out with his views of this moment
+  const steps = useMemo(() => new Map(N.map((n) => [n.t, stepsOf(data.steps, n.t, n.nm, mine(s.set, n.t))])), [data, s.set]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // the pop-up: one at a time, and new prices reach it while it is open
   const panel = useRef<{ t: string; p: Panel } | null>(null), now = useRef(data); now.current = data;
-  const onOpen = useCallback((t: string, shut?: () => void) => { const n = now.current.names.find((x) => x.t === t); if (!n) return; panel.current?.p.kill(); panel.current = { t, p: openPanel(n, { today: isoOf(ny()), mine: mine(views().set, t), rg: views().rg, onClose: () => { panel.current = null; shut?.(); } }) }; }, []);
+  const onOpen = useCallback((t: string, shut?: () => void) => { const n = now.current.names.find((x) => x.t === t); if (!n) return; panel.current?.p.kill(); panel.current = { t, p: openPanel(n, { today: isoOf(ny()), mine: mine(views().set, t), rg: views().rg, steps: () => opened(stepsOf(now.current.steps, t, n.nm, mine(views().set, t))), onClose: () => { panel.current = null; shut?.(); } }) }; }, []);
   useEffect(() => () => { panel.current?.p.kill(); panel.current = null; }, [acct]);
   // /sundial?open=NVDA opens that company here too. Closing takes the query away without a step in the history, the browser's
   // Back closes the pop-up, and a company that is not in this account is passed over
@@ -80,12 +84,12 @@ export default function Today({ acct, data, views: open }: { acct: Acct; data: D
       <PanelRead data={data} />
       <section ref={sec} aria-label="Every position" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
         <Filter names={N} set={s.set} rich={rich} f={f} onF={(x) => { setF(x); setFl(x === 'neg' || /^w-?\d/.test(x) ? 'delta' : null); }} lead={lead} onLead={choose} q={sq} onQ={setSq} cnt={q ? `${order.L.length} of ${order.of}` : ''} onViews={go} only={only} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><Notes names={N} books={books} /></div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><Notes names={N} books={books} steps={steps} onOpen={onOpen} /></div>
         {!!q && !order.L.length && <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: '20px', color: '#8B8E95' }}>No position matches “{sq.trim()}”.</p>}
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', minWidth: 0 }}>
           <div ref={row} onScroll={(e) => { at.current = e.currentTarget.scrollLeft; if (full.current && was.current === acct) kept.left[acct] = at.current; }} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingLeft: 3, padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
             {order.L.map((t) => { const n = N.find((x) => x.t === t); if (!n) return null; const L = s.notes.filter((x) => x.t === t && books.includes(x.b)), b = data.book[t] ?? acct;
-              return <div key={t} data-t={t} style={{ flex: 'none', width: 380, scrollSnapAlign: 'start' }}><Card n={n} m={mine(s.set, t)} rg={s.rg} hz={data.hedge?.z ?? null} lead={lead} big={big(n)} hot={F3.includes(t)} notes={L.length ? L : NOTE} book={b} can={s.own.includes(b)} edit={s.edit} when={when} onOpen={onOpen} onView={toViews} /></div>; })}
+              return <div key={t} data-t={t} style={{ flex: 'none', width: 380, scrollSnapAlign: 'start' }}><Card steps={steps.get(t) ?? NOSTEPS} acct={acct} n={n} m={mine(s.set, t)} rg={s.rg} hz={data.hedge?.z ?? null} lead={lead} big={big(n)} hot={F3.includes(t)} notes={L.length ? L : NOTE} book={b} can={s.own.includes(b)} edit={s.edit} when={when} onOpen={onOpen} onView={toViews} /></div>; })}
           </div>
         </div>
       </section>
