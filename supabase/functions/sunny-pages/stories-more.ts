@@ -75,7 +75,7 @@ function est(s: Src, t: string, k: string, sess: string): Q | null {
   const c = (v: number) => ((v - b) / Math.abs(b)) * 100, L = beside(s, sess, t, back(sess, 3)), n = Math.round(Math.abs(c(a))); if (L[0]?.n !== 'Its price') return null;
   return { id: `est:${t}`, co: t, w: `${k} is expected to ${a > 0 ? `earn ${n}% ${a > b ? 'more' : 'less'}` : `lose ${n}% ${a > b ? 'less' : 'more'}`} than 3 months ago, its price ${went(last(L[0].p))}`, c: a > b ? 'g' : 'r', o: 'in 3 months', l: [{ n: 'Expected profit', p: M.map((z) => rd(c(z[1]))), x: M.map((z) => z[0]) }, ...L] };
 }
-/** How far companies are from their fair value (his own, else their report's), over the past year against today's value. The nearest
+/** How far companies are from their fair value (his own, the range from their cash, or their report's), over the past year against today's value. The nearest
     in turn under it, next to one that is past it. The same percent as on a company's page. */
 function fair(s: Src, N: Name[], turn: number, sess: string, skip: Set<string>): Q | null {
   const A = N.filter((n) => !skip.has(n.t)).flatMap((n) => {

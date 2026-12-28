@@ -2,8 +2,8 @@
 import { closes, few, r2, r4, type Ctx, type Name } from './blend-base.ts';
 
 const px = (x: Ctx, n: Name): number | null => n.c.price ?? closes(x.s, n.t).at(-1)?.[1] ?? null;
-/** % under his own fair value, from his views; a minus is over. The old numbers on file in `names` are not his fair values and are never shown. */
-function under(x: Ctx, n: Name) { const f = Number(x.s.views?.[n.t]?.fair_low) || null, p = px(x, n); return f && p ? r4((1 - p / f) * 100) : null; }
+/** % under the lowest fair value, a minus is over the highest, 0 is between them. The old numbers on file in `names` are not his fair values and are never shown. */
+function under(x: Ctx, n: Name) { const v = x.s.views?.[n.t], lo = Number(v?.fair_low ?? v?.fair_high) || null, hi = Number(v?.fair_high ?? v?.fair_low) || null, p = px(x, n); return lo && hi && p ? r4(p < lo ? (1 - p / lo) * 100 : p > hi ? (1 - p / hi) * 100 : 0) : null; }
 
 export function value(x: Ctx) {
   const F = x.N.map((n) => ({ n, f: under(x, n) })), has = F.filter((q) => q.f != null) as { n: Name; f: number }[], un = has.filter((q) => q.f > 2).sort((p, q) => q.f - p.f), ov = has.filter((q) => q.f < -2).sort((p, q) => p.f - q.f), at = has.filter((q) => Math.abs(q.f) <= 2), no = F.filter((q) => q.f == null).map((q) => q.n.nm), nm = (L: { n: Name }[]) => L.map((q) => q.n.nm);

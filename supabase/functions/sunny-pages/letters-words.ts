@@ -241,8 +241,8 @@ function yours(f: Facts) {
       nums.push(...num(`You, ${span}`, v), ...num('QQQ', q, false), ...num('SPY', s, false), ...num('Small companies', i, false));
     }
     if (first) p[p.length ? 0 : p.length] = `${p[0] ? `${p[0]} ` : ''}${rest.length > 1 ? `${first.name} ${many(first.name) ? 'are' : 'is'} your biggest group at ${Math.round(first.w)}%${rest.slice(1, 3).map((g) => `, then ${low(g.name)} at ${Math.round(g.w)}%`).join('')}.` : `${first.name} is almost all of it, ${Math.round(first.w)}%: ${fewNames(first.cos.map((c) => c.name))}.`}`;
-    // his own fair values (My views), the owner's letter only: the dearest and the cheapest against them
-    const fair = client ? [] : cos.flatMap((c) => { const v = f.src.views?.[c.t], a = v?.fair_low ?? v?.fair_high, z = v?.fair_high ?? a, p0 = f.close(c.t, last)?.[1]; return a && z && p0 && Math.abs(f.pre(c.t) ?? 0) < 3 ? [{ c, gap: (p0 / ((Number(a) + Number(z)) / 2) - 1) * 100 }] : []; }).sort((a, b) => b.gap - a.gap), every = fair.length >= cos.filter((c) => c.company).length;
+    // the fair values in My views, the owner's letter only: the dearest over its highest and the cheapest under its lowest
+    const fair = client ? [] : cos.flatMap((c) => { const v = f.src.views?.[c.t], a = v?.fair_low ?? v?.fair_high, z = v?.fair_high ?? a, p0 = f.close(c.t, last)?.[1]; return a && z && p0 && Math.abs(f.pre(c.t) ?? 0) < 3 ? [{ c, gap: (p0 < Number(a) ? p0 / Number(a) - 1 : p0 > Number(z) ? p0 / Number(z) - 1 : 0) * 100 }] : []; }).sort((a, b) => b.gap - a.gap), every = fair.length >= cos.filter((c) => c.company).length;
     const over = fair[0]?.gap >= 1 ? fair[0] : null, under = fair.at(-1) && fair.at(-1)!.gap <= -1 ? fair.at(-1)! : null, value = (x: { c: Co; gap: number }, s: string): Row => ({ name: x.c.name, text: s, v: `${Math.round(Math.abs(x.gap))}% ${x.gap > 0 ? 'over' : 'under'}` });
     // before the open first, then yesterday's (or last week's) best, worst and odd one out
     const used = new Set<string>(), room = () => 3 - Number(!!over) - Number(!!under), put = (c: Co, m: number, s: string) => { if (!used.has(c.t) && rows.length < room()) { used.add(c.t); rows.push(row(c, m, s)); } };
@@ -255,7 +255,7 @@ function yours(f: Facts) {
     if (b && b.m > 0) put(b.c, b.m, `Led your companies ${then}.${fundText(f, b.c) ? ` ${cap(fundText(f, b.c)!.s)}.` : ''}`);
     if (z && z.m <= -1) put(z.c, z.m, `${b && b.m > 0 ? 'Fell' : 'Lost'} the most ${then}.${fundText(f, z.c) ? ` ${cap(fundText(f, z.c)!.s)}.` : ''}`);
     w1.filter((x) => !used.has(x.c.t)).sort((a, c) => Math.abs(c.m) * Math.sqrt(c.c.w) - Math.abs(a.m) * Math.sqrt(a.c.w)).slice(0, 2).forEach((x, n) => put(x.c, x.m, beside(f, x.c, x.m, !n && x.m > 0 && b && b.m > 0 ? `Also up ${then}.` : '')));
-    if (over) rows.push(value(over, `${every && fair.filter((x) => x.gap > 0).length === 1 ? 'The only company you own that costs more than its fair value' : 'Costs more than the fair value you set'}, by about ${Math.round(over.gap)}%.`));
+    if (over) rows.push(value(over, `${every && fair.filter((x) => x.gap > 0).length === 1 ? 'The only company you own that costs more than its fair value' : 'Costs more than its fair value'}, by about ${Math.round(over.gap)}%.`));
     if (under) rows.push(value(under, `The cheapest against its fair value, about ${Math.round(-under.gap)}% under it.`));
     const near = f.calls[0], safe = !client && near ? (near.away >= 10 ? 'No price is within 10% of a call you sold.' : `${near.name} is ${near.away < 0 ? 'above' : 'close to'} a call you sold.`) : '';
     if (f.hedge) { const n = count(f.day, f.hedge.end); rows.push({ name: 'Your hedge', text: `On, with ${n} trading ${n === 1 ? 'day' : 'days'} left. ${client ? 'It softens the fall when the whole market drops.' : safe}`.trim(), v: 'On' }); }

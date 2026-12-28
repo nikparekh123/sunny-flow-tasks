@@ -251,10 +251,10 @@ export function stories(s: Src, a: Acct): { rounds: Record<Mo, Story[]>; x: Ctx 
   }
   const near = (t: string, from0: string, o: string): Pick<Story, 'l' | 'o'> => { const f = fundOf(s, t); return { l: ok([line(nm(s, t), sincePts(s, sess, t, from0)), f ? line(G[f][0], sincePts(s, sess, f, from0)) : null, ...rivals(s, t).map((r) => line(nm(s, r), sincePts(s, sess, r, from0)))]), o }; };
   for (const n of x.N) {
-    const v = s.views?.[n.t], px = n.c.price as number, was = closeOn(closes(s, n.t), plus(sess, -7)), k = nm(s, n.t);
+    const v = s.views?.[n.t], whose = v?.fair_from === 'nik' ? 'your' : 'its', px = n.c.price as number, was = closeOn(closes(s, n.t), plus(sess, -7)), k = nm(s, n.t);
     // 10 and 11: past his highest fair value, or reached the lowest, in the last week
-    if (v?.fair_high && px > v.fair_high && was != null && was <= v.fair_high) comp.push({ id: '10', co: n.t, w: `${k} is past your fair value`, c: 'y', ...near(n.t, back(sess, 12), 'past year') });
-    else if (v?.fair_low && px >= v.fair_low && was != null && was < v.fair_low) comp.push({ id: '11', co: n.t, w: `${k} has reached your fair value`, c: 'g', ...near(n.t, back(sess, 12), 'past year') });
+    if (v?.fair_high && px > v.fair_high && was != null && was <= v.fair_high) comp.push({ id: '10', co: n.t, w: `${k} is past ${whose} fair value`, c: 'y', ...near(n.t, back(sess, 12), 'past year') });
+    else if (v?.fair_low && px >= v.fair_low && was != null && was < v.fair_low) comp.push({ id: '11', co: n.t, w: `${k} has reached ${whose} fair value`, c: 'g', ...near(n.t, back(sess, 12), 'past year') });
     // 12: his delta in it went below zero with the day's trades: below zero now, and not without them
     const now = n.c.delta?.shares as number | undefined, tr = s.trades.filter((t) => t.day === sess && t.ticker === n.t && x.books.includes(t.book_id) && t.leg !== 'hedge');
     if (on && now != null && now < 0 && tr.length) { const d = sum(tr, (t) => { const h = s.holdings.find((z) => z.book_id === t.book_id && z.ticker === t.ticker && z.strike === t.strike && z.expiry === t.expiry && z.kind === t.kind), one = t.kind === 'share' ? 1 : h && h.qty ? Math.abs(h.delta_shares / h.qty) * (t.kind === 'put' ? -1 : 1) : 0; return (t.side === 'sold' || t.side === 'sell' ? -1 : 1) * t.qty * one; }); if (now - d >= 0) comp.push({ id: '12', co: n.t, w: `${k} has turned negative on delta`, c: 'r', ...near(n.t, back(sess, 1), 'past month') }); }

@@ -12,11 +12,11 @@ import { ReportParts } from './Report';
 import { G, INK, MU, R, along, type Pos, type Rep } from './parts';
 
 const CO_CSS = `.co *{box-sizing:border-box}.co button{all:unset;box-sizing:border-box;cursor:pointer}.co button:focus-visible{outline:2px solid #E4E5E8;outline-offset:2px;border-radius:12px}.app .co .co-bn:active{scale:none}
-.co-slim{display:none}@media (max-width:1360px){.co-wide{display:none}.co-slim{display:inline}}.co-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.co-c{display:flex;flex-direction:column;gap:12px;padding:22px 24px 20px;border-radius:28px;background:#1A1B1E;min-width:0}.co-2{grid-column:span 2}.co-4{grid-column:span 4}
+.co-slim{display:none}@media (max-width:1360px){.co .co-rg{font-size:30px}.co-wide{display:none}.co-slim{display:inline}}.co-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.co-c{display:flex;flex-direction:column;gap:12px;padding:22px 24px 20px;border-radius:28px;background:#1A1B1E;min-width:0}.co-2{grid-column:span 2}.co-4{grid-column:span 4}
 .co-h{margin:0;font-size:24px;line-height:30px;font-weight:700;letter-spacing:-.02em}.co-n{font-size:40px;line-height:44px;font-weight:600;letter-spacing:-.03em;white-space:nowrap}.co-m{font-size:13px;line-height:18px;color:#8B8E95}.co-l{font-size:15px;line-height:20px;font-weight:600}.co-s{display:flex;flex-direction:column;gap:14px}
 .co-rows{display:flex;flex-direction:column}.co-rows>*+*{border-top:1px solid rgba(255,255,255,.07)}.co-r{display:flex;align-items:center;gap:12px;min-height:48px;font-size:15px;line-height:20px}`;
 const FRAME = { boxSizing: 'border-box', maxWidth: 1440, margin: '0 auto', padding: '78px 48px 184px', color: INK, fontVariantNumeric: 'tabular-nums' } as const;
-interface Data { t: string; n: string; bet: string; held: boolean; price: number; move: number; when: string; you: [string, number[]] | null; st: BStory[]; pos: Pos[] | null; sits: [string, number][]; side: { t: string; v: string; s: string; none?: 1 } | null; rep: Rep | null; put: number | null }
+interface Data { t: string; n: string; bet: string; held: boolean; price: number; move: number; when: string; you: [string, number[]] | null; st: BStory[]; pos: Pos[] | null; sits: [string, number][]; side: { t: string; v: string; s: string; none?: 1 } | null; rep: Rep | null; /** its fair value when that comes from its cash */ cash?: [number, number] | null; put: number | null }
 
 export default function Company() {
   const { t = '' } = useParams(), T = decodeURIComponent(t).toUpperCase(), app = useApp(), nav = useNavigate();
@@ -60,7 +60,7 @@ const Body = memo(function Body({ d, hide: _ }: { d: Data; hide: boolean }) {
           </span>
         ))}
       </section>}
-      {d.rep ? <ReportParts r={d.rep} px={d.price} put={d.put} many={d.sits.some((q) => q[0] === 'Your puts')} id={d.t} /> : <ThePrice d={d} />}
+      {d.rep ? <ReportParts r={d.rep} cash={d.cash ?? null} px={d.price} put={d.put} many={d.sits.some((q) => q[0] === 'Your puts')} id={d.t} /> : <ThePrice d={d} />}
     </>
   );
 });

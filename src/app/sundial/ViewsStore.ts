@@ -6,7 +6,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { FX } from '../lib/data';
 import { get as app, type Acct } from '../lib/state';
 
-export interface Mine { v: number | null; lo: number | null; hi: number | null }
+/** His view of a company, its lowest and highest fair value, and where those two come from: typed by him, its cash, or its report. */
+export interface Mine { v: number | null; lo: number | null; hi: number | null; by?: 'nik' | 'cash' | 'report' | null }
 export interface Note { id: string; b: string; t: string; x: string; d?: boolean }
 export type Ranges = Record<string, [number, number]>;
 interface St { set: Record<string, Mine>; rg: Ranges; first: 'fair' | 'delta'; notes: Note[]; un: { n: Note; w: 'done' | 'removed' } | null; bad: string; edit: boolean; own: string[] }
@@ -45,7 +46,7 @@ const done = (r: { data: unknown[] | null; error: unknown }) => !r.error && !!r.
 const typed = new Set<string>();
 export function setView(t: string, p: Partial<Mine>) {
   const had = typed.has(t); if ('lo' in p || 'hi' in p) typed.add(t);
-  const was = mine(s.set, t), now = { ...was, ...p };
+  const was = mine(s.set, t), now: Mine = { ...was, ...p, ...('lo' in p || 'hi' in p ? { by: 'nik' as const } : {}) };
   put({ set: { ...s.set, [t]: now }, bad: s.bad === `view:${t}` ? '' : s.bad });
   save(`view:${t}`, 'v' in p ? 0 : 700, () => { if (!had) typed.delete(t); put({ set: { ...s.set, [t]: was } }); }, async () => {
     const n = mine(s.set, t), wrong = n.lo != null && n.hi != null && n.lo > n.hi;   // low above high waits until he fixes it
@@ -94,10 +95,10 @@ export function seed(acct: Acct, d: { views: Record<string, Mine>; rg: Ranges; n
 export async function pull() {
   const uid = app().uid; if (FX || !uid || jobs.size) return;
   try {
-    const [v, r, n, u, m] = await Promise.all([T('views').select('ticker,view,fair_low,fair_high'), T('view_ranges').select('view,keep_low,keep_high'), T('notes').select('id,book_id,ticker,text').is('done_at', null).is('removed_at', null).order('created_at').limit(500), T('user_settings').select('cards_show').eq('user_id', uid).maybeSingle(), T('book_members').select('book_id,role').eq('user_id', uid)]);
+    const [v, r, n, u, m] = await Promise.all([T('views').select('ticker,view,fair_low,fair_high,fair_from'), T('view_ranges').select('view,keep_low,keep_high'), T('notes').select('id,book_id,ticker,text').is('done_at', null).is('removed_at', null).order('created_at').limit(500), T('user_settings').select('cards_show').eq('user_id', uid).maybeSingle(), T('book_members').select('book_id,role').eq('user_id', uid)]);
     if (jobs.size) return;   // he changed something while this was on its way
     const p: Partial<St> = {}, x = (q: unknown) => (q == null ? null : Number(q));
-    if (v.data) { got.set = true; p.set = Object.fromEntries(v.data.map((y: any) => [y.ticker, { v: y.view == null ? null : VIEW[y.view], lo: x(y.fair_low), hi: x(y.fair_high) }])); }
+    if (v.data) { got.set = true; p.set = Object.fromEntries(v.data.map((y: any) => [y.ticker, { v: y.view == null ? null : VIEW[y.view], lo: x(y.fair_low), hi: x(y.fair_high), by: y.fair_from ?? null }])); }
     if (r.data?.length) { got.rg = true; p.rg = Object.fromEntries(r.data.map((y: any) => [String(VIEW[y.view]), [Number(y.keep_low), Number(y.keep_high)]])); }
     if (n.data) { got.notes = true; p.notes = n.data.map((y: any) => ({ id: y.id, b: y.book_id, t: y.ticker, x: y.text })); }
     if (u.data) p.first = u.data.cards_show === 'delta' ? 'delta' : 'fair';

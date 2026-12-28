@@ -66,10 +66,10 @@ function yearLine(s: Src, t: string, price: number) {
   const v = L.map((x) => x[1]);
   return { v: thin(v, 64).map(r2), all: L, full: days(L[0][0], c.sess) > 340, since: L[0][0], lo: Math.min(...v), hi: Math.max(...v) };
 }
-/** Fair value, one rule: his own range wins, then the report's number, then nothing. */
+/** Fair value, one rule: his own range wins, then the range from its cash where that fits the company, then the report's number, then nothing. */
 function fairOf(s: Src, t: string, rep: number | null): One['fair'] {
   const v = s.views?.[t], lo = v?.fair_low ?? v?.fair_high, hi = v?.fair_high ?? v?.fair_low;
-  return lo != null && v?.fair_from !== 'report' ? { lo: Number(lo), hi: Number(hi), own: true } : rep != null ? { lo: rep, hi: rep, own: false } : lo != null ? { lo: Number(lo), hi: Number(hi), own: false } : null;
+  return lo != null && v?.fair_from !== 'report' ? { lo: Number(lo), hi: Number(hi), own: v?.fair_from !== 'cash', cash: v?.fair_from === 'cash' } : rep != null ? { lo: rep, hi: rep, own: false } : lo != null ? { lo: Number(lo), hi: Number(hi), own: false } : null;
 }
 const fairSay = (p: number, f: One['fair']) => { if (!f) return null; const u = p < f.lo ? Math.round((1 - p / f.lo) * 100) : p > f.hi ? -Math.round((p / f.hi - 1) * 100) : 0; return u > 0 ? `${u}% under` : u < 0 ? `${-u}% over` : 'In range'; };
 /** Which bet a company belongs to: the group moves with its largest member; the color goes by the size of the bet. */
@@ -127,7 +127,7 @@ function build(s: Src, acct: Acct, t: string) {
     t, n: nameOf(s, t), bet: n ? betOf(s, acct, n).l : s.companies[t]?.industry ?? s.facts[t]?.ind ?? '', held: !!n, price, move, when: c.when,
     you: y ? [`${nm}, ${y.full ? 'past year' : `since ${MD(y.since)}`}`, y.v.map((x) => r2((x / y.v[0] - 1) * 100))] : null, st, pos, sits,
     side: rep ? null : ten ? { t: '10-year rate', v: `${ten.now.toFixed(2)}%`, s: `${ten.now > ten.then ? 'Up' : ten.now < ten.then ? 'Down' : 'The same as'} ${ten.now === ten.then ? '' : `from ${ten.then.toFixed(2)}% `}a year ago. TLT falls when rates rise.` } : fund ? null : { t: 'Its report', v: 'Not in yet', s: 'The last report, the business, its health and fair value show here once you add it.', none: 1 },
-    rep, put: puts.length ? puts[puts.length - 1].K : null,
+    rep, cash: fair?.cash ? [fair.lo, fair.hi] : null, put: puts.length ? puts[puts.length - 1].K : null,
   };
 }
 

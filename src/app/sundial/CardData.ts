@@ -5,7 +5,7 @@ import { mine, type Mine, type Ranges } from './ViewsStore';
 
 /** One option of a position: [1 = put, how many (sold is negative), strike, its last day, its own volatility, price now, price then]. */
 export type Leg = [number, number, number, string, number, number | null, number];
-export interface Pos { t: string; nm: string; px: number; mv: number; sh: number; avg: number | null; up: number | null; upD: number | null; cs: number; ph: number; cb: number; csG: [number, number] | null; phG: [number, number] | null; cbG: [number, number] | null; prot: number | null; d: number; bad: boolean; eD: number | null; iv: number; ivU: number | null; ivX: number | null; fall: number | null; hb: number | null; el: [string, string, string] | null; rk: number; legs: Leg[]; /** a low and a high from the cash it makes; early = too soon to say, fund = a fund */ w?: [number, number] | 'early' | 'fund' | null }
+export interface Pos { t: string; nm: string; px: number; mv: number; sh: number; avg: number | null; up: number | null; upD: number | null; cs: number; ph: number; cb: number; csG: [number, number] | null; phG: [number, number] | null; cbG: [number, number] | null; prot: number | null; d: number; bad: boolean; eD: number | null; iv: number; ivU: number | null; ivX: number | null; fall: number | null; hb: number | null; el: [string, string, string] | null; rk: number; legs: Leg[]; /** a low and a high from the cash it makes; early = too soon to say, fund = a fund */ w?: [number, number] | 'early' | 'fund' | null; /** its report's fair value */ rp?: number | null }
 export interface HedgeD { z: 'on' | 'drift' | 'start' | 'close'; tk: string; long: string; f: string; k: string; gone: number; R: [string, string, string][]; book: number[]; made: number[] }
 export interface Bet { id: string; now: number; was: number; ms: [string, number][] }
 export interface Split { v: (number | null)[]; tot: number; ps?: 1 }
@@ -32,7 +32,7 @@ const strikes = (n: Pos, f: (l: Leg) => boolean) => { const K = [...new Set(n.le
 export interface Big { l: string; dot: string; v: string; c: string; s: string; l2: string; v2: string; c2: string }
 export function build(n: Pos, m: Mine, rg: Ranges, hz: HedgeD['z'] | null, when = 'today') {
   const has = !!m.lo && !!m.hi && m.hi >= m.lo, vw = VW.find((x) => x[0] === m.v) ?? null, lo = m.lo ?? 0, hi = m.hi ?? 0;
-  const st = !has ? '' : n.px < lo ? 'under' : n.px > hi ? 'over' : 'in', fvR = !has ? '' : lo === hi ? strike(lo) : `${strike(lo)} to ${strike(hi)}`;
+  const st = !has ? '' : n.px < lo ? 'under' : n.px > hi ? 'over' : 'in', fvR = !has ? '' : lo === hi ? strike(lo) : m.by === 'cash' ? `${strike(whole(lo, hi < 20))} to ${strike(whole(hi, hi < 20))}` : `${strike(lo)} to ${strike(hi)}`;
   const jT = st === 'under' ? `${Math.max(1, Math.round((lo / n.px - 1) * 100))}% to go` : st === 'in' ? 'At fair value' : st === 'over' ? `${Math.round((n.px / hi - 1) * 100)}% past it` : 'Not set';
   const none = (l: string) => ({ l, v: 'None', s: '', c: C.ink2, g: '', gc: '' });
   const block = (l: string, v: number, s: string, g: [number, number] | null) => ({ l, v: nf(v), s, c: C.ink, g: g ? `${sg(g[0], 0)} (${k(g[1])})` : '', gc: g && g[1] < 0 ? C.rT : C.gT });
@@ -42,6 +42,8 @@ export function build(n: Pos, m: Mine, rg: Ranges, hz: HedgeD['z'] | null, when 
   const fv = !has ? 'Not set' : st === 'in' ? 'Reached' : sg((st === 'under' ? lo / n.px - 1 : n.px / hi - 1) * 100, 0), fl = !has || st === 'in' ? 'Fair value' : st === 'over' ? 'Past fair value' : 'To fair value';
   const prot = n.prot ? pct1(n.prot, false) : 'None', to = n.prot && n.prot < 100 ? `to ${strike(Math.round(n.px * (1 - n.prot / 100)))}` : '';
   const cash = !n.w ? 'Not in yet' : n.w === 'early' ? 'Too early' : n.w === 'fund' ? 'A fund' : `${strike(whole(n.w[0], n.w[1] < 20))} to ${strike(whole(n.w[1], n.w[1] < 20))}`;
+  // the second opinion: beside a fair value from its cash stands the report's number, beside any other the range from its cash
+  const two = m.by === 'cash' && n.rp ? { l: 'The report says', v: strike(whole(n.rp, n.rp < 20)), s: 'the report', c: C.ink } : { l: 'Low to high, from its cash', v: cash, s: Array.isArray(n.w) ? 'from its cash' : '', c: Array.isArray(n.w) ? C.ink : C.ink2 };
   const hb = hz == null ? 'No hedge on' : hz === 'start' ? 'Not on yet' : n.hb ? k(n.hb) : 'No help';
   // the line from what he paid to his fair value
   const J = has ? (() => { const L = [n.px, lo, hi, ...(n.avg ? [n.avg] : [])], a = Math.min(...L) * 0.94, b = Math.max(...L) * 1.04, X = (v: number) => `${(((v - a) / (b - a)) * 100).toFixed(1)}%`; return { xN: X(n.px), xL: X(lo), wZ: `${(((hi - lo) / (b - a)) * 100).toFixed(1)}%`, dC: st === 'over' ? C.y : st === 'in' ? C.g : '#FFFFFF' }; })() : { xN: '0', xL: '0', wZ: '0', dC: C.ink };
@@ -57,9 +59,9 @@ export function build(n: Pos, m: Mine, rg: Ranges, hz: HedgeD['z'] | null, when 
   return {
     nm: n.nm, px: price(n.px), tA: n.mv < 0 ? '▼' : '▲', tC: n.mv < 0 ? C.r : C.g, tV: pct(Math.abs(n.mv), false), s: n.up == null ? 'Not in yet' : pct1(up), sD: n.upD == null ? '' : `(${k(n.upD)})`, sC: n.up == null ? C.mu : up < 0 ? C.rT : C.gT,
     vT: vw ? vw[1] : 'Set your view', vA: vw ? vw[2] : '', vC: vw ? (vw[3] ? C[vw[3]] : C.mu) : C.y, dash: vw && !vw[2] ? 'block' : 'none', dot: vw ? 'none' : 'block', arr: vw && vw[2] ? 'inline' : 'none',
-    Q, F, cash, cashC: Array.isArray(n.w) ? C.ink : C.ink2, d2: n.fall == null ? 'Not in yet' : k(n.fall), prot, protC: n.prot ? C.ink : C.ink2, prS: to, prG: to ? '6px' : '0', hb, hbC: n.hb && hz !== 'start' && hz != null ? C.ink : C.ink2,
+    Q, F, two, d2: n.fall == null ? 'Not in yet' : k(n.fall), prot, protC: n.prot ? C.ink : C.ink2, prS: to, prG: to ? '6px' : '0', hb, hbC: n.hb && hz !== 'start' && hz != null ? C.ink : C.ink2,
     eOn, eT: !eOn ? '' : n.eD === 0 ? 'Earnings today' : `Earnings in ${n.eD}${n.eD === 1 ? ' day' : ' days'}`, has, st, jT, jC: st === 'over' ? C.y : C.ink, ...J, RT: T.slice(0, 5),
-    aria: `${n.nm}. ${vw ? vw[1] : 'No view set'}. ${n.mv < 0 ? 'Down' : 'Up'} ${pct(Math.abs(n.mv), false)} ${when}${n.up == null ? '' : `, ${pct1(up)} since bought`}.${has ? ` Fair value ${fvR}, ${jT}.` : ' No fair value set.'}${Array.isArray(n.w) ? ` From its cash, ${cash}.` : ''}${n.fall == null ? '' : ` If it falls 20 percent, ${k(n.fall)}.`}`,
+    aria: `${n.nm}. ${vw ? vw[1] : 'No view set'}. ${n.mv < 0 ? 'Down' : 'Up'} ${pct(Math.abs(n.mv), false)} ${when}${n.up == null ? '' : `, ${pct1(up)} since bought`}.${has ? ` Fair value ${fvR}, ${jT}.` : ' No fair value set.'}${two.s ? ` ${two.s === 'the report' ? 'The report says' : 'From its cash,'} ${two.v}.` : ''}${n.fall == null ? '' : ` If it falls 20 percent, ${k(n.fall)}.`}`,
   };
 }
 export type Say = [string, number, string];

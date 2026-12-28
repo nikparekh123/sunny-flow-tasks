@@ -17,7 +17,7 @@ export interface Beside { n: string; p: number[] }
 export interface One {
   t: string; n: string; price: number; move: number; live: boolean; when: string; year: number[];
   pos: { shares: number; paid: number | null; since: number | null; sinceUsd: number | null; path: number[]; bought: number; boughtSince: number | null; /** the price of the company itself since he bought his calls, in percent, then its fund's */ callsNear: Beside[]; near: Beside[]; sold: { K: number; q: number; usd: number }[]; puts: { K: number; q: number }[]; calls: number[] | null } | null;
-  fair: { lo: number; hi: number; own: boolean } | null;
+  fair: { lo: number; hi: number; own: boolean; /** the range from its cash */ cash?: boolean } | null;
   /** the same year, for its fund and a rival; and since three months before a day */
   near: Beside[]; from: (day: string) => { own: number[]; near: Beside[] } | null;
 }
@@ -118,8 +118,9 @@ export function stories(s: Src, o: One, rep: { fair: number | null; goal: any | 
   }
   // everything about its price is told in percent of the past year, next to its group. A price that matters is written at its level
   const at = (v: number) => r2((v / o.year[0] - 1) * 100), mark = (name: string, v: number): Line => level(name, at(v), `=${KK(r2(v))}`), its: Line = [n, pct(o.year), '%'], paid = pos?.paid ? [mark('You paid', pos.paid)] : [];
-  // 5. what it is worth: his own number first, the report's only when he has none
-  if (rep?.fair && !o.fair?.own) put({ k: 'worth', w: `Its report says it is worth ${KK(Math.round(rep.fair))}, it trades at ${KK(Math.round(price))}`, c: price <= rep.fair ? 'g' : 'r', l: [its, ...put2(o.near, 2), mark('The report', rep.fair)], q: 'past year' }, 0.95);
+  // 5. what it is worth: his own number first, then the range from its cash, the report's only when there is neither
+  if (o.fair?.cash) { const { lo, hi } = o.fair, R = `${KK(Math.round(lo))} to ${KK(Math.round(hi))}`; put({ k: 'worth', w: price < lo || price > hi ? `Its cash says it is worth ${R}, it trades at ${KK(Math.round(price))}` : `It trades at ${P2(price)}, inside its fair value of ${R}`, c: price > hi ? 'r' : 'g', l: [its, ...put2(o.near, 1), level('Lowest fair', at(lo), `=${KK(Math.round(lo))}`), level('Highest fair', at(hi), `=${KK(Math.round(hi))}`)], q: 'past year' }, 0.95); }
+  else if (rep?.fair && !o.fair?.own) put({ k: 'worth', w: `Its report says it is worth ${KK(Math.round(rep.fair))}, it trades at ${KK(Math.round(price))}`, c: price <= rep.fair ? 'g' : 'r', l: [its, ...put2(o.near, 2), mark('The report', rep.fair)], q: 'past year' }, 0.95);
   else if (o.fair?.own) { const { lo, hi } = o.fair; put({ k: 'worth', w: price < lo ? `Your fair value starts at ${KK(lo)}, it trades at ${P2(price)}` : price > hi ? `Your fair value ends at ${KK(hi)}, it trades at ${P2(price)}` : `It trades at ${P2(price)}, inside your fair value`, c: price > hi ? 'r' : 'g', l: [its, ...put2(o.near, 1), ...(lo === hi ? [mark('Fair value', lo)] : [mark('Lowest fair', lo), mark('Highest fair', hi)])], q: 'past year' }, 0.95); }
   if (pos) {
     // 6. what he made on it

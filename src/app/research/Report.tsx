@@ -11,7 +11,7 @@ const NAME = { pe: 'Earnings', ps: 'Sales', pfcf: 'Cash' } as const, KEYS = ['pe
 const usd = (v: number) => (v < 20 ? v.toFixed(2).replace(/\.00$/, '') : Math.round(v).toLocaleString('en-US'));
 const dl = (v: number) => `$${v < 10 ? v.toFixed(1) : Math.round(v)}`;
 
-export function ReportParts({ r, px, put, many, id }: { r: Rep; px: number; put: number | null; many: boolean; id: string }) {
+export function ReportParts({ r, cash, px, put, many, id }: { r: Rep; cash: [number, number] | null; px: number; put: number | null; many: boolean; id: string }) {
   const biz = r.biz.length + (r.dollar ? 1 : 0) + (r.mix ? 1 : 0), keys = KEYS.filter((k) => r.ratio?.[k]);
   return (
     <>
@@ -61,9 +61,9 @@ export function ReportParts({ r, px, put, many, id }: { r: Rep; px: number; put:
       </section>}
       <section aria-label="The price" className="co-s">
         <h2 className="co-h">The price</h2>
-        <div style={cols((keys.length ? 2 : 0) + (r.fair ? 1 : 0) + (r.analysts ? 1 : 0) || 1)}>
+        <div style={cols((keys.length ? 2 : 0) + (cash || r.fair ? 1 : 0) + (r.analysts ? 1 : 0) || 1)}>
           {keys.length > 0 && <Ratio r={r} keys={keys} />}
-          {r.fair != null && <Worth fair={r.fair} high={r.high} px={px} put={put} many={many} />}
+          {cash ? <Range lo={cash[0]} hi={cash[1]} px={px} rep={r.fair} /> : r.fair != null && <Worth fair={r.fair} high={r.high} px={px} put={put} many={many} />}
           {r.analysts && (() => { const a = r.analysts, n = a.buy + a.hold + a.sell; return (
             <div className="co-c">
               <span className="co-l">Analysts</span><span className="co-n">{Math.round((a.buy / n) * 100)}% buy</span>
@@ -137,6 +137,19 @@ function Ratio({ r, keys }: { r: Rep; keys: ('pe' | 'ps' | 'pfcf')[] }) {
             <span style={{ position: 'absolute', left: x, top: on ? pt[j][1] - 28 : 72, transform: 'translateX(-50%)', fontSize: 15, lineHeight: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: j === now ? INK : on ? '#AEB1B8' : MU }}>{on ? dl(D[j][1]) : i === gone ? 'No forecast' : ''}</span>
             <span className="co-m" style={{ position: 'absolute', left: x, bottom: 0, transform: 'translateX(-50%)' }}>{y}</span>
           </span>); })}
+      </div>
+    </div>
+  );
+}
+/** Its fair value from the cash it makes: the stretch from low to high in green, now and the report's number as dots. */
+function Range({ lo, hi, px, rep }: { lo: number; hi: number; px: number; rep: number | null }) {
+  const D = ([['Low', lo, G], ['High', hi, G], ['Now', px, INK], rep != null && ['The report', rep, MU]].filter(Boolean) as [string, number, string][]).sort((a, b) => a[1] - b[1]), L = along(D, (p, q) => (p === 'The report' || q === 'The report' ? 37 : 30), 27), a = L.find((x) => x.l === 'Low')!.at, z = L.find((x) => x.l === 'High')!.at;
+  return (
+    <div className="co-c">
+      <span className="co-l">Worth, from its cash</span><span className="co-n co-rg">${usd(lo)} to ${usd(hi)}</span>
+      <div role="img" aria-label={D.map((q) => `${q[0]} $${Math.round(q[1])}`).join(', ')} style={{ position: 'relative', height: 66, margin: '10px 6px 0' }}>
+        <span style={{ ...line, left: 0, right: 0, top: 6, background: 'rgba(255,255,255,.12)' }} /><span style={{ position: 'absolute', left: `${a}%`, width: `${z - a}%`, top: 6, height: 2, background: G }} />
+        {L.map((r) => <Mark key={r.l} r={r} whole />)}
       </div>
     </div>
   );
