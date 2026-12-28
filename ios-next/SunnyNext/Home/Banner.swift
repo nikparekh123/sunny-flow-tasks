@@ -1,0 +1,215 @@
+// The big chart at the top of Home and the headline over it, as on the web: the same timing and the phone's own sizes.
+// The value rests with the account's own line. Then it is erased, a story is typed in its place, the value moves to the small
+// line and the lines grow. Five stories run one into the next, then the value comes back, each time the next one's: Together,
+// Sunny, Nicolay. In market hours the round keeps going; at other times each story plays once. Every line is a real series.
+// The clock only runs at full speed while something really moves: while a story is being read it looks a few times a second.
+import SwiftUI
+
+nonisolated struct Series: Sendable {
+    var n: String, p: [Double], v: String? = nil, x: [Double]? = nil, u: String = "", lev = false
+    /** The value at x (0 to 1). Many points: straight from one to the next. A few: a soft curve through each of them. */
+    func at(_ x0: Double) -> Double {
+        let c = p.count; if c < 2 || lev { return p.first ?? 0 }
+        let x1 = Ease.cl(x0); var i = 0, t = 0.0
+        if let X = x, X.count == c { var a = 0, b = c - 1; while b - a > 1 { let m = (a + b) / 2; if X[m] <= x1 { a = m } else { b = m } }; i = a; let h = X[i + 1] - X[i]; t = h > 0 ? Ease.cl((x1 - X[i]) / h) : 1 } else { let f = x1 * Double(c - 1); i = min(c - 2, Int(f)); t = f - Double(i) }
+        let b = p[i], z = p[i + 1]; if c > 60 { return b + (z - b) * t }
+        let d1 = z - b, d0 = i > 0 ? b - p[i - 1] : d1, d2 = i < c - 2 ? p[i + 2] - z : d1
+        func m(_ p: Double, _ q: Double) -> Double { p * q <= 0 ? 0 : 2 * p * q / (p + q) }
+        let m0 = m(d0, d1), m1 = m(d1, d2), t2 = t * t, t3 = t2 * t
+        return (2 * t3 - 3 * t2 + 1) * b + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * z + (t3 - t2) * m1
+    }
+    func label(_ v: Double) -> String {
+        func neg(_ t: String) -> String { v < 0 && t.contains(where: { "123456789".contains($0) }) ? Fmt.minus + t : t }
+        func one(_ v: Double) -> String { let t = Fmt.fix(abs(v), 1); return t.hasSuffix(".0") ? String(t.dropLast(2)) : t }
+        switch u {
+        case "K": return Fmt.sign(v.rounded(), false) + Fmt.short(abs(v * 1000))
+        case "n": return Fmt.fix(v, 1)
+        case "$": let t = Fmt.fix(abs(v), 2); return neg("$" + (t.hasSuffix(".00") ? String(t.dropLast(3)) : t))
+        case "B": return neg("$\(one(v))B")
+        case "M": return neg("$\(Int(abs(v).rounded()))M")
+        case "m": return neg("\(one(v))M")
+        case "c": return neg(Fmt.com(abs(v)))
+        case "p": return neg("\(one(v))%")
+        case "1": return Fmt.fix(v, 1) + "%"
+        case "2": return Fmt.fix(v, 2) + "%"
+        default: return Fmt.pct1(v)
+        }
+    }
+}
+nonisolated struct Story: Sendable, Identifiable {
+    var id: String, w: String, c = "w", l: [Series], o: String? = nil, t = "", sp = 0.0, mk: String? = nil, usd = false, till: Date? = nil
+    var en: (String, String)? = nil, band: (Double, String)? = nil, stop = 0.0
+    var odd: Bool { en != nil }
+}
+/** One account's turn at the top: its name, value, small line and own line. */
+nonisolated struct Turn: Sendable { var name = "", value: Double? = nil, today = "", you: Series? = nil, youName = "" }
+nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = [Turn()], round: [Story] = [], hide = false }
+
+@Observable final class Banner {
+    // what the words over the chart show
+    private(set) var head = ""
+    private(set) var headStory = false
+    private(set) var caret = false
+    private(set) var rolls = false
+    private(set) var wheel = "$0"
+    private(set) var spin = 0
+    private(set) var who = ""
+    private(set) var before = ""
+    private(set) var arrow = 0
+    private(set) var after = ""
+    private(set) var count = ""
+    private(set) var dot = -1
+    private(set) var dots = 0
+    private(set) var live = false
+    private(set) var fill = 0.0
+    /** Goes up when the picture has to be drawn again. */
+    private(set) var pic = 0
+
+    @ObservationIgnored var feed = Feed() { didSet { if feed.key != was { start() } else if resting || Move.less { wake() } } }
+    @ObservationIgnored private var was = "-"
+    @ObservationIgnored private var list: [Story] = []
+    @ObservationIgnored private var L = 1
+    @ObservationIgnored private var told = -1
+    @ObservationIgnored private var n0 = 0
+    @ObservationIgnored private var u = 0.0
+    @ObservationIgnored private var last: CFTimeInterval = 0
+    @ObservationIgnored private var more = 0
+    @ObservationIgnored private var still = 0
+    @ObservationIgnored private var link: CADisplayLink?
+    @ObservationIgnored private var held = false
+    @ObservationIgnored private var resting = false
+    @ObservationIgnored private var shownWheel = true
+    @ObservationIgnored private(set) var st = State()
+    struct State { var n = 0, q = 0.0, over = true, none = true, F1 = true, F2 = true, story = Story(id: "", w: "", l: []), rests = Turn(), moment = Moment.open }
+
+    static let CY = 17.0, S0 = 3.7, S1 = 15.1, GR = 5
+    private func first(_ n: Int) -> Bool { (!live && n >= L) || n % Self.GR == 0 }
+    private func lastOf(_ n: Int) -> Bool { (!live && n >= L - 1) || n % Self.GR == Self.GR - 1 }
+    private func len(_ n: Int) -> Double { (lastOf(n) ? Self.CY : Self.S1) - (first(n) ? 0 : Self.S0) }
+    private func begin(_ n: Int) -> Double { var t = 0.0; for i in 0..<max(0, n) { t += len(i) }; return t }
+    private func at(_ u: Double) -> (Int, Double) {
+        var n = 0, t = u
+        if live { var g = 0.0; for i in 0..<Self.GR { g += len(i) }; let k = (u / g).rounded(.down); n = Int(k) * Self.GR; t = u - k * g }
+        while t >= len(n) { t -= len(n); n += 1; if n > 9999 { break } }
+        return (n, t + (first(n) ? 0 : Self.S0))
+    }
+    private func usable() -> [Story] { feed.round.filter { (!feed.hide || !$0.usd) && ($0.till.map { $0 > Date() } ?? true) } }
+    private func start() { was = feed.key; live = feed.moment == .open; u = 0; still = 0; more = 0; list = usable(); L = max(1, list.count); told = -1; n0 = 0; shownWheel = true; wake() }
+    /* less motion: each press shows the next thing as it stands. A value, five stories, the next value, and so on */
+    private func story() -> Int { let r = still % (Self.GR + 1); return still / (Self.GR + 1) * Self.GR + max(0, r - 1) }
+
+    // ---- the clock ----
+    func hold(_ on: Bool) { guard held != on else { return }; held = on; if on { link?.invalidate(); link = nil; last = 0 } else { wake() } }
+    func wake() { guard !held else { return }; resting = false; if link == nil { let l = CADisplayLink(target: Weak(self), selector: #selector(Weak.tick(_:))); l.add(to: .main, forMode: .common); link = l; last = 0 } }
+    private final class Weak: NSObject { weak var b: Banner?; init(_ b: Banner) { self.b = b }; @objc func tick(_ l: CADisplayLink) { if let b { b.tick(l) } else { l.invalidate() } } }
+    private func tick(_ l: CADisplayLink) {
+        let t = l.timestamp, dt = last > 0 ? min(0.4, t - last) : 0; last = t; u += dt
+        let rm = Move.less, done = step(rm)
+        if rm || done { l.invalidate(); link = nil; resting = done; last = 0; return }
+        // 60 pictures a second while words are typed or lines grow, 12 while a story is read
+        let q = st.q, moving = q < 9.4 && !(st.F1 && q < 2.9) || q > 13.9
+        let want: Float = moving ? 60 : 12
+        if l.preferredFrameRateRange.preferred != want { l.preferredFrameRateRange = CAFrameRateRange(minimum: want, maximum: want, preferred: want) }
+    }
+    private func set<T: Equatable>(_ k: ReferenceWritableKeyPath<Banner, T>, _ v: T) { if self[keyPath: k] != v { self[keyPath: k] = v } }
+    static func cash(_ v: Double) -> String { "$" + Fmt.com(v) }
+
+    /** One moment of the story. True when nothing will move until the next press or a new number. */
+    private func step(_ rm: Bool) -> Bool {
+        let S = feed, pos = at(u), n = rm ? story() : pos.0, GR = Self.GR
+        if live, !rm, n - n0 >= L { n0 += (n - n0) / L * L; let k = usable(); if !k.isEmpty { list = k }; L = max(1, list.count) }
+        let none = list.isEmpty, over = none || (!live && !rm && n >= L + more), q = rm ? (still % (GR + 1) != 0 && !none ? 11 : 1) : over ? 1 : pos.1, F1 = first(n), F2 = lastOf(n), k = (((n - n0) % L) + L) % L
+        let who0 = S.turns, T0 = who0[0], VG = who0[over || (!live && !rm && n >= L) ? 0 : (n / GR) % who0.count], VH = who0[!live && n >= L - 1 ? 0 : (n / GR + 1) % who0.count], rests = F1 ? VG : F2 ? VH : T0
+        if told != n || rm, !none, !over { told = n; if let now = S.round.first(where: { $0.id == list[k].id }) { list[k] = now } }
+        let N = none ? Story(id: "", w: "", l: []) : list[k], says = Self.full(Fmt.words(N.w)), num = S.hide ? nil : T0.value
+        func worth(_ t: Turn) -> String { t.value.map { S.hide ? Fmt.dots : Self.cash($0) } ?? "" }
+        // the headline: the value goes, the story is typed, and later the other way round
+        let (words, isStory) = Self.swap(worth(VG), says, F2 ? worth(VH) : "", q, (3, 3.7, 14, 15.1, 14, 19)), tx = isStory || (!F2 && q > 14)
+        set(\.head, !tx && num != nil ? "" : words); set(\.headStory, tx)
+        let busy = !over && ((q > 3 && q < 6.4) || (q > 14 && q < 15.8)); set(\.caret, !(over || rm || q < 2.6 || q > 16.3) && (busy || q.truncatingRemainder(dividingBy: 1.1) < 0.6) && (tx || num == nil))
+        let on = !tx && num != nil && (q < 3.35 || q > 14.9); if num != nil { let w = q < 9 ? worth(VG) : worth(VH); if on, !shownWheel, !rm { spin += 1 }; set(\.wheel, w) }; set(\.rolls, on); shownWheel = on
+        set(\.who, T0.name.isEmpty ? "" : F1 && q < 3.35 ? VG.name : F2 && q > 14.6 ? VH.name : T0.name)
+        let small = Self.swap(VG.today, "\(worth(T0))  \(T0.today)", VH.today, F1 || q > 9 ? (F2 || q < 14 ? q : 9) : 9, (3, 3.7, 14.3, 15.1, 60, 40)).0
+        if let i = small.firstIndex(where: { $0 == "▲" || $0 == "▼" }) { set(\.before, String(small[..<i])); set(\.arrow, small[i] == "▲" ? 1 : -1); set(\.after, String(small[small.index(after: i)...])) } else { set(\.before, small); set(\.arrow, 0); set(\.after, "") }
+        // the picture: only when it differs from the last one
+        let prev = st; st = State(n: n, q: q, over: over, none: none, F1: F1, F2: F2, story: N, rests: rests, moment: S.moment)
+        let quiet = prev.n == n && prev.over == over && !rm && ((q > 9.35 && q < 13.95 && prev.q > 9.35) || (F1 && q < 3.35 && prev.q < 3.35 && prev.q > 0)); if !quiet { pic += 1 }
+        set(\.dot, over || (!live && n >= L) ? -1 : n); set(\.dots, list.count); let a = F1 ? 0 : Self.S0; set(\.fill, rm ? (q > 9 ? 1 : 0) : Ease.cl((q - a) / ((F2 ? Self.CY : Self.S1) - a)))
+        return over || none
+    }
+    /** New numbers for the picture that is standing. */
+    func redraw() { pic += 1 }
+    func seconds(_ t: String) { set(\.count, t) }
+    static func full(_ s: String) -> String { s.isEmpty || ".!?".contains(s.last!) ? s : s + "." }
+    private static func swap(_ o: String, _ nw: String, _ z: String, _ q: Double, _ A: (Double, Double, Double, Double, Double, Double)) -> (String, Bool) {
+        func add(_ s: String, _ a: Double, _ cps: Double) -> String { let n = (q - a) * cps; return String(s.prefix(max(0, Int((n + sin(n * 1.7) * 0.45).rounded(.down))))) }
+        func del(_ s: String, _ a: Double, _ cps: Double) -> String { String(s.prefix(max(0, s.count - max(0, Int((q - a) * cps))))) }
+        if q < A.0 { return (o, false) }; if q < A.1 { return (del(o, A.0, A.4), false) }; if q < A.2 { return (add(nw, A.1, A.5), true) }; if q < A.3 { return (del(nw, A.2, 46), true) }; return (add(z, A.3, A.4), false)
+    }
+    func next() {
+        guard !list.isEmpty else { return }; let (n, q) = at(u)
+        if Move.less { still += 1; let r = still % (Self.GR + 1); if (r != 0 ? story() : still / (Self.GR + 1) * Self.GR) >= L { still = 0 } } else if !live, n >= L + more { more += 1; u = begin(L + more - 1) + 2.9 } else if first(n), q < 2.9 { u += 2.9 - q } else if q < 14, !lastOf(n) { u += 14 - q } else if lastOf(n) { u += Self.CY - q + 2.4 }
+        wake()
+    }
+    func go(_ m: Int) { more = 0; if Move.less { still = m / Self.GR * (Self.GR + 1) + m % Self.GR + 1 } else { u = begin(m) + (first(m) ? Self.S0 : 0) }; wake() }
+
+    // ---- the picture ----
+    private struct Tag { var x: CGFloat, y: CGFloat, a: Double, da: Double, n: String, v: String, q = "", old = false, cmp = false, dim = false, pop: Color? = nil, lit = 0.0, lx: CGFloat = 0, l: CGFloat = 0 }
+    static let TOP: CGFloat = 128, SIDE: CGFloat = 98
+    func paint(_ g: GraphicsContext, _ size: CGSize) {
+        let S = st, N = S.story, q = S.q, W = size.width, H = size.height, io = Ease.io, HI = C.ink; guard W > 100, H > 200 else { return }
+        let all = N.l, few = Array(all.prefix(3)), cmp = all.count > 2 || !N.t.isEmpty || all.contains { $0.lev }, unit = all.first?.u ?? "", own = !unit.isEmpty || cmp || N.odd
+        let over = ["open": "today", "post": "today", "pre": "overnight", "weekend": "this week"][S.moment.rawValue]!
+        let m = (S.F1 ? io((q - 3.4) / 1.9) : 1) * (S.F2 ? 1 - io((q - 14.1) / 1.5) : 1), k2 = (S.F1 ? 1 : io((q - 3.6) / 0.4)) * (S.F2 ? 1 : 1 - io((q - 14.1) / 0.9)), M2 = S.none ? 0 : m * k2, grow = q < 14 ? io((q - 3.7) / 5.6) : 1
+        let x0: CGFloat = 0, x1 = W - Self.SIDE, TOP = Self.TOP, bot = H - 34, tall = Double(bot - TOP), you = S.rests.you, f = Frame2(x0: x0, x1: x1, top: TOP - 20, bot: H)
+        func range(_ A: [Series], _ zero: Bool) -> (Double, Double) { var a = zero ? 0 : 1e12, b = zero ? 0 : -1e12; for s in A { for v in s.p { a = min(a, v); b = max(b, v) } }; return a > b ? (0, 0) : (a, b) }
+        func fr(_ s: Double, _ un: Bool = false) -> Double { un ? 0.98 : max(0.7, min(1, 0.66 + s * 0.06)) }
+        let R0 = range(you.map { [$0] } ?? [], true), R1 = own || you == nil ? R0 : range([you!] + few, true), a = Ease.mix(R0.0, R1.0, m), b = { $0 == 0 ? 0.01 : $0 }(Ease.mix(R0.1, R1.1, m)), h1 = tall * fr(b - a), t1 = Double(TOP) + (tall - h1) * 0.55
+        let RO = range(few, unit.isEmpty || (unit == "K" && !N.t.isEmpty)), sz = RO.1 - RO.0 == 0 ? 1 : RO.1 - RO.0, pd = !unit.isEmpty && N.t.isEmpty ? sz * 0.12 : 0, h2 = tall * fr(sz, !unit.isEmpty), t2 = Double(TOP) + (tall - h2) * 0.55
+        let X = { (x: Double) in x0 + (x1 - x0) * CGFloat(x) }, Y = { (y: Double) in CGFloat(t1 + h1 - (y - a) / (b - a == 0 ? 1 : b - a) * h1) }, YO = { (y: Double) in CGFloat(t2 + h2 - (y - RO.0 + pd) / (sz + pd * 2) * h2) }
+        func base(_ y: CGFloat, _ al: Double) { guard al > 0.01 else { return }; var p = Path(); p.move(to: CGPoint(x: x0, y: y.rounded() + 0.5)); p.addLine(to: CGPoint(x: x1, y: y.rounded() + 0.5)); g.stroke(p, with: .color(C.mute.opacity(0.2 * al)), lineWidth: 1) }
+        func line(_ s: Series, _ to: Double, _ Yy: (Double) -> CGFloat, al: Double, w: CGFloat, fill: Double, neon: Color?, tail: Double, dots: Bool = false, from: Double = 0) -> CGPoint {
+            var p = Path(), e = CGPoint.zero, n = 0
+            for i in 0...180 { let x = Double(i) / 180; if x > to { break }; if x < from { continue }; e = CGPoint(x: X(x), y: Yy(s.at(x))); if n > 0 { p.addLine(to: e) } else { p.move(to: e) }; n += 1 }
+            if to < 1 { e = CGPoint(x: X(to), y: Yy(s.at(to))); if n > 0 { p.addLine(to: e) } else { p.move(to: e) } }
+            if fill > 0.003 { Ink.under(g, f, p, e.x, HI, fill) }
+            Ink.stroke(g, f, p, HI, al: al, w: w, dots: dots, neon: neon, tail: tail); return e
+        }
+        var tags: [Tag] = []
+        if you != nil { base(Y(0), own ? 1 - m : 1) }; if own, unit.isEmpty { base(YO(0), M2) }
+        if let y = you { let pa = Ease.mix(1, own ? 0 : 0.4, m); if pa > 0.004 { let e = line(y, 1, Y, al: pa, w: Ease.mix(2.75, 1.8, m), fill: 0.1 * (1 - m), neon: nil, tail: 0); tags.append(Tag(x: e.x, y: e.y, a: Ease.mix(1, own ? 0 : 0.75, m), da: pa, n: S.rests.youName, v: Fmt.pct1(y.at(1)))) } }
+        if M2 > 0.002, !N.t.isEmpty, few.count > 1 {
+            // two amounts: green where the first is on the good side of the second, red where it is not
+            var gp = Path(); let G0 = max(0.002, grow); for i in 0...120 { let x = G0 * Double(i) / 120, c = CGPoint(x: X(x), y: YO(few[1].at(x))); if i > 0 { gp.addLine(to: c) } else { gp.move(to: c) } }; for i in stride(from: 120, through: 0, by: -1) { let x = G0 * Double(i) / 120; gp.addLine(to: CGPoint(x: X(x), y: YO(few[0].at(x)))) }; gp.closeSubpath()
+            let good = N.t == "1" ? H : 0, bad = N.t == "1" ? 0 : H
+            for (edge, col, r) in [(good, C.green, 0.26), (bad, C.red, 0.3)] { var cp = Path(); cp.move(to: CGPoint(x: x0, y: edge)); for i in 0...120 { let x = Double(i) / 120; cp.addLine(to: CGPoint(x: X(x), y: YO(few[1].at(x)))) }; cp.addLine(to: CGPoint(x: x1, y: edge)); cp.closeSubpath(); var c = g; c.opacity = M2; c.clip(to: cp); c.fill(gp, with: Ink.across(f, [(0, col.opacity(0.02)), (1, col.opacity(r))])) }
+        }
+        if M2 > 0.002, let bd = N.band { let ba = X(bd.0), bk = io((grow - bd.0) / 0.25) * M2; g.fill(Path(roundedRect: CGRect(x: ba, y: TOP - 6, width: x1 - ba, height: bot - TOP + 6), cornerRadius: 10), with: .linearGradient(Gradient(colors: [C.mute.opacity(0.13 * bk), C.mute.opacity(0.03 * bk)]), startPoint: CGPoint(x: 0, y: TOP - 6), endPoint: CGPoint(x: 0, y: bot))); if !bd.1.isEmpty { var c = g; c.opacity = bk; Ink.text(c, bd.1, 13, .r, C.mute, x: (ba + x1) / 2, y: TOP + 20, align: 0.5) } }
+        if M2 > 0.002 { for (j, s) in few.enumerated() {
+            let old = s.lev, lit = io((grow - 0.8) / 0.2) * M2, pop: Color? = j > 0 ? nil : N.c == "g" ? C.green : N.c == "r" ? C.red : N.c == "y" ? C.yellow : nil, to = old ? 1 : min(N.stop > 0 ? N.stop : 1, max(0.002, grow)), sp = old ? 0 : N.sp
+            var al = M2 * (j > 0 ? (old ? 0.5 : cmp ? [1, 0.7, 0.5][j] : 0.66) : 1); if old { al *= io(grow / 0.35) }
+            let Yy = own ? YO : Y; var p = line(s, sp > 0 ? min(to, sp) : to, Yy, al: al, w: j > 0 && cmp ? 2 : 2.75, fill: old || !N.t.isEmpty || (cmp && j > 0) ? 0 : (j > 0 ? 0.03 : 0.1) * M2, neon: sp > 0 ? nil : pop, tail: lit, dots: old)
+            if sp > 0 { let nx = X(sp), ny = YO(s.at(sp)); if to > sp { p = line(s, to, YO, al: al * 0.9, w: 2.5, fill: 0, neon: nil, tail: 0, dots: true, from: sp) }; let na = io((grow - sp) / 0.12) * M2; if na > 0.01, j == 0 { g.fill(Ink.disc(nx, ny, 4), with: .color(HI.opacity(na))); var c = g; c.opacity = na; Ink.text(c, N.mk ?? "today", 13, .r, C.mute, x: nx + 9, y: ny + 20) } }
+            tags.append(Tag(x: p.x, y: p.y, a: M2 * io((grow - 0.86) / 0.14), da: al, n: N.en?.1 ?? (cmp ? s.n : "\(s.n), \(N.o ?? over)"), v: N.en?.0 ?? s.v ?? s.label(s.at(grow)), q: cmp && j == 0 && N.t.isEmpty ? N.o ?? (unit.isEmpty ? over : "now") : "", old: old, cmp: cmp, dim: cmp && j > 0, pop: pop, lit: lit, lx: N.stop > 0 ? p.x + 14 : 0))
+        } }
+        for t in tags where t.da >= 0.01 && !t.old { Ink.dot(g, t.x, t.y, HI, al: t.da, neon: t.pop, lit: t.lit) }
+        // the names at the ends of the lines keep clear of each other
+        var P = tags.filter { $0.a > 0.01 }.sorted { $0.y < $1.y }; for i in P.indices { P[i].l = P[i].y }
+        if P.count > 1 { for _ in 0..<30 { for j in 1..<P.count { let need: CGFloat = P[j].cmp && P[j - 1].cmp ? (P[j - 1].q.isEmpty ? 46 : 60) : 60, ov = need * CGFloat(min(1, P[j].a * 1.6, P[j - 1].a * 1.6)) - (P[j].l - P[j - 1].l); if ov > 0 { P[j].l += ov / 2; P[j - 1].l -= ov / 2 } } } }
+        if let z = P.last { let lo = z.l + (z.cmp && z.q.isEmpty ? 24 : 40) - (H - 2); if lo > 0 { for i in P.indices { P[i].l -= lo } } }
+        for t in P {
+            let lx = t.lx > 0 ? t.lx : x1 + 14, room = W + 14 - lx; var c = g; c.opacity = t.a; Ink.text(c, t.v, 18, .m, t.dim ? C.ink2 : HI, x: lx, y: t.l + 1)
+            if let p = t.pop, t.lit > 0.01 { var d = g; d.opacity = t.a * t.lit; Ink.text(d, t.v, 18, .m, p, x: lx, y: t.l + 1) }
+            let nm = t.cmp ? [t.n, t.q] : t.n.components(separatedBy: ", ")
+            // a long name goes on in the next line, it is never cut
+            var rows: [String] = []; for s in nm where !s.isEmpty { rows += Self.fold(s, room) }
+            for (i, s) in rows.prefix(2).enumerated() { Ink.text(c, s, 13, .r, C.mute, x: lx, y: t.l + 18 + CGFloat(i) * 16) }
+        }
+    }
+    @ObservationIgnored private static var folds: [String: [String]] = [:]
+    private static func fold(_ s: String, _ room: CGFloat) -> [String] {
+        let k = "\(Int(room))|\(s)"; if let r = folds[k] { return r }
+        var r: [String] = [], cur = ""; for w in s.split(separator: " ") { let t = cur.isEmpty ? String(w) : cur + " " + w; if Type.width(t, 13, .r) <= room || cur.isEmpty { cur = t } else { r.append(cur); cur = String(w) } }; if !cur.isEmpty { r.append(cur) }
+        folds[k] = r; return r
+    }
+}

@@ -1,0 +1,122 @@
+// Calls sold: what the calls open now were sold for, what they are worth, the last day, and how each end date closes.
+import SwiftUI
+
+struct SoldPage: View {
+    let a: Acct
+    @State private var day = false
+    @State private var end: Int?
+    @State private var chart = SoldChart()
+    var body: some View {
+        let s = Pages.shared.slot(a, "timevalue", TimeModel.self)
+        PageTop(title: "Calls sold", top: 112) {
+            if let d = s.m { if d.none { Text("No calls sold right now.").f(16, .r, 22, C.ink2).padding(.top, 12) } else { page(d) } }
+        }.keeps(a, "timevalue", TimeModel.self)
+    }
+    @ViewBuilder private func page(_ d: TimeModel) -> some View {
+        Button { chart.next() } label: { SoldPicture(c: chart, d: d, hide: AppState.shared.hide) }.buttonStyle(Press(to: 1)).padding(.top, 12).accessibilityLabel(says(d))
+        Text("All of it becomes yours if each stock stays under its strike.").f(15, .r, 21, C.ink2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 240, alignment: .leading).padding(.top, 14)
+        let up = d.dayR.filter { $0.v < 0 }, dn = d.dayR.filter { $0.v > 0 }
+        Hair().padding(.top, 22)
+        line(d.dayL, up.isEmpty ? (dn.isEmpty ? "No change" : "Calls down in \(cos(dn.count))") : dn.isEmpty ? "Calls up in \(cos(up.count))" : "Calls up in \(up.count), down in \(dn.count)", Fmt.usd(d.dayV, plus: true), d.dayV == 0 ? C.ink : C.pop(d.dayV), day) { day.toggle() }
+        Fold(on: day) { VStack(spacing: 0) {
+            if !up.isEmpty { sub("Calls up, so they cost you", up); ForEach(up) { r in one(r.n, r.k, Fmt.usd(r.v, plus: true), C.pop(r.v)) } }
+            if !dn.isEmpty { sub("Calls down, so they helped you", dn).padding(.top, up.isEmpty ? 0 : 16); ForEach(dn) { r in one(r.n, r.k, Fmt.usd(r.v, plus: true), C.pop(r.v)) } }
+        }.padding(.bottom, 16) }
+        H3("When they end").padding(.top, 26).padding(.bottom, 10)
+        ForEach(d.ends) { e in
+            Hair()
+            line(e.l, e.s, Fmt.usd(e.v), C.ink, end == e.id) { end = end == e.id ? nil : e.id; chart.mark = end }
+            Fold(on: end == e.id) { VStack(spacing: 0) { ForEach(e.r) { r in one(r.n, r.k, Fmt.usd(r.v), C.ink) } }.padding(.bottom, 12) }
+        }
+        if let p = d.puts { Hair(); HStack { Text("Puts you bought for \(Fmt.usd(p.paid))").f(15, .r, 20, C.mute); Spacer(minLength: 8); Text("\(Fmt.usd(p.worth)) now").f(17, .m, 24) }.padding(.trailing, 26).frame(minHeight: 56).accessibilityElement(children: .combine) }
+    }
+    private func cos(_ n: Int) -> String { Fmt.many(n, "company", "companies") }
+    private func says(_ d: TimeModel) -> String { "You sold calls for \(Fmt.usd(d.sold)). They are worth \(Fmt.usd(d.worth)) now\(d.sold > d.worth ? ", so \(Fmt.usd(d.sold - d.worth)) is yours" : ""). The rest is time value, gone by \(d.ends.last?.l ?? "") if each stock stays under its strike." }
+    private func line(_ t: String, _ s: String, _ v: String, _ c: Color, _ on: Bool, _ go: @escaping () -> Void) -> some View {
+        Button { withAnimation(Move.go(Move.fold)) { go() } } label: {
+            HStack(spacing: 14) { VStack(alignment: .leading, spacing: 1) { Text(t).f(17, .m, 24); Text(s).f(15, .r, 20, C.mute) }; Spacer(minLength: 0); Text(v).f(17, .m, 24, c); LineIcon(d: "M2.5 4.5 6 8l3.5-3.5", size: 12, w: 1.6, color: C.mute, box: 12).rotationEffect(.degrees(on ? 180 : 0)) }.frame(minHeight: 76)
+        }.buttonStyle(Press()).accessibilityValue(on ? "Open" : "Closed")
+    }
+    private func sub(_ t: String, _ r: [TimeModel.Row]) -> some View { HStack { Text(t).f(15, .r, 20, C.mute); Spacer(); Text(Fmt.usd(r.reduce(0) { $0 + $1.v }, plus: true)).f(15, .r, 20, C.mute) }.padding(.trailing, 26) }
+    private func one(_ n: String, _ k: String, _ v: String, _ c: Color) -> some View { HStack(alignment: .firstTextBaseline, spacing: 8) { Text(n).f(17, .m, 24).fixedSize(); Text(k).f(15, .r, 20, C.mute).lineLimit(2).minimumScaleFactor(0.85); Spacer(minLength: 4); Text(v).f(17, .m, 24, c).fixedSize() }.padding(.trailing, 26).frame(minHeight: 48).accessibilityElement(children: .combine) }
+}
+
+/** Two scenes. Up to now: sold for and worth now, the space between green while buying them back costs less. From now on: dotted,
+    the time value melting to nothing at the last end date. A tap brings the other one; an open end date holds the second. */
+@Observable final class SoldChart {
+    private(set) var pic = 0
+    @ObservationIgnored var mark: Int? { didSet { wake() } }
+    @ObservationIgnored private(set) var u = 0.0
+    @ObservationIgnored private(set) var scene = 0
+    @ObservationIgnored private(set) var t = 99.0
+    @ObservationIgnored private(set) var fg = 0.0
+    @ObservationIgnored private var held = false
+    @ObservationIgnored private var link: CADisplayLink?
+    @ObservationIgnored private var last: CFTimeInterval = 0
+    private final class Weak: NSObject { weak var b: SoldChart?; init(_ b: SoldChart) { self.b = b }; @objc func tick(_ l: CADisplayLink) { if let b { b.tick(l) } else { l.invalidate() } } }
+    private func go(_ s: Int) { guard s != scene else { return }; scene = s; t = 0; if s == 1 { fg = 0 }; if Move.less { t = 99; fg = 1 } }
+    func next() { guard mark == nil else { return }; u = max(u, 5); go(1 - scene); wake() }
+    func begin() { if Move.less { u = 99 }; wake() }
+    func stop() { link?.invalidate(); link = nil; last = 0 }
+    func wake() { if link == nil { let l = CADisplayLink(target: Weak(self), selector: #selector(Weak.tick(_:))); l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60); l.add(to: .main, forMode: .common); link = l; last = 0 } }
+    private func tick(_ l: CADisplayLink) {
+        let dt = last > 0 ? min(0.05, l.timestamp - last) : 0; last = l.timestamp; u += dt; if t < 99 { t += dt }
+        if mark != nil { held = true; if scene == 0 { go(1) } } else if held { held = false; t = max(t, 2) }
+        if scene == 1 { if Move.less { fg = 1 } else if t > 0.8 { fg = min(1, fg + dt / 2.6) } }
+        if !Move.less, mark == nil { if scene == 0, u > 9, t > 9 { go(1) } else if scene == 1, t > 10, t < 98 { go(0) } }
+        let still = scene == 0 ? u > 4.3 && t > 1.9 : t > 1.9 && fg >= 1
+        pic += 1; if Move.less || (mark != nil && still) { stop() } else { let w: Float = still ? 4 : 60; if l.preferredFrameRateRange.preferred != w { l.preferredFrameRateRange = CAFrameRateRange(minimum: w, maximum: w, preferred: w) } }
+    }
+}
+private struct SoldPicture: View {
+    let c: SoldChart, d: TimeModel, hide: Bool
+    private static func swap(_ o: String, _ n: String, _ t: Double, _ d: Double, _ r: Double) -> String { t < d ? String(o.prefix(max(0, Int((Double(o.count) - t * Double(o.count) / d).rounded(.up))))) : String(n.prefix(max(0, Int((t - d) * r)))) }
+    var body: some View {
+        let k = c.pic, left = d.ends.reduce(0) { $0 + $1.tv }, t = c.t, s = c.scene
+        let T = [d.sold >= d.worth ? (Fmt.usd(d.sold - d.worth), "yours so far, of the \(Fmt.usd(d.sold)) you sold") : (Fmt.usd(d.worth - d.sold), "more than the \(Fmt.usd(d.sold)) you sold them for"), (Fmt.usd(left), "of time value left, gone by \(d.ends.last?.l ?? "")")]
+        VStack(alignment: .leading, spacing: 0) {
+            Text(t > 90 ? T[s].0 : Self.swap(T[1 - s].0, T[s].0, t, 0.3, 16)).f(52, .m, 56, tr: -0.04).frame(height: 56)
+            Text(t > 90 ? T[s].1 : Self.swap(T[1 - s].1, T[s].1, t, 0.3, 46)).f(17, .r, 24, C.ink2).lineLimit(1).minimumScaleFactor(0.8).frame(height: 24)
+            Canvas { g, z in _ = k; draw(g, z) }.frame(height: 236).padding(.horizontal, -10).padding(.top, 12)
+        }.frame(maxWidth: .infinity, alignment: .leading).onAppear { c.begin() }.onDisappear { c.stop() }
+    }
+    private static func along(_ X: [Double], _ V: [Double], _ t: Double) -> Double { let n = min(X.count, V.count) - 1; if n < 1 { return V.first ?? 0 }; var a = 0, b = n; while b - a > 1 { let m = (a + b) / 2; if X[m] <= t { a = m } else { b = m } }; let h = X[a + 1] - X[a]; return Ease.mix(V[a], V[a + 1], h > 0 ? Ease.cl((t - X[a]) / h) : 1) }
+    private func draw(_ g: GraphicsContext, _ size: CGSize) {
+        let W = Double(size.width), H = Double(size.height), L = 10.0, u = c.u, A = max(0.2, d.back), B = max(0.2, d.ends.map(\.m).max() ?? 1), left = d.ends.reduce(0) { $0 + $1.tv }, TOPV = max(d.ls.max() ?? 1, d.lw.max() ?? 1, left, 1) * 1.04
+        func sold(_ m: Double) -> Double { Self.along(d.x, d.ls, 1 + m / A) }
+        func worth(_ m: Double) -> Double { Self.along(d.x, d.lw, 1 + m / A) }
+        func ahead(_ m: Double) -> Double { d.ends.reduce(0) { $0 + (m >= $1.m ? 0 : $1.tv * (($1.m - m) / $1.m).squareRoot()) } }
+        let e = Ease.io(c.t / 1.7), m = c.scene == 1 ? e : 1 - e, wide = W - 2 * L, bot = H - 34, top = 14.0, grow = Ease.io((u - 0.45) / 3.6), n = Ease.mix(-A, 0, grow), v0 = Ease.mix(-A, 0, m), v1 = Ease.mix(0, B, m), xr = wide - Ease.mix(88, 6, m), past = 1 - m
+        func X(_ q: Double) -> Double { L + (q - v0) / (v1 - v0) * xr }
+        func Y(_ v: Double) -> Double { bot - v / TOPV * (bot - top) }
+        func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+        var ax = Path(); ax.move(to: P(L, bot + 0.5)); ax.addLine(to: P(L + Ease.mix(xr, wide, m), bot + 0.5)); g.stroke(ax, with: .color(.white.opacity(0.12)), lineWidth: 1)
+        var p = Path(), f = Path(), a = Path(), ey = 0.0, sy = 0.0; let N = 240
+        for i in 0...N { let q = Ease.mix(-A, n, Double(i) / Double(N)), x = X(q); sy = Y(sold(q)); ey = Y(worth(q)); if i > 0 { p.addLine(to: P(x, sy)); f.addLine(to: P(x, ey)); a.addLine(to: P(x, sy)) } else { p.move(to: P(x, sy)); f.move(to: P(x, ey)); a.move(to: P(x, sy)) } }
+        for i in stride(from: N, through: 0, by: -1) { let q = Ease.mix(-A, n, Double(i) / Double(N)); a.addLine(to: P(X(q), Y(worth(q)))) }; a.closeSubpath()
+        let fr = Frame2(x0: X(-A), x1: X(0), top: 0, bot: H)
+        if past > 0.01 {
+            for (edge, col, al) in [(bot, C.green, 0.26), (0.0, C.red, 0.3)] { var cp = p; cp.addLine(to: P(X(n), edge)); cp.addLine(to: P(X(-A), edge)); cp.closeSubpath(); var k = g; k.opacity = past; k.clip(to: cp); k.fill(a, with: Ink.across(fr, [(0, col.opacity(0.03)), (1, col.opacity(al))])) }
+            g.stroke(p, with: Ink.across(fr, [(0, C.mute.opacity(0.2 * past)), (0.4, C.mute.opacity(0.8 * past)), (1, C.mute.opacity(past))]), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+        let fa = 1 - Ease.cl((m - 0.8) / 0.2); if fa > 0.01 { g.stroke(f, with: Ink.across(fr, [(0, C.ink.opacity(0.2 * fa)), (0.4, C.ink.opacity(0.8 * fa)), (1, C.ink.opacity(fa))]), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)) }
+        if m > 0.01, c.fg > 0 {
+            let to = B * c.fg; var q = Path(); for i in 0...N { let z = to * Double(i) / Double(N), pt = P(X(z), Y(ahead(z))); if i > 0 { q.addLine(to: pt) } else { q.move(to: pt) } }
+            var un = q; un.addLine(to: P(X(to), bot)); un.addLine(to: P(X(0), bot)); un.closeSubpath(); g.fill(un, with: .color(C.ink.opacity(0.06 * m))); g.stroke(q, with: .color(C.ink.opacity(m)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.1, 6]))
+            for (j, en) in d.ends.enumerated() { let k = Ease.cl((to - en.m + 0.5) / 0.5) * m, on = c.mark == j; if k <= 0 { continue }; if on { var v = Path(); v.move(to: P(X(en.m), top)); v.addLine(to: P(X(en.m), bot)); g.stroke(v, with: .color(C.ink.opacity(0.45 * k)), style: StrokeStyle(lineWidth: 1, dash: [3, 4])) }; let o = Ink.disc(X(en.m), Y(ahead(en.m)), on ? 6 : 4.5); if on { g.fill(o, with: .color(C.ink.opacity(k))) } else { g.fill(o, with: .color(C.page.opacity(k))); g.stroke(o, with: .color(C.ink.opacity(k)), lineWidth: 2) } }
+        }
+        let sx = X(n), ny = Ease.mix(ey, Y(left), n > -1e-6 ? m : 0); if past > 0.01 { g.fill(Ink.disc(sx, sy, 3.5), with: .color(C.ink.opacity(past * 0.6))) }; g.fill(Ink.disc(sx, ny, 4.5), with: .color(C.ink))
+        if past > 0.01 {
+            var ys = sy, yw = ey; let up = ys <= yw, gp = 46 - abs(yw - ys); if gp > 0 { ys += (up ? -gp : gp) / 2; yw += (up ? gp : -gp) / 2 }
+            let over = max(ys, yw) + 18 - bot, under = 14 - min(ys, yw), by = over > 0 ? -over : under > 0 ? under : 0; ys += by; yw += by
+            var k = g; k.opacity = past * Ease.cl((u - 0.3) / 0.5)
+            Ink.text(k, Fmt.usd(grow > 0.999 ? d.sold : sold(n)), 16, .m, C.ink2, x: sx + 14, y: ys + 1); Ink.text(k, "Sold for", 13, .r, C.mute, x: sx + 14, y: ys + 18)
+            Ink.text(k, Fmt.usd(grow > 0.999 ? d.worth : worth(n)), 16, .m, C.ink, x: sx + 14, y: yw + 1); Ink.text(k, "Worth now", 13, .r, C.mute, x: sx + 14, y: yw + 18)
+            Ink.text(g, d.since, 13, .r, C.mute.opacity(past), x: L, y: bot + 24); Ink.text(g, "Now", 13, .r, C.mute.opacity(past), x: L + xr, y: bot + 24, align: 1)
+        }
+        if m > 0.01 {
+            Ink.text(g, "Now", 13, .r, C.mute.opacity(m), x: L, y: bot + 24); let end = d.ends.last?.l ?? ""; Ink.text(g, end, 13, .r, C.mute.opacity(m), x: L + wide, y: bot + 24, align: 1)
+            var from = L + 44; let till = L + wide - Type.width(end, 13, .r) - 16; if m > 0.99 { for q in d.ends.dropLast() { let x = X(q.m), w = Type.width(q.l, 13, .r) / 2; if x - w > from, x + w < till { Ink.text(g, q.l, 13, .r, C.mute, x: x, y: bot + 24, align: 0.5); from = x + w + 16 } } }
+        }
+    }
+}

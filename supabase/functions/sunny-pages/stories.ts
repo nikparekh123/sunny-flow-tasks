@@ -179,7 +179,11 @@ export function betsAgo(s: Src, a: Acct, day: string): { v: number; n: number } 
 
 // ---- the rounds ----
 const sg = (v: number) => (v < -0.05 ? -1 : v > 0.05 ? 1 : 0), end = (l: Line) => last(l.p);
-export function stories(s: Src, a: Acct): { rounds: Record<Mo, Story[]>; x: Ctx } | null {
+type Told = { rounds: Record<Mo, Story[]>; x: Ctx } | null;
+/** Home and the phone's rows ask for the same stories: they are worked out once per build. */
+const TOLD = new WeakMap<Src, Partial<Record<Acct, Told>>>();
+export function stories(s: Src, a: Acct): Told { const m = TOLD.get(s) ?? {}; if (!(a in m)) { m[a] = tell(s, a); TOLD.set(s, m); } return m[a]!; }
+function tell(s: Src, a: Acct): Told {
   const x = context(s, a); if (!x) return null;
   const { sess, mo, day, min } = x, live = mo === 'open' && x.live, done = mo === 'post' && x.today, wk = mo === 'weekend', on = live || done, past = !live;
   const from = monday(sess), over = wk ? 'this week' : 'today', D = dayOf(s, a), WK = weekOf(s, a), MN = monthOf(s, a), P = wk ? WK : D, limit = wk ? LIMIT.moveWeek : LIMIT.move, limitAll = wk ? LIMIT.allWeek : LIMIT.all;

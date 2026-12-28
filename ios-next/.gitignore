@@ -1,0 +1,6 @@
+xcuserdata/
+*.xcuserstate
+build/
+DerivedData/
+# the public server address and key: Keys.example.swift.txt shows the shape
+SunnyNext/Core/Keys.swift

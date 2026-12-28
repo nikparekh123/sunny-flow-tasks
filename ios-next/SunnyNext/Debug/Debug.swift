@@ -1,0 +1,37 @@
+// Only for testing in the simulator: saved real packages from a folder on the Mac, a fixed time, a page to open. Compiled out of the app he installs.
+import SwiftUI
+
+nonisolated enum Debug {
+    #if DEBUG
+    private static func arg(_ k: String) -> String? { let a = ProcessInfo.processInfo.arguments; guard let i = a.firstIndex(of: k), i + 1 < a.count else { return nil }; return a[i + 1] }
+    static let fx: String? = arg("-fx")
+    static let at: Date? = arg("-at").flatMap { ISO8601DateFormatter().date(from: $0) }
+    static let open: String? = arg("-open")
+    static let hide: Bool = ProcessInfo.processInfo.arguments.contains("-hideAmounts")
+    static let login: String? = arg("-login")
+    static let y: CGFloat = CGFloat(Double(arg("-y") ?? "") ?? 0)
+    /** -open row:book, sundial:steps, perf:calls, company:AVGO, activity, alerts */
+    @MainActor static func go() {
+        guard let o = open else { return }; let p = o.split(separator: ":").map(String.init), a = AppState.shared, x = p.count > 1 ? p[1] : ""
+        switch p[0] {
+        case "row": if let r = Row(rawValue: x) { Nav.shared.open(.row(r)) }
+        case "company": Nav.shared.open(.company(x))
+        case "activity": Nav.shared.open(.activity)
+        case "alerts": Nav.shared.open(.alerts)
+        case "sundial": a.go(.sundial); a.sundial = SundialTab.allCases.first { $0.name.lowercased() == x } ?? .today
+        case "perf": a.go(.performance); a.perf = PerfTab.allCases.first { $0.name.lowercased() == x } ?? .book
+        default: break
+        }
+    }
+    static let books: [String] = (arg("-books") ?? "SN").map(String.init)
+    #else
+    static let fx: String? = nil
+    static let at: Date? = nil
+    static let open: String? = nil
+    static let hide = false
+    static let login: String? = nil
+    static let books: [String] = []
+    static let y: CGFloat = 0
+    @MainActor static func go() {}
+    #endif
+}

@@ -1,0 +1,4 @@
+nonisolated enum Keys {
+    static let url = "https://<project>.supabase.co"
+    static let key = "<publishable key>"
+}
