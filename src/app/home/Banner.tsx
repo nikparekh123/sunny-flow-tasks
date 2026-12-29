@@ -29,9 +29,9 @@ function odd(d: any, m: Moment): Story | null {
   const s = dayStory(m); if (!s) return null;
   const { k, di } = s, wk = d?.rest?.weekend ?? [0, 0], P: number[] = m === 'pre' ? [0, 0] : k === 'hol' ? wk : d?.rest?.day ?? wk, sp = m === 'pre' ? 0.04 : k === 'hol' ? 0.6 : k === 'early' ? 0.28 : m === 'post' ? 0.5 : 0.3;
   const l: Line = { n: 'You', p: [...P, P[P.length - 1]], x: [...P.map((_, i) => (i / (P.length - 1)) * sp), 1] }, op = di.op ?? '';
-  if (k === 'early') return { id: 'day', w: 'Markets close early today, at 1:00 PM', c: 'w', l: [l], sp, mk: 'now', xd: { en: ['1:00 PM', 'closes'], band: [0.54, ''], stop: 0.54 } };
-  if (k === 'hol') return { id: 'day', w: `Markets are closed today, ${di.n}`, c: 'w', l: [l], sp, mk: di.last, xd: { en: [op, 'opens again'], band: [0.6, 'Closed'] } };
-  return { id: 'day', w: `Markets are closed ${di.w}, ${di.n}`, c: 'w', l: [l], sp, mk: m === 'post' ? 'close' : 'now', xd: { en: [op, 'opens again'], band: [0.5, 'Closed'] } };
+  if (k === 'early') return { id: 'day', a: 'Market hours', w: 'Markets close early today, at 1:00 PM', c: 'w', l: [l], sp, mk: 'now', xd: { en: ['1:00 PM', 'closes'], band: [0.54, ''], stop: 0.54 } };
+  if (k === 'hol') return { id: 'day', a: 'Market hours', w: `Markets are closed today, ${di.n}`, c: 'w', l: [l], sp, mk: di.last, xd: { en: [op, 'opens again'], band: [0.6, 'Closed'] } };
+  return { id: 'day', a: 'Market hours', w: `Markets are closed ${di.w}, ${di.n}`, c: 'w', l: [l], sp, mk: m === 'post' ? 'close' : 'now', xd: { en: [op, 'opens again'], band: [0.5, 'Closed'] } };
 }
 
 type Pack = { S?: Story[] } | null;

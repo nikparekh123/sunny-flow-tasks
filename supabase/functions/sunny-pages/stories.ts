@@ -23,12 +23,9 @@ export interface Line { n: string; p: number[]; /** the number beside its end, w
     sp = where today is when the line goes on (dotted), mk = the word there, usd = cannot be told without his money, till = true only until then, n = its number rounded: only when that changes is it a new story, co = the company. */
 export interface Story { id: string; w: string; n?: number; co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string }
 export type Q = Story & { co2?: string; big?: number };
-/** The small word above a story: its kind, and that he owns the company (Nik, 28 Dec 2026). The finder's stories get theirs in sunny-stories/above.ts, with the same words. */
-const KIND: Record<string, string> = Object.fromEntries(([['Fair value', '10 11 fair'], ['Earnings', '13 14 33 goal est sales'], ['Your calls', '36 37'], ['Markets', '15 16 17 18 19 20 27 28 29 30 average dollar high'], ['Economy', '21 22 23 24 25 26 38 hired jobless late mood mortgage prices shops']] as const).flatMap(([a, L]) => L.split(' ').map((k) => [k, a])));
-export function above(z: Q, held: Set<string>): { a?: string; y?: string } {
-  const a = KIND[z.id.split(':')[0]]; if (!a) return {};
-  return { a, ...(z.co && held.has(z.co) && (!z.co2 || held.has(z.co2)) ? { y: z.co2 ? 'you own both' : 'you own it' } : {}) };
-}
+/** The small word above a story: what it is about (Nik, 29 Dec 2026). The finder's stories get theirs in sunny-stories/above.ts, with the same words. These are about companies he owns, which is not said. */
+const KIND: Record<string, string> = Object.fromEntries(([['Fair value', '10 11 fair'], ['Earnings', '13 14 33 goal est sales'], ['Calls sold', '36 37'], ['Sectors', '17 30'], ['Volatility', '19'], ['Oil and gold', '27'], ['Overseas', '29'], ['Markets', '15 16 18 20 28 average dollar high'], ['Prices', '21 22 38 prices'], ['Interest rates', '23 25 26 mortgage'], ['Economy', '24 hired jobless late mood shops']] as const).flatMap(([a, L]) => L.split(' ').map((id) => [id, a])));
+export const above = (z: Q): { a?: string } => { const a = KIND[z.id.split(':')[0]]; return a ? { a } : {}; };
 
 /** Four decimals, so the page rounds once, when it writes the number. */
 export const rd = (v: number) => (Math.abs(v) >= 100 ? Math.round(v * 1000) / 1000 : Math.round(v * 1e4) / 1e4);
@@ -272,17 +269,16 @@ function tell(s: Src, a: Acct): Told {
   // his companies, the market, the economy; the biggest move first; one company once a round
   comp.sort((p, r) => (r.big ?? 50) - (p.big ?? 50));
   eco.sort((p, r) => (r.big ?? 0) - (p.big ?? 0));
-  const held = new Set(s.holdings.filter((h) => h.leg !== 'hedge' && x.books.includes(h.book_id)).map((h) => h.ticker as string));
   const seen = new Set<string>(), mine = comp.filter((z) => two(z) && !(z.co && seen.has(z.co)) && (z.co ? seen.add(z.co) : true)).slice(0, 5), rounds = {} as Record<Mo, Story[]>;
   for (const k of ['pre', 'open', 'post', 'weekend'] as Mo[]) {
     // now: everything. The other parts of the day: only what is still true when they come (nothing about "today")
     const A = k === mo ? [mine, mkt, eco] : [eco.filter((z) => !z.till)], R = moreStories(s, x, k, new Set(k === mo ? seen : [])).slice(0, k === mo ? 99 : 8), t = k === mo ? tv : tv.filter((z) => z.id === '36'), out: Q[] = [];
     for (let i = 0; i < Math.max(R.length, ...A.map((l) => l.length)); i++) { for (const l of A) if (l[i]) out.push(l[i]); if (R[i]) out.push(R[i]); }
-    rounds[k] = [...t, ...out].filter(two).map(({ big: _b, ...z }) => { const { co2: _d, ...r } = z; return { ...r, ...above(z, held) }; });
+    rounds[k] = [...t, ...out].filter(two).map(({ big: _b, ...z }) => { const { co2: _d, ...r } = z; return { ...r, ...above(z) }; });
   }
   // 33 of the list of odd days: a goal reached today comes before everything
   const goal = (s.goals ?? []).find((g: any) => x.books.includes(g.book_id) && g.kind === 'value' && g.reached_at && nyDate(g.reached_at) === day);
-  if (goal) { const H = s.history.filter((h) => h.book_id === a).slice(-22).map((h) => Number(h.nav) / 1000); rounds[mo].unshift({ id: 'goal', w: `You reached your goal, ${money(goal.target)}`, c: 'g', usd: 1, o: 'your goal', l: [{ n: 'Your money', p: thin([...H.slice(0, -1), ownMoney(s, a) / 1000]), u: 'K' }, { n: 'Your shares', p: thin(s.history.filter((h) => h.book_id === a).slice(-22).map((h) => Number(h.shares_value) / 1000)), u: 'K' }] }); }
+  if (goal) { const H = s.history.filter((h) => h.book_id === a).slice(-22).map((h) => Number(h.nav) / 1000); rounds[mo].unshift({ id: 'goal', a: 'Your goal', w: `You reached your goal, ${money(goal.target)}`, c: 'g', usd: 1, o: 'your goal', l: [{ n: 'Your money', p: thin([...H.slice(0, -1), ownMoney(s, a) / 1000]), u: 'K' }, { n: 'Your shares', p: thin(s.history.filter((h) => h.book_id === a).slice(-22).map((h) => Number(h.shares_value) / 1000)), u: 'K' }] }); }
   return { rounds, x };
 }
 

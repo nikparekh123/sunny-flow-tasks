@@ -2,7 +2,7 @@
  * sunny-stories: finds the stories Home tells about the stock market (Nik, 28 Dec 2026). Goes through every company and group,
  * writes a sentence only where the numbers say something, and leaves them ready in the table `pages`.
  * {"job":"market"} after the close and early in the morning · {"job":"now"} every 15 minutes while the market is open ·
- * {"job":"week"} once a week · {"job":"keep","list":[…]} the companies he may add.
+ * {"job":"week"} once a week · {"job":"keep","list":[…]} the companies he plans to buy: they only stand next to one he has.
  * It reads which companies are held and nothing else about the accounts, sends nothing about them outside, and never trades.
  */
 import type { Coming } from './coming.ts';
@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   try {
     const kept = { ...NONE, ...((await (await rest(`pages?select=data&book_id=eq.S&page=eq.${encodeURIComponent(MEMORY)}`)).json())[0]?.data ?? {}) } as Kept, keep = async (k: Kept) => { await write([{ id: 'S', data: k }], MEMORY); };
     if (job === 'keep') { const k = { ...kept, ...(Array.isArray(body.list) ? { list: body.list } : {}), ...(body.ind ? { ind: { ...kept.ind, ...body.ind } } : {}), ...(body.open ? { open: { ...kept.open, ...body.open } } : {}) }; await keep(k); return out({ ok: true, job, list: k.list.length, ind: Object.keys(k.ind).length, open: Object.keys(k.open).length }); }
-    const [holdings, companies, events] = await Promise.all([all<Db['holdings'][number]>('holdings_now?select=book_id,ticker,leg,value&order=book_id,ticker,leg,expiry,strike'), all<Db['companies'][number]>('companies?select=ticker,name,kind&order=ticker'), all<{ event_date: string; event_time: string | null; category: string }>(`macro_events?select=event_date,event_time,category&event_date=gte.${n.day}&category=in.(jobs,inflation,rates)&order=event_date`)]);
+    const [holdings, companies, events] = await Promise.all([all<Db['holdings'][number]>('holdings_now?select=book_id,ticker,leg&order=book_id,ticker,leg,expiry,strike'), all<Db['companies'][number]>('companies?select=ticker,name,kind&order=ticker'), all<{ event_date: string; event_time: string | null; category: string }>(`macro_events?select=event_date,event_time,category&event_date=gte.${n.day}&category=in.(jobs,inflation,rates)&order=event_date`)]);
     const db: Db = { holdings, companies, events: events.filter((e) => e.event_time).map((e): Coming => ({ d: e.event_date, t: e.event_time!, cat: e.category })), kept, fredKey: Deno.env.get('FRED_API_KEY') ?? '', save: (page, rows) => write(rows, page), keep };
     if (!holdings.length) throw new Error('no holdings came');   // never a page that has forgotten what he owns
     const r = job === 'now' ? await now(db) : job === 'week' ? await week(db, n.day) : await market(db);

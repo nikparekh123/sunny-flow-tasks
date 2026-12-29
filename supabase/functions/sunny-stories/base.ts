@@ -8,18 +8,20 @@ export type Closes = Record<string, [string, number][]>;
 export interface Story { id: string; w: string; c: 'g' | 'r' | 'w'; l: { n: string; p: number[]; u?: '$' | 'n' | 1 | 2 }[]; o?: string; t?: 'g' | 'r'; k: string; g: string; n: number; till?: string; /** the session a one-day story is about */ day?: string; /** the company it is about */ co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string }
 /** Midnight in New York before the next Monday: "this week" is over then. */
 export const weekEnd = (day: string) => `${plus(day, ((8 - new Date(day).getUTCDay()) % 7) || 7)}T05:00:00Z`;
-export type Span = 'd' | 'w' | 'm' | 'y';
+export type Span = 'd' | 'w' | 'm' | 'q' | 'y';
 /** A story before it is drawn: which symbols, since when. */
-export interface Spec { id: string; w: string; c: 'g' | 'r' | 'w'; sp: Span; syms: string[]; k: string; g: string; s: number; n: number; co?: string; /** drawn from this day on instead of the whole span */ on?: string }
+export interface Spec { id: string; w: string; c: 'g' | 'r' | 'w'; sp: Span; syms: string[]; k: string; g: string; s: number; n: number; co?: string; /** the other company its sentence names */ by?: string; /** drawn from this day on instead of the whole span */ on?: string }
+/** Whose stories these are. `held`: the companies he has, `near`: the ones he plans to buy. */
+export interface Mine { held: Set<string>; near: Set<string> }
 export interface World { /** the session the numbers are of */ day: string; q: Record<string, Quote>; y: Closes; names: Record<string, string>; ind: Record<string, string> }
 
-export const SAY: Record<Span, string> = { d: 'today', w: 'this week', m: 'in a month', y: 'in a year' };
+export const SAY: Record<Span, string> = { d: 'today', w: 'this week', m: 'in a month', q: 'in 3 months', y: 'in a year' };
 /** From how much a move is worth a sentence, and under how much something "barely moved", per span, in percent. */
-export const BIG: Record<Span, number> = { d: 2.5, w: 5, m: 8, y: 25 }, STILL: Record<Span, number> = { d: 0.35, w: 0.8, m: 1.5, y: 3.5 }, STEP: Record<Span, number> = { d: 2, w: 3, m: 5, y: 15 };
+export const BIG: Record<Span, number> = { d: 2.5, w: 5, m: 8, q: 14, y: 25 }, STILL: Record<Span, number> = { d: 0.35, w: 0.8, m: 1.5, q: 2.5, y: 3.5 }, STEP: Record<Span, number> = { d: 2, w: 3, m: 5, q: 9, y: 15 };
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 export const plus = (d: string, n: number) => iso(Date.parse(d) + n * 864e5);
 export const months = (d: string, n: number) => { const [y, m, z] = d.split('-').map(Number), l = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate(); return iso(Date.UTC(y, m - 1 + n, Math.min(z, l))); };
-export const from = (day: string, sp: Span) => sp === 'y' ? months(day, -12) : sp === 'm' ? months(day, -1) : plus(day, -((new Date(day).getUTCDay() + 6) % 7) - 3);
+export const from = (day: string, sp: Span) => sp === 'y' ? months(day, -12) : sp === 'q' ? months(day, -3) : sp === 'm' ? months(day, -1) : plus(day, -((new Date(day).getUTCDay() + 6) % 7) - 3);
 export const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 export const sum = (a: number[]) => a.reduce((p, v) => p + v, 0), mean = (a: number[]) => (a.length ? sum(a) / a.length : NaN), median = (a: number[]) => { const s = [...a].sort((p, q) => p - q), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : NaN; };
 export const thin = (a: number[], n = 26) => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))])).map((v) => (Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100));

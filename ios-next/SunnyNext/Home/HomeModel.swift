@@ -51,9 +51,9 @@ nonisolated struct HomeModel: PageModel {
         guard P.count > 1 else { return nil }
         let l = Series(n: "You", p: P + [P[P.count - 1]], x: P.indices.map { Double($0) / Double(P.count - 1) * sp } + [1])
         switch s {
-        case .early: return Story(id: "day", w: "Closes early, at 1:00 PM", l: [l], sp: sp, mk: "now", en: ("1:00 PM", "closes"), band: (0.54, ""), stop: 0.54)
-        case .holiday(_, let n, let op, let last): return Story(id: "day", w: "Closed today, \(n)", l: [l], sp: sp, mk: last, en: (op, "opens again"), band: (0.6, "Closed"))
-        case .tomorrow(_, let n, let w, let op): return Story(id: "day", w: "Closed \(w), \(n)", l: [l], sp: sp, mk: m == .post ? "close" : "now", en: (op, "opens again"), band: (0.5, "Closed"))
+        case .early: return Story(id: "day", w: "Closes early, at 1:00 PM", l: [l], sp: sp, mk: "now", a: "Market hours", en: ("1:00 PM", "closes"), band: (0.54, ""), stop: 0.54)
+        case .holiday(_, let n, let op, let last): return Story(id: "day", w: "Closed today, \(n)", l: [l], sp: sp, mk: last, a: "Market hours", en: (op, "opens again"), band: (0.6, "Closed"))
+        case .tomorrow(_, let n, let w, let op): return Story(id: "day", w: "Closed \(w), \(n)", l: [l], sp: sp, mk: m == .post ? "close" : "now", a: "Market hours", en: (op, "opens again"), band: (0.5, "Closed"))
         }
     }
     func feed(_ m: Moment, _ acct: Acct, _ hide: Bool, now: [Story] = [], all: [Story] = []) -> Feed { Feed(key: "\(m.rawValue)\(acct.rawValue)\(hide)", moment: m, turns: turns(m, acct, hide), heaps: Heaps(odd: odd(m), home: rounds[m.rawValue] ?? [], now: now, all: all), hide: hide) }

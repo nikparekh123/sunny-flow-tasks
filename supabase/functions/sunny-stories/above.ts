@@ -1,13 +1,15 @@
 /**
- * The small word above a story: what kind it is, and why it matters to him (Nik, 28 Dec 2026). The server writes both, so a new
- * kind needs no new app. `y` only where one company is the subject: he owns it, or it is on his list of companies he may add.
+ * The small word above a story: what it is about (Nik, 29 Dec 2026: the words of the Mac design).
+ * The server writes it, so a new kind needs no new app. Every company in a story is his, so that is not said.
+ * The design has no word for open contracts, jobs and homes, or the market itself: those keep Options, Economy and Markets.
  */
 import type { Story } from './base.ts';
 
-const MARKETS = new Set(['ARK', 'ARKK', 'Raw materials', 'Bitcoin', 'Silver', 'Small companies', 'The average tech stock', 'The average stock', 'Risky company bonds']);
-const KIND: Record<string, string> = { company: 'Company', other: 'Company', mark: 'Company', might: 'Company', earn: 'Earnings', group: 'Sector', trade: 'Sector', open: 'Options', homes: 'Economy', coming: 'Economy' };
-export function above<T extends Story>(s: T, held: Set<string>, list: Set<string>): T {
-  const a = s.k === 'sides' ? (s.g === 'Countries' ? 'World' : MARKETS.has(s.g) ? 'Markets' : 'Sector') : KIND[s.k]; if (!a) return s;
-  const y = !s.co || a === 'Sector' ? '' : held.has(s.co) ? 'you own it' : list.has(s.co) ? 'on your list' : '';
-  return { ...s, a, ...(y ? { y } : {}) };
+const KIND: Record<string, string> = { company: 'Big move', mark: 'Big move', earn: 'Earnings', group: 'Sectors', trade: 'Sectors', open: 'Options', homes: 'Economy', coming: 'Economy' };
+/** Two things side by side: what they are decides the word. Anything not here is a sector. */
+const SIDES: Record<string, string> = { Countries: 'Overseas', 'Raw materials': 'Oil and gold', Silver: 'Oil and gold', ...Object.fromEntries(['Bitcoin', 'Small companies', 'The average tech stock', 'The average stock', 'Risky company bonds'].map((g) => [g, 'Markets'])) };
+/** One story of a kind that is about something with its own word. */
+const ONE: Record<string, string> = { 'homes:cost': 'Prices', 'coming:inflation': 'Prices', 'coming:producer': 'Prices', 'coming:rates': 'Interest rates' };
+export function above<T extends Story>(s: T): T {
+  const a = ONE[s.id] ?? (s.k === 'sides' ? SIDES[s.g] ?? 'Sectors' : KIND[s.k]); return a ? { ...s, a } : s;
 }

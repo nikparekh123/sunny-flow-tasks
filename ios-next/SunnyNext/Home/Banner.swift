@@ -40,7 +40,7 @@ nonisolated struct Story: Sendable, Identifiable {
     var id: String, w: String, c = "w", l: [Series], o: String? = nil, t = "", sp = 0.0, mk: String? = nil, usd = false, till: Date? = nil
     /** The finder's: its subject, its company, the session it is about; `sig` changes when it counts as a new story. */
     var k = false, g: String? = nil, co: String? = nil, day: Days.D? = nil, sig = ""
-    /** The small word above it (Earnings), and why it matters to him (you own it). */
+    /** The small word above it (Earnings), and that the company is on his list. */
     var a = "", y = ""
     var en: (String, String)? = nil, band: (Double, String)? = nil, stop = 0.0
     var odd: Bool { en != nil }
