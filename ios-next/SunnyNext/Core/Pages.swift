@@ -82,7 +82,7 @@ final class Pages {
         users[k, default: 0] += 1; defer { users[k, default: 1] -= 1 }
         while !Task.isCancelled {
             await s.load(acct.rawValue, page)
-            let m = Days.moment(), wait: Double = page.hasPrefix("market") ? 300 /* the market stories are made a few times a day */ : m == .open ? 15 : m == .weekend ? 120 : 45
+            let m = Days.moment(), wait: Double = page.hasPrefix("market") || page == "look" ? 300 /* the market stories are made a few times a day, Planner’s facts once */ : m == .open ? 15 : m == .weekend ? 120 : 45
             try? await Task.sleep(for: .seconds(wait), tolerance: .seconds(1))
         }
     }

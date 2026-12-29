@@ -1,6 +1,28 @@
 // The line above the cards: its name, the search, and one button for every choice. The choices are in one panel from the bottom.
 import SwiftUI
 
+/** How the cards stand. The one that is on, pressed again, turns the order round. */
+nonisolated enum SortBy: String, Sendable, CaseIterable { case need, view, delta, size
+    var name: String { ["need": "Needs you first", "view": "Your view", "delta": "Delta", "size": "Position"][rawValue]! }
+    func way(_ up: Bool) -> String { switch self { case .need: "a step that is ready, then 5% or more today"; case .view: up ? "most bearish first" : "most bullish first"; case .delta: up ? "low to high" : "high to low"; case .size: up ? "smallest first" : "biggest first" } }
+    func put(_ N: [Pos], _ up: Bool, view: (String) -> Int?, ready: (String) -> Bool) -> [Pos] {
+        let d: Double = up ? -1 : 1
+        func at(_ n: Pos) -> Double {
+            switch self {
+            case .need: if ready(n.t) { return -1000 }; let m: Double = abs(n.mv); return m >= 5 ? -100 - m : 0
+            case .view: guard let v = view(n.t) else { return 9 }; return -Double(v) * d
+            case .delta: return -n.d * d
+            case .size: return Double(n.rk) * d
+            }
+        }
+        let L: [(n: Pos, v: Double)] = N.map { ($0, at($0)) }
+        return L.sorted { a, b in a.v == b.v ? a.n.rk < b.n.rk : a.v < b.v }.map(\.n)
+    }
+}
+/** The order is made when he sorts, filters or changes his views, and kept while he looks: a new price never moves a card. */
+final class Order { private var key = "", at: [String: Int] = [:]
+    func of(_ k: String, _ make: () -> [Pos]) -> [String: Int] { if k != key { key = k; at = Dictionary(uniqueKeysWithValues: make().enumerated().map { ($1.t, $0) }) }; return at }
+}
 /** What he picked on Sundial. It stays while the app is open; another account starts with every position. */
 @Observable final class Picks {
     static let shared = Picks()
@@ -9,6 +31,10 @@ import SwiftUI
     var lead: BigBy?
     /** A filter about delta shows delta while it is on. */
     var auto: BigBy?
+    /** How the cards stand, and turned round. */
+    var by = SortBy.size
+    var up = false
+    func sort(_ b: SortBy) { if b == by { if b != .need { up.toggle() } } else { by = b; up = false } }
     /** Only these companies: a count on Home opens Sundial with them, under Home's own name for them. */
     var only: (l: String, t: [String]) = ("", [])
     /** Set by such a press: Sundial then stands on its cards, and the change to both accounts keeps the filter. */
@@ -21,7 +47,7 @@ import SwiftUI
     @ObservationIgnored var at: [Acct: String] = [:]
     var word: String { q.trimmingCharacters(in: .whitespaces).lowercased() }
     func set(_ x: String) { f = x; auto = x == "neg" || (x.hasPrefix("w") && x != "wn") ? .delta : nil }
-    func reset() { f = "all"; auto = nil; lead = nil }
+    func reset() { f = "all"; auto = nil; lead = nil; by = .size; up = false }
     /** From Home: Sundial, already filtered. */
     static func from(_ l: String, _ t: [String], delta: Bool) {
         let p = shared, app = AppState.shared; p.reset(); p.q = ""; p.find = false; p.keep = app.acct != app.every
@@ -67,6 +93,12 @@ struct FilterSheet: View {
                             Button { p.lead = k; p.auto = nil } label: { Text(l).f(.name, lead == k ? C.page : C.ink2).oneLine().frame(maxWidth: .infinity).frame(height: 40).background(lead == k ? C.ink : .clear, in: Capsule()).padding(.vertical, 4).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityAddTraits(lead == k ? .isSelected : [])
                         } }.padding(.horizontal, 4).background(C.raised, in: Capsule())
                     }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Sort by").f(.text, C.mute).accessibilityAddTraits(.isHeader)
+                        VStack(spacing: 0) { ForEach(SortBy.allCases, id: \.self) { b in let on = p.by == b
+                            Button { p.sort(b) } label: { HStack(spacing: 10) { Text(b.name).f(.name).wraps().frame(maxWidth: .infinity, alignment: .leading); if on, b != .need { Text(b.way(p.up)).f(.text, C.mute).multilineTextAlignment(.trailing).wraps() } }.multilineTextAlignment(.leading).padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 46).background(on ? Color(0x2C2D31) : .clear, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(RowPress(radius: 14)).accessibilityAddTraits(on ? .isSelected : [])
+                        } }.padding(.horizontal, -12)
+                    }
                     group("Protection", Picks.show, rich); group("Your views", Picks.views, rich); group("Industry and economy", Picks.econ, rich)
                 }.padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 8).frame(maxWidth: .infinity, alignment: .leading)
             }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
@@ -94,7 +126,7 @@ struct FilterSheet: View {
         else if f.hasPrefix("v"), let k = Int(f.dropFirst()), Econ6.color.indices.contains(k) { Circle().fill(Econ6.color[k]).frame(width: 8, height: 8) }
     }
 }
-/** His open notes and the steps that were reached, in one line above the cards. */
+/** His open notes and the steps that are ready, in one line above the cards. */
 struct NotesLine: View {
     let names: [Pos], books: [String], hit: [Pos], m: Moment, slide: (String) -> Void
     @State private var s = MineStore.shared
@@ -118,11 +150,11 @@ struct NotesLine: View {
         let q = Days.D(Days.now()), nx = Days.next(q)
         return m == .open ? "To do today" : m == .weekend ? "To do \(Days.wlong[nx.w])" : m == .pre || Days.mins(Days.now()) < 240 ? "To do when it opens" : nx == q.plus(1) ? "To do tomorrow" : "To do \(Days.wlong[nx.w])"
     }
-    /** One yellow pill, however many steps are reached: only the names. A name slides to its card. Sunny writes it, he cannot tick it off. */
+    /** One yellow pill, however many steps are ready: only the names. A name slides to its card. Sunny writes it, he cannot tick it off. */
     private var pill: some View {
         let S = Array(hit.prefix(2)), more = hit.count - S.count, bk = Color(0x161616)
         return Flow(gap: 5, line: 0, hug: true) {
-            Text(hit.count > 1 ? "\(hit.count) steps reached:" : "Step reached:").f(.text, bk)
+            Text(hit.count > 1 ? "\(hit.count) steps ready:" : "Step ready:").f(.text, bk)
             ForEach(Array(S.enumerated()), id: \.element.t) { i, n in Button { slide(n.t) } label: { Text(n.nm + (i < S.count - 1 ? "," : "")).f(.text, bk, .s) }.buttonStyle(Press()).accessibilityLabel("Go to \(n.nm)") }
             if more > 0 { Button { slide(hit[2].t) } label: { Text("and \(more) more").f(.text, bk, .s) }.buttonStyle(Press()).accessibilityLabel("Go to \(hit[2].nm)") }
         }.padding(.horizontal, 14).padding(.vertical, 5).background(C.yellow, in: RoundedRectangle(cornerRadius: 16))

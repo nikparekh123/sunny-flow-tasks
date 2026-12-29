@@ -110,5 +110,6 @@ nonisolated enum Ic {
     static let up = "M12 4.2 20.6 19H3.4z|M12 4.2 20.6 19H3.4z"
     static let umbrella = "M12 3.2a9.2 9.2 0 0 1 9.2 9.2H2.8A9.2 9.2 0 0 1 12 3.2z|M12 12.4v6.3a2.1 2.1 0 0 0 4.2 0"
     static let shield = "M12 2.6 20 5.6v6.1c0 4.8-3.3 8.3-8 9.8-4.7-1.5-8-5-8-9.8V5.6z"
+    static let pulse = "|M2.5 13h3.7l3-7.5 5 13 3-5.5h4.3"
     static let home = "M12 3.2 3 10.4V20a1.3 1.3 0 0 0 1.3 1.3h5.2v-6.2h5v6.2h5.2A1.3 1.3 0 0 0 21 20v-9.6z"
 }

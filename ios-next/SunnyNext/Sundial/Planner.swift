@@ -33,7 +33,7 @@ import SwiftUI
             for x in add where has.insert(x.t).inserted { o.append(x) }
             return o.sorted { $0.n.lowercased() < $1.n.lowercased() }
         }.value
-        for t in Debug.plan { if let x = wide.first(where: { $0.t == t }) { pick(x, plan) } }
+        for t in Debug.plan { if let x = wide.first(where: { $0.t == t }) { pick(x, plan, px: Pages.shared.slot(AppState.shared.acct, "look", LookModel.self).m?.facts[t]?.px) } }
     }
     /** A fund reads "XLK, technology"; a company is only its name. */
     nonisolated private static func said(_ t: String, _ n: String, _ ind: String) -> String { ind != "Funds" || n == t ? n : "\(t), " + (["S&P", "Nasdaq", "China", "Treas"].contains { n.hasPrefix($0) } ? n : n.prefix(1).lowercased() + n.dropFirst()) }
@@ -51,9 +51,9 @@ import SwiftUI
         seek = Task { try? await Task.sleep(for: .milliseconds(350)); if Task.isCancelled { return }; let r = await API.shared.call("sundial", ["mode": "plan_find", "q": w]); if Task.isCancelled { return }
             guard let r else { far = .down; return }; let m = r["matches"].a.prefix(6).map { Item($0["t"].s, $0["name"].s, $0["kind"].s.lowercased() == "etf" ? "Funds" : "") }; far = m.isEmpty ? .nothing(w.uppercased()) : .found(m) }
     }
-    func pick(_ x: Item, _ plan: Plan, fresh: Bool = false) {
+    func pick(_ x: Item, _ plan: Plan, fresh: Bool = false, px: Double? = nil) {
         if rows.contains(where: { $0.t == x.t }) { drop(x.t); return }
-        rows.insert(Row(t: x.t, n: x.n), at: 0); far = .none; need(plan)
+        rows.insert(px.map { let n = LookModel.shares($0); return Row(t: x.t, n: x.n, sh: n, pu: (n / 100).rounded(.down)) } ?? Row(t: x.t, n: x.n), at: 0); far = .none; need(plan)
         if fresh, !mine.contains(where: { $0.t == x.t }) { mine.append(x); wide.append(x); UserDefaults.standard.set(mine.map { [$0.t, $0.n] }, forKey: "planner.added"); note = true; Task { try? await Task.sleep(for: .seconds(4)); note = false } }
     }
     func drop(_ t: String) { rows.removeAll { $0.t == t } }
@@ -81,24 +81,28 @@ struct PlannerTab: View, Equatable {
     @State private var s = PlanStore.shared
     @State private var app = AppState.shared
     @State private var q = Debug.pop == "find" ? "am" : ""
+    @State private var to = ""
     @FocusState private var typing: Bool
     var body: some View {
-        let d = Pages.shared.slot(a, "forecast", ForecastModel.self).m
-        TabScroll(y: y) {
+        let d = Pages.shared.slot(a, "forecast", ForecastModel.self).m, h = Pages.shared.slot(a, "look", LookModel.self).m
+        TabScroll(y: y, go: $to) {
             VStack(alignment: .leading, spacing: 5) { Text("Planner").f(.title).accessibilityAddTraits(.isHeader); Text("Find a company and see what it does to your score.").f(.text, C.mute).wraps() }.padding(.bottom, 12)
-            if let d, let plan = d.plan { find(plan); PlanBody(p: d, plan: plan, hide: app.hide, a: a).padding(.top, 20).task { await s.load(plan) }.onChange(of: s.rows.map(\.t)) { s.need(plan) } }
+            if let d, let plan = d.plan { find(plan, h).id("find"); PlanBody(p: d, plan: plan, hide: app.hide, a: a, bare: h?.top.isEmpty == false).padding(.top, 20).task { await s.load(plan) }.onChange(of: s.rows.map(\.t)) { s.need(plan) }
+                // a press adds the card above, so the page goes up to the score it changes
+                if let h, !h.top.isEmpty, !s.wide.isEmpty { PlanHelps(m: h, now: Calc.plan(d, [])?.now ?? 0, held: Set(d.cs.map(\.t)), plan: plan) { x in let new = !s.rows.contains { $0.t == x.t }; withAnimation(Move.go(Move.fold)) { s.pick(x, plan, px: h.facts[x.t]?.px) }; if new { to = "find" } }.padding(.top, 20) }
+            }
         }
     }
-    @ViewBuilder private func find(_ plan: Plan) -> some View {
+    @ViewBuilder private func find(_ plan: Plan, _ h: LookModel?) -> some View {
         let hits = s.hits(q), on = Set(s.rows.map(\.t))
         HStack(spacing: 9) {
             LineIcon(d: "M18 11a7 7 0 1 1-14 0a7 7 0 1 1 14 0M20 20l-3.8-3.8", size: 16, w: 2.2, color: C.mute)
-            TextField("", text: $q, prompt: Text("Find a company").foregroundStyle(C.mute)).font(Size.text.font()).foregroundStyle(C.ink).tint(C.ink).focused($typing).submitLabel(.search).autocorrectionDisabled().onSubmit { if let x = hits.first { take(x, plan) } }.onChange(of: q) { s.look(q) }.accessibilityLabel("Find a company by name, ticker or industry")
+            TextField("", text: $q, prompt: Text("Find a company").foregroundStyle(C.mute)).font(Size.text.font()).foregroundStyle(C.ink).tint(C.ink).focused($typing).submitLabel(.search).autocorrectionDisabled().onSubmit { if let x = hits.first { take(x, plan, px: h?.d[x.t] == nil ? nil : h?.facts[x.t]?.px) } }.onChange(of: q) { s.look(q) }.accessibilityLabel("Find a company by name, ticker or industry")
             if !q.isEmpty { Button { q = "" } label: { LineIcon(d: "M1 1l8 8M9 1L1 9", size: 10, w: 1.6, color: C.mute, box: 10).frame(width: 30, height: 44).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("Clear what you typed") }
         }.padding(.leading, 18).padding(.trailing, 10).frame(height: 50).background(C.low, in: Capsule()).contentShape(Capsule()).onTapGesture { typing = true }
         if !q.trimmingCharacters(in: .whitespaces).isEmpty {
             VStack(spacing: 0) {
-                ForEach(hits) { x in line(x, on.contains(x.t)) { take(x, plan) } }
+                ForEach(hits) { x in line(x, on.contains(x.t), h?.d[x.t]) { take(x, plan, px: h?.d[x.t] == nil ? nil : h?.facts[x.t]?.px) } }
                 if hits.isEmpty { switch s.far {
                     case .none: quiet(s.wide.isEmpty ? "Getting the list." : "Nothing on your list matches that.")
                     case .busy(let w): quiet("Looking for \(w)...")
@@ -110,15 +114,15 @@ struct PlannerTab: View, Equatable {
         }
         if s.note { Text("Added to your list.").f(.text, C.mute).padding(.leading, 18).padding(.top, 8).transition(.opacity) }
     }
-    private func take(_ x: PlanStore.Item, _ plan: Plan, fresh: Bool = false) { withAnimation(Move.go(Move.fold)) { s.pick(x, plan, fresh: fresh); q = "" }; typing = false }
+    private func take(_ x: PlanStore.Item, _ plan: Plan, fresh: Bool = false, px: Double? = nil) { withAnimation(Move.go(Move.fold)) { s.pick(x, plan, fresh: fresh, px: px); q = "" }; typing = false }
     private func quiet(_ t: String) -> some View { Text(t).f(.text, C.mute).wraps().padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading) }
-    private func line(_ x: PlanStore.Item, _ on: Bool, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { HStack(spacing: 12) { Text(x.n).f(.text, nil, on ? .m : .r).multilineTextAlignment(.leading).wraps(); Spacer(minLength: 0); if on { LineIcon(d: "M2.5 6.2L5 8.700L9.5 3.7", size: 12, w: 1.8, color: C.card, box: 12).frame(width: 20, height: 20).background(C.ink, in: Circle()) } }.padding(.horizontal, 20).padding(.vertical, 6).frame(minHeight: 50).background(.white.opacity(on ? 0.06 : 0)) }.buttonStyle(RowPress(radius: 0)).accessibilityAddTraits(on ? .isSelected : [])
+    private func line(_ x: PlanStore.Item, _ on: Bool, _ v: Double? = nil, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) { HStack(spacing: 12) { Text(x.n).f(.text, nil, on ? .m : .r).multilineTextAlignment(.leading).wraps(); Spacer(minLength: 0); if let v { let z = LookModel.said(v); Text(z.0).f(.text, z.1).oneLine() }; if on { PlanTick() } }.padding(.horizontal, 20).padding(.vertical, 6).frame(minHeight: 50).background(.white.opacity(on ? 0.06 : 0)) }.buttonStyle(RowPress(radius: 0)).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
 private struct PlanBody: View {
-    let p: ForecastModel, plan: Plan, hide: Bool, a: Acct
+    let p: ForecastModel, plan: Plan, hide: Bool, a: Acct, bare: Bool
     @State private var s = PlanStore.shared
     private func sg(_ v: Double) -> String { (v >= 0.005 ? "+" : v <= -0.005 ? Fmt.minus : "") + Fmt.fix(abs(v), 2) }
     var body: some View {
@@ -132,7 +136,7 @@ private struct PlanBody: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) { Text(Fmt.fix(B.all?.rb ?? B.now, 2)).f(.big).contentTransition(.numericText()); if !good.isEmpty { Text(abs(d) < 0.005 ? "no change" : sg(d)).f(.name, d >= 0.02 ? C.gain : d <= -0.02 ? C.loss : C.mute) } }
                 Text(words).f(.text, C.mute).wraps()
             }.accessibilityElement(children: .combine)
-            if s.rows.isEmpty { Text("Its card shows here").f(.text, C.mute).frame(maxWidth: .infinity, minHeight: 140).overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.1), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))) }
+            if s.rows.isEmpty { if !bare { Text("Its card shows here").f(.text, C.mute).frame(maxWidth: .infinity, minHeight: 140).overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.1), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))) } }
             else { VStack(spacing: 12) { ForEach(R, id: \.r.t) { x in card(x.r, x.k, x.w, x.days, B).transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity)) } } }
             if good.count > 1, let t = B.all { let z = size(B, t.more)
                 Text("\(Text(good.count == 2 ? "Both together:" : "All \(good.count) together:").font(Size.text.font(.m)).foregroundStyle(C.ink)) cost \(Fmt.usd(t.cost)), the most they can lose \(Fmt.usd(t.most)), \(B.asked + t.more <= 0 ? "still no hedge needed" : t.more != 0 ? "hedge \(z.v) of QQQ, now \(B.asked != 0 ? Fmt.com(B.asked) : "none")" : "hedge unchanged at \(z.v) of QQQ"). Puts set the most a company can lose. They do not change Real bets.").f(.text, C.mute).wraps().padding(.top, -8) }

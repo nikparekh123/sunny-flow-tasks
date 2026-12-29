@@ -22,11 +22,11 @@ struct SundialScreen: View, Equatable {
             SundialTop(sc: sc)
         }
         .ignoresSafeArea()
-        .keeps(a, "sundial", SundialModel.self, on: on).keeps(a, "forecast", ForecastModel.self, on: on && t != .coverage).keeps(a, "activity", SyncModel.self, on: on && t == .today)
+        .keeps(a, "sundial", SundialModel.self, on: on).keeps(a, "forecast", ForecastModel.self, on: on && t != .coverage).keeps(a, "activity", SyncModel.self, on: on && t == .today).keeps(a, "look", LookModel.self, on: on && t == .planner)
         .onChange(of: s.at, initial: true) { if let m = s.m { MineStore.shared.seed(m) } }
         .onChange(of: t) { _, n in seen.insert(n); sc.y = ys[n] ?? 0 }
         .task(id: "\(on)\(phase == .active)") { if on, phase == .active { try? await Task.sleep(for: .seconds(0.45)); if !Task.isCancelled { await MineStore.shared.pull() } } }
-        .task { Pages.shared.warm(a, "sundial", SundialModel.self); Pages.shared.warm(a, "activity", SyncModel.self); Pages.shared.warm(a, "forecast", ForecastModel.self); for t in SundialTab.allCases { try? await Task.sleep(for: .seconds(0.6)); seen.insert(t) } }   // the other pages are made one by one before he presses them
+        .task { Pages.shared.warm(a, "sundial", SundialModel.self); Pages.shared.warm(a, "activity", SyncModel.self); Pages.shared.warm(a, "forecast", ForecastModel.self); Pages.shared.warm(a, "look", LookModel.self); for t in SundialTab.allCases { try? await Task.sleep(for: .seconds(0.6)); seen.insert(t) } }   // the other pages are made one by one before he presses them
     }
     @ViewBuilder private func tab<V: View>(_ t: SundialTab, @ViewBuilder _ v: () -> V) -> some View { if seen.contains(t) || app.sundial == t { v().swap(app.sundial == t, up: on && app.sundial == t) } }
     private func move(_ t: SundialTab) -> (CGFloat) -> Void { { y in ys[t] = y; if app.sundial == t { sc.y = y } } }
@@ -70,6 +70,7 @@ struct TodayTab: View, Equatable {
     @State private var p = Picks.shared
     @State private var pos = ScrollPosition(y: Debug.y)
     @State private var row = ScrollPosition(idType: String.self)
+    @State private var ord = Order()
     /** Where the row of cards begins on the page. */
     @State private var cards: CGFloat = 0
     @FocusState private var typing: Bool
@@ -92,7 +93,7 @@ struct TodayTab: View, Equatable {
         .task { if Debug.y > 0 { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: Debug.y) }; if let t = Debug.pop, app.sundial == .today { try? await Task.sleep(for: .seconds(1)); if t == "filter" { Sheets.shared.show(.fit) { FilterSheet(N: Pages.shared.slot(a, "sundial", SundialModel.self).m?.names ?? []) } } else { Sheets.shared.show(.part(0.75)) { PopUp(t: t, a: a) } } } }
         .onChange(of: a) { was, _ in if p.keep { p.keep = false; return }; if let id = row.viewID(type: String.self), all { p.at[was] = id }; p.f = "all"; p.auto = nil; p.q = ""; p.find = false; back() }
         .onChange(of: "\(p.jump)\(cards > 0)", initial: true) { if p.jump, cards > 0 { p.jump = false; let y = cards; Task { try? await Task.sleep(for: .milliseconds(60)); pos.scrollTo(y: max(0, y - 126)) } } }
-        .onChange(of: p.f) { back() }.onChange(of: p.word) { back() }
+        .onChange(of: p.f) { back() }.onChange(of: p.word) { back() }.onChange(of: "\(p.by)\(p.up)") { row.scrollTo(edge: .leading) }
     }
     private var all: Bool { p.f == "all" && p.word.isEmpty }
     /** Another filter or search starts at the first card. Without one, the row goes back to where it was. */
@@ -114,7 +115,8 @@ struct TodayTab: View, Equatable {
     @ViewBuilder private func every(_ d: SundialModel) -> some View {
         let N = d.names, rich = Picks.rich(N), lead = p.auto ?? p.lead ?? mine.first, k = Type.grow(dyn), books = a == .T ? ["S", "N"] : [a.rawValue], hz = d.hedge
         let when = d.sess == Days.today() ? "today" : "on \(Days.weekday(d.sess))", steps = Dictionary(uniqueKeysWithValues: N.map { ($0.t, S1.of(d.steps[$0.t], $0.t, $0.nm, mine.set[$0.t] ?? .none)) }), far = Cards.far(N, mine.set, mine.rg)
-        let of = N.filter { Picks.has(p.f, $0, mine.set, rich) }, w = p.word
+        let w = p.word, sorted = p.by != .size || p.up, at = !sorted ? [:] : ord.of("\(a.rawValue)\(p.by)\(p.up)\(p.f)\(N.map { "\($0.t)\(p.by == .view ? "\(mine.set[$0.t]?.v ?? 9)" : "")" }.sorted().joined())") { p.by.put(N, p.up, view: { mine.set[$0]?.v }, ready: { S1.awake(steps[$0] ?? []) }) }
+        let of = N.filter { Picks.has(p.f, $0, mine.set, rich) }.sorted { !sorted || !w.isEmpty ? false : (at[$0.t] ?? 999) < (at[$1.t] ?? 999) }
         let L = (w.isEmpty ? of : of.filter { $0.nm.lowercased().contains(w) || $0.t.lowercased().contains(w) }.enumerated().sorted { (first($0.element, w), $0.offset) < (first($1.element, w), $1.offset) }.map(\.element)).sorted { x, z in p.f == "iv" && w.isEmpty ? rich.firstIndex(of: x.t)! < rich.firstIndex(of: z.t)! : false }
         let notes = Dictionary(grouping: mine.notes.filter { books.contains($0.b) }, by: \.t)
         VStack(alignment: .leading, spacing: 12) {
@@ -122,7 +124,7 @@ struct TodayTab: View, Equatable {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Every position").f(.part).accessibilityAddTraits(.isHeader)
-                        Text(p.f == "all" ? "All \(N.count) · \(lead == .fair ? "To fair value" : "Delta")" : "\(Picks.name(p.f)) · \(of.count)").f(.text, C.mute).wraps()
+                        Text(p.f == "all" ? "All \(N.count) · \(sorted ? p.by == .need ? p.by.name : "\(p.by.name), \(p.by.way(p.up))" : lead == .fair ? "To fair value" : "Delta")" : "\(Picks.name(p.f)) · \(of.count)").f(.text, C.mute).wraps()
                     }
                     Spacer(minLength: 0)
                     RoundButton(on: p.find, label: p.find ? "Close the search" : "Find a position", d: p.find ? "M6 6l12 12M18 6L6 18" : "M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20 20l-3.8-3.8") { withAnimation(Move.go(Move.fold)) { p.find.toggle() }; if p.find { typing = true } else { p.q = ""; typing = false } }

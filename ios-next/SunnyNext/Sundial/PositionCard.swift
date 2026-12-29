@@ -15,11 +15,7 @@ struct PositionCard: View, Equatable {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 top(c.tags).frame(maxWidth: .infinity, minHeight: 21 * k, alignment: .leading)
-                HStack(spacing: 0) {
-                    ViewThatFits(in: .horizontal) { name(n, true); name(n, false) }
-                    Spacer(minLength: 8)
-                    Text("\(n.rk)").f(.text, nil, .m).oneLine().padding(.horizontal, 9).frame(minWidth: 32, minHeight: 32).background(.white.opacity(0.08), in: Capsule())
-                }.padding(.top, 12)
+                ViewThatFits(in: .horizontal) { name(n, true); name(n, false) }.frame(maxWidth: .infinity, minHeight: 32 * k, alignment: .leading).padding(.top, 12)
                 ViewThatFits(in: .horizontal) { since(n, true); since(n, false) }.padding(.top, 6)
                 // larger text: three rows instead of three columns, so no label and no price runs off the card
                 if k > 1 { VStack(alignment: .leading, spacing: 3) { ForEach(Array(c.q.enumerated()), id: \.offset) { _, q in wide(q) } }.padding(.top, 18) }
@@ -49,8 +45,9 @@ struct PositionCard: View, Equatable {
     /** Name, price and the day's move on one line. When they do not fit, the day's move goes. The name never does. */
     private func name(_ n: Pos, _ day: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(n.nm).f(.part); Text(Fmt.price(n.px)).f(.text, nil, .m)
-            if day { HStack(alignment: .firstTextBaseline, spacing: 4) { if n.mv != 0 { Triangle(up: n.mv > 0).fill(n.mv > 0 ? C.green : C.red).frame(width: 9, height: 8).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 } }; Text(Fmt.pct(abs(n.mv), plus: false)).f(.text, nil, .m) } }
+            // its place by the size of the position stands before the name
+            Text("\(Text("\(n.rk). ").font(Size.part.font(.m)).foregroundStyle(C.mute))\(Text(n.nm))").f(.part); Text(Fmt.price(n.px)).f(.text, nil, .m)
+            if day { HStack(alignment: .firstTextBaseline, spacing: 4) { if n.mv != 0 { Triangle(up: n.mv > 0).fill(n.mv > 0 ? C.green : C.red).frame(width: 9, height: 8).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 } }; Text(Fmt.pct1(abs(n.mv), plus: false)).f(.text, nil, .m) } }
         }.oneLine()
     }
     private func since(_ n: Pos, _ usd: Bool) -> some View {

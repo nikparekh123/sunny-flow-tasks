@@ -6,6 +6,8 @@ struct SoldPage: View {
     @State private var day = false
     @State private var end: Int?
     @State private var chart = SoldChart()
+    @State private var open: Set<String> = []
+    @State private var order: [String] = []
     var body: some View {
         let s = Pages.shared.slot(a, "timevalue", TimeModel.self)
         PageTop(title: "Calls sold") {
@@ -17,11 +19,12 @@ struct SoldPage: View {
         Text("All of it becomes yours if each stock stays under its strike.").f(.text, C.ink2).wraps().frame(maxWidth: 260, alignment: .leading).padding(.top, 14)
         let up = d.dayR.filter { $0.v < 0 }, dn = d.dayR.filter { $0.v > 0 }
         Hair().padding(.top, 22)
-        line(d.dayL, up.isEmpty ? (dn.isEmpty ? "No change" : "Calls down in \(cos(dn.count))") : dn.isEmpty ? "Calls up in \(cos(up.count))" : "Calls up in \(up.count), down in \(dn.count)", Fmt.usd(d.dayV, plus: true), d.dayV == 0 ? C.ink : C.pop(d.dayV), day) { day.toggle() }
+        line(d.dayL, dn.isEmpty && up.isEmpty ? "No change" : [dn.isEmpty ? "" : "\(dn.count) made money", up.isEmpty ? "" : dn.isEmpty ? "\(up.count) lost money" : "\(up.count) lost"].filter { !$0.isEmpty }.joined(separator: ", "), Fmt.usd(d.dayV, plus: true), d.dayV == 0 ? C.ink : C.pop(d.dayV), day) { day.toggle() }
         Fold(on: day) { VStack(spacing: 0) {
-            if !up.isEmpty { sub("Calls up, so they cost you", up); ForEach(up) { r in one(r.n, r.k, Fmt.usd(r.v, plus: true), C.pop(r.v)) } }
-            if !dn.isEmpty { sub("Calls down, so they helped you", dn).padding(.top, up.isEmpty ? 0 : 16); ForEach(dn) { r in one(r.n, r.k, Fmt.usd(r.v, plus: true), C.pop(r.v)) } }
+            if !up.isEmpty { sub("Lost \(then(d))", up); ForEach(up) { r in one(r.n, r.k, Fmt.usd(r.v, plus: true), C.pop(r.v)) } }
+            if !dn.isEmpty { sub("Made money \(then(d))", dn).padding(.top, up.isEmpty ? 0 : 16); ForEach(dn) { r in one(r.n, r.k, Fmt.usd(r.v, plus: true), C.pop(r.v)) } }
         }.padding(.bottom, 16) }
+        if !d.co.isEmpty { sold(d) }
         H3("When they end").padding(.top, 26).padding(.bottom, 10)
         ForEach(d.ends) { e in
             Hair()
@@ -30,7 +33,35 @@ struct SoldPage: View {
         }
         if let p = d.puts { Hair(); HStack(alignment: .firstTextBaseline, spacing: 8) { Text("Puts you bought for \(Fmt.usd(p.paid))").f(.text, C.mute).wraps(); Spacer(minLength: 0); Text("\(Fmt.usd(p.worth)) now").f(.name).oneLine() }.padding(.trailing, 26).padding(.vertical, 8).frame(minHeight: 56).accessibilityElement(children: .combine) }
     }
-    private func cos(_ n: Int) -> String { Fmt.many(n, "company", "companies") }
+    private func then(_ d: TimeModel) -> String { d.dayL == "Today" ? "today" : "on \(d.dayL)" }
+    private func calls(_ n: Double) -> String { Fmt.many(whole(n), "call", "calls") }
+    /** One row a company, the biggest gain first, a tap opens its calls. The order is made when he comes, so a new price never moves a row. */
+    @ViewBuilder private func sold(_ d: TimeModel) -> some View {
+        let first = d.co.sorted { $0.gain == $1.gain ? $0.nm < $1.nm : $0.gain > $1.gain }, at = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { x, _ in x }), L = order.isEmpty ? first : first.enumerated().sorted { (at[$0.element.nm] ?? 999, $0.offset) < (at[$1.element.nm] ?? 999, $1.offset) }.map(\.element), end = d.dayL == "Today" ? "today" : d.dayL
+        let day = { (v: Double) in abs(v) < 0.5 ? "no change \(end == "today" ? end : "on " + end)" : "\(Fmt.usd(v, plus: true)) \(end)" }, gain = d.co.reduce(0) { $0 + $1.gain }
+        H3("What you sold").padding(.top, 26).padding(.bottom, 10).onAppear { if order.isEmpty { order = first.map(\.nm) } }
+        ForEach(L) { o in let on = open.contains(o.nm)
+            Hair()
+            Button { withAnimation(Move.go(Move.fold)) { if on { open.remove(o.nm) } else { open.insert(o.nm) } } } label: {
+                HStack(spacing: 14) {
+                    pair(o.nm, o.L.isEmpty ? "none open now" : "\(calls(o.n)), sold for \(Fmt.usd(o.sold))", o.L.isEmpty ? "" : Fmt.usd(o.gain, plus: true), tone(o.gain), day(o.day))
+                    LineIcon(d: "M2.5 4.5 6 8l3.5-3.5", size: 12, w: 1.6, color: C.mute, box: 12).rotationEffect(.degrees(on ? 180 : 0)).opacity(o.L.isEmpty ? 0 : 1)
+                }.frame(minHeight: 76)
+            }.buttonStyle(Press()).disabled(o.L.isEmpty).accessibilityValue(o.L.isEmpty ? "" : on ? "Open" : "Closed")
+            Fold(on: on) { VStack(spacing: 0) { ForEach(o.L) { x in one(Fmt.strike(x.k), "\(x.e), \(calls(x.n))", Fmt.usd(x.gain, plus: true), tone(x.gain)) } }.padding(.bottom, 12) }
+        }
+        Hair()
+        pair("All together", "", Fmt.usd(gain, plus: true), tone(gain), day(d.dayV)).padding(.trailing, 26).frame(minHeight: 64)
+    }
+    private func tone(_ v: Double) -> Color { abs(v) < 0.5 ? C.mute : C.pop(v) }
+    /** The name and what he sold at the left, his gain and the day at the right. Too long for one line, the day goes under them. */
+    private func pair(_ a: String, _ s: String, _ v: String, _ c: Color, _ day: String) -> some View {
+        func left(_ x: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(a).f(.name).oneLine(); if !x.isEmpty { Text(x).f(.text, C.mute).oneLine() } } }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { left(s); Spacer(minLength: 0); VStack(alignment: .trailing, spacing: 0) { if !v.isEmpty { Text(v).f(.name, c).oneLine() }; Text(day).f(.text, C.mute).oneLine() } }
+            VStack(alignment: .leading, spacing: 0) { HStack(spacing: 12) { Text(a).f(.name).oneLine(); Spacer(minLength: 0); Text(v).f(.name, c).oneLine() }; if !s.isEmpty { Text(s).f(.text, C.mute).wraps() }; Text(day).f(.text, C.mute).wraps() }.padding(.vertical, 8)
+        }.accessibilityElement(children: .combine)
+    }
     private func says(_ d: TimeModel) -> String { "You sold calls for \(Fmt.usd(d.sold)). They are worth \(Fmt.usd(d.worth)) now\(d.sold > d.worth ? ", so \(Fmt.usd(d.sold - d.worth)) is yours" : ""). The rest is time value, gone by \(d.ends.last?.l ?? "") if each stock stays under its strike." }
     private func line(_ t: String, _ s: String, _ v: String, _ c: Color, _ on: Bool, _ go: @escaping () -> Void) -> some View {
         Button { withAnimation(Move.go(Move.fold)) { go() } } label: {

@@ -1,8 +1,8 @@
 // Where he is: the pages lying over the tabs, and the panel from the bottom.
 import SwiftUI
 
-nonisolated enum Row: String, Sendable, CaseIterable { case sold, now, book, movers, markets, economy, next, money
-    var title: String { switch self { case .sold: "Calls sold"; case .now: "Right now"; case .book: "Your book"; case .movers: "Movers"; case .markets: "Markets"; case .economy: "Economy"; case .next: "Coming up"; case .money: "Money" } }
+nonisolated enum Row: String, Sendable, CaseIterable { case sold, book, movers, markets, economy, next, money
+    var title: String { switch self { case .sold: "Calls sold"; case .book: "Your book"; case .movers: "Movers"; case .markets: "Markets"; case .economy: "Economy"; case .next: "Coming up"; case .money: "Money" } }
 }
 nonisolated enum Route: Hashable, Sendable { case row(Row), activity, alerts, company(String) }
 /** A page with its own number, so the same company can lie twice in the pile. */

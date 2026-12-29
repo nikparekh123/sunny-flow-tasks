@@ -3,14 +3,19 @@
 // after another. Core Animation moves it, so it keeps going while the page behind it is made: the bar starts first, then the page.
 import SwiftUI
 
-/** Where he is: the page, and which of its tabs. */
-struct Where: Equatable { let tab: Tab, i: Int }
+/** Where he is: the bar, and which of its icons. Right now and Home are the first two of the short bar, which goes by the name of Home. */
+struct Where: Equatable {
+    let tab: Tab, i: Int
+    init(tab: Tab, i: Int) { self.tab = tab; self.i = i }
+    /** The short bar with this page picked. */
+    init(main t: Tab) { tab = .home; i = t.rawValue }
+}
 struct BottomBar: View {
     @State private var app = AppState.shared
     @State private var nav = Nav.shared
     var body: some View {
         let shown = nav.pile.isEmpty && !app.sheet
-        BarView(at: Where(tab: app.tab, i: app.tab == .home ? 0 : app.tab == .sundial ? app.sundial.rawValue : app.perf.rawValue))
+        BarView(at: app.tab.main ? Where(main: app.tab) : Where(tab: app.tab, i: app.tab == .sundial ? app.sundial.rawValue : app.perf.rawValue))
             .frame(width: Bar.WIDE, height: 62).padding(.bottom, 28)
             .offset(y: shown ? 0 : 130).animation(Move.go(Move.page), value: shown).accessibilityHidden(!shown)
     }
@@ -27,7 +32,7 @@ final class Bar: UIView {
     private static let LONG = 0.52, EASE = CAMediaTimingFunction(controlPoints: 0.32, 0.72, 0, 1), OUT = CAMediaTimingFunction(name: .easeOut), INOUT = CAMediaTimingFunction(name: .easeInEaseOut)
     /** How bright an icon is that is not picked: the gray of the design on this bar. */
     private static let REST: Float = 0.55
-    private static func wide(_ t: Tab) -> CGFloat { t == .home ? 218 : t == .sundial ? 352 : 362 }
+    private static func wide(_ t: Tab) -> CGFloat { t == .home ? 288 : t == .sundial ? 352 : 362 }
 
     /** One icon with its word. It stands in its own box, and `x`, `y` are its place in the bar. */
     private final class Item: UIControl {
@@ -58,7 +63,7 @@ final class Bar: UIView {
         for (l, h, c, e) in [(shell, 62, UIColor(red: 0x22 / 255, green: 0x23 / 255, blue: 0x27 / 255, alpha: 0.9), 0.16), (light, 54, UIColor(white: 1, alpha: 0.14), 0.1)] as [(CALayer, CGFloat, UIColor, CGFloat)] {
             l.frame = CGRect(x: 0, y: 31 - h / 2, width: Self.WIDE, height: h); l.cornerRadius = h / 2; l.backgroundColor = c.cgColor; l.borderWidth = 1; l.borderColor = UIColor(white: 1, alpha: e).cgColor; layer.addSublayer(l)
         }
-        make(.home, [("Home", Ic.home), ("Sundial", Ic.sunrise), ("Performance", Ic.bars)])
+        make(.home, [("Right now", Ic.pulse), ("Home", Ic.home), ("Sundial", Ic.sunrise), ("Performance", Ic.bars)])
         make(.sundial, SundialTab.allCases.map { ($0.name, $0.icon) }); make(.performance, PerfTab.allCases.map { ($0.name, $0.icon) })
         accessibilityTraits = .tabBar; stand(); keys(); if Debug.open != nil || Debug.fx != nil { Self.live = self }
     }
@@ -68,10 +73,10 @@ final class Bar: UIView {
         for (i, a) in L.enumerated() {
             let z = Item(a.0, Self.draw(a.1, 24), word: !main, x: left + (main ? 0 : 40) + one * (CGFloat(i) + 0.5), y: main ? 31 : 23.5, w: one)
             z.addAction(UIAction { [weak self] _ in let app = AppState.shared
-                if main { let g = Tab(rawValue: i) ?? .home; self?.press(Where(tab: g, i: 0)) { app.go(g) } } else { self?.press(Where(tab: t, i: i)) { if t == .sundial { app.sundial = SundialTab(rawValue: i) ?? .today } else { app.perf = PerfTab(rawValue: i) ?? .book } } }
+                if main { let g = Tab(rawValue: i) ?? .home; self?.press(g.main ? Where(main: g) : Where(tab: g, i: 0)) { app.go(g) } } else { self?.press(Where(tab: t, i: i)) { if t == .sundial { app.sundial = SundialTab(rawValue: i) ?? .today } else { app.perf = PerfTab(rawValue: i) ?? .book } } }
             }, for: .touchUpInside); S.append(z)
         }
-        if !main { let z = Item("Back to Home", Self.draw("|" + Ic.back, 20), word: false, x: left + 20, y: 31, w: 40); z.addAction(UIAction { [weak self] _ in self?.press(Where(tab: .home, i: 0)) { AppState.shared.leave() } }, for: .touchUpInside); S.append(z) }
+        if !main { let z = Item("Back to Home", Self.draw("|" + Ic.back, 20), word: false, x: left + 20, y: 31, w: 40); z.addAction(UIAction { [weak self] _ in self?.press(Where(main: .home)) { AppState.shared.leave() } }, for: .touchUpInside); S.append(z) }
         S.forEach(addSubview); sets[t] = S
     }
     /** The design's path: what is filled, then after a | what is drawn with a line. */

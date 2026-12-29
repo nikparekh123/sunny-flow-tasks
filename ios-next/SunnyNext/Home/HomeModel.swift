@@ -64,8 +64,6 @@ nonisolated struct HomeModel: PageModel {
 /** The eight rows and the pages behind them. */
 nonisolated struct PhoneModel: PageModel {
     struct Need: Sendable, Equatable { let t: String, s: String, c: String, to: String }
-    struct Point: Sendable, Identifiable { let id: Int; let h: String, t: String, d: String, c: Int, k: Int }
-    struct Now: Sendable { let v: Double, l: String, say: String, brief: String, T: [Point] }
     struct Box: Sendable, Identifiable { let id: Int; let n: String, w: Double, m: Double?, s: String, r: [Double] }
     struct Pair: Sendable, Identifiable { let id: Int; let a: String, b: String }
     struct Book: Sendable { let h: String, l: String, say: String, on: String, B: [Box], R: [Pair] }
@@ -83,14 +81,13 @@ nonisolated struct PhoneModel: PageModel {
     struct Day: Sendable, Identifiable { let id: Int; let w: String, d: String, today: Bool, E: [Ev] }
     struct Next: Sendable { let h: String, l: String, say: String, brief: String, D: [Day] }
     struct Money: Sendable { let v: Double, l: String, r: Double, u: Double, C: [(String, Double)], b: Double, say: String }
-    struct Time: Sendable { let need: Need?, now: Now?, book: Book, movers: Movers, markets: Markets, next: Next }
+    struct Time: Sendable { let need: Need?, book: Book, movers: Movers, markets: Markets, next: Next }
     let V: [String: Time], econ: Econ?, money: Money, avg: Avg, key: String
     init(_ j: J) {
         key = j["at"].s
         V = j["V"].o.mapValues { v in
-            let n = v["need"], w = v["now"], b = v["book"], m = v["movers"], k = v["markets"], x = v["next"]
+            let n = v["need"], b = v["book"], m = v["movers"], k = v["markets"], x = v["next"]
             return Time(need: n["t"].str.map { Need(t: $0, s: n["s"].s, c: n["c"].s, to: n["to"].s) },
-                now: w["v"].n.map { Now(v: $0, l: w["l"].s, say: w["say"].s, brief: w["brief"].s, T: w["T"].a.enumerated().map { Point(id: $0, h: $1["h"].s, t: $1["t"].s, d: $1["d"].s, c: $1["c"].i, k: $1["k"].i) }) },
                 book: Book(h: b["h"].s, l: b["l"].s, say: b["say"].s, on: b["on"].s, B: b["B"].a.enumerated().map { Box(id: $0, n: $1["n"].s, w: $1["w"].d, m: $1["m"].n, s: $1["s"].s, r: $1["r"].nums) }.filter { $0.r.count == 4 }, R: b["R"].a.enumerated().map { Pair(id: $0, a: $1["a"].s, b: $1["b"].s) }),
                 movers: Movers(up: m["up"].i, dn: m["dn"].i, fl: m["fl"].i, l: m["l"].s, say: m["say"].s, M: m["M"].a.enumerated().map { Mv(id: $0, n: $1["n"].s, v: $1["v"].d, t: $1["t"].s) }, wt: m["wt"].s, W: m["W"].a.enumerated().map { Count(id: $0, k: $1["k"].s, a: $1["a"].s, b: $1["b"].s, tk: $1["tk"].a.map(\.s), d: $1["d"].yes) }),
                 markets: Markets(v: k["v"].n, l: k["l"].s, say: k["say"].s, L: k["L"].a.map { Ln(n: $0["n"].s, v: $0["v"].d, p: $0["p"].nums) }, a: k["a"].s, b: k["b"].s, G: k["G"].a.enumerated().map { Group(id: $0, t: $1["t"].s, R: $1["R"].a.enumerated().map { Val(id: $0, n: $1["n"].s, v: $1["v"].s, z: $1["z"].i) }) }),
@@ -122,10 +119,14 @@ nonisolated struct Avg: Sendable {
 nonisolated struct TimeModel: PageModel {
     struct Row: Sendable, Identifiable { let id: Int; let n: String, k: String, v: Double }
     struct End: Sendable, Identifiable { let id: Int; let l: String, s: String, m: Double, v: Double, tv: Double, r: [Row] }
+    /** One company he sold calls on, and each of those calls. */
+    struct One: Sendable, Identifiable { let k: Double, e: String, n: Double, sold: Double, now: Double; var gain: Double { sold - now }; var id: String { "\(k)\(e)" } }
+    struct Co: Sendable, Identifiable { let nm: String, day: Double, L: [One]; var id: String { nm }; var n: Double { L.reduce(0) { $0 + $1.n } }; var sold: Double { L.reduce(0) { $0 + $1.sold } }; var gain: Double { L.reduce(0) { $0 + $1.gain } } }
     /** The row on Home: what is left in the calls he sold, and what of it is his already. */
     func line(_ hide: Bool) -> String { hide || worth <= 0 ? "Time value" : "Time value \(Fmt.short(worth))" + (sold - worth > 0.5 ? ", \(Fmt.short(sold - worth)) is yours" : "") }
-    let sold: Double, worth: Double, since: String, x: [Double], ls: [Double], lw: [Double], ends: [End], dayL: String, dayV: Double, dayR: [Row], back: Double, puts: (paid: Double, worth: Double)?, none: Bool
+    let sold: Double, worth: Double, since: String, x: [Double], ls: [Double], lw: [Double], ends: [End], dayL: String, dayV: Double, dayR: [Row], back: Double, puts: (paid: Double, worth: Double)?, none: Bool, co: [Co]
     init(_ j: J) {
+        co = j["co"].a.map { c in Co(nm: c["nm"].s, day: c["day"].d, L: c["L"].a.map { One(k: $0[0].d, e: $0[1].s, n: $0[2].d, sold: $0[3].d, now: $0[4].d) }) }
         none = j["none"].yes; sold = j["sold"].d; worth = j["worth"].d; since = j["since"].s; x = j["x"].nums; ls = j["ls"].nums; lw = j["lw"].nums; back = j["back"].d
         ends = j["ends"].a.enumerated().map { End(id: $0, l: $1["l"].s, s: $1["s"].s, m: $1["m"].d, v: $1["v"].d, tv: $1["tv"].d, r: $1["r"].a.enumerated().map { Row(id: $0, n: $1["n"].s, k: $1["k"].s, v: $1["v"].d) }) }
         dayL = j["day"]["l"].s; dayV = j["day"]["v"].d; dayR = j["day"]["r"].a.enumerated().map { Row(id: $0, n: $1["n"].s, k: $1["s"].s, v: $1["v"].d) }

@@ -10,7 +10,6 @@ struct RowPage: View {
             PageTop(title: row.title) {
                 if let p = s.m, let t = p.at(m) {
                     switch row {
-                    case .now: if let n = t.now { NowPage(n: n) } else { Lead(h: "Closed", l: "Right now shows while the market is open.") }
                     case .book: BookPage(b: t.book)
                     case .movers: MoversPage(m: t.movers, avg: p.avg)
                     case .markets: MarketsPage(k: t.markets)
@@ -35,26 +34,6 @@ struct Fold<V: View>: View {
     var body: some View { VStack(spacing: 0) { if on { content.transition(.opacity) } }.frame(maxWidth: .infinity, alignment: .leading).clipped() }
 }
 extension Color { static let lift = Color(0x5FF0C0), drop = Color(0xFF7A88) }
-
-private struct NowPage: View {
-    let n: PhoneModel.Now
-    var body: some View {
-        Lead(h: Fmt.usd(n.v, plus: true), l: n.l)
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(n.T) { p in
-                let now = p.k == 1, last = p.id == n.T.count - 1
-                HStack(alignment: .top, spacing: 14) {
-                    Text(now ? Days.clock(Days.now()).replacingOccurrences(of: " AM", with: "").replacingOccurrences(of: " PM", with: "") : p.h).f(.text, now ? C.ink : C.mute).oneLine().padding(.top, 1).frame(minWidth: 52, alignment: .trailing)
-                    VStack(spacing: 6) {
-                        Group { if now { Circle().fill(C.ink).frame(width: 13, height: 13).background(Circle().fill(C.ink.opacity(0.14)).frame(width: 23, height: 23)) } else if p.k == 2 { Circle().fill(C.page).frame(width: 9, height: 9).overlay(Circle().strokeBorder(C.yellow, lineWidth: 2)) } else { Circle().fill(C.mute).frame(width: 9, height: 9) } }.padding(.top, 6)
-                        Rectangle().fill(last ? .clear : p.k >= 1 ? .white.opacity(0.1) : C.dim).frame(width: 1.5)
-                    }.frame(width: 13)
-                    VStack(alignment: .leading, spacing: 2) { Text(p.t).f(.name); if !p.d.isEmpty { Text(Fmt.words(p.d)).f(.text, p.c > 0 ? C.green : p.c < 0 ? C.red : C.mute) } }.wraps().padding(.bottom, last ? 0 : 30)
-                }.accessibilityElement(children: .combine)
-            }
-        }.padding(.top, 32)
-    }
-}
 
 /** Every bet as a box: as big as its share, colored by how it moved. */
 private struct BookPage: View {
@@ -157,10 +136,10 @@ private struct Averages: View {
     let v: Avg
     @State private var all = false
     @State private var pick: String?
-    private static let AV = ["20-day", "50-day", "100-day", "200-day"], LV = [(4, "above all"), (3, "above three"), (2, "above two"), (1, "above one"), (0, "below all")]
+    private static let AV = ["20\u{2011}day", "50\u{2011}day", "100\u{2011}day", "200\u{2011}day"], LV = [(4, "above all"), (3, "above three"), (2, "above two"), (1, "above one"), (0, "below all")]
     private static func num(_ v: Double?) -> String { v.map { ($0 < 0 ? Fmt.minus : "+") + (abs($0) < 0.95 ? Fmt.fix(abs($0), 1) : Fmt.fix(abs($0), 0)) + "%" } ?? "too new" }
     /** "50, 100 and 200-day", or "all four". */
-    private static func which(_ c: Avg.Co, _ d: Int) -> String { let k = (0..<4).filter { c.cross($0) == d }.map { ["20", "50", "100", "200"][$0] }; return k.count == 4 ? "all four" : (k.count > 1 ? k.dropLast().joined(separator: ", ") + " and " + k.last! : k.first ?? "") + "-day" }
+    private static func which(_ c: Avg.Co, _ d: Int) -> String { let k = (0..<4).filter { c.cross($0) == d }.map { ["20", "50", "100", "200"][$0] }; return k.count == 4 ? "all four" : (k.count > 1 ? k.dropLast().joined(separator: ", ") + " and " + k.last! : k.first ?? "") + "\u{2011}day" }
     var body: some View {
         let U = v.P.filter { $0.ups > 0 }.sorted { ($0.ups, -$0.i) > ($1.ups, -$1.i) }.map { ($0, 1) }, D = v.P.filter { $0.dns > 0 }.sorted { ($0.dns, -$0.i) > ($1.dns, -$1.i) }.map { ($0, -1) }, X = U + D
         VStack(alignment: .leading, spacing: 0) {
@@ -194,7 +173,7 @@ private struct Averages: View {
                     } }.padding(.top, 4)
                 }
             }
-            Text("The four small bars are the 20, 50, 100 and 200-day average. Bright means above.").f(.text, C.mute).wraps().padding(.top, 16)
+            Text("The four small bars are the 20, 50, 100 and 200\u{2011}day average. Bright means above.").f(.text, C.mute).wraps().padding(.top, 16)
         }
     }
 }

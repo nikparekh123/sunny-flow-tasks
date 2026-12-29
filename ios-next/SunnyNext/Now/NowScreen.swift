@@ -1,0 +1,217 @@
+// Right now on the phone: the day as one line, and what touched his account today. The measures are the design's for the phone (right-now.js, `ph`).
+// The line, the dots and the rings are drawn in NowDraw, the same file as on the Mac. A finger on the line goes back in time. It only shows.
+import SwiftUI
+
+/** The words in the picture: 15, as the design writes them on this page. */
+extension Size { static let now = Size.text }
+
+nonisolated extension Days {
+    /** Minutes after 9:30 in New York, with the seconds. */
+    static func since(_ t: Date) -> Double { let c = cal.dateComponents([.hour, .minute, .second], from: t); return Double(c.hour! * 60 + c.minute! - 570) + Double(c.second!) / 60 }
+}
+
+enum NowStore {
+    /** Always everything he has: this page has no account to pick. */
+    static var acct: Acct { AppState.shared.every }
+    static var slot: Slot<NowModel> { Pages.shared.slot(acct, "now", NowModel.self) }
+    /** The hedge check leads to Sundial, everything else to the company's own page. */
+    static func open(_ k: String) { if k == "hedge" { let a = AppState.shared; a.acct = a.every; a.go(.sundial); a.sundial = .forecast } else { Nav.shared.open(.company(k)) } }
+}
+
+struct NowScreen: View, Equatable {
+    let on: Bool
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.on == b.on }
+    @State private var app = AppState.shared
+    @State private var nav = Nav.shared
+    @State private var r = NowRun(phone: true)
+    @State private var clock = NowClock()
+    @State private var pos = ScrollPosition(y: Debug.y)
+    @State private var line = false
+    @Environment(\.scenePhase) private var phase
+    private struct Sig: Equatable { let at: Date?, day: String, hide: Bool }
+    var body: some View {
+        let d = NowStore.slot.m, here = on && nav.pile.isEmpty && phase != .background
+        ZStack(alignment: .top) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    NowHead(r: r)
+                    if let d {
+                        NowPicture(r: r).frame(height: d.mine || d.night ? 250 : 150).contentShape(Rectangle()).gesture(Hold(move: hand)).gesture(Scrub { p, down in hand(p.x, down) }).padding(.top, 20)
+                            .accessibilityElement().accessibilityLabel("The day as one line, with a dot for each moment. " + d.E.map { "\($0.at), \($0.t)" }.joined(separator: ". "))
+                        if d.night { Others(d: d, r: r).padding(.top, 24) }
+                        NowFeed(d: d, r: r).padding(.top, 40)
+                        NowCards(d: d).padding(.top, 36)
+                    } else if NowStore.slot.missing { Text("This page could not be loaded. It tries again by itself.").f(.name, C.ink2, .r).wraps().padding(.top, 16) }
+                }.padding(.horizontal, 20).padding(.top, TopBack.START).padding(.bottom, 128).containerRelativeFrame(.horizontal, alignment: .leading)
+            }
+            .scrollIndicators(.hidden).scrollPosition($pos)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 2 } action: { _, l in line = l }
+            NowTop(line: line)
+        }
+        .ignoresSafeArea()
+        .keeps(NowStore.acct, "now", NowModel.self, on: on)
+        .onChange(of: app.topNow) { withAnimation(Move.go(Move.page)) { pos.scrollTo(edge: .top) } }
+        .onChange(of: Sig(at: NowStore.slot.at, day: d?.day ?? "", hide: app.hide), initial: true) { if let d { r.take(d, tag: "", still: Move.less) } }
+        .onChange(of: here, initial: true) { clock.on = here; if here { r.begin(still: Move.less) } else { r.leave() } }
+        .onChange(of: r.stir, initial: true) { clock.run(r) }
+    }
+    private func hand(_ x: CGFloat, _ down: Bool) { if down { r.hand(x) } else { r.leave() } }
+}
+/** The clock of the picture. It sleeps when nothing moves, and behind another page. */
+private final class NowClock {
+    private var link: CADisplayLink?, last: CFTimeInterval = 0; private weak var r: NowRun?
+    var on = false { didSet { if !on { stop() } else if !oldValue, let r { run(r) } } }
+    private final class Weak: NSObject { weak var c: NowClock?; init(_ c: NowClock) { self.c = c }; @objc func tick(_ l: CADisplayLink) { if let c { c.tick(l) } else { l.invalidate() } } }
+    func run(_ q: NowRun) { r = q; guard on, link == nil else { return }; let l = CADisplayLink(target: Weak(self), selector: #selector(Weak.tick(_:))); l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120); l.add(to: .main, forMode: .common); link = l; last = 0 }
+    private func stop() { link?.invalidate(); link = nil; last = 0 }
+    private func tick(_ l: CADisplayLink) { let dt = last > 0 ? min(0.1, l.timestamp - last) : 0; last = l.timestamp; if !(r?.tick(dt) ?? false), dt > 0 { stop() } }
+}
+/** A finger that rests on the line for a moment. Then it may go anywhere; a finger that moves up or down before that scrolls the page. */
+private struct Hold: UIGestureRecognizerRepresentable {
+    let move: (CGFloat, Bool) -> Void
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer { let g = UILongPressGestureRecognizer(); g.minimumPressDuration = 0.12; g.allowableMovement = 8; return g }
+    func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) { move(context.converter.localLocation.x, g.state == .began || g.state == .changed) }
+}
+/** The bar on top: always both accounts, so there is no arrow. */
+private struct NowTop: View {
+    let line: Bool
+    @State private var app = AppState.shared
+    var body: some View { ZStack(alignment: .top) { TopBack(line: line); HStack { Text(app.every.name).f(.part).oneLine(); Spacer(); Bell() }.frame(height: 44).padding(.leading, 20).padding(.trailing, 10).padding(.top, 60) } }
+}
+
+/** The sentence and the line under it. They go back in time with the finger, at once. Two lines have room, so the picture never moves. */
+private struct NowHead: View {
+    let r: NowRun
+    @State private var app = AppState.shared
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 5)) { _ in
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Right now").f(.text, C.mute)
+                Text(r.title(Days.since(Days.now()))).f(.title).wraps().frame(minHeight: 58, alignment: .topLeading).padding(.top, 4).accessibilityAddTraits(.isHeader)
+                ViewThatFits(in: .horizontal) { under(true); under(false) }.padding(.top, 8)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    /** With his largest text the name of the accounts, which stands on top already, makes room first. */
+    private func under(_ name: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if let d = r.d {
+                let l = r.look
+                if r.early, let q = d.M.first { Text(NowModel.clock(l.m)).f(.name, nil, .r); Text(q.n).f(.name, C.mute, .r).padding(.leading, 9); NowPct(v: d.market(0, l.m), z: .name, c: C.mute, w: .r).padding(.leading, 9) }
+                else if l.live {
+                    if name, app.accts.count > 1 { Text(NowStore.acct.name).f(.name, C.icon, .r).padding(.trailing, 9) }
+                    Text(Fmt.full(d.value)).f(.name, C.mute, .r)
+                    if let u = d.usd, d.when != .pre, d.when != .weekend { NowTri(v: u, flat: 0.5).padding(.leading, 9); Text("\(Fmt.usd(abs(u))) \(d.dl)").f(.name, C.mute, .r).padding(.leading, abs(u) < 0.5 ? 0 : 5) }
+                } else {
+                    let v = d.made(l.m); Text(NowModel.clock(l.m)).f(.name, nil, .r); if let o = d.own { Text(Fmt.full(o + v)).f(.name, C.mute, .r).padding(.leading, 9) }
+                    NowTri(v: v, flat: 0.5).padding(.leading, 9); Text(Fmt.usd(abs(v))).f(.name, C.mute, .r).padding(.leading, abs(v) < 0.5 ? 0 : 5)
+                }
+            }
+        }.oneLine().frame(minHeight: 22, alignment: .leading)
+    }
+}
+private struct NowTri: View { let v: Double, flat: Double; var body: some View { if abs(v) >= flat { Triangle(up: v > 0).fill(v > 0 ? C.green : C.red).frame(width: 13, height: 11).alignmentGuide(.firstTextBaseline) { $0[.bottom] } } } }
+private struct NowPct: View { let v: Double; var z: Size = .name, c: Color? = nil, w: Type.W = .m; var body: some View { HStack(alignment: .firstTextBaseline, spacing: 5) { NowTri(v: v, flat: 0.05); Text(Fmt.fix(abs(v), 1) + "%").f(z, c, w) } } }
+
+/** The other markets before the open, two in a row. A press on one brings its line forward, a second one lets it go. */
+private struct Others: View {
+    let d: NowModel, r: NowRun
+    var body: some View {
+        let e = r.early
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline) { Text("Other markets").f(.text, C.mute).oneLine(); Spacer(minLength: 12); Text(e ? NowModel.clock(r.look.m) : d.mine ? "Before the open" : NowModel.clock(-390 + d.om)).f(.text, C.mute).oneLine() }
+            ForEach(Array(stride(from: 0, to: d.M.count, by: 2)), id: \.self) { i in
+                HStack(alignment: .top, spacing: 20) { cell(i, e); if i + 1 < d.M.count { cell(i + 1, e) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) } }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .contain).accessibilityLabel("Other markets before the open")
+    }
+    private func cell(_ j: Int, _ e: Bool) -> some View {
+        let l = d.M[j]
+        return Button { r.ol = r.ol == j ? -1 : j } label: {
+            VStack(alignment: .leading, spacing: 4) { HStack(spacing: 8) { Capsule().fill(r.ol == j ? C.ink : l.c).frame(width: 12, height: 2); Text(l.n).f(.text, r.ol == j ? C.ink : C.mute) }; NowPct(v: d.market(j, e ? r.look.m : 0)) }.oneLine().frame(maxWidth: .infinity, alignment: .leading)
+        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+    }
+}
+
+/** What happened: a step that is ready first, then the moments, the newest on top. */
+private struct NowFeed: View {
+    let d: NowModel, r: NowRun
+    /** The rows he has seen. The newest one opens on top once the line is drawn, and again each time a new one comes. */
+    @State private var seen: Set<String>?
+    var body: some View {
+        let n = d.E.count, all = seen ?? Set((d.when == .open && !Move.less ? Array(d.E.dropLast()) : d.E).map(\.id))
+        VStack(alignment: .leading, spacing: 0) {
+            Text(d.h).f(.say, nil, .s).wraps().accessibilityAddTraits(.isHeader)
+            if !d.step.isEmpty { VStack(spacing: 8) { ForEach(d.step, id: \.k) { Ready(s: $0) } }.padding(.top, 20).padding(.bottom, 8) }
+            if n == 0 { Text(d.none).f(.name, C.ink2, .r).wraps().padding(.top, 16) } else {
+                VStack(spacing: 0) { ForEach(Array(d.E.enumerated().reversed()), id: \.element.id) { i, e in NowRow(e: e, new: i == n - 1, first: i == n - 1, open: all.contains(e.id)) } }.padding(.top, 2)
+            }
+        }
+        .onChange(of: r.look.ready, initial: true) { _, y in if seen == nil { seen = all }; if y { show() } }
+        .onChange(of: d.E.map(\.id)) { if r.look.ready { show() } }
+    }
+    private func show() { let N = Set(d.E.map(\.id)); if seen != N { withAnimation(Move.go(.timingCurve(0.32, 0.72, 0, 1, duration: 0.6))) { seen = N } } }
+    private struct Ready: View {
+        let s: NowModel.Step1
+        var body: some View {
+            Button { NowStore.open(s.k) } label: {
+                ViewThatFits(in: .horizontal) { HStack(alignment: .firstTextBaseline, spacing: 14) { what; Spacer(minLength: 0); buy }; VStack(alignment: .leading, spacing: 2) { what; buy } }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 16).padding(.horizontal, 18).background(C.yellow, in: RoundedRectangle(cornerRadius: 16))
+            }.buttonStyle(Press())
+        }
+        private var what: some View { Text("\(s.n), step ready").f(.name, Color(0x161616), .s).oneLine() }
+        private var buy: some View { Text("Buy \(Fmt.num(s.q)) \(s.q == 1 ? "share" : "shares")").f(.name, Color(0x161616), .s).oneLine() }
+    }
+}
+private struct NowRow: View {
+    let e: NowModel.Moment1, new: Bool, first: Bool, open: Bool
+    var body: some View {
+        let v = e.v.flatMap { $0.rounded() == 0 ? nil : $0 }
+        Button { NowStore.open(e.k) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                if !first { Hair() }
+                Text(e.at).f(.text, new ? C.ink : C.mute).oneLine().padding(.top, 18)
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) { Text(e.t).f(.name); if !e.s.isEmpty { Text(Fmt.words(e.s)).f(.text, C.mute) } }.wraps().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: 2) { if let v { Text(Fmt.usd(v, plus: true)).f(.name, C.pop(v)) }; if let p = e.p { if v != nil { Text(Fmt.pct1(p)).f(.text, C.mute) } else { Text(Fmt.pct1(p)).f(.name) } } }.oneLine()
+                }.padding(.top, 4).padding(.bottom, 18)
+            }
+        }
+        .buttonStyle(RowPress(radius: 0)).frame(height: open ? nil : 0, alignment: .bottom).clipped().opacity(open ? 1 : 0).accessibilityElement(children: .combine).accessibilityHint("Opens \(e.n)")
+    }
+}
+
+/** Under the list: what comes, what stands close to a line, what drives the day, and he against the market. */
+private struct NowCards: View {
+    let d: NowModel
+    var body: some View {
+        VStack(spacing: 16) {
+            if !d.next.isEmpty { Card(l: "Coming up") { TimelineView(.periodic(from: .now, by: 5)) { _ in VStack(alignment: .leading, spacing: 18) { ForEach(Array(d.next.enumerated()), id: \.offset) { _, x in coming(x) } } }.padding(.top, 18) } }
+            if !d.near.isEmpty { Card(l: "Close to") { VStack(alignment: .leading, spacing: 18) { ForEach(d.near, id: \.k) { x in
+                Button { NowStore.open(x.k) } label: { HStack(alignment: .top, spacing: 14) { VStack(alignment: .leading, spacing: 2) { Text(x.n).f(.name); Text(x.s).f(.text, C.mute) }.wraps().multilineTextAlignment(.leading); Spacer(minLength: 0); Text(NowModel.away(x.p)).f(.name, C.ink2, .r).oneLine() } }.buttonStyle(Press()).accessibilityElement(children: .combine).accessibilityHint("Opens \(x.n)")
+            } }.padding(.top, 18) } }
+            if let x = d.drive { Card(l: "Driving today") {
+                Bars(b: x.b, c: x.z < 0 ? C.red : C.green).frame(height: 8).padding(.top, 20).accessibilityHidden(true)
+                Text(x.t).f(.say, nil, .s).wraps().padding(.top, 16); Text(Fmt.words(x.s)).f(.text, C.mute).wraps().padding(.top, 2)
+            } }
+            if let x = d.vs { Card(l: "Against the market") {
+                let top = max(1e-9, x.b.max() ?? 1)
+                VStack(spacing: 0) { ForEach(0..<2, id: \.self) { i in HStack(spacing: 10) { Text(i == 0 ? "You" : "QQQ").f(.text, C.mute).oneLine().frame(minWidth: 44, alignment: .leading); GeometryReader { g in Capsule().fill(i == 0 ? C.ink : Color(0x4A4B50)).frame(width: max(2, g.size.width * 0.7 * x.b[i] / top)) }.frame(height: 8) }.frame(minHeight: 26) } }.padding(.top, 14).accessibilityHidden(true)
+                Text(x.t).f(.say, nil, .s).wraps().padding(.top, 12); Text(x.s).f(.text, C.mute).wraps().padding(.top, 2)
+            } }
+        }
+    }
+    private func coming(_ x: NowModel.Next1) -> some View {
+        let now = Days.since(Days.now()), s = x.m.flatMap { d.when != .pre && $0 > now ? "In \(NowModel.until(($0 - now).rounded(.up)))" : nil } ?? x.s
+        return HStack(alignment: .firstTextBaseline, spacing: 12) { Text(x.w).f(.text, x.y ? C.yellow : C.mute).oneLine().frame(minWidth: 84, alignment: .leading); VStack(alignment: .leading, spacing: 2) { Text(x.t).f(.name).wraps(); if !s.isEmpty { Text(s).f(.text, C.mute).wraps() } } }.accessibilityElement(children: .combine)
+    }
+    private struct Card<V: View>: View {
+        let l: String; @ViewBuilder let v: () -> V
+        var body: some View { VStack(alignment: .leading, spacing: 0) { Text(l).f(.text, C.mute).oneLine(); v() }.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: 20, leading: 20, bottom: 22, trailing: 20)).background(C.card, in: RoundedRectangle(cornerRadius: 24)).overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(C.ring, lineWidth: 1)) }
+    }
+    /** The biggest part first in color, the others gray and lighter each time. */
+    private struct Bars: View {
+        let b: [Double], c: Color
+        var body: some View { GeometryReader { g in let W = g.size.width - CGFloat(max(0, b.count - 1)) * 3, s = max(1e-9, b.reduce(0, +)); HStack(spacing: 3) { ForEach(b.indices, id: \.self) { i in UnevenRoundedRectangle(topLeadingRadius: i == 0 ? 4 : 2, bottomLeadingRadius: i == 0 ? 4 : 2, bottomTrailingRadius: i == b.count - 1 ? 4 : 2, topTrailingRadius: i == b.count - 1 ? 4 : 2).fill(i == 0 ? c : Color(0x4A4B50).opacity(1 - Double(i) * 0.22)).frame(width: max(1, W * b[i] / s)) } } } }
+    }
+}

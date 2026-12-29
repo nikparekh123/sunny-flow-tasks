@@ -133,7 +133,7 @@ private struct Rows: View, Equatable {
     var body: some View {
         let t = p?.at(m), room = w - 128, n = t?.need
         let S: [Row: String] = [
-            .sold: Self.line(sold, "", room), .now: Self.line(t?.now?.say, t?.now?.brief, room), .book: Self.line(t?.book.say, "", room), .movers: Self.line(t?.movers.say, "", room), .markets: Self.line(t?.markets.say, "", room),
+            .sold: Self.line(sold, "", room), .book: Self.line(t?.book.say, "", room), .movers: Self.line(t?.movers.say, "", room), .markets: Self.line(t?.markets.say, "", room),
             .economy: Self.line(p?.econ?.say, p?.econ?.brief, room), .next: Self.line(t?.next.say, t?.next.brief, room), .money: Self.line(hide ? "Realized and unrealized" : p.map { Fmt.words($0.money.say) }, "", room)]
         let under = n.map { Self.line($0.s, "", room) }, most = (S.values + [under ?? ""]).map { Type.width($0, 15, .r) }.max() ?? 0
         let size = min(15 * Type.grow(dyn), max(15, (15 * (room - 1) / max(1, most) * 2).rounded(.down) / 2))
@@ -145,8 +145,7 @@ private struct Rows: View, Equatable {
                 }.buttonStyle(Press(to: 0.75)).padding(.top, 8).padding(.horizontal, 16)
             }
             VStack(spacing: 0) {
-                row(.sold, Ic.sold, S, size); if m == .open { row(.now, Ic.now, S, size) }
-                row(.book, Ic.book, S, size); row(.movers, Ic.movers, S, size); row(.markets, Ic.markets, S, size)
+                row(.sold, Ic.sold, S, size); row(.book, Ic.book, S, size); row(.movers, Ic.movers, S, size); row(.markets, Ic.markets, S, size)
                 row(.economy, Ic.economy, S, size); row(.next, Ic.next, S, size); row(.money, Ic.money, S, size)
             }.padding(.top, 10).padding(.horizontal, 16)
         }

@@ -4,7 +4,8 @@ import SwiftUI
 nonisolated enum Acct: String, Sendable, CaseIterable { case T, S, N
     var name: String { self == .T ? "Together" : self == .S ? "Sunny" : "Nicolay" }
 }
-nonisolated enum Tab: Int, Sendable { case home, sundial, performance }
+/** The bar shows them in this order. Right now and Home stand in the short bar, the other two have a bar of their own. */
+nonisolated enum Tab: Int, Sendable, CaseIterable { case now, home, sundial, performance; var main: Bool { self == .now || self == .home } }
 nonisolated enum SundialTab: Int, Sendable, CaseIterable { case today, forecast, planner, coverage }
 nonisolated enum PerfTab: Int, Sendable, CaseIterable { case book, shares, calls, puts, hedge }
 
@@ -15,8 +16,8 @@ nonisolated enum PerfTab: Int, Sendable, CaseIterable { case book, shares, calls
     var perf: PerfTab = .book
     /** A panel from the bottom is open, so the bar steps aside. */
     var sheet = false
-    /** Sundial and Performance open at their first tab. Home pressed on Home goes back to its top. */
-    func go(_ t: Tab) { if tab == t { if t == .home { top += 1 }; return }; if t == .sundial { sundial = .today }; if t == .performance { perf = .book }; tab = t }
+    /** Sundial and Performance open at their first tab. Right now or Home pressed while it is open goes back to its top. */
+    func go(_ t: Tab) { if tab == t { if t == .home { top += 1 } else if t == .now { topNow += 1 }; return }; if t == .sundial { sundial = .today }; if t == .performance { perf = .book }; tab = t }
     /** Is this page of Sundial, or Performance's book, on screen? Only the small views that must know read it: a whole page that did would redraw at every switch. */
     func at(_ t: SundialTab) -> Bool { tab == .sundial && sundial == t }
     var atBook: Bool { tab == .performance && perf != .hedge }
@@ -24,6 +25,7 @@ nonisolated enum PerfTab: Int, Sendable, CaseIterable { case book, shares, calls
     func leave() { tab = .home }
     /** Goes up by one when Home is pressed while it is open: the page goes back to its top. */
     var top = 0
+    var topNow = 0
     /** The person picked at the top of Sundial. Home is always every account this login sees. */
     var acct: Acct = Acct(rawValue: UserDefaults.standard.string(forKey: "acct") ?? "") ?? .T { didSet { UserDefaults.standard.set(acct.rawValue, forKey: "acct") } }
     var accts: [Acct] = [.T]
