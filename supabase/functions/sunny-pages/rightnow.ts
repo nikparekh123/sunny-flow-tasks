@@ -3,7 +3,7 @@
  * Only what touches the account gets in: a big move, an average crossed, a new high or low of the year, a step, the hedge, a report, a number
  * or an auction that moves rates. Nothing here is drawn that was not measured: a market with no prices is left out.
  */
-import { booksOf, dayOf, money, nyDate, nyParts, sum, type Acct, type Src } from './src.ts';
+import { booksOf, dayOf, money, nameOf, nyDate, nyParts, sum, type Acct, type NameDay, type Src } from './src.ts';
 import { closes, context, few, pc, plans, quote, r1, r2, type Ctx, type Name } from './blend-base.ts';
 import { early, holiday, md, nextDay, plus, trading, wdl } from './blend-cal.ts';
 import { canBuy, canSell } from './blend-book.ts';
@@ -17,6 +17,8 @@ import { valueOf } from './home.ts';
 /** The markets of the night: the symbol, its name, its gray. China's futures have no free source, so they are not here. */
 const NIGHT: [string, string, string][] = [['NQ=F', 'Nasdaq futures', '#C6C8CD'], ['ES=F', 'S&P futures', '#A3A6AD'], ['^GDAXI', 'Germany', '#8B8E95'], ['^FTSE', 'UK', '#777A82'], ['^NSEI', 'India', '#6C6F77']];
 const FROM = 180, BELL = 570;   // 3:00 and 9:30 in New York, in minutes of the day
+/** What made the day: how many companies have a row of their own, and from how many dollars up. How many the row of the others opens to, and how many stand under Also today. */
+const ROWS = 5, LEAST = 500, MORE = 10, ALSO = 3;
 /** What is written down during the day because the sources forget it: the night's lines, last night's highs and lows of the year, and the minute something was first seen. */
 export interface Night { d: string; M: Record<string, [number, number][]>; hl: Record<string, [number, number]>; pm: Record<string, { m: number; l: number }>; hg: number | null }
 
@@ -38,7 +40,8 @@ export function nightNow(s: Src, was: Night | null): Night | null {
   return o;
 }
 
-interface Ev { m: number; k: string; n: string; t: string; s: string; v: number | null; p: number | null; tc?: 1; w?: string }
+/** `g` good for him: his whole position is up today. `x` what happened, in the few words of a row, and `r` how rare that is (1 the rarest). */
+interface Ev { m: number; k: string; n: string; t: string; s: string; v: number | null; p: number | null; tc?: 1; w?: string; g?: 0 | 1; x?: string; r?: number }
 const hm = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
 const EVN: Record<string, [string, string]> = { inflation: ['Inflation numbers', 'Inflation'], jobs: ['The jobs report', 'Jobs'], rates: ['The Fed decides', 'The Fed'], pce: ['Inflation numbers', 'Inflation'], gdp: ['Growth numbers', 'Growth'], retail: ['Shops report sales', 'Shops'], producer: ['Producer prices', 'Prices'] };
 const $K = (k: number) => `$${k.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
@@ -52,16 +55,46 @@ export function rightNow(s: Src, acct: Acct) {
   const R = steps(s, acct, x.N.map((n) => ({ t: n.t, price: Number(n.c.price), iv: n.c.ivUsual ?? n.c.iv ?? null, move: n.c.iv ?? n.c.ivUsual ?? n.c.iv1y ?? null })));
   const step = Object.entries(R).map(([k, L]) => ({ k, n: x.by.get(k)!.nm, q: sum(L.filter((o) => o.awake), (o) => sum(hits(o), (h) => h.q)) })).filter((o) => o.q > 0).sort((p, q) => x.by.get(q.k)!.w - x.by.get(p.k)!.w);
   const when = pre ? 'pre' : shut ? 'weekend' : live ? (E.length ? 'open' : 'quiet') : 'post', q = quote(s, 'QQQ').d, v = d.pct == null ? null : r1(d.pct), u = q == null ? null : r1(q);
-  const C = comes(x, pre ? 0 : live ? min : null, len);
-  const close = near(x, R, E, pre || shut || !known), held = [...E, ...close, ...step].map((o) => o.k).filter((k, i, A) => x.by.has(k) && A.indexOf(k) === i);
+  for (const e of E) { const o = d.names.find((n) => n.t === e.k), w = o && !pre ? whole(o) : 0; e.g = (Math.abs(w) >= 1 ? w : e.v || (e.p ?? 0)) > 0 ? 1 : 0; }
+  const C = comes(x, pre ? 0 : live ? min : null, len), M = known && !pre && !shut ? madeOf(x, d, E, new Set(step.map((o) => o.k))) : null;
+  const close = near(x, R, E, pre || shut || !known), held = [...E, ...close, ...step, ...(M ? [...M.rows, ...M.rest.L] : [])].map((o) => o.k).filter((k, i, A) => x.by.has(k) && A.indexOf(k) === i);
   return {
     when, day: on, dl: on === x.day ? 'today' : `on ${wdl(on)}`, om: pre ? Math.min(BELL, Math.max(FROM + 1, x.min)) - FROM : BELL - FROM, now: min, len, value, usd: known ? d.usd : null, pct: v, own: d.own == null ? null : Math.round(d.own),
     say: shut ? `Closed until ${wdl(nextDay(x.lday))}.` : when === 'post' && v != null ? `You ended ${v === 0 ? 'flat' : `${v > 0 ? 'up' : 'down'} ${pc(Math.abs(v), false)}`}${u == null ? '' : v === u ? ', the same as QQQ' : v > u ? ', better than QQQ' : ', worse than QQQ'}.` : when === 'quiet' ? (step.length ? `${step[0].n} has a step ready.` : 'Nothing needs you.') : '',
     L: pre || shut || !known ? [] : line(s, acct, on, min, d.usd), M: shut ? [] : N, E, soon: shut ? week(x) : C.rings, step, next: C.next, near: close,
     /** which accounts hold a company, so a press opens it in one that has it */ in: Object.fromEntries(held.map((k) => [k, [...new Set(s.holdings.filter((h) => h.ticker === k && h.leg !== 'hedge' && h.qty).map((h) => h.book_id))].sort().join('')])),
     ...((when === 'open' || when === 'post') && known ? { drive: drive(x, d), vs: v == null || u == null ? null : { t: pc(r1(v - u)), s: `You are ${v === 0 ? 'flat' : `${v > 0 ? 'up' : 'down'} ${pc(Math.abs(v), false)}`}, QQQ ${u === 0 ? 'is flat' : `${Math.sign(u) === Math.sign(v) ? '' : u > 0 ? 'is up ' : 'is down '}${pc(Math.abs(u), false)}`}`, b: [Math.abs(v), Math.abs(u)] } } : {}),
+    /** The list that adds up to `usd`, and who did it. */ made: M,
     h: pre ? 'Overnight' : shut ? 'This weekend' : live ? 'Today so far' : 'How the day went',
     none: live ? 'A quiet day. Nothing moved more than 5% or crossed an average.' : pre || shut ? 'Nothing happened that touches your book.' : 'A quiet day. Nothing moved more than 5% or crossed an average.',
+  };
+}
+const whole = (n: NameDay) => n.sh + n.cb + n.cs + n.pb + n.ps;
+/**
+ * What made the day: every row is the whole position (shares, calls and puts), and all rows together are exactly the account's change. Nothing is
+ * scaled: what is lost by rounding to whole dollars (one or two) goes to the smallest ones. Biggest first, up or down.
+ */
+function madeOf(x: Ctx, d: ReturnType<typeof dayOf>, E: Ev[], ready: Set<string>) {
+  const nm = (t: string) => x.by.get(t)?.nm ?? nameOf(x.s, t), mv = (t: string) => { const m = x.by.get(t)?.mv.d; return m == null ? null : r1(m); }, good = (v: number, t: string): 0 | 1 => ((v || (mv(t) ?? 0)) > 0 ? 1 : 0);
+  const A = d.names.map((n) => ({ k: n.t, n: nm(n.t), sh: Math.round(n.sh), op: Math.round(whole(n)) - Math.round(n.sh), v: Math.round(whole(n)) })).filter((n) => n.v || n.sh || x.by.has(n.k)).sort((p, q) => Math.abs(q.v) - Math.abs(p.v) || (p.n < q.n ? -1 : 1));
+  /** One thing a row, the rarest first: a step ready, a year's high or low, its 200-day average, enough to sell or buy calls, its 50-day average. A big move needs no words where the move itself stands. */
+  const ev = (t: string, big: boolean) => {
+    const n = x.by.get(t), L = E.filter((e) => e.k === t && e.x && (big || e.r !== 6)).map((e) => ({ x: e.x!, r: e.r! })); if (ready.has(t)) L.push({ x: 'Step ready', r: 1 });
+    if (n && canSell(n, 'd')) L.push({ x: 'Enough to sell calls', r: 4 }); else if (n && canBuy(n, 'd')) L.push({ x: 'Enough to buy calls', r: 4 }); return L.sort((p, q) => p.r - q.r)[0] ?? null;
+  };
+  const top = A.filter((n) => Math.abs(n.v) >= LEAST).slice(0, ROWS), has = new Set(top.map((n) => n.k)), rest = A.filter((n) => !has.has(n.k)), L = rest.filter((n) => Math.abs(n.v) >= LEAST).slice(0, MORE), he = d.hedge;
+  let left = d.usd - he - sum(top, (n) => n.v); if (!rest.length && left && top.length) { top[0].v += left; top[0][top[0].op ? 'op' : 'sh'] += left; left = 0; }
+  if (rest.length === L.length && L.length) L[0] = { ...L[0], v: L[0].v + left - sum(L, (n) => n.v) };
+  // who did it: the biggest ones that went the way of the day, two when the second one did at least half as much
+  const way = Math.sign(d.usd), P = [...A.map((n) => ({ n: n.n, v: n.v })), { n: 'the hedge', v: he }].filter((n) => Math.sign(n.v) === way && Math.abs(n.v) >= LEAST).sort((p, q) => Math.abs(q.v) - Math.abs(p.v)), by = P.slice(0, P[1] && Math.abs(P[1].v) >= Math.abs(P[0].v) / 2 ? 2 : 1).map((n) => n.n).join(' and ');
+  // companies without a row where something happened, the rarest first
+  const also = [...new Set(E.map((e) => e.k))].filter((k) => x.by.has(k) && !has.has(k)).map((k) => ({ k, n: nm(k), e: ev(k, true)!, p: mv(k), g: good(A.find((n) => n.k === k)?.v ?? 0, k) })).sort((p, q) => p.e.r - q.e.r || Math.abs(q.p ?? 0) - Math.abs(p.p ?? 0)).slice(0, ALSO).map(({ e, ...o }) => ({ ...o, t: e.x }));
+  const kinds = (t: string) => { const H = (x.by.get(t)?.H ?? []).filter((h) => h.qty); return { s: H.some((h) => h.kind === 'share'), c: H.some((h) => h.kind === 'call'), p: H.some((h) => h.kind === 'put') }; };
+  const hedged = !!he || x.s.holdings.some((h) => h.leg === 'hedge' && h.qty && (booksOf(x.a) as string[]).includes(h.book_id));
+  return {
+    by, rows: top.map((n) => { const e = ev(n.k, false), h = kinds(n.k), opt = !!n.op || h.c || h.p; return { ...n, p: mv(n.k), only: !opt ? 'Shares only' : n.sh || h.s ? '' : h.p ? 'Options only' : 'Calls only', ev: e ? { t: e.x, g: good(n.v, n.k) } : null }; }),
+    hedge: hedged ? { v: he, ev: E.some((e) => e.k === 'hedge') ? { t: 'It has drifted', g: 0 } : null } : null,
+    rest: { c: rest.length, v: left, L: L.map((n) => ({ k: n.k, n: n.n, v: n.v })), few: rest.length - L.length, fv: rest.length > L.length ? left - sum(L, (n) => n.v) : 0 }, also,
   };
 }
 /** The account's change since the last close, reading by reading (every five minutes). It starts at nothing, which is last night's close, and ends on the same number every page shows. */
@@ -104,14 +137,15 @@ function events(x: Ctx, d: ReturnType<typeof dayOf>, on: string, min: number): E
     }
     if (!say.length) say.push(big ? paid(n) || (n.sh ? '' : 'You hold calls only') : year ? `It was ${year.up ? 'under' : 'over'} it yesterday` : back ? `It is back ${a.over ? 'over' : 'under'} it now` : `It was ${a.over ? 'over' : 'under'} it yesterday`);
     const t = big ? `${n.nm} ${big.l > 0 ? 'rose' : 'fell'} more than ${Math.abs(big.l)}%` : year ? `${n.nm} made a new 52-week ${year.up ? 'high' : 'low'}` : `${n.nm} ${a.over ? 'fell under' : 'rose over'} its ${a.k}-day average`;
-    O.push({ m: Math.min(min, (big ?? year ?? a)!.m!), k: n.t, n: n.nm, t, s: say.filter(Boolean).join('. '), v: mine == null ? null : Math.round(mine), p: r1(m), ...(big ? {} : { tc: 1 as const }) });
+    const few = year ? [`A new 52-week ${year.up ? 'high' : 'low'}`, 2] : a ? [`${back ? 'Back ' : ''}${px >= a.at ? (back ? 'over' : 'Over') : back ? 'under' : 'Under'} its ${a.k}-day average`, a.k === 200 ? 3 : 5] : [`${big!.l > 0 ? 'Rose' : 'Fell'} more than ${Math.abs(big!.l)}%`, 6];
+    O.push({ x: few[0] as string, r: few[1] as number, m: Math.min(min, (big ?? year ?? a)!.m!), k: n.t, n: n.nm, t, s: say.filter(Boolean).join('. '), v: mine == null ? null : Math.round(mine), p: r1(m), ...(big ? {} : { tc: 1 as const }) });
   }
   // a step counts only at a close above it, so it can only come at the close
   // a report before the bell shows at the bell: its minute is not known, and the bell is when it reaches his line
   for (const r of s.earnings.filter((r) => r.d === on && x.by.has(r.t) && (r.when === 'bmo' || (r.when === 'amc' && (s.facts[r.t]?.said ?? []).includes(on))))) {
     const n = x.by.get(r.t)!, me = made.get(r.t), am = r.when === 'bmo', was = O.find((o) => o.k === r.t); if (!am && min < 390) continue;
     if (was && am) { was.s = `It reported before the open. ${was.s}`.trim(); continue; }
-    O.push({ m: am ? 0 : min, k: r.t, n: n.nm, t: `${n.nm} reported`, s: am ? 'Before the open' : 'After the close', v: me ? Math.round(me.sh) : null, p: n.mv.d == null ? null : r1(n.mv.d), tc: 1, w: am ? 'Before the open' : 'After the close' });
+    O.push({ x: `Reported ${am ? 'before the open' : 'after the close'}`, r: 7, m: am ? 0 : min, k: r.t, n: n.nm, t: `${n.nm} reported`, s: am ? 'Before the open' : 'After the close', v: me ? Math.round(me.sh) : null, p: n.mv.d == null ? null : r1(n.mv.d), tc: 1, w: am ? 'Before the open' : 'After the close' });
   }
   O.push(...rates(x, on, min, made.get('TLT')?.sh ?? null));
   const h = s.night?.d === on && s.night.hg != null && x.a !== 'S' ? hedge(s, x.a) : null; if (h?.drift) O.push({ m: Math.max(0, s.night!.hg! - BELL), k: 'hedge', n: 'The hedge', t: 'The hedge has drifted', s: `${Math.abs(h.asked - h.has).toLocaleString('en-US')} ${h.has > h.asked ? 'more' : 'less'} QQQ than it should be`, v: null, p: null });
@@ -122,7 +156,7 @@ function rates(x: Ctx, on: string, min: number, tlt: number | null): Ev[] {
   if (!x.by.has('TLT')) return [];
   const n = x.by.get('TLT')!, P = path(x.s.tape.TLT, on), then = (m: number) => { const i = P.findIndex(([t]) => t >= BELL + m); return i < 0 ? null : P[i][1]; };
   const since = (m: number) => { const a = m < 0 ? x.s.tape.TLT?.prev : then(m), g = a ? (n.c.price / a - 1) * 100 : null; return g == null || m > min - 5 ? 'Rates matter most to TLT' : Math.abs(g) < 0.05 ? 'TLT has barely moved since' : `TLT is ${g > 0 ? 'up' : 'down'} ${pc(Math.abs(g), false)} since`; };
-  return coming(x, on).filter((o) => o.m <= min && o.m >= -BELL + FROM).map((o) => ({ m: o.m, k: 'TLT', n: o.n0, t: o.y != null ? `The ${o.n.replace(' auction', '')} sold at ${o.y.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}%` : o.done, s: since(o.m), v: tlt == null ? null : Math.round(tlt), p: n.mv.d == null ? null : r1(n.mv.d), tc: 1 as const }));
+  return coming(x, on).filter((o) => o.m <= min && o.m >= -BELL + FROM).map((o) => ({ x: o.n0, r: 8, m: o.m, k: 'TLT', n: o.n0, t: o.y != null ? `The ${o.n.replace(' auction', '')} sold at ${o.y.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}%` : o.done, s: since(o.m), v: tlt == null ? null : Math.round(tlt), p: n.mv.d == null ? null : r1(n.mv.d), tc: 1 as const }));
 }
 /** What is planned on a day that moves rates: the government's numbers and Treasury's auctions, by the minute after the bell. */
 function coming(x: Ctx, day: string) {
