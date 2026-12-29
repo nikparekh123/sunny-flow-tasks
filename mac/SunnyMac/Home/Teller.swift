@@ -110,8 +110,8 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
     func tick(_ dt: Double) -> Float? {
         if !paused { u += min(0.4, dt) }
         let rm = Move.less, done = step(rm); if rm || done { resting = done; return nil }; if paused { return nil }
-        // 60 pictures a second while words are typed or lines grow, 12 while a story is read
-        let q = st.q; return q < 9.4 && !(st.F1 && q < 2.9) || q > 13.9 ? 60 : 12
+        // 60 pictures a second while a line runs, 30 where it starts and ends and moves less than two points at a time, 6 while a story is read
+        let q = st.q; if st.F1 && q < 2.9 || q > 9.4 && q < 13.9 { return 6 }; return q > 3.8 && q < 4.7 || q > 8.3 && q <= 9.4 ? 30 : 60
     }
     private func set<T: Equatable>(_ k: ReferenceWritableKeyPath<Teller, T>, _ v: T) { if self[keyPath: k] != v { self[keyPath: k] = v } }
     static func cash(_ v: Double) -> String { "$" + Fmt.com(v) }
@@ -145,7 +145,7 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
         // the picture: only when it differs from the last one
         let prev = st; st = State(n: n, q: q, over: over, none: none, F1: F1, F2: F2, story: N, rests: rests, moment: S.moment)
         let quiet = prev.n == n && prev.over == over && !rm && ((q > 9.35 && q < 13.95 && prev.q > 9.35) || (F1 && q < 3.35 && prev.q < 3.35 && prev.q > 0)); if !quiet { pic += 1 }
-        set(\.dot, over ? -1 : n); let a = F1 ? 0 : Self.S0; set(\.fill, rm ? (q > 9 ? 1 : 0) : Ease.cl((q - a) / ((F2 ? Self.CY : Self.S1) - a)))
+        set(\.dot, over ? -1 : n); let a = F1 ? 0 : Self.S0; set(\.fill, rm ? (q > 9 ? 1 : 0) : (Ease.cl((q - a) / ((F2 ? Self.CY : Self.S1) - a)) * 56).rounded() / 56)   // half a point at a time: finer steps nobody sees
         return over || none
     }
     /** New numbers for the picture that is standing. */

@@ -5,6 +5,15 @@ import { less } from '@/app/lib/motion';
 const E = 'cubic-bezier(.32,.72,0,1)', Q = 'section>div,.hp-row>div,svg[preserveAspectRatio="none"]';
 let view: [number, number] = [0, 0]; const subs = new Set<() => void>();
 export function seen(y: number, h: number) { view = [y, h]; subs.forEach((f) => f()); }
+/** What moves without end (the light on the hedge, the turning words of Research) moves only while he can see it: not behind another page, and
+    on Home not further down than he has scrolled. It goes on where it was. Everything that ends by itself is left alone. */
+let on = false, home = false; const held = new WeakSet<Animation>();
+const sees = (a: Animation) => { if (!home) return true; const b = (a.effect as KeyframeEffect | null)?.target?.getBoundingClientRect(); return !!b && b.bottom > view[0] && b.top < view[0] + view[1]; };
+export const endless = () => document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity).forEach((a) => {
+  const go = on && sees(a); if (go && held.has(a)) { held.delete(a); a.play(); } else if (!go && a.playState === 'running') { a.pause(); held.add(a); }
+});
+export function stand(b: boolean, h: boolean) { on = b; home = h; endless(); }
+subs.add(endless); document.addEventListener('animationstart', endless, true);
 export function useRise(root: RefObject<HTMLElement>, on: boolean) {
   useEffect(() => {
     const el = root.current; if (!el || !on || less()) return;

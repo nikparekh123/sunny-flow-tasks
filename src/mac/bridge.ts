@@ -26,5 +26,15 @@ if (word.now) {   // only in tests: the same pretend time as the app around it
   window.ResizeObserver = class { private L = new Map<Element, string>(); private t = 0; constructor(private f: ResizeObserverCallback) {} private look = () => { const E: ResizeObserverEntry[] = []; this.L.forEach((was, e) => { const r = e.getBoundingClientRect(), k = `${r.width} ${r.height}`; if (k !== was) { this.L.set(e, k); E.push({ target: e, contentRect: r } as ResizeObserverEntry); } }); if (E.length) this.f(E, this as unknown as ResizeObserver); }; observe(e: Element) { this.L.set(e, ''); if (!this.t) this.t = window.setInterval(this.look, 60); } unobserve(e: Element) { this.L.delete(e); } disconnect() { clearInterval(this.t); this.t = 0; this.L.clear(); } } as unknown as typeof ResizeObserver;
   window.Date = class extends D { constructor(...a: unknown[]) { if (a.length) super(...(a as [number])); else super(D.now() + off); } static now() { return D.now() + off; } } as DateConstructor;
 }
+/** A page that waits behind another is only see-through, so the browser thinks it is on screen and draws on. Here its drawings get their usual
+    pace for the first three seconds, enough to be ready when he comes, and then one picture a second. */
+let shown = false, since = 0, line: [number, FrameRequestCallback][] = [], n = 0, wait = 0; const draw = window.requestAnimationFrame.bind(window), drop = window.cancelAnimationFrame.bind(window), real = new Map<number, number>();
+const flush = () => { clearTimeout(wait); wait = 0; const L = line; line = []; if (L.length) draw((t) => L.forEach(([, f]) => f(t))); };
+window.requestAnimationFrame = (f) => {
+  const id = ++n; if (shown || performance.now() - since < 3000) { real.set(id, draw((t) => { real.delete(id); f(t); })); return id; }
+  line.push([id, f]); if (!wait) wait = window.setTimeout(flush, 1000); return id;
+};
+window.cancelAnimationFrame = (id) => { const r = real.get(id); if (r != null) { drop(r); real.delete(id); } else line = line.filter((x) => x[0] !== id); };
+export const front = (b: boolean) => { if (b === shown) return; shown = b; since = performance.now(); if (b) flush(); };
 window.addEventListener('error', (e) => log(`${e.message} ${e.filename?.split('/').pop()}:${e.lineno}`));
 window.addEventListener('unhandledrejection', (e) => log(`promise ${String((e.reason as Error)?.message ?? e.reason)}`));

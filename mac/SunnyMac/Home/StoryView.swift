@@ -2,13 +2,19 @@
 // engine, so a moving line never redraws the words and a blinking caret never redraws the lines. A click on the picture goes to the next one.
 import SwiftUI
 
+/** A part of the window with a layout of its own. The stories change up to 60 times a second: in here only they are worked out again, not the whole window. */
+struct Apart<V: View>: NSViewRepresentable {
+    let v: V
+    func makeNSView(context: Context) -> NSHostingView<V> { let h = NSHostingView(rootView: v); h.sizingOptions = []; h.safeAreaRegions = []; return h }
+    func updateNSView(_ h: NSHostingView<V>, context: Context) { h.rootView = v }
+}
 struct StoryStage: View {
     @State private var b = Teller.shared
     @Environment(\.showing) private var showing
     var body: some View {
         let s = Feeds.sig
         ZStack(alignment: .topLeading) {
-            Picture(b: b).overlay { StoryHands(stir: b.stir, on: showing) }.padding(.bottom, 120)
+            Apart(v: Picture(b: b)).overlay { StoryHands(stir: b.stir, on: showing) }.padding(.bottom, 120)
             Kind(b: b).padding(.top, 10).padding(.leading, 40)
             VStack(alignment: .leading, spacing: 4) { Headline(b: b); SmallLine(b: b) }.padding(.top, 30).padding(.horizontal, 40).allowsHitTesting(false)
             Dots(b: b).padding(.leading, 40).padding(.bottom, 124).frame(maxHeight: .infinity, alignment: .bottomLeading).allowsHitTesting(false)
@@ -131,7 +137,7 @@ struct StoryHands: NSViewRepresentable {
         func wake() {
             guard on else { return }
             #if DEBUG
-            if Debug.url != nil { if fake == nil { fake = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] t in MainActor.assumeIsolated { guard let self, self.on, self.window != nil, self.b.tick(1.0 / 60) != nil else { self?.fake = nil; return t.invalidate() } } } }; return }   // the screen may be locked while a test runs
+            if Debug.url != nil { if fake == nil { var due = 1, n = 0; fake = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] t in MainActor.assumeIsolated { n += 1; if n < due { return }; guard let self, self.on, self.window != nil, let want = self.b.tick(Double(n) / 60) else { self?.fake = nil; return t.invalidate() }; n = 0; due = Int(60 / want) } } }; return }   // the screen may be locked while a test runs
             #endif
             if link?.isPaused ?? false { last = 0; link?.isPaused = false }
         }

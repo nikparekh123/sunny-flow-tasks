@@ -31,6 +31,7 @@ final class Web: WKWebView {
     @ObservationIgnored private var asks: [String: Int] = [:]
     @ObservationIgnored private var co = ""
     @ObservationIgnored private var shown: Set<WebPage> = []
+    @ObservationIgnored private var part: (CGFloat, CGFloat) = (0, 0)
     @ObservationIgnored private let files = Files()
 
     func view(_ p: WebPage) -> Web {
@@ -64,7 +65,7 @@ final class Web: WKWebView {
     func go(_ p: WebPage, _ path: String) { _ = view(p); tell(p, "__sunny.go('\(path)')") }
     func company(_ t: String) { guard t != co else { tell(.company, "__sunny.top()"); return }; co = t; go(.company, "/research/\(t.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? t)") }
     /** Home's page is taller than the window: this is the part he sees. */
-    func seen(_ y: CGFloat, _ h: CGFloat) { tell(.home, "__sunny.seen(\(Int(y)),\(Int(h)))") }
+    func seen(_ y: CGFloat, _ h: CGFloat) { part = (y, h); tell(.home, "__sunny.seen(\(Int(y)),\(Int(h)))") }
     /** Cmd C on a page of the web: it knows its own numbers. */
     func copy(_ p: WebPage) { tell(p, "__sunny.copy()") }
     /** Coverage scrolls to a company. */
@@ -79,7 +80,7 @@ final class Web: WKWebView {
     fileprivate func heard(_ j: J, _ w: WKWebView?) {
         let p = made.first { $0.value === w }?.key
         switch j["do"].s {
-        case "ready": if let p { ready.insert(p); state(); if p == .company, !co.isEmpty { tell(p, "__sunny.go('/research/\(co)')") }; if p == .sundial { tell(p, "__sunny.go('/sundial/\(max(1, AppState.shared.at.view.rawValue) == 1 ? "forecast" : AppState.shared.at.view.name.lowercased())')") }; tell(p, "__sunny.on(\(shown.contains(p)))") }
+        case "ready": if let p { ready.insert(p); state(); if p == .home { seen(part.0, part.1) }; if p == .company, !co.isEmpty { tell(p, "__sunny.go('/research/\(co)')") }; if p == .sundial { tell(p, "__sunny.go('/sundial/\(max(1, AppState.shared.at.view.rawValue) == 1 ? "forecast" : AppState.shared.at.view.name.lowercased())')") }; tell(p, "__sunny.on(\(shown.contains(p)))") }
         case "tall": let h = CGFloat(j["h"].d); if h > 100, abs(h - tall) > 0.5 { tall = h }
         case "use": Pages.shared.use(j["a"].s, j["p"].s)
         case "done": Pages.shared.done(j["a"].s, j["p"].s)

@@ -7,8 +7,8 @@ import { useMotion } from '@/app/lib/motion';
 import { warm } from '@/app/lib/data';
 import { set, useApp, type Acct } from '@/app/lib/state';
 import { came } from './data';
-import { listen, post, word, type Word } from './bridge';
-import { seen, useRise } from './motion';
+import { front, listen, post, word, type Word } from './bridge';
+import { seen, stand, useRise } from './motion';
 import { useMoment } from './moment';
 
 const Blend = lazy(() => import('@/app/home/Blend')), Performance = lazy(() => import('@/app/performance/Performance')), Research = lazy(() => import('@/app/research/Research')), Company = lazy(() => import('@/app/research/Company')), Sundial = lazy(() => import('./Tabs'));
@@ -36,14 +36,6 @@ const words = () => {
   return L.join('\n');
 };
 
-/** A page that waits behind another stands still: what moves without end (the light on the hedge, the turning words of Research) stops there
-    and goes on where it was when he comes back. Everything that ends by itself is left alone. */
-let still = false; const held = new Set<Animation>();
-const endless = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations === Infinity);
-const hold = () => endless().forEach((a) => { a.pause(); held.add(a); });
-const rest = (b: boolean) => { still = b; if (b) hold(); else { held.forEach((a) => a.play()); held.clear(); } };
-document.addEventListener('animationstart', () => { if (still) hold(); }, true);
-
 const none = { current: null };
 export default function MacShell() {
   const page = word.page, [path, setPath] = useState(location.pathname), sc = useRef<HTMLDivElement>(null), tops = useRef<Record<string, number>>({}), was = useRef(path), home = page === 'home';
@@ -53,7 +45,7 @@ export default function MacShell() {
       state: take, came, seen,
       go: (p: string) => { tops.current[was.current] = sc.current?.scrollTop ?? 0; was.current = p; flushSync(() => setPath(p)); },
       top: () => { if (sc.current) sc.current.scrollTop = 0; },
-      on: (b: boolean) => { document.documentElement.dataset.on = b ? '1' : ''; rest(!b); if (b) window.dispatchEvent(new Event('mac-on')); },
+      on: (b: boolean) => { document.documentElement.dataset.on = b ? '1' : ''; front(b); stand(b, page === 'home'); if (b) window.dispatchEvent(new Event('mac-on')); },
       copy: () => post({ do: 'copy', t: words() }),
       cover: (t: string) => window.dispatchEvent(new CustomEvent('mac-cover', { detail: t })),
     });

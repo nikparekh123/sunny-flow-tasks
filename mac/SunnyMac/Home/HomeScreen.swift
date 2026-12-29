@@ -31,7 +31,7 @@ private struct Stage: View {
     @Environment(\.showing) private var showing
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if h.told { StoryStage().transition(.opacity) } else {
+            if h.told { Apart(v: StoryStage().environment(\.showing, showing)).transition(.opacity) } else {
                 ZStack(alignment: .topLeading) { DayChart().padding(.top, 112).padding(.bottom, 120); Head().padding(.top, 30).padding(.horizontal, 40) }.transition(.opacity)
                     .accessibilityElement(children: .contain).accessibilityLabel("Your day. Use the arrow keys to move through it, space to play it")
             }
