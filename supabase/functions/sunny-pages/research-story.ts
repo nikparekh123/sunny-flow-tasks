@@ -72,6 +72,8 @@ export function yearOf(L: [string, number][] | undefined): number[] | null {
 /** Its quarters, when the reader has them: sales and profit in dollars. */
 interface Quarter { d: string; rev: number | null; net: number | null }
 const quarters = (F: any): Quarter[] => (F?.cur && F.cur !== 'USD' ? [] : ((F?.q ?? []) as Quarter[]).filter((x) => x.rev != null && x.net != null));
+/** To the million, also when a line is in billions: CrowdStrike keeps $25M of $1.6B. */
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const big = (v: number) => (Math.abs(v) >= 1e9 ? `$${(Math.abs(v) / 1e9).toFixed(1)}B` : `$${N0(Math.abs(v) / 1e6)}M`);
 
 export function stories(s: Src, o: One, rep: { fair: number | null; goal: any | null; sold?: number[] | null } | null): Story[] {
@@ -106,7 +108,7 @@ export function stories(s: Src, o: One, rep: { fair: number | null; goal: any | 
   const Q = quarters(F), z = Q[Q.length - 1];
   if (z && Q.length >= 3) {
     const u = Q.every((x) => Math.abs(x.rev!) < 1e9) ? 'M' : 'B', by = u === 'M' ? 1e6 : 1e9;
-    put({ k: 'quarter', w: z.net! >= 0 ? `It sold ${big(z.rev!)} last quarter and kept ${big(z.net!)} of it` : `It sold ${big(z.rev!)} last quarter and lost ${big(z.net!)}`, c: z.net! >= 0 ? 'g' : 'r', l: [['Sales', Q.slice(-5).map((x) => r2(x.rev! / by)), u], ['Profit', Q.slice(-5).map((x) => r2(x.net! / by)), u]], q: 'a quarter' }, 0.45);
+    put({ k: 'quarter', w: z.net! >= 0 ? `It sold ${big(z.rev!)} last quarter and kept ${big(z.net!)} of it` : `It sold ${big(z.rev!)} last quarter and lost ${big(z.net!)}`, c: z.net! >= 0 ? 'g' : 'r', l: [['Sales', Q.slice(-5).map((x) => r3(x.rev! / by)), u], ['Profit', Q.slice(-5).map((x) => r3(x.net! / by)), u]], q: 'a quarter' }, 0.45);
   }
   // 4. where it says it is going (only from a report)
   if (rep?.goal) {
