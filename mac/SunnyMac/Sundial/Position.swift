@@ -23,7 +23,7 @@ struct Position: View {
                     }
                     if n.opens, !n.legs.isEmpty || n.sh != 0 { pay(my) }
                 }.padding(EdgeInsets(top: 0, leading: Dist.beside, bottom: Dist.part, trailing: Dist.beside)).frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
-            }.scrollIndicators(.never)
+            }.tells("today")
         }.contextMenu { CoMenuView(t: n.t) }
     }
     @ViewBuilder private func pay(_ my: Mine) -> some View {

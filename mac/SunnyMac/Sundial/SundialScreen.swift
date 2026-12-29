@@ -9,7 +9,7 @@ struct SundialScreen: View {
             SubBar()
             ZStack(alignment: .top) {
                 Place(on: showing && app.at.view == .today) { Today() }
-                Place(on: showing && app.at.view != .today, key: app.at.view.name) { WebBox(p: .sundial) }
+                Place(on: showing && app.at.view != .today, key: app.at.view.name) { WebBox(p: .sundial).overlay(alignment: .top) { Veil(top: Dist.tabs + Dist.tabsHigh, a: 0, b: 28) } }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.padding(.top, Dist.tabs)
         .onChange(of: app.at, initial: true) { _, a in if a.tab == .sundial, a.co == nil, a.view != .today { Webs.shared.go(.sundial, "/sundial/" + a.view.name.lowercased()) } }
@@ -22,16 +22,18 @@ private struct SubBar: View {
     @State private var side = Dist.wide
     var body: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(SundialTab.allCases, id: \.self) { v in
-                    let on = app.at.view == v
-                    Button { app.go(.sundial, v) } label: { Text(v.name).f(.text, on ? Color(0x161616) : C.ink2, .m).oneLine().padding(.horizontal, 14).frame(minWidth: 96).frame(height: 32).background { if on { Capsule().fill(C.ink).matchedGeometryEffect(id: "p", in: ns) } }.contentShape(Capsule()) }
-                        .buttonStyle(Press(to: 1)).accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }.padding(3).background(C.low, in: Capsule()).animation(Move.go(Move.glide), value: app.at.view)
+            HStack(spacing: 0) { ForEach(SundialTab.allCases, id: \.self) { v in One(v: v, on: app.at.view == v, ns: ns) } }.animation(Move.go(Move.glide), value: app.at.view)
             Spacer(minLength: 20)
             if app.accts.count > 1 { HStack(spacing: 18) { ForEach(app.accts, id: \.self) { a in Who(a: a, on: app.acct == a) { app.acct = a } } } }
-        }.padding(.leading, side - 14).padding(.trailing, side).frame(height: Dist.tabsHigh).onGeometryChange(for: CGFloat.self) { Dist.side($0.size.width) } action: { side = $0 }
+        }.padding(.leading, side - 14).padding(.trailing, side).frame(height: Dist.tabsHigh).modifier(StepsBack()).onGeometryChange(for: CGFloat.self) { Dist.side($0.size.width) } action: { side = $0 }
+    }
+    private struct One: View {
+        let v: SundialTab, on: Bool, ns: Namespace.ID
+        @State private var over = false
+        var body: some View {
+            Button { AppState.shared.go(.sundial, v) } label: { Text(v.name).f(.text, on ? .white : over ? C.ink : C.mute, .m).oneLine().padding(.horizontal, 14).frame(height: 32).background { if on { Capsule().fill(C.light).matchedGeometryEffect(id: "p", in: ns) } }.contentShape(Capsule()) }
+                .buttonStyle(Press(to: 1)).onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over).accessibilityAddTraits(on ? .isSelected : [])
+        }
     }
     private struct Who: View {
         let a: Acct, on: Bool, go: () -> Void
@@ -89,7 +91,7 @@ struct Today: View {
                             group("Look at these", A, by, d); group(need.isEmpty ? "All companies" : "Everything else", B, by, d)
                             if A.isEmpty, B.isEmpty, d != nil, !t.isEmpty { Text("No company with that name.").f(.text, C.mute).padding(.horizontal, 26).padding(.vertical, 20) }
                         }.padding(EdgeInsets(top: 0, leading: 20, bottom: 40, trailing: 12))
-                    }.scrollIndicators(.never).focusable().focusEffectDisabled().focused($focus, equals: .list)
+                    }.tells("today").focusable().focusEffectDisabled().focused($focus, equals: .list)
                         .onChange(of: app.pick) { _, k in if Move.less { r.scrollTo(k ?? "-") } else { withAnimation(Move.menu) { r.scrollTo(k ?? "-") } } }
                 }
             }.frame(width: 372).overlay(alignment: .trailing) { Rectangle().fill(C.hair).frame(width: 1) }
@@ -165,7 +167,7 @@ private struct DayRead: View {
                     }
                 }.padding(.top, 30)
             }.padding(EdgeInsets(top: 40, leading: Dist.beside, bottom: Dist.part, trailing: Dist.beside)).frame(maxWidth: .infinity, alignment: .leading)
-        }.scrollIndicators(.never)
+        }.tells("today")
     }
     private var today: Bool { d.sess == Days.today() }
     private var last: String { today ? "Today, all five together" : "\(Days.weekday(d.sess)), all five together" }

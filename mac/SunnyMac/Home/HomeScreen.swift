@@ -15,7 +15,7 @@ struct HomeScreen: View {
                     WebBox(p: .home).frame(height: max(600, webs.tall))
                 }.padding(.top, Dist.bar)
             }
-            .scrollIndicators(.automatic).contentMargins(.top, Dist.bar, for: .scrollIndicators)
+            .tells("home").contentMargins(.top, Dist.bar, for: .scrollIndicators)
             .onScrollGeometryChange(for: [Int].self) { [Int($0.contentOffset.y / 20) * 20, Int($0.containerSize.height)] } action: { _, z in let top = CGFloat(z[0]) - stage - Dist.bar - (small ? 190 : 106); Webs.shared.seen(top, CGFloat(z[1])) }
         }
         .keeps(app.acct, "timevalue", on: showing)

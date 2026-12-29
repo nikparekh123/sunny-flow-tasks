@@ -26,6 +26,8 @@ nonisolated enum Dist {
 }
 nonisolated enum C {
     static let page = Color(0x101113), card = Color(0x1A1B1E), low = Color(0x222327), raised = Color(0x25262A), picked = Color(0x2A2B30), press = Color(0x303136)
+    /** The picked one of a few: soft gray, never white. In the toolbar and on Sundial's tabs, which have no ground of their own, a light on the window. */
+    static let soft = Color(0x37383C), light = Color.white.opacity(0.085)
     static let ink = Color(0xE4E5E8), ink2 = Color(0xAEB1B8), mute = Color(0x8B8E95), dim = Color(0x5E6168), icon = Color(0xC6C8CD)
     static let gain = Color(0x8CB29B), loss = Color(0xD0868A)
     static let green = Color(0x00ECA0), red = Color(0xFF3D52), yellow = Color(0xFFF000)

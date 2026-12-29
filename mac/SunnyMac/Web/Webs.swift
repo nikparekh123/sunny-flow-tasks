@@ -55,7 +55,7 @@ final class Web: WKWebView {
 
     /** What every page has to know: whose numbers, hidden or not, the size of the window, the time. */
     private func word(_ p: WebPage) -> String {
-        let a = AppState.shared, d: [String: Any] = ["page": p.rawValue, "acct": a.acct.rawValue, "accts": a.accts.map(\.rawValue), "hide": a.hidden, "uid": a.uid ?? "", "online": Pages.shared.online, "less": Debug.less, "room": ["wide": Dist.wide, "small": Dist.small, "first": Dist.first - Dist.bar, "under": Dist.under, "part": Dist.part], "now": Debug.url == nil ? 0 : Days.now().timeIntervalSince1970 * 1000]
+        let a = AppState.shared, d: [String: Any] = ["page": p.rawValue, "acct": a.acct.rawValue, "accts": a.accts.map(\.rawValue), "hide": a.hidden, "uid": a.uid ?? "", "online": Pages.shared.online, "less": Debug.less, "room": ["wide": Dist.wide, "small": Dist.small, "first": Dist.first, "under": Dist.under, "part": Dist.part], "now": Debug.url == nil ? 0 : Days.now().timeIntervalSince1970 * 1000]
         return String(decoding: (try? JSONSerialization.data(withJSONObject: d)) ?? Data("{}".utf8), as: UTF8.self)
     }
     private func tell(_ p: WebPage, _ js: String) { if ready.contains(p) { made[p]?.evaluateJavaScript("window.__sunny&&(\(js))") } }
@@ -90,6 +90,7 @@ final class Web: WKWebView {
         case "sundial": let a = AppState.shared; if let t = j["t"].str { a.pick = t }; a.go(.sundial, SundialTab.allCases.first { $0.name.lowercased() == j["v"].s } ?? .today)
         case "acct": if let a = Acct(rawValue: j["a"].s) { AppState.shared.acct = a }
         case "tick": Haptic.tick()
+        case "down": if let p { Quiet.shared.scrolled(p.rawValue, j["y"].d == 1) }
         case "copy": Copy.text(j["t"].s)
         case "log": #if DEBUG
             print("WEB", p?.rawValue ?? "", j["t"].s)

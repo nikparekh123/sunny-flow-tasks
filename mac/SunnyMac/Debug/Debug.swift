@@ -16,6 +16,8 @@ nonisolated enum Debug {
     static let drive: String? = arg("-drive")
     static let lock: Bool = ProcessInfo.processInfo.arguments.contains("-lock")
     static let less: Bool = ProcessInfo.processInfo.arguments.contains("-less")
+    /** The test camera cannot draw glass, so tests get a plain color in its place. */
+    static let flat: Bool = url != nil && !ProcessInfo.processInfo.arguments.contains("-glass")
     #else
     static let url: String? = nil
     static func now() -> Date { Date() }
@@ -24,5 +26,6 @@ nonisolated enum Debug {
     static let drive: String? = nil
     static let lock = false
     static let less = false
+    static let flat = false
     #endif
 }

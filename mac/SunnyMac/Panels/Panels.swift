@@ -76,7 +76,7 @@ struct ActivityPanel: View {
                     if let m {
                         VStack(alignment: .leading, spacing: 6) { ForEach(m.sync, id: \.b) { x in let n = T.filter { $0.b == x.b }.reduce(0) { $0 + $1.n }
                             HStack(spacing: 8) { Circle().fill(late(x.at) ? C.yellow : C.gain).frame(width: 7, height: 7); Text(x.b.name).f(.note, nil, .s); Text("\(n > 0 ? Fmt.many(n, "trade", "trades") : "No trades") today \u{00B7} \(synced(x.at))").f(.note, C.mute) }.oneLine().accessibilityElement(children: .combine) } }
-                        if app.accts.contains(.T) { Picker("Whose trades", selection: $who) { Text("All").tag(Acct.T); Text("Sunny").tag(Acct.S); Text("Nicolay").tag(Acct.N) }.pickerStyle(.segmented).labelsHidden().controlSize(.large) }
+                        if app.accts.contains(.T) { Picker("Whose trades", selection: $who) { Text("All").tag(Acct.T); Text("Sunny").tag(Acct.S); Text("Nicolay").tag(Acct.N) }.pickerStyle(.segmented).labelsHidden().controlSize(.large).tint(C.soft) }
                         HStack(alignment: .firstTextBaseline, spacing: 8) { Text("Today").f(.title); Text(now.map { Fmt.many($0.n, "trade", "trades") } ?? "none").f(.text, C.mute); Spacer(); if let l = m.last, let t = Days.date(l), seen.new(t) { Button { seen.read(l) } label: { Text("Mark all read").f(.note, C.ink2, .m) }.buttonStyle(Press()) } }.oneRow()
                         if let now { VStack(spacing: 10) { ForEach(now.g) { Card(g: $0, new: seen.new($0.t)) } } } else { Text(none).f(.text, C.mute) }
                         VStack(spacing: 10) { ForEach(old) { d in
@@ -85,7 +85,7 @@ struct ActivityPanel: View {
                         } }
                     }
                 }.padding(EdgeInsets(top: 0, leading: 24, bottom: 40, trailing: 24))
-            }.scrollIndicators(.never)
+            }
         }
         .padding(.top, 56).frame(width: 440).frame(maxHeight: .infinity, alignment: .top).background(Color(0x17181B)).overlay(alignment: .leading) { Rectangle().fill(C.hair).frame(width: 1) }.contentShape(Rectangle())
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal).task { await seen.pull() }
@@ -134,4 +134,4 @@ struct SheetView: View {
     }
 }
 /** Performance is the web's page. The drag between two dates is added to its chart. */
-struct PerformanceScreen: View { var body: some View { WebBox(p: .performance).padding(.top, Dist.bar) } }
+struct PerformanceScreen: View { var body: some View { WebBox(p: .performance) } }

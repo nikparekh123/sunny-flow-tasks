@@ -27,7 +27,7 @@ final class Driver {
         switch c {
         case "#": return ""
         case "wait": await rest(n.first ?? 1); return "ok"
-        case "size": guard let w = win, n.count == 2 else { return "no window" }; w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1); w.ignoresMouseEvents = true; w.collectionBehavior = [.stationary, .ignoresCycle]; w.setFrame(NSRect(x: 0, y: 0, width: n[0], height: n[1]), display: true, animate: false); w.alphaValue = 1   /* under the desktop picture: nobody sees it, and it can still be photographed */; await rest(0.3); return "\(w.frame.size)"
+        case "size": guard let w = win, n.count == 2 else { return "no window" }; if NSApp.activationPolicy() == .prohibited { NSApp.setActivationPolicy(.accessory); w.orderBack(nil) }   /* it starts as a program that can never come to the front; now it may have a window, behind everything */; w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1); w.ignoresMouseEvents = true; w.collectionBehavior = [.stationary, .ignoresCycle]; w.setFrame(NSRect(x: 0, y: 0, width: n[0], height: n[1]), display: true, animate: false); w.alphaValue = 1   /* under the desktop picture: nobody sees it, and it can still be photographed */; await rest(0.3); return "\(w.frame.size)"
         case "other": // other path: the sheet, the settings or another window of ours
             guard let o = win?.attachedSheet ?? NSApp.windows.filter({ $0 !== win && $0.contentView != nil && $0.frame.width > 200 && $0.frame.height > 100 && !$0.className.contains("StatusBar") && !$0.className.contains("TUINS") && !$0.className.contains("SPRounded") }).last, let v = o.contentView?.superview ?? o.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return "no other window" }
             v.cacheDisplay(in: v.bounds, to: r); return r.cgImage.map { save($0, a[1], o.className) } ?? "no image"
@@ -38,6 +38,8 @@ final class Driver {
         case "click": guard n.count >= 2 else { return "?" }; let p = pt(n[0], n[1]); mouse(.mouseMoved, p); mouse(.leftMouseDown, p); await rest(0.04); mouse(.leftMouseUp, p); await rest(0.05); return "ok"
         case "right": let p = pt(n[0], n[1]); mouse(.rightMouseDown, p); mouse(.rightMouseUp, p); return "ok"
         case "move": let q = pt(n[0], n[1]); mouse(.mouseMoved, q); if let w = win, let v = w.contentView?.superview?.hitTest(q), let e = NSEvent.mouseEvent(with: .mouseMoved, location: q, modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) { v.mouseMoved(with: e); return "\(type(of: v))" }; return "ok"
+        case "real": return await shot(a[1], real: true) + " \(NSApp.isActive)"
+        case "near": Quiet.shared.near = n.first == 1; return "\(Quiet.shared.a) " + (win?.contentView?.superview.map { v in v.trackingAreas.filter { $0.owner is NSView && $0.options.contains(.activeInActiveApp) }.map { "\($0.rect) flipped \(v.isFlipped)" }.joined(separator: ", ") } ?? "")
         case "down": mouse(.leftMouseDown, pt(n[0], n[1])); return "ok"
         case "drag": mouse(.leftMouseDragged, pt(n[0], n[1])); return "ok"
         case "up": mouse(.leftMouseUp, pt(n[0], n[1])); return "ok"
@@ -79,11 +81,11 @@ final class Driver {
         return r.isEmpty ? "sent" : r
     }
     /** A picture of the app's own window. The window server's when it gives one, else the window draws itself and the web pages are laid into it. */
-    private func shot(_ path: String, over: Bool = false) async -> String {
+    private func shot(_ path: String, over: Bool = false, real: Bool = false) async -> String {
         guard let w = win else { return "no window" }
         typealias F = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         let locked = win?.level.rawValue ?? 0 < 0 || (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false   // behind a locked screen the server gives a white sheet
-        if !locked, let h = dlopen(nil, RTLD_LAZY), let q = dlsym(h, "CGWindowListCreateImage") { let f = unsafeBitCast(q, to: F.self); if let i = f(.null, 8, UInt32(w.windowNumber), 1 | 8)?.takeRetainedValue(), i.width > 100 { return save(i, path, "server") } }
+        if real || !locked, let h = dlopen(nil, RTLD_LAZY), let q = dlsym(h, "CGWindowListCreateImage") { let f = unsafeBitCast(q, to: F.self); if let i = f(.null, 8, UInt32(w.windowNumber), 1 | 8)?.takeRetainedValue(), i.width > 100 { return save(i, path, "server") } }
         guard let v = w.contentView?.superview, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return "no view" }
         v.cacheDisplay(in: v.bounds, to: r); let k = CGFloat(r.pixelsWide) / v.bounds.width
         guard let c = CGContext(data: nil, width: r.pixelsWide, height: r.pixelsHigh, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let base = r.cgImage else { return "no context" }

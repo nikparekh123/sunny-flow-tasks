@@ -7,11 +7,15 @@ const INSVG = new Set(['text', 'tspan', 'g', 'path', 'circle', 'rect', 'line', '
 const turn = (n: number): [number, number, number?] | null => (n >= 36 ? [28, 36, 500] : n >= 22 ? [20, 26, 600] : n >= 17.5 ? [17, 24] : n === 16 ? [15, 21] : n > 13 && n < 15 ? [13, 18] : n < 12 ? [12, 16] : null);
 const tight = (v: unknown) => typeof v === 'string' && /^-0?\.0/.test(v), size = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && /^[\d.]+px$/.test(v) ? parseFloat(v) : null);
 
+/** No white buttons on the Mac: the picked one is a soft gray with light words (11% white, the same as C.soft in Theme.swift on a dark ground). And no list hides the scrollers of macOS. */
+const LIGHT = /^(#E4E5E8|#F2F3F5|#FFF|#FFFFFF|rgb\(228, ?229, ?232\))$/i, SOFT = 'rgba(255,255,255,.11)';
 /** An element of a page on its way to the screen. */
 export function look(tag: string, p: Record<string, unknown>): Record<string, unknown> {
   const s = p.style as Css | undefined, h = p.dangerouslySetInnerHTML as { __html: string } | undefined; if (!s && !h) return p;
   const o = { ...p }; if (h) o.dangerouslySetInnerHTML = { __html: html(h.__html) }; if (!s) return o;
   const n = INSVG.has(tag) ? null : size(s.fontSize), t = n == null ? null : turn(n), c: Css = { ...s };
+  if ((tag === 'button' || p.role === 'button') && LIGHT.test(String(s.background ?? s.backgroundColor)) && s.color) { c.background = SOFT; delete c.backgroundColor; c.color = '#fff'; }
+  if (s.scrollbarWidth) delete c.scrollbarWidth;
   if (tight(s.letterSpacing)) c.letterSpacing = n != null && n >= 85 ? '-.02em' : '-.015em';
   if (+(s.fontWeight as number) === 700) c.fontWeight = 600;
   if (t) { c.fontSize = t[0]; c.lineHeight = `${t[1]}px`; if (t[2]) c.fontWeight = t[2]; }

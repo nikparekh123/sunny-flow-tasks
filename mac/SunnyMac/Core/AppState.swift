@@ -22,7 +22,7 @@ nonisolated struct Spot: Equatable, Sendable { var tab: Tab, view: SundialTab = 
     /** From which side the page on screen came in, in points. */
     private(set) var from: CGFloat = 0
     /** The company opened in Sundial's list. Nothing is the whole day. */
-    var pick: String?
+    var pick: String? { didSet { if pick != oldValue { Quiet.shared.scrolled("today", false) } } }
     var activity = false
     var find = false
     /** A small window over the page: what changed, or the keys. */

@@ -33,12 +33,12 @@ struct Calm<B: View>: View {
         ZStack { C.page; VStack(spacing: 0) { SunMark(size: 96, w: 4.2); Text(t).f(.title).padding(.top, 30).accessibilityAddTraits(.isHeader); Text(s).f(.text, C.mute).multilineTextAlignment(.center).frame(maxWidth: 380).wraps().padding(.top, 6); below() }.padding(40) }.accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
     }
 }
-/** The one light button: ink on a light pill. It gets a little fainter under the pointer and never grows. */
+/** The one button of a page that has only one: light words on soft gray. It gets a little lighter under the pointer and never grows. */
 struct Light: View {
     let t: String; var w: CGFloat = 160, finger = false, busy = false; let go: () -> Void
     @State private var over = false
     var body: some View {
-        Button(action: go) { HStack(spacing: 9) { if finger { Image(systemName: "touchid").font(.system(size: 17, weight: .medium)) }; if busy { ProgressView().controlSize(.small).tint(Color(0x161616)).colorScheme(.light) }; Text(t).f(.text, Color(0x161616), .s) }.oneLine().foregroundStyle(Color(0x161616)).frame(width: w, height: 44).background(C.ink.opacity(over ? 0.9 : 1), in: Capsule()).contentShape(Capsule()) }
+        Button(action: go) { HStack(spacing: 9) { if finger { Image(systemName: "touchid").font(.system(size: 17, weight: .medium)) }; if busy { ProgressView().controlSize(.small) }; Text(t).f(.text, C.ink, .s) }.oneLine().foregroundStyle(C.ink).frame(width: w, height: 44).background(over ? Color(0x44464B) : C.soft, in: Capsule()).contentShape(Capsule()) }
             .buttonStyle(Press(to: 0.8)).onHover { over = $0 }.animation(.easeOut(duration: 0.12), value: over)
     }
 }

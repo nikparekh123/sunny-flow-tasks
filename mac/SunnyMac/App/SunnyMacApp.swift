@@ -17,7 +17,7 @@ import SwiftUI
 final class Delegate: NSObject, NSApplicationDelegate {
     #if DEBUG
     /** A test runs out of sight: no icon, no menu bar item, its window under the desktop picture, and it never takes the keyboard. */
-    func applicationWillFinishLaunching(_ n: Notification) { if Debug.drive != nil { NSApp.setActivationPolicy(.accessory) } }
+    func applicationWillFinishLaunching(_ n: Notification) { if Debug.drive != nil { NSApp.setActivationPolicy(.prohibited) } }
     #endif
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)   // the design is dark all day

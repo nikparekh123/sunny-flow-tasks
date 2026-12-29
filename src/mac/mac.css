@@ -4,7 +4,7 @@ html,body,#root{background:transparent!important;height:auto}
 html{-webkit-user-select:none;user-select:none;cursor:default;overscroll-behavior:none}
 body{overflow:hidden;font-feature-settings:normal}
 input,textarea{-webkit-user-select:text;user-select:text}
-.mw{color:#E4E5E8;font-variant-numeric:tabular-nums;--chart:max(372px,calc(100vh - 428px));--side:var(--wide)}
+.mw{color:#E4E5E8;font-variant-numeric:tabular-nums;--chart:max(372px,calc(100vh - 503px));--side:var(--wide)}
 .mw-page{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;isolation:isolate}
 .mw-tall{position:relative;overflow:hidden}
 /* a Mac shows the arrow on its buttons, never the hand of a web page */
@@ -13,6 +13,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 /* the light on what the mouse is over, and nothing that grows, shrinks or bounces when it is pressed */
 .mw .rs-tile>span:first-child{transition:background-color .15s}.mw .rs-tile:hover>span:first-child{background-color:rgba(255,255,255,.03)}
 .mw button:active{transform:none}
+/* a picked box has a thin light edge, never a white one */
+.mw [data-f][aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)!important}.mw .cq-c[aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(255,255,255,.42)!important}
+.mw .mac-flt button{transition:color .15s}.mw .mac-flt button[aria-pressed=false]:hover{color:#E4E5E8!important}
 /* the parts of the web that the window has itself */
 .mw [aria-label^="Back"]{display:none!important}
 .mw[data-page=company] [data-top-line]>span:first-of-type,.mw[data-page=company] h1{margin-left:0!important}
