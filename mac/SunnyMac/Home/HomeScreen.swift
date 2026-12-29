@@ -20,8 +20,10 @@ struct HomeScreen: View {
         }
         .keeps(app.acct, "timevalue", on: showing)
         .keeps(app.acct, "home", on: showing)
-        .onChange(of: app.acct) { HomeModel.shared.pick(HomeModel.shared.i) }   // another account: its line is drawn anew
-        .onChange(of: app.play) { if HomeModel.shared.i == 2 { HomeModel.shared.pick(0) }; HomeModel.shared.play() }
+        .keeps(app.acct, "market", on: showing)
+        .keeps(app.acct, "marketnow", on: showing)
+        .onChange(of: app.acct) { if !HomeModel.shared.told { HomeModel.shared.pick(HomeModel.shared.i) } }   // another account: its line is drawn anew
+        .onChange(of: app.play) { if HomeModel.shared.told || HomeModel.shared.i == 2 { HomeModel.shared.pick(0) }; HomeModel.shared.play() }
     }
 }
 private struct Stage: View {
@@ -29,12 +31,14 @@ private struct Stage: View {
     @Environment(\.showing) private var showing
     var body: some View {
         ZStack(alignment: .topLeading) {
-            DayChart().padding(.top, 112).padding(.bottom, 120)
-            HStack(alignment: .top, spacing: 40) { Head(); Spacer(minLength: 0); Stories() }.padding(.top, 30).padding(.horizontal, 40)
+            if h.told { StoryStage().transition(.opacity) } else {
+                ZStack(alignment: .topLeading) { DayChart().padding(.top, 112).padding(.bottom, 120); Head().padding(.top, 30).padding(.horizontal, 40) }.transition(.opacity)
+                    .accessibilityElement(children: .contain).accessibilityLabel("Your day. Use the arrow keys to move through it, space to play it")
+            }
+            Stories().padding(.top, 8).padding(.trailing, 40).frame(maxWidth: .infinity, alignment: .trailing)   // in the row of the small word: a long story has the whole width
             VStack { Spacer(minLength: 0); FootRow() }.padding(.horizontal, 40).padding(.bottom, 22)
         }
         .onChange(of: showing, initial: true) { _, s in if s { h.begin() } }
-        .accessibilityElement(children: .contain).accessibilityLabel("Your day. Use the arrow keys to move through it, space to play it")
     }
 }
 /** The small word, the sentence and the line under it. They change with the hand, at once. */
@@ -53,8 +57,8 @@ private struct Head: View {
 }
 private struct Stories: View {
     @State private var h = HomeModel.shared
-    var body: some View { HStack(spacing: 24) { ForEach(0..<3, id: \.self) { i in Story(n: HomeModel.names[i], on: h.i == i) { h.pick(i) } } }.padding(.top, 9) }
-    private struct Story: View {
+    var body: some View { HStack(spacing: 24) { Word(n: "Stories", on: h.told) { h.tell() }; ForEach(0..<3, id: \.self) { i in Word(n: HomeModel.names[i], on: !h.told && h.i == i) { h.pick(i) } } } }
+    private struct Word: View {
         let n: String, on: Bool, go: () -> Void
         @State private var over = false
         var body: some View { Button(action: go) { Text(n).f(.text, on || over ? C.ink : C.mute, .m).oneLine() }.buttonStyle(Press()).onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over).accessibilityAddTraits(on ? .isSelected : []) }
@@ -64,12 +68,14 @@ struct Triangle: Shape { let up: Bool; nonisolated func path(in r: CGRect) -> Pa
 /** Play, and what the five parts had made at that moment. */
 private struct FootRow: View {
     @State private var h = HomeModel.shared
+    @State private var b = Teller.shared
     @State private var over = false
     var body: some View {
+        let runs = h.told ? !b.paused : h.playing, say = h.told ? (runs ? "Stop the stories" : "Go on with the stories") : runs ? "Pause" : "Play the day"
         HStack(alignment: .center, spacing: 20) {
-            Button { h.play() } label: {
-                ZStack { Circle().fill(over ? C.press : C.low); if h.playing { HStack(spacing: 3.4) { Capsule().frame(width: 2.6, height: 11); Capsule().frame(width: 2.6, height: 11) }.foregroundStyle(C.ink) } else { Glyph(d: "M3.500 1.800v10.400L12 7z", box: 14).fill(C.ink).overlay(Glyph(d: "M3.500 1.800v10.400L12 7z", box: 14).stroke(C.ink, style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))).frame(width: 14, height: 14) } }.frame(width: 44, height: 44).contentShape(Circle())
-            }.buttonStyle(Press(to: 0.8)).onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over).help(h.playing ? "Pause" : "Play the day").accessibilityLabel(h.playing ? "Pause" : "Play the day")
+            Button { if h.told { b.pause() } else { h.play() } } label: {
+                ZStack { Circle().fill(over ? C.press : C.low); if runs { HStack(spacing: 3.4) { Capsule().frame(width: 2.6, height: 11); Capsule().frame(width: 2.6, height: 11) }.foregroundStyle(C.ink) } else { Glyph(d: "M3.500 1.800v10.400L12 7z", box: 14).fill(C.ink).overlay(Glyph(d: "M3.500 1.800v10.400L12 7z", box: 14).stroke(C.ink, style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))).frame(width: 14, height: 14) } }.frame(width: 44, height: 44).contentShape(Circle())
+            }.buttonStyle(Press(to: 0.8)).onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over).help(say).accessibilityLabel(say)
             ForEach(Array(h.foot.enumerated()), id: \.offset) { _, f in
                 HStack(spacing: 0) {
                     Rectangle().fill(C.hair).frame(width: 1, height: 45)

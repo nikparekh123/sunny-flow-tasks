@@ -11,14 +11,18 @@ import SwiftUI
             .windowToolbarStyle(.unified(showsTitle: false)).windowResizability(.contentMinSize).defaultSize(width: 1470, height: 861)
             .commands { Menus(on: ses.step == .on && !lock.shut, signed: ses.step == .on, locks: Prefs.shared.lock, accts: app.accts, acct: app.acct, hide: app.hide, can: !app.past.isEmpty) }
         Settings { SettingsForm() }
-        MenuBarExtra(isInserted: Binding { Prefs.shared.clock } set: { Prefs.shared.clock = $0 }) { BarPanel() } label: { BarLabel() }.menuBarExtraStyle(.window)
+        MenuBarExtra(isInserted: Binding { Prefs.shared.clock && Debug.drive == nil } set: { Prefs.shared.clock = $0 }) { BarPanel() } label: { BarLabel() }.menuBarExtraStyle(.window)
     }
 }
 final class Delegate: NSObject, NSApplicationDelegate {
+    #if DEBUG
+    /** A test runs out of sight: no icon, no menu bar item, its window under the desktop picture, and it never takes the keyboard. */
+    func applicationWillFinishLaunching(_ n: Notification) { if Debug.drive != nil { NSApp.setActivationPolicy(.accessory) } }
+    #endif
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)   // the design is dark all day
         NSWindow.allowsAutomaticWindowTabbing = false
-        Heart.shared.start(); Banners.shared.start(); DockIcon.shared.start(); HotKey.shared.start(); Shortcuts.start(); Focus.look()
+        Heart.shared.start(); Banners.shared.start(); DockIcon.shared.start(); if Debug.drive == nil { HotKey.shared.start() }; Shortcuts.start(); Focus.look()
         #if DEBUG
         setvbuf(stdout, nil, _IOLBF, 0); Driver.shared.start()
         #endif
@@ -51,7 +55,7 @@ final class Heart {
     func on() {
         guard !going else { return }; going = true; let a = AppState.shared.every.rawValue
         for p in ["home", "sundial", "activity"] { Pages.shared.use(a, p) }
-        DayStore.shared.start(); Live.shared.start(); Task { await MineStore.shared.pull(); await Notices.shared.pull() }
+        DayStore.shared.start(); Live.shared.start(); Pages.shared.ahead(); Task { await MineStore.shared.pull(); await Notices.shared.pull() }
     }
     func off() { guard going else { return }; going = false; let a = AppState.shared.every.rawValue; for p in ["home", "sundial", "activity"] { Pages.shared.done(a, p) } }
 }

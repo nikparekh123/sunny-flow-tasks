@@ -15,6 +15,9 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
 @Observable final class HomeModel {
     static let shared = HomeModel()
     static let names = ["Your day", "Against the market", "Time value"], n = 220
+    /** The stories run by themselves, over the whole of Home (Nik, 29 December). The three charts of his day are one press away. */
+    private(set) var told = true
+    func tell() { guard !told else { return }; pick(0); withAnimation(Move.go(Move.fade)) { told = true } }
     private(set) var i = 0
     /** Where the hand is, 0 to 1, and where it glides to. */
     private(set) var t = 1.0
@@ -52,7 +55,7 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
     func slide(_ dx: Double) { set(to + dx / 1600) }
     /** While the day plays, the trackpad ticks at every moment too. */
     private func ticks() { let on = tale.ev.last { t >= $0.t && t - $0.t < 0.01 }?.t; if on != tick { tick = on; if on != nil { Haptic.tick() } } }
-    func pick(_ x: Int) { over = nil; i = (x + 3) % 3; t = 1; to = 1; g = 0; playing = false; stir += 1 }
+    func pick(_ x: Int) { if x < 0 || x > 2 { return tell() }; if told { withAnimation(Move.go(Move.fade)) { told = false } }; over = nil; i = x; t = 1; to = 1; g = 0; playing = false; stir += 1 }
     func play() { if t > 0.995 { t = 0; to = 0 }; playing.toggle(); stir += 1 }
     /** The moment before or after; without moments, a step of 4%. */
     func key(_ dir: Int) {
@@ -77,7 +80,9 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
         return Tale(k: 1, L: [.init(n: "You", c: C.ink, w: 2.25, pop: true, v: Self.soft(grid { c.at(m($0)) }))] + ["SPY", "QQQ", "IWM"].filter { d.ix[$0] != nil }.map { t in .init(n: t, c: C.ink2, w: 1.25, dots: true, v: grid { d.index(t, m($0)) ?? 0 }) }, ev: [], soon: soon, end: end, start: "9:30 AM", now: now, pct: true)
     }
     /** Readings five minutes apart meet without a corner. The first and the last stay exact. */
-    private static func soft(_ v: [Double]) -> [Double] { var a = v; for _ in 0..<5 { var b = a; for i in 1..<max(1, a.count - 1) { b[i] = (a[i - 1] + 2 * a[i] + a[i + 1]) / 4 }; a = b }; return a }
+    static func soft(_ v: [Double]) -> [Double] { var a = v; for _ in 0..<5 { var b = a; for i in 1..<max(1, a.count - 1) { b[i] = (a[i - 1] + 2 * a[i] + a[i + 1]) / 4 }; a = b }; return a }
+    /** A day in percent of what the account was worth that morning, at even points: his line behind the stories. */
+    static func line(_ d: DayModel) -> [Double] { let c = Curve(d.ticks.map { ($0.m, $0.made / max(1, d.base) * 100) }); return soft((0...n).map { c.at(Double($0) / Double(n) * d.last) }) }
     /** The moments of the day. Two that would stand on each other are told as one. */
     private var moments: [Tale.Ev] {
         guard d.last > 0 else { return [] }; var G: [[Turn]] = []

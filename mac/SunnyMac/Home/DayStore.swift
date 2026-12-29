@@ -33,6 +33,7 @@ nonisolated struct DayModel: Sendable, Equatable {
     private var days: [Acct: DayModel] = [:]
     /** The day of the account on screen, and the day of everything together (the menu bar's). */
     var d: DayModel { days[AppState.shared.acct] ?? DayModel() }
+    func of(_ a: Acct) -> DayModel { days[a] ?? DayModel() }
     var all: DayModel { days[AppState.shared.every] ?? DayModel() }
     /** Nothing was ever read, so there is no line to draw. */
     private(set) var none = false

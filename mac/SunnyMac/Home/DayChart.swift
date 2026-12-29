@@ -120,7 +120,7 @@ struct Hands: NSViewRepresentable {
         override func mouseUp(with e: NSEvent) { h.down = false; wake() }
         override func scrollWheel(with e: NSEvent) { if abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) { h.down = true; h.slide(-Double(e.scrollingDeltaX) * (e.hasPreciseScrollingDeltas ? 1 : 12)); wake(); if e.phase == .ended || e.phase == .cancelled || !e.momentumPhase.isEmpty { h.down = false } } else { nextResponder?.scrollWheel(with: e) } }
         override func keyDown(with e: NSEvent) {
-            switch e.keyCode { case 123: h.key(-1); case 124: h.key(1); case 126: h.pick(h.i - 1); case 125: h.pick(h.i + 1); case 49: h.play(); default: super.keyDown(with: e); return }; wake()
+            switch e.keyCode { case 123: h.key(-1); case 124: h.key(1); case 126: h.pick(h.i - 1); case 125: h.pick(h.i + 1 > 2 ? -1 : h.i + 1); case 49: h.play(); default: super.keyDown(with: e); return }; wake()
         }
         /** The moment under the pointer. */
         private func moment(_ e: NSEvent) -> Tale.Ev? { let (a, b, _) = DayChart.ends(bounds.width, h.tale.end), x = convert(e.locationInWindow, from: nil).x; return h.tale.ev.filter { abs(a + (b - a) * $0.t - x) < 12 }.min { abs(a + (b - a) * $0.t - x) < abs(a + (b - a) * $1.t - x) } }

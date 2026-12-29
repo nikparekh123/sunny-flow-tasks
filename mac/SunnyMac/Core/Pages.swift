@@ -86,6 +86,37 @@ final class Entry {
     }
     /** Ask for a page before it is opened. */
     func warm(_ acct: String, _ page: String) { let e = entry(acct, page); if e.raw == nil { Task { await load(e) } } }
+    // ---- everything ahead ----
+    @ObservationIgnored private var all: Task<Void, Never>?
+    /** Every page of every account, and every company he holds or follows, is on this Mac before he opens it. Which ones changed is one small
+        question every five minutes, and only those are loaded again, at most forty in one go. */
+    func ahead() {
+        guard all == nil else { return }
+        all = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            while !Task.isCancelled {
+                await self?.sweep(); try? await Task.sleep(for: .seconds(300), tolerance: .seconds(20))
+            }
+        }
+    }
+    private static let every = ["home", "sundial", "timevalue", "blend", "forecast", "perf", "perfdays", "research", "market", "marketnow"]
+    private func sweep() async {
+        let B = AppState.shared.accts.map(\.rawValue); guard !B.isEmpty else { return }
+        guard let j = (try? await API.shared.get("pages?select=book_id,page,stamp&book_id=in.(\(B.joined(separator: ",")))&or=(page.in.(\(Self.every.joined(separator: ","))),page.like.company*)&order=page,book_id&limit=1000")).flatMap({ J(data: $0) }) else { return }
+        var need: [String: [Entry]] = [:]
+        for r in j.a {
+            let e = entry(r["book_id"].s, r["page"].s); if !e.opened { e.opened = true; if let k = await Self.kept(e.key) { put(e, k) } }
+            if e.stamp != r["stamp"].s, e.users == 0 { need[e.acct, default: []].append(e) }   // what is on screen asks for itself
+        }
+        for (a, E) in need { for i in stride(from: 0, to: E.count, by: 40) {
+            let L = Array(E[i..<min(E.count, i + 40)]), n = L.map { "\"\($0.page)\"" }.joined(separator: ",").addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+            guard let d = try? await API.shared.get("pages?book_id=eq.\(a)&page=in.(\(n))&select=page,data,stamp,built_at") else { return }
+            for (p, one) in await Self.split(d) { let e = entry(a, p); if let r = await Self.read(one, e.key) { put(e, r) } }
+            try? await Task.sleep(for: .milliseconds(200))
+        } }
+    }
+    /** Many packages in one reply, each made into a reply of its own. */
+    @concurrent nonisolated private static func split(_ d: Data) async -> [(String, Data)] { (J(data: d)?.a ?? []).compactMap { r in r.v.flatMap { try? JSONSerialization.data(withJSONObject: [$0]) }.map { (r["page"].s, $0) } } }
     /** While something on screen uses a page, it is asked for again and again. */
     func use(_ acct: String, _ page: String) {
         let e = entry(acct, page); e.users += 1; guard e.users == 1 else { return }
@@ -100,7 +131,7 @@ final class Entry {
     func done(_ acct: String, _ page: String) { let e = entry(acct, page); e.users = max(0, e.users - 1); if e.users == 0 { e.loop?.cancel(); e.loop = nil } }
     /** The Mac woke up, or the internet is back: everything in use asks at once. */
     func again() { for e in made.values where e.users > 0 { Task { await load(e) } } }
-    func drop() { for e in made.values { e.raw = nil; e.at = nil; e.stamp = ""; e.opened = false; e.missing = false; e.version += 1; tell(e) }; fresh = nil; Kept.clear() }
+    func drop() { all?.cancel(); all = nil; for e in made.values { e.raw = nil; e.at = nil; e.stamp = ""; e.opened = false; e.missing = false; e.version += 1; tell(e) }; fresh = nil; Kept.clear() }
 }
 extension View {
     /** Keeps a page's package fresh while this view is there and `on` is true. */

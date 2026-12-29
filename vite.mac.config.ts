@@ -8,7 +8,7 @@ import path from 'path';
 const at = (p: string) => path.resolve(__dirname, p), APP = at('src/app') + '/';
 /** The six text sizes: 28, 20, 17, 15, 13 and 12 (sunny-mac/02-BUILD). */
 export const six = (n: number): [number, number] => (n >= 36 ? [28, 36] : n >= 22 ? [20, 26] : n >= 17.5 ? [17, 24] : n >= 15 ? (n >= 16.5 ? [17, 24] : [15, 21]) : n >= 12.6 ? [13, 18] : [12, 16]);
-/** Rules in the pages' own CSS. Sizes on an element itself are turned in mac.css. */
+/** Rules in the pages' own CSS. Sizes on an element itself are turned in src/mac/jsx/look.ts. */
 const css = (s: string) => s.replace(/(?<=[\w\])>*~+-])\{[^{}`'"=<$]*\}/g, (b) => (!b.includes('font-size:') ? b : b
   .replace(/font-size:([\d.]+)px;line-height:([\d.]+)px/g, (_, n) => { const [a, l] = six(+n); return `font-size:${a}px;line-height:${l}px${+n >= 36 ? ';font-weight:500' : ''}`; }).replace(/font-size:([\d.]+)px(?!;line-height)/g, (_, n) => `font-size:${six(+n)[0]}px`)).replace(/font-weight:700/g, 'font-weight:600'));
 
@@ -51,6 +51,6 @@ function mac(): Plugin {
   };
 }
 export default defineConfig({
-  base: '/', publicDir: false, plugins: [mac(), react()], resolve: { alias: { '@': at('src') }, dedupe: ['react', 'react-dom'] },
+  base: '/', publicDir: false, plugins: [mac(), react({ jsxImportSource: '@/mac/jsx' })], resolve: { alias: { '@': at('src') }, dedupe: ['react', 'react-dom'] },
   build: { outDir: 'mac/WebBuild', emptyOutDir: true, target: 'safari18', assetsInlineLimit: 0, rollupOptions: { input: at('mac.html'), output: { manualChunks: { react: ['react', 'react-dom', 'react-router-dom'], supabase: ['@supabase/supabase-js'] } } } },
 });

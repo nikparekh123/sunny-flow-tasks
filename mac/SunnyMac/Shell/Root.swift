@@ -107,7 +107,7 @@ struct Status: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let s = said
             HStack(spacing: 8) { Circle().fill(s.2).frame(width: 7, height: 7); Text(s.0).f(.note, C.ink, .m); Text(s.1).f(.note, C.mute) }.oneLine().padding(.trailing, 8)
-                .accessibilityElement(children: .combine).help(live.from == .stream ? "Prices are live" : live.from == .table ? "Prices every 15 seconds" : "")
+                .accessibilityElement(children: .combine).help(live.from ? "New prices every 15 seconds" : "")
         }
     }
     private var said: (String, String, Color) {
@@ -156,7 +156,7 @@ struct Place<V: View>: View {
 }
 /** What SwiftUI does not say about a window: it moves by its toolbar, it is dark behind, and it remembers its place. */
 struct WindowSetup: NSViewRepresentable {
-    final class V: NSView { override func viewDidMoveToWindow() { guard let w = window else { return }; w.titlebarAppearsTransparent = true; w.backgroundColor = NSColor(C.page); w.titlebarSeparatorStyle = .none; w.collectionBehavior.insert(.fullScreenPrimary); w.setFrameAutosaveName("main"); w.tabbingMode = .disallowed } }
+    final class V: NSView { override func viewDidMoveToWindow() { guard let w = window else { return }; if Debug.drive != nil { w.alphaValue = 0 }; w.titlebarAppearsTransparent = true; w.backgroundColor = NSColor(C.page); w.titlebarSeparatorStyle = .none; w.collectionBehavior.insert(.fullScreenPrimary); w.setFrameAutosaveName("main"); w.tabbingMode = .disallowed } }
     func makeNSView(context: Context) -> V { V() }
     func updateNSView(_ v: V, context: Context) {}
 }

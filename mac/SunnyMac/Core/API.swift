@@ -88,8 +88,6 @@ actor API {
         guard let d = try? await send(path, m, row, prefer: p), let j = J(data: d) else { return false }
         return !j.a.isEmpty
     }
-    /** The sign-in itself, only for the price stream, which checks it. */
-    func pass() async -> String? { await token() }
     /** What a web page inside asks for: it never sees the sign-in, it only gets the answer. */
     func pass(_ path: String, _ method: String, _ head: [String: String], _ body: String?) async -> (Int, String) {
         guard path.hasPrefix("rest/v1/") || path == "functions/v1/sundial", !path.contains(".."), let t = await token() else { return (401, "{}") }

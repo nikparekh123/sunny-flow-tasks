@@ -50,7 +50,7 @@ final class Web: WKWebView {
         made[p] = w; w.load(URLRequest(url: URL(string: "sunny-app://app\(p.path)")!)); return w
     }
     /** All pages are drawn once behind the first one, so the first press on a tab finds its page there. */
-    func warm() { Task { for p in WebPage.allCases where made[p] == nil { try? await Task.sleep(for: .seconds(0.7)); _ = view(p) } } }
+    func warm() { Task { for p in [WebPage.sundial, .home, .performance, .research, .company] where made[p] == nil { try? await Task.sleep(for: .seconds(0.25)); _ = view(p) } } }
 
     /** What every page has to know: whose numbers, hidden or not, the size of the window, the time. */
     private func word(_ p: WebPage) -> String {
@@ -97,13 +97,24 @@ final class Web: WKWebView {
         }
     }
 }
+/** Long lists that hardly ever change, like the Planner's companies. The one kept on this Mac comes at once; an older one is fetched again behind it. */
+enum Lists {
+    static func get(_ path: String, _ head: [String: String]) async -> (Int, String) {
+        let k = "list-" + path; if let j = await read(k) { if Date().timeIntervalSince1970 - j.1 > 86400 { Task { _ = await fetch(path, head, k) } }; return (200, j.0) }
+        return await fetch(path, head, k)
+    }
+    private static func fetch(_ path: String, _ head: [String: String], _ k: String) async -> (Int, String) { let r = await API.shared.pass(path, "GET", head, nil); if r.0 == 200 || r.0 == 206 { await write(k, r.1) }; return r }
+    @concurrent nonisolated private static func read(_ k: String) async -> (String, Double)? { guard let j = Kept.read(k).flatMap({ J(data: $0) }), let t = j["t"].str else { return nil }; return (t, j["at"].d) }
+    @concurrent nonisolated private static func write(_ k: String, _ t: String) async { if let d = try? JSONSerialization.data(withJSONObject: ["t": t, "at": Date().timeIntervalSince1970]) { Kept.write(k, d) } }
+}
 /** The two doors from a page to the app: something happened, and a question that wants an answer. */
 private final class Ear: NSObject, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     weak var to: Webs?; init(_ t: Webs) { to = t }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { to?.heard(J(m.body), m.webView) }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) async -> (Any?, String?) {
         let j = J(m.body); var h: [String: String] = [:]; for (k, v) in j["head"].o { h[k.lowercased()] = v.s }
-        let r = await API.shared.pass(j["path"].s, j["method"].s.isEmpty ? "GET" : j["method"].s, h, j["body"].str); return (["status": r.0, "body": r.1] as [String: Any], nil)
+        let path = j["path"].s, m = j["method"].s.isEmpty ? "GET" : j["method"].s
+        let r = m == "GET" && path.hasPrefix("rest/v1/companies?") ? await Lists.get(path, h) : await API.shared.pass(path, m, h, j["body"].str); return (["status": r.0, "body": r.1] as [String: Any], nil)
     }
 }
 extension Webs: WKNavigationDelegate, WKUIDelegate {

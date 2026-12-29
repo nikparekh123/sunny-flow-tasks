@@ -27,7 +27,7 @@ final class Driver {
         switch c {
         case "#": return ""
         case "wait": await rest(n.first ?? 1); return "ok"
-        case "size": guard let w = win, n.count == 2 else { return "no window" }; w.setFrame(NSRect(x: 0, y: (w.screen ?? NSScreen.main)!.frame.height - n[1] - 40, width: n[0], height: n[1]), display: true, animate: false); await rest(0.3); return "\(w.frame.size)"
+        case "size": guard let w = win, n.count == 2 else { return "no window" }; w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1); w.ignoresMouseEvents = true; w.collectionBehavior = [.stationary, .ignoresCycle]; w.setFrame(NSRect(x: 0, y: 0, width: n[0], height: n[1]), display: true, animate: false); w.alphaValue = 1   /* under the desktop picture: nobody sees it, and it can still be photographed */; await rest(0.3); return "\(w.frame.size)"
         case "other": // other path: the sheet, the settings or another window of ours
             guard let o = win?.attachedSheet ?? NSApp.windows.filter({ $0 !== win && $0.contentView != nil && $0.frame.width > 200 && $0.frame.height > 100 && !$0.className.contains("StatusBar") && !$0.className.contains("TUINS") && !$0.className.contains("SPRounded") }).last, let v = o.contentView?.superview ?? o.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return "no other window" }
             v.cacheDisplay(in: v.bounds, to: r); return r.cgImage.map { save($0, a[1], o.className) } ?? "no image"
@@ -82,7 +82,7 @@ final class Driver {
     private func shot(_ path: String, over: Bool = false) async -> String {
         guard let w = win else { return "no window" }
         typealias F = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-        let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false   // behind a locked screen the server gives a white sheet
+        let locked = win?.level.rawValue ?? 0 < 0 || (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false   // behind a locked screen the server gives a white sheet
         if !locked, let h = dlopen(nil, RTLD_LAZY), let q = dlsym(h, "CGWindowListCreateImage") { let f = unsafeBitCast(q, to: F.self); if let i = f(.null, 8, UInt32(w.windowNumber), 1 | 8)?.takeRetainedValue(), i.width > 100 { return save(i, path, "server") } }
         guard let v = w.contentView?.superview, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return "no view" }
         v.cacheDisplay(in: v.bounds, to: r); let k = CGFloat(r.pixelsWide) / v.bounds.width
@@ -108,6 +108,10 @@ enum Extra {
             var o = ["on \(Session.shared.step) shut \(Lock.shared.shut) accts \(AppState.shared.accts) act \(NSApp.activationPolicy().rawValue) hidden \(NSApp.isHidden) active \(NSApp.isActive)"]
             for i in NSApp.mainMenu?.items ?? [] { guard let m = i.submenu else { continue }; let d = m.delegate; let b = m.items.filter(\.isEnabled).count; d?.menuNeedsUpdate?(m); d?.menuWillOpen?(m); m.update(); try? await Task.sleep(for: .milliseconds(80)); o.append("\(i.title): \(d.map { String(describing: type(of: $0)) } ?? "none") \(b)->\(m.items.filter(\.isEnabled).count)"); d?.menuDidClose?(m) }
             return o.joined(separator: " | ")
+        case "time": // time sundial planner: from the press until the page itself shows that tab
+            let t0 = CACurrentMediaTime(); AppState.shared.go(Tab.allCases.first { $0.name.lowercased() == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.name.lowercased() == a[2] } : nil); if a.count < 3 { return "?" }
+            while CACurrentMediaTime() - t0 < 3 { if await Webs.shared.eval("sundial", "document.querySelector('[data-tab]:not([hidden])')?.offsetHeight>200&&document.querySelector('[data-tab]:not([hidden])').dataset.tab") == "Optional(\(a[2]))" { break } }
+            return "\(Int((CACurrentMediaTime() - t0) * 1000)) ms"
         case "tall": return "\(Webs.shared.tall)"
         default: return "unknown"
         }

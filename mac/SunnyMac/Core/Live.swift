@@ -1,7 +1,6 @@
 // The live book: every option and share he holds, priced again at each new quote, so his account, the five parts, each company and the
 // charts move by themselves while the market is open. The sums are the database's own (view `holdings_now`): what a leg is worth now, less what
-// it was worth at the last close, plus the cash of today's trades. Prices come from the once-a-second stream when it is there, else from the
-// two small tables of live prices. It only reads.
+// it was worth at the last close, plus the cash of today's trades. Prices come from the two small tables of live prices. It only reads.
 import SwiftUI
 
 /** The five parts, always in this order. Calls and puts sold stand together. */
@@ -36,8 +35,8 @@ nonisolated struct Shot: Sendable {
 @Observable final class Live {
     static let shared = Live()
     private(set) var now: Shot?
-    enum From { case none, table, stream }
-    private(set) var from = From.none
+    /** Prices are coming in. */
+    private(set) var from = false
     /** Goes up by one at every new price. */
     private(set) var beat = 0
 
@@ -49,9 +48,6 @@ nonisolated struct Shot: Sendable {
     @ObservationIgnored private var gotLegs = Date.distantPast
     @ObservationIgnored private var last = Date.distantPast
     @ObservationIgnored private var loop: Task<Void, Never>?
-    @ObservationIgnored private var hot: LiveStream?
-    @ObservationIgnored private var asked = Set<Contract>()
-    @ObservationIgnored private var gotTables = Date.distantPast
 
     func start() {
         guard loop == nil else { return }
@@ -59,17 +55,13 @@ nonisolated struct Shot: Sendable {
             while !Task.isCancelled {
                 let open = Days.moment() == .open || Days.justClosed()
                 if legs.isEmpty || (open && Days.now().timeIntervalSince(gotLegs) > 120) { await book() }
-                let W = Set(legs.compactMap(\.c))
-                if !open || W != asked { hot?.stop(); hot = nil }   // closed, or a trade changed what he holds
-                if open, hot == nil, !W.isEmpty, let u = LiveStream.address { asked = W; hot = LiveStream(u, Array(W)) { [weak self] in self?.stream($0) }; hot?.go() }
-                // the tables still come once a minute beside the stream: they carry each option's delta
-                if open, !(hot?.good ?? false) || Date().timeIntervalSince(gotTables) > 60 { await tables() } else if !open, now == nil { await tables() }
-                if !open, from != .none { from = .none }
+                if open || now == nil { await tables() }
+                if !open, from { from = false }
                 try? await Task.sleep(for: .seconds(open ? 5 : 60), tolerance: .milliseconds(300))
             }
         }
     }
-    func drop() { loop?.cancel(); loop = nil; hot?.stop(); hot = nil; legs = []; px = [:]; base = [:]; ids = [:]; now = nil; since = ""; gotLegs = .distantPast }
+    func drop() { loop?.cancel(); loop = nil; legs = []; px = [:]; base = [:]; ids = [:]; now = nil; since = ""; gotLegs = .distantPast }
     /** A trade came in, or the Mac woke up. */
     func again() { gotLegs = .distantPast }
 
@@ -102,23 +94,16 @@ nonisolated struct Shot: Sendable {
         guard !ids.isEmpty else { return }
         async let a = API.shared.get("ticker_quotes_live?select=ticker,spot,day_change_pct,captured_at&limit=1000"), b = API.shared.get("option_greeks_live?select=option_trade_id,last_mark,delta,captured_at&option_trade_id=in.(\(ids.keys.sorted().joined(separator: ",")))")
         guard let A = (try? await a).flatMap({ J(data: $0) }), let B = (try? await b).flatMap({ J(data: $0) }) else { Pages.shared.lost(); return }
-        Pages.shared.reached(); gotTables = Date(); let hot = hot?.good ?? false
+        Pages.shared.reached()
         var moved = false, top = ""
-        for r in A.a { let t = r["ticker"].s.uppercased(), q = Quote(px: r["spot"].num, mv: r["day_change_pct"].number); top = max(top, r["captured_at"].s); if q.px > 0, px[t] != q, !hot || px[t] == nil { px[t] = q; moved = true } }
+        for r in A.a { let t = r["ticker"].s.uppercased(), q = Quote(px: r["spot"].num, mv: r["day_change_pct"].number); top = max(top, r["captured_at"].s); if q.px > 0, px[t] != q { px[t] = q; moved = true } }
         var m: [Contract: (Double, Double)] = [:]; for r in B.a { if let c = ids[r["option_trade_id"].s], let v = r["last_mark"].number { m[c] = (v, r["delta"].num) } }
-        if hot { for i in legs.indices { if let c = legs[i].c, let v = m[c] { legs[i].delta = v.1 * legs[i].q * legs[i].mul } }; return }   // newer prices are already here
         price(m); if let d = Days.date(top) { last = d }
-        if from != .table { from = .table }
+        if !from { from = true }
         if moved || !m.isEmpty { push() }
     }
     private func price(_ m: [Contract: (Double, Double)]) {
         for i in legs.indices { if let c = legs[i].c { if let v = m[c] { legs[i].price = v.0; legs[i].delta = v.1 * legs[i].q * legs[i].mul } } else if let q = px[legs[i].t] { legs[i].price = q.px } }
-    }
-    /** One second of the stream: only what changed. */
-    private func stream(_ s: LiveStream.Beat) {
-        for (t, q) in s.shares { px[t] = Quote(px: q, mv: px[t].flatMap { o in o.mv.map { ((1 + $0 / 100) * q / o.px - 1) * 100 } }) }
-        for i in legs.indices { if let c = legs[i].c { if let v = s.options[c] { legs[i].price = v } } else if let q = px[legs[i].t] { legs[i].price = q.px } }
-        last = Debug.url == nil ? s.at : Days.now(); if from != .stream { from = .stream }; push()
     }
     private func push() {
         guard !legs.isEmpty else { return }
