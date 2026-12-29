@@ -28,6 +28,14 @@ export async function dayLines(syms: string[]): Promise<Tape> {
   }));
   return out;
 }
+/** One American fund before the bell, from 4:00 in New York (`from`, in seconds): its trades every five minutes, against its last close. */
+export async function earlyLine(sym: string, from: number): Promise<Line | null> {
+  const x = (await json(`${Y}/v8/finance/chart/${encodeURIComponent(sym)}?period1=${from}&period2=${Math.max(from + 600, Math.floor(Date.now() / 1000))}&interval=5m&includePrePost=true`).catch(() => null))?.chart?.result?.[0], C = x?.indicators?.quote?.[0]?.close, m = x?.meta;
+  const P: [number, number][] = (x?.timestamp ?? []).map((t: number, i: number) => [t, C?.[i]]).filter((p: [number, number | null]) => p[1] != null && p[0] >= from).map(([t, c]: [number, number]) => [t, r4(c)]);
+  // before the bell the last regular price is still the last close; after it Yahoo gives that close by name
+  const prev = Number(m?.regularMarketTime < from ? m?.regularMarketPrice : m?.previousClose) || null, a = P[0], z = P[P.length - 1]; if (P.length < 2 || !prev) return null;
+  return { px: z[1], prev, pct: r4((z[1] / prev - 1) * 100), day: P.map((p) => p[1]), dayT: [a[0], z[0]], at: z[0], mi: P.map((p) => Math.round((p[0] - a[0]) / 60)) };
+}
 /** When each price of a day line was: minutes after its first one. */
 export const minutes = (q: { day: number[]; dayT?: [number, number]; mi?: number[] }): number[] => {
   if (q.mi?.length === q.day.length) return q.mi;

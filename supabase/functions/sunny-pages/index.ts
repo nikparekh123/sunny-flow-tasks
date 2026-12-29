@@ -12,7 +12,7 @@ import { trading } from './blend-cal.ts';
 import { look } from './look.ts';
 import { moves, score, type Score } from './score.ts';
 import { nightNow } from './rightnow.ts';
-import { auctions, type Auction, dayLines, facts, FRED, fred, WORLD, yearCloses } from './tape.ts';
+import { auctions, type Auction, dayLines, earlyLine, facts, FRED, fred, WORLD, yearCloses } from './tape.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!, SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, CRON = Deno.env.get('CRON_SECRET') ?? '';
 const H = { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'application/json' };
@@ -101,11 +101,13 @@ Deno.serve(async (req) => {
   const wait = (k: string) => (age(k) > 600_000 || (trading(day) && clock >= '09:31' && String(kept(k)?.sess ?? kept(k)?.day ?? '') < day) ? 40_000 : 9_000);
   // Treasury says the rate a few minutes after an auction: asked again only until it is there
   const au = (kept('auctions') ?? []) as Auction[], open = au.some((a) => a.d === day && a.y == null && a.t.slice(0, 5) < clock.slice(0, 5)) && age('auctions') > 240_000;
-  const [tape, sold, ...boards] = await Promise.all([
-    age('tape') > 50_000 ? dayLines(all) : Promise.resolve({}), open ? auctions().catch(() => []) : Promise.resolve([] as Auction[]),
+  // China before the bell: FXI trades from 4:00 in New York, and the common request starts at 9:30
+  const [h, mi] = clock.split(':').map(Number), dawn = trading(day) && h * 60 + mi >= 245 && h * 60 + mi < 585 && age('tape') > 50_000 ? Math.floor(Date.now() / 60_000) * 60 - (h * 60 + mi - 240) * 60 : 0;
+  const [lines, sold, china, ...boards] = await Promise.all([
+    age('tape') > 50_000 ? dayLines(all) : Promise.resolve({}), open ? auctions().catch(() => []) : Promise.resolve([] as Auction[]), dawn ? earlyLine('FXI', dawn) : Promise.resolve(null),
     ...ACCTS.flatMap((a) => [sundial(`collar:${a}`, { mode: 'collar', account: SD[a] }, wait(`collar:${a}`)), sundial(`forecast:${a}`, { mode: 'forecast', account: SD[a] }, wait(`forecast:${a}`))]),
   ]);
-  const save: { id: string; data: unknown }[] = [];
+  const tape = china && Object.keys(lines).length ? { ...lines, FXI: china } : lines, save: { id: string; data: unknown }[] = [];
   const last = (id: string, v: any) => { if (v && Object.keys(v).length) { if (age(id) > 240_000 || id === 'tape') save.push({ id, data: v }); return v; } return kept(id); };
   const sd = {} as Src['sd'];
   ACCTS.forEach((a, i) => { sd[a] = { collar: last(`collar:${a}`, boards[i * 2]), forecast: last(`forecast:${a}`, boards[i * 2 + 1]) }; });

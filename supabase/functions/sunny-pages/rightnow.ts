@@ -14,8 +14,8 @@ import { steps } from './steps.ts';
 import { minutes, type Line } from './tape.ts';
 import { valueOf } from './home.ts';
 
-/** The markets of the night: the symbol, its name, its gray. China's futures have no free source, so they are not here. */
-const NIGHT: [string, string, string][] = [['NQ=F', 'Nasdaq futures', '#C6C8CD'], ['ES=F', 'S&P futures', '#A3A6AD'], ['^GDAXI', 'Germany', '#8B8E95'], ['^FTSE', 'UK', '#777A82'], ['^NSEI', 'India', '#6C6F77']];
+/** The markets of the night: the symbol, its name, its gray. China's futures have no free source: FXI, the American fund of big Chinese companies, stands in, from 4:00 (Nik, 29 December 2026). */
+const NIGHT: [string, string, string][] = [['NQ=F', 'Nasdaq futures', '#C6C8CD'], ['ES=F', 'S&P futures', '#A3A6AD'], ['^GDAXI', 'Germany', '#8B8E95'], ['^FTSE', 'UK', '#777A82'], ['FXI', 'China, FXI', '#6C6F77'], ['^NSEI', 'India', '#6C6F77']];
 const FROM = 180, BELL = 570;   // 3:00 and 9:30 in New York, in minutes of the day
 /** What made the day: how many companies have a row of their own, and from how many dollars up. How many the row of the others opens to, and how many stand under Also today. */
 const ROWS = 5, LEAST = 500, MORE = 10, ALSO = 3;
@@ -105,10 +105,10 @@ function line(s: Src, a: Acct, day: string, min: number, usd: number): [number, 
   const L = [...at].filter(([m, v]) => v.length === B.length && m < min).sort((p, q) => p[0] - q[0]).map(([m, v]): [number, number] => [m, Math.round(v.reduce((x, y) => x + y, 0))]);
   return [[0, 0], ...L, [min, usd]];
 }
-/** The markets from 3:00 to 9:30, in percent since their own last close. `e` = its market closed before that. */
+/** The markets from 3:00 to 9:30, in percent since their own last close. `e` = its market closed before that. FXI trades little before the bell, so a pause is not its close. */
 function night(s: Src, day: string) {
   const K = s.night?.d === day ? s.night.M : {}, now = nyParts(s.now), top = now.day === day ? Math.min(BELL, now.min) - FROM : BELL - FROM;
-  return NIGHT.map(([t, n, c]) => { const p = K[t] ?? []; return { n, c, p, e: p.length > 1 && p[p.length - 1][0] < top - 40 ? 1 : 0 }; }).filter((l) => l.p.length > 1 && (!l.e || l.n === 'India'));
+  return NIGHT.map(([t, n, c]) => { const p = K[t] ?? []; return { n, c, p, e: t !== 'FXI' && p.length > 1 && p[p.length - 1][0] < top - 40 ? 1 : 0 }; }).filter((l) => l.p.length > 1 && (!l.e || l.n === 'India'));
 }
 /** The averages of a company as the day began, the way Home counts them: over its average means the last price is at or over it, with today inside. */
 function averages(x: Ctx, n: Name, still: boolean) {
