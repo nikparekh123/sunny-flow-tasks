@@ -1,6 +1,6 @@
-// The hedge check: a small circle beside Sundial's tabs, a quiet line on the hedge card, and the run laid over that
+// The hedge check: the hedge button beside Sundial's tabs, a quiet line on the hedge card, and the run laid over that
 // card. All three follow one clock, so they always show the same step. It plays once for each new reason it woke up.
-import { Fragment, useEffect, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { clock, md, ny } from '../lib/days';
 import { words } from '../lib/fmt';
 import { less } from '../lib/motion';
@@ -10,7 +10,6 @@ import type { Check } from './CalcModel';
 
 const CSS = `@keyframes hlInA{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes hlInB{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes hlFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}.hlG{background-size:150% 100%;animation:hlFlow 7s ease-in-out infinite}
-.hlZ:hover,.hlZ:focus-visible{width:142px!important;opacity:1!important}
 @keyframes hlTurn{to{transform:rotate(360deg)}}@keyframes hlBack{to{transform:rotate(-360deg)}}
 @keyframes hlBreath{0%,100%{transform:scale(.8);opacity:.55}50%{transform:scale(1.25);opacity:1}}@keyframes hlPing{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.9);opacity:0}}
 .hoT{animation:hlTurn 12s steps(12) infinite}.hoA{animation:hlTurn 1.8s linear infinite}.hoB{animation:hlBack 1.2s linear infinite}.hoD{animation:hlBreath 4s ease-in-out infinite}.hoP{animation:hlPing 1.5s ease-out infinite}
@@ -71,18 +70,22 @@ function Dial({ v, size }: { v: V; size: number }) {
   </span>;
 }
 
-/** The circle beside the tabs: pointing at it says when it last ran; while it works it opens into a strip. */
-export function Knob({ c, onOpen }: { c: Check; onOpen?: () => void }) {
-  const v = useCheck(c); if (!v) return null;
-  const s = v.wait ? `Last ran ${v.short}` : cap(v.say) + (v.ans && v.chg ? `: ${low(c.t)}` : ''), names = v.k === 1 && c.names && s.length + c.names.length < 66 ? c.names : '';
-  return <div style={{ display: 'flex', width: '100%', fontVariantNumeric: 'tabular-nums' }}>
-    <button type="button" onClick={onOpen} title={v.wait ? `Last ran ${v.when}` : ''} aria-label={`Hedge check: ${v.wait ? `last ran ${v.when}, ${v.chg ? 'found a change' : 'nothing to change'}` : v.say}${v.chg && !v.run ? `. ${c.t}` : ''}. Opens Forecast`} className={cx(v.wait && 'hlZ', st('hover', 'box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)'))}
-      style={{ all: 'unset', cursor: 'pointer', position: 'relative', isolation: 'isolate', overflow: 'hidden', boxSizing: 'border-box', width: v.wait ? 32 : 500, height: 32, marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px 0 8px', whiteSpace: 'nowrap', borderRadius: 999, background: '#1A1B1E', transition: 'width .75s cubic-bezier(.3,.9,.25,1),opacity .6s ease', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.07)', fontFamily: "'Inter',system-ui,sans-serif", fontSize: 13, lineHeight: '18px', fontWeight: 500, color: INK }}>
-      <span aria-hidden="true" className="hlG" style={{ position: 'absolute', inset: 0, zIndex: -1, borderRadius: 'inherit', backgroundImage: GR, opacity: v.go, transition: 'opacity 1.1s ease', WebkitMaskImage: 'linear-gradient(90deg,#000 15%,rgba(0,0,0,.25) 100%)', maskImage: 'linear-gradient(90deg,#000 15%,rgba(0,0,0,.25) 100%)' }} />
-      <Dial v={v} size={16} />
-      <span key={`s${v.k}`} className={v.cl} style={{ flex: 'none', whiteSpace: 'nowrap', color: v.wait ? v.mu : INK }}>{s}</span>
-      {names && <span className={v.cl} style={{ flex: 'none', whiteSpace: 'nowrap', opacity: 0.78, color: INK }}>{names}</span>}
-      <span style={{ flex: 'none', marginLeft: 'auto', color: AMB }}>{v.ans && v.chg ? 'See it ›' : ''}</span>
+/** The one hedge button beside the tabs (Nik, 29 Dec 2026). Asleep it says how the hedge stands and a press opens it. When a check runs it opens
+ *  to the left, says each step, ends on the answer and closes again; a press on it then opens Forecast. `play` is off where the run is shown elsewhere. */
+export function One({ c, name, on, play, onSheet, onForecast }: { c: Check | null | undefined; name: string; on: boolean; play: boolean; onSheet: () => void; onForecast: () => void }) {
+  const v = useCheck(c), live = play && !!v && !v.wait, k = live ? v.k : 0, chg = !!v?.chg, end = live && v.ans, lab = useRef<HTMLSpanElement>(null), [w, setW] = useState(0);
+  useLayoutEffect(() => { const f = () => { if (lab.current) setW(Math.ceil(lab.current.getBoundingClientRect().width)); }; f(); void document.fonts?.ready.then(f); }, [name]);
+  const s = !live ? name : end ? (chg ? `Found a change: ${low(c!.t)}` : on ? 'Hedge on, nothing to change' : 'Nothing to change') : cap(v.say), names = k === 1 && c!.names && s.length + c!.names.length < 66 ? c!.names : '';
+  const last = v ? ` Last checked ${v.when}, ${chg ? 'found a change' : 'nothing to change'}.` : '';
+  const D = { ...(v ?? {}), k, run: live && !end, wait: !live, col: (live ? end && chg : !on || chg) ? AMB : live ? INK : LIT } as V;
+  return <div style={{ display: 'flex', width: '100%', minWidth: 0, fontVariantNumeric: 'tabular-nums' }}>
+    <button type="button" aria-haspopup={live ? undefined : 'dialog'} onClick={live ? onForecast : onSheet} title={live ? '' : last.trim()} aria-label={live ? `Hedge check: ${s}. Opens Forecast` : `${name}.${last} Open the hedge`} className={st('hover', 'box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)')}
+      style={{ all: 'unset', cursor: 'pointer', position: 'relative', isolation: 'isolate', overflow: 'hidden', boxSizing: 'border-box', flex: 'none', width: live ? 500 : w ? 49 + w : 'auto', maxWidth: '100%', height: 32, marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px 0 9px', whiteSpace: 'nowrap', borderRadius: 999, background: '#1A1B1E', transition: 'width .75s cubic-bezier(.3,.9,.25,1)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.085)', fontFamily: "'Inter',system-ui,sans-serif", fontSize: 13, lineHeight: '18px', fontWeight: 500, color: INK }}>
+      <span aria-hidden="true" className="hlG" style={{ position: 'absolute', inset: 0, zIndex: -1, borderRadius: 'inherit', backgroundImage: GR, opacity: !live || end ? 0 : k === 1 ? 0.5 : 0.32, transition: 'opacity 1.1s ease', WebkitMaskImage: 'linear-gradient(90deg,#000 15%,rgba(0,0,0,.25) 100%)', maskImage: 'linear-gradient(90deg,#000 15%,rgba(0,0,0,.25) 100%)' }} />
+      <Dial v={D} size={16} />
+      <span key={live ? `s${k}` : 'name'} ref={live ? undefined : lab} className={live ? v.cl : undefined} style={{ flex: 'none', whiteSpace: 'nowrap', color: INK }}>{s}</span>
+      {names && <span className={v!.cl} style={{ flex: 'none', whiteSpace: 'nowrap', opacity: 0.78, color: INK }}>{names}</span>}
+      <span style={{ flex: 'none', marginLeft: 'auto', color: AMB }}>{end && chg ? 'See it ›' : ''}</span>
     </button>
   </div>;
 }

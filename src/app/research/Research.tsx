@@ -93,7 +93,7 @@ const One = memo(function One({ t, i, go, near }: { t: Tile; i: number; go: Go; 
       <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, padding: z.pad, minHeight: 0 }}>
         <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <span style={{ fontSize: z.n[0], lineHeight: `${z.n[1]}px`, fontWeight: 600, letterSpacing: '-.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.n}</span>
-          <span style={{ fontSize: 12, lineHeight: '16px', color: mu, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span aria-hidden="true" style={{ display: 'inline-block', width: 7, height: 7, marginRight: 7, borderRadius: '50%', verticalAlign: 1, background: DOT[t.tint] ?? DOT.b9 }} />{t.z === 'wide' ? `${t.bet} · ${t.you}` : t.bet}</span>
+          <span style={{ fontSize: 12, lineHeight: '16px', color: mu }}><span aria-hidden="true" style={{ display: 'inline-block', width: 7, height: 7, marginRight: 7, borderRadius: '50%', verticalAlign: 1, background: DOT[t.tint] ?? DOT.b9 }} />{t.z === 'wide' ? `${t.bet} · ${t.you}` : t.bet}</span>
         </span>
         {/* a sentence of three lines (narrow window) takes its room from the small chart, never from the number */}
         {big && <span style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 6, flexShrink: 1, minHeight: 0 }}>

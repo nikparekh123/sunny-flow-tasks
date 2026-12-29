@@ -1,4 +1,4 @@
-// Everything on Home under the six prices, in four chapters: the world, his book from above, inside it, and what is coming.
+// Everything on Home under the six prices, in four chapters: the world, his book from above, inside it, and what is coming. What happens during the day has its own page (../now/RightNow.tsx).
 // The design file is "Home Blend". The numbers and sentences come ready from the server (supabase/functions/sunny-pages/blend.ts).
 import { memo } from 'react';
 import { usePage } from '../lib/data';
@@ -7,7 +7,6 @@ import { useApp, type Acct } from '../lib/state';
 import { useCss } from '../ui/style';
 import { Book } from './BlendBook';
 import { Inside } from './BlendInside';
-import Now from './BlendNow';
 import { CSS, T, type Pack } from './BlendParts';
 import { Coming, World } from './BlendWorld';
 
@@ -20,7 +19,6 @@ export default memo(function Blend({ acct, moment }: { acct: Acct; moment: Momen
   return (
     <div style={{ boxSizing: 'border-box', width: '100%', color: T.ink, fontVariantNumeric: 'tabular-nums' }}>
       <div style={{ boxSizing: 'border-box', maxWidth: 1440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 136 }}>
-        {v.NOW?.C.length > 0 && <Now n={v.NOW} hide={hide} />}
         <World d={d} v={v} mo={mo} />
         <Book d={d} v={v} mo={mo} hide={hide} />
         <Inside d={d} v={v} mo={mo} hide={hide} />

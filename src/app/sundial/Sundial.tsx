@@ -1,5 +1,5 @@
-// Sundial's frame: the title, the tabs Today, Forecast, Planner and Coverage (My views opens inside Today), the hedge check and the
-// hedge button beside them. The tab is in the address, so a page can be opened again or sent.
+// Sundial's frame: the title, the tabs Today, Forecast, Planner and Coverage (My views opens inside Today), the one hedge
+// button beside them, where the hedge check runs too. The tab is in the address, so a page can be opened again or sent.
 import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { clock, moment, ny, prev, W, WL, MO } from '../lib/days';
@@ -11,7 +11,6 @@ import type { Data } from './CardData';
 import Coverage from './Coverage';
 import Forecast from './Forecast';
 import HedgeCheck from './HedgeCheck';
-import { HedgePill } from './HedgePill';
 import { HedgeNote, HedgeSheet } from './HedgeSheet';
 import Planner from './Planner';
 import Today from './Today';
@@ -61,8 +60,7 @@ export default function Sundial() {
             <span aria-hidden="true" style={{ position: 'absolute', top: 4, left: 4, width: 128, height: 40, borderRadius: 999, background: '#E4E5E8', transform: `translateX(${i * 128}px)`, transition: 'transform .38s cubic-bezier(.3,.8,.25,1)' }} />
             {TABS.map(([k, l], j) => <button key={k} type="button" role="tab" aria-selected={i === j} tabIndex={i === j ? 0 : -1} onPointerEnter={() => (j === 1 || j === 2) && warm(acct, 'forecast')} onClick={() => go(j)} style={{ all: 'unset', cursor: 'pointer', position: 'relative', boxSizing: 'border-box', width: 128, height: 40, textAlign: 'center', padding: '10px 0', borderRadius: 999, fontSize: 15, lineHeight: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: i === j ? '#1A1B1E' : '#E4E5E8', transition: 'color .3s ease' }}>{l}</button>)}
           </div>
-          {(i === 0 || i === 2) && <div style={{ flex: 1, minWidth: 0 }}><HedgeCheck acct={acct} onOpen={() => go(1)} /></div>}
-          <div style={{ flex: 'none', marginLeft: 'auto' }}>{H && <HedgePill z={H.z} onOpen={open} />}</div>
+          <div style={{ flex: 1, minWidth: 0, height: 32 }}>{H && <HedgeCheck acct={acct} z={H.z} play={i === 0 || i === 2} onSheet={open} onForecast={() => go(1)} />}</div>
         </div>
       </div>
       <div key={TABS[i][0]} role="tabpanel" aria-label={TABS[i][1]} style={{ animation: 'snIn20 .35s ease backwards' }}>

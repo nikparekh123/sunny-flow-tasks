@@ -5,6 +5,7 @@ import { usd } from '../lib/fmt';
 import { usePage } from '../lib/data';
 import { useApp, type Acct } from '../lib/state';
 import { useCss } from '../ui/style';
+import { SoldList, type SoldCo } from './SoldList';
 import { mountTv, type TvBox, type TvData, type TvFeed } from './TvChart';
 
 const CSS = `
@@ -19,8 +20,8 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.csc-x,.csc-r svg{transition:none}}
 `;
 interface Row { n: string; v: number; s?: string; k?: string }
-interface Data extends TvData { none?: true; day: { l: string; v: number; r: Row[] }; ends: { l: string; m: number; v: number; tv: number; s: string; r: Row[] }[]; puts: { paid: number; worth: number } | null }
-const cos = (n: number) => `${n} ${n === 1 ? 'company' : 'companies'}`, col = (v: number) => (v < 0 ? '#FF3D52' : '#00ECA0');   // the one place the design lets a whole number be bright
+interface Data extends TvData { none?: true; day: { l: string; v: number; r: Row[] }; ends: { l: string; m: number; v: number; tv: number; s: string; r: Row[] }[]; puts: { paid: number; worth: number } | null; /** every company he sold calls on, with its calls */ co?: SoldCo[] }
+const col = (v: number) => (v < 0 ? '#FF3D52' : '#00ECA0');   // the one place the design lets a whole number be bright
 
 /** One line that opens, with what is inside it. */
 function Fold({ t, s, v, c, on, go, children }: { t: string; s: string; v: string; c?: string; on: boolean; go: () => void; children: ReactNode }) {
@@ -47,6 +48,7 @@ export default function TimeValue({ acct, onClose }: { acct: Acct; onClose: () =
   useEffect(() => { ch.current?.redraw(); }, [d, e, hide, acct]);
   // a call sold that got dearer costs him, one that got cheaper helps him
   const up = d?.day?.r.filter((r) => r.v < 0) ?? [], dn = d?.day?.r.filter((r) => r.v > 0) ?? [], sum = (R: Row[]) => R.reduce((a, r) => a + r.v, 0);
+  const then = d?.day?.l === 'Today' ? 'today' : `on ${d?.day?.l}`;
   const say = ok ? `You sold calls for ${usd(d!.sold)}. They are worth ${usd(d!.worth)} now${d!.sold > d!.worth ? `, so ${usd(d!.sold - d!.worth)} is yours` : ''}. The rest is time value, gone by ${d!.ends[d!.ends.length - 1]?.l} if each stock stays under its strike.` : '';
   return (
     <div data-no-motion="" className="csc csc-w" style={{ position: 'relative', width: '100%', height: '100%', overflowY: 'auto', padding: '0 max(48px,calc(50% - 720px)) 40px' }}>
@@ -65,11 +67,11 @@ export default function TimeValue({ acct, onClose }: { acct: Acct; onClose: () =
         {d && <div>
           {ok && <>
             <div style={{ marginTop: 22 }} className="csc-g">
-              <Fold t={d.day.l} s={up.length ? `Calls up in ${cos(up.length)}${dn.length ? `, down in ${dn.length}` : ''}` : dn.length ? `Calls down in ${cos(dn.length)}` : 'No change'} v={usd(d.day.v, true)} c={d.day.v ? col(d.day.v) : undefined} on={t} go={() => setT(!t)}>
+              <Fold t={d.day.l} s={[dn.length ? `${dn.length} made money` : '', up.length ? (dn.length ? `${up.length} lost` : `${up.length} lost money`) : ''].filter(Boolean).join(', ') || 'No change'} v={usd(d.day.v, true)} c={d.day.v ? col(d.day.v) : undefined} on={t} go={() => setT(!t)}>
                 <div style={{ paddingBottom: 16 }}>
-                  {up.length > 0 && <span className="csc-m csc-h"><span>Calls up, so they cost you</span><span>{usd(sum(up), true)}</span></span>}
+                  {up.length > 0 && <span className="csc-m csc-h"><span>Lost {then}</span><span>{usd(sum(up), true)}</span></span>}
                   {up.map((r) => <Line key={r.n} r={r} sub={r.s} v={usd(r.v, true)} c={col(r.v)} />)}
-                  {dn.length > 0 && <span style={{ marginTop: up.length ? 16 : 0 }} className="csc-m csc-h"><span>Calls down, so they helped you</span><span>{usd(sum(dn), true)}</span></span>}
+                  {dn.length > 0 && <span style={{ marginTop: up.length ? 16 : 0 }} className="csc-m csc-h"><span>Made money {then}</span><span>{usd(sum(dn), true)}</span></span>}
                   {dn.map((r) => <Line key={r.n} r={r} sub={r.s} v={usd(r.v, true)} c={col(r.v)} />)}
                 </div>
               </Fold>
@@ -80,6 +82,7 @@ export default function TimeValue({ acct, onClose }: { acct: Acct; onClose: () =
           {d.puts && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 56, paddingRight: 26, fontSize: 17, lineHeight: '24px' }} className="csc-g"><span style={{ whiteSpace: 'nowrap' }} className="csc-m">Puts you bought for {usd(d.puts.paid)}</span><span style={{ fontWeight: 500 }}>{usd(d.puts.worth)} now</span></div>}
         </div>}
       </div>
+      {ok && !!d!.co?.length && <SoldList co={d!.co} day={d!.day.l} who={acct} />}
     </div>
   );
 }

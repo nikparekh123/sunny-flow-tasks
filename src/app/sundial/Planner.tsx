@@ -8,16 +8,18 @@ import { price, strike, usd } from '../lib/fmt';
 import { useApp, type Acct } from '../lib/state';
 import { st, useCss } from '../ui/style';
 import { C } from '../ui/tokens';
-import { and, cm, planBook, unpack, type Pack, type Pick, type Plan, type Put } from './CalcModel';
+import { and, cm, EACH, planBook, sharesFor, unpack, type Pack, type Pick, type Plan, type Put } from './CalcModel';
 import { FOOT, HAIR, RING } from './FcHedge';
 import { Head, Pm } from './FcWhatIf';
 import { CSS, Shape, inner, wrap } from './Forecast';
-import { at, beside, dollars, facts, GROUPS, said as whySaid, short, upper, why as whyOf, type LookPack, type Why } from './PlanWhy';
+import type { Data } from './CardData';
+import { PanelAllocation } from './PanelAllocation';
+import { at, beside, dollars, facts, GROUPS, said as whySaid, short, upper, why as whyOf, type LookPack, type Score, type Why } from './PlanWhy';
 
 const TRK = 'rgba(255,255,255,.1)', HI = 'rgba(255,255,255,.06)', VEIL = 'rgba(255,255,255,.08)', bare: CSSProperties = { all: 'unset', cursor: 'pointer', boxSizing: 'border-box' };
 const col = (n: number): CSSProperties => ({ display: 'flex', flexDirection: 'column', gap: n }), t13 = { fontSize: 13, lineHeight: '18px' } as const, t12 = { fontSize: 12, lineHeight: '16px' } as const;
 interface Row { t: string; n: string; sh: number; pu: number }
-interface Item { t: string; n: string; ind: string; px?: number; y?: Why | null }
+interface Item { t: string; n: string; ind: string; px?: number; y?: Why | null; /** what it does to the score, in hundredths */ d?: number }
 /** Two funds he looks at beside the companies: they are not on the list in the database. */
 const FUNDS: [string, string, string][] = [['GLD', 'gold', 'Funds'], ['SLV', 'silver', 'Funds']];
 /* the wide card: the company on top, what buying it does in the strip below. Under 880 wide the strip takes two rows */
@@ -63,31 +65,31 @@ const said = (t: string, n: string, ind: string) => (ind !== 'Funds' || n === t 
 const plain = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9&]+/g, ' ')}`;
 
 export default function Planner({ acct }: { acct: Acct }) {
-  const { data: p } = usePage<Pack>(acct, 'forecast'), { data: look } = usePage<LookPack>(acct, 'look'), [wide, setWide] = useState(all);
+  const { data: p } = usePage<Pack>(acct, 'forecast'), { data: look } = usePage<LookPack>(acct, 'look'), { data: now } = usePage<Data>(acct, 'sundial'), [wide, setWide] = useState(all);
   useCss('forecast', CSS); useCss('planner', WIDE); useApp();
   useEffect(() => { let on = true; if (!wide) void everyone().then((L) => { if (on) setWide(L); }); return () => { on = false; }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   return <div style={wrap} aria-busy={!p || !wide}><div style={inner}><section aria-label="Planner" style={col(12)}>
     <Head t="Planner" s="Pick the companies you’re looking at and see what they do to your score." />
-    {p?.plan && wide ? <Body p={p} plan={p.plan} extra={wide} look={look} /> : <div style={{ display: 'flex', gap: 40 }}><div style={{ flex: 'none', width: 320 }}><Shape h={732} /></div><div style={{ flex: 1 }} /></div>}
+    {p?.plan && wide ? <Body p={p} plan={p.plan} extra={wide} look={look} now={now} /> : <div style={{ display: 'flex', gap: 40 }}><div style={{ flex: 'none', width: 320 }}><Shape h={732} /></div><div style={{ flex: 1 }} /></div>}
   </section></div></div>;
 }
 
-function Body({ p, plan, extra, look }: { p: Pack; plan: Plan; extra: [string, string, string][]; look: LookPack | null }) {
+function Body({ p, plan, extra, look, now }: { p: Pack; plan: Plan; extra: [string, string, string][]; look: LookPack | null; /** what he holds now, shown while nothing is picked */ now: Data | null }) {
   const [rows, setRows] = useState<Row[]>(() => load<Row>(KEEP, sessionStorage)), [mine, setMine] = useState<[string, string][]>(() => load(MINE, localStorage)), [stuck, setStuck] = useState(false), [, again] = useState(0), [added, say] = useState('');
   const hero = useRef<HTMLDivElement>(null);
   useEffect(() => { save(KEEP, rows, sessionStorage); }, [rows]);
   useEffect(() => { const f = () => again((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
   // the thin line with the score shows only once the big number has gone under the top bar
-  useEffect(() => { const e = hero.current; if (!e || !window.IntersectionObserver) return; const o = new IntersectionObserver((x) => { const r = x[x.length - 1]; setStuck(!r.isIntersecting && r.boundingClientRect.top < 110); }, { rootMargin: '-108px 0px 0px 0px' }); o.observe(e); return () => o.disconnect(); }, []);
+  useEffect(() => { const e = hero.current; if (!e || !window.IntersectionObserver) return; const o = new IntersectionObserver((x) => { const r = x[x.length - 1]; setStuck(!r.isIntersecting && r.boundingClientRect.top < 110); }, { rootMargin: '-108px 0px 0px 0px' }); o.observe(e); return () => o.disconnect(); }, [rows.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps -- the score is there only with a pick
   const items = useMemo(() => { const L = plan.list.map(([t, n, ind]) => ({ t, n: said(t, n, ind), ind })), has = new Set(L.map((x) => x.t)); for (const [t, n, ind] of [...extra, ...(look ? FUNDS.map(([t, n, i]) => [t, said(t, n, i), i]) : [])]) if (!has.has(t)) { has.add(t); L.push({ t, n, ind }); } return [...L, ...mine.filter((x) => !has.has(x[0])).map(([t, n]) => ({ t, n, ind: 'Added by you' }))].sort((a, b) => (a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1)); }, [plan, mine, extra, look]);
   // why to look at each: worked out once for the day's facts and kept while he looks, so a new price never moves a row
   const kept = useRef<{ k: LookPack | null; m: Map<string, Why | null> }>({ k: null, m: new Map() }); if (kept.current.k?.day !== look?.day || kept.current.k == null) kept.current = { k: look, m: new Map() };
-  const list = useMemo(() => (look ? items.map((x): Item => { const m = kept.current.m, L = look.d[x.t]; if (!m.has(x.t)) m.set(x.t, whyOf(facts(L, plan.px[x.t]))); return { ...x, px: plan.px[x.t] ?? L?.[0], y: m.get(x.t) }; }) : items), [items, look, plan]);
+  const list = useMemo(() => (look ? items.map((x): Item => { const m = kept.current.m, L = look.d[x.t]; if (!m.has(x.t)) m.set(x.t, whyOf(facts(L, plan.px[x.t]))); return { ...x, px: plan.px[x.t] ?? L?.[0], y: m.get(x.t), d: look.sc?.d[x.t] }; }) : items), [items, look, plan]);
   // a pick asks for a live price and a put; the score itself is ready at once when its year of prices is here
   const need = rows.map((r) => r.t).join(' ');
   useEffect(() => { for (const r of rows) if (!FX || !plan.r[r.t] || !plan.put[r.t]) void ask(r.t, r.n); }, [need, plan]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pick = useRef((x: Item, fresh?: boolean) => {
-    setRows((R) => (R.some((r) => r.t === x.t) ? R.filter((r) => r.t !== x.t) : [{ t: x.t, n: x.n, sh: 100, pu: 1 }, ...R]));
+    setRows((R) => (R.some((r) => r.t === x.t) ? R.filter((r) => r.t !== x.t) : [x.d != null && x.px ? { t: x.t, n: x.n, sh: sharesFor(x.px), pu: Math.floor(sharesFor(x.px) / 100) } : { t: x.t, n: x.n, sh: 100, pu: 1 }, ...R]));
     if (fresh) { setMine((M) => { const N: [string, string][] = M.some((m) => m[0] === x.t) ? M : [...M, [x.t, x.n]]; save(MINE, N, localStorage); return N; }); say(x.t); }
   }).current;
 
@@ -156,13 +158,14 @@ function Body({ p, plan, extra, look }: { p: Pack; plan: Plan; extra: [string, s
 
   const S = B.all ? size(B.all.more) : null;
   return <div style={{ display: 'flex', gap: 40, alignItems: 'stretch' }}>
-    <List items={list} look={!!look} on={need} pick={pick} note={added} />
+    <List items={list} look={!!look} sc={look?.sc} now={B.now} held={held} on={need} pick={pick} note={added} />
     <div style={{ flex: 1, minWidth: 0, ...col(24), paddingTop: 12 }}>
       <div aria-hidden="true" style={{ display: n ? 'block' : 'none', opacity: stuck ? 1 : 0, visibility: stuck ? 'visible' : 'hidden', transition: 'opacity .22s ease', position: 'sticky', top: 48, zIndex: 2, height: 0, marginBottom: -24 }}>
         <div style={{ boxSizing: 'border-box', height: 60, display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px 0 0', background: C.page, borderBottom: `1px solid ${HAIR}`, whiteSpace: 'nowrap' }}>
           <span style={{ fontSize: 24, lineHeight: '30px', fontWeight: 600, letterSpacing: '-.03em' }}>{big}</span><span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, color: dC }}>{dT}</span><span style={{ fontSize: 14, lineHeight: '20px', color: C.mute }}>with {n} picked</span><span style={{ marginLeft: 'auto', fontSize: 14, lineHeight: '20px', color: C.mute }}>was {was}</span>
         </div>
       </div>
+      {!n && now ? <PanelAllocation small data={now} /> : <>
       <div ref={hero} aria-live="polite" style={{ position: 'relative', zIndex: 1, ...col(2) }}>
         <span style={{ ...t13, color: C.mute }}>{good.length ? `Real bets, your score, with ${who}` : 'Real bets, your score today'}</span>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}><span style={{ fontSize: 52, lineHeight: '56px', fontWeight: 600, letterSpacing: '-.04em' }}>{big}</span><span style={{ fontSize: 18, lineHeight: '24px', fontWeight: 600, color: dC }}>{dT}</span></span>
@@ -170,6 +173,7 @@ function Body({ p, plan, extra, look }: { p: Pack; plan: Plan; extra: [string, s
       </div>
       {!n ? <div style={{ display: 'flex', flex: 1, boxSizing: 'border-box', borderRadius: 28, border: `1.5px dashed ${TRK}`, alignItems: 'center', justifyContent: 'center', fontSize: 15, lineHeight: '20px', color: C.mute }}>Pick a company on the left and its card shows here</div>
         : <div className="cq-hz" style={col(20)}>{ready.map(card)}</div>}
+      </>}
       {good.length > 1 && <p style={{ margin: '-8px 0 0', fontSize: 14, lineHeight: '20px', color: C.mute, textWrap: 'pretty' }}><span style={{ fontWeight: 600, color: C.ink }}>{good.length === 2 ? 'Both together:' : `All ${good.length} together:`}</span> cost {usd(B.all!.cost)}, the most they can lose {usd(B.all!.most)}, {B.asked + B.all!.more <= 0 ? 'still no hedge needed' : B.all!.more ? `hedge ${S!.v} of QQQ, now ${B.asked ? cm(B.asked) : 'none'}` : `hedge unchanged at ${S!.v} of QQQ`}. Puts set the most a company can lose. They do not change Real bets.</p>}
     </div>
   </div>;
@@ -180,8 +184,8 @@ const sg = (v: number) => `${v >= 0.005 ? '+' : v <= -0.005 ? '−' : ''}${Math.
 const X = ({ size, w }: { size: number; w: number }) => <svg width={size} height={size} viewBox="0 0 10 10" aria-hidden="true" style={{ display: 'block' }}><path d="M1 1l8 8M9 1L1 9" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: w, strokeLinecap: 'round' }} /></svg>;
 
 /** The list: find by name, ticker or industry. What it does not hold is looked up in the market by itself. */
-const List = memo(function List({ items, look, on, pick, note }: { items: Item[]; look: boolean; on: string; pick: (x: Item, fresh?: boolean) => void; note: string }) {
-  const [q, setQ] = useState(''), [own, setBy] = useState<Order | null>(null), by: Order = own ?? (look ? 'why' : 'az'), [far, setFar] = useState<{ q: string; s: 'busy' | 'ok' | 'down'; L: Item[] } | null>(null), box = useRef<HTMLDivElement>(null);
+const List = memo(function List({ items, look, sc, now, held, on, pick, note }: { items: Item[]; look: boolean; sc?: Score; now: number; held: Map<string, unknown>; on: string; pick: (x: Item, fresh?: boolean) => void; note: string }) {
+  const [q, setQ] = useState(''), [own, setBy] = useState<Order | null>(null), by: Order = own ?? (look ? 'why' : 'az'), [far, setFar] = useState<{ q: string; s: 'busy' | 'ok' | 'down'; L: Item[] } | null>(null), box = useRef<HTMLDivElement>(null), [drop, setDrop] = useState(false);
   const k = plain(q).trim(), set = new Set(on ? on.split(' ') : []), H = useMemo(() => items.map((x) => plain(`${x.n} ${x.t} ${x.ind}`)), [items]);
   const near = k ? items.filter((_, i) => H[i].includes(` ${k}`)) : items, hits = near.length || !k ? near : items.filter((_, i) => H[i].includes(k)), none = !hits.length, n = set.size;
   // nothing on the list: ask the market after a short pause in typing
@@ -194,13 +198,15 @@ const List = memo(function List({ items, look, on, pick, note }: { items: Item[]
   const W = q.trim().toUpperCase(), full = W && hits.find((x) => x.t === W);   // a ticker typed in full comes first: F is Ford
   const G = new Map<string, Item[]>(); for (const x of hits) { if (x === full) continue; const h = by === 'why' ? GROUPS[x.y?.i ?? GROUPS.length - 1] : by === 'ind' ? x.ind : /^[a-z]/i.test(x.n) ? x.n.charAt(0).toUpperCase() : '#', L = G.get(h); if (L) L.push(x); else G.set(h, [x]); }
   const groups = [...(full ? [[`Ticker ${W}`, [full]] as [string, Item[]]] : []), ...(by === 'why' ? GROUPS.filter((h) => G.has(h)).map((h): [string, Item[]] => [h, G.get(h)!.sort((a, b) => (a.y?.o ?? 0) - (b.y?.o ?? 0))]) : [...G].sort((a, b) => (a[0] < b[0] ? -1 : 1)))];
+  // the companies that help the score most stand on top of everything. One he bought since the last close leaves the list
+  const help = useMemo(() => { if (!sc?.top.length) return null; const m = new Map(items.map((x) => [x.t, x])), f = (L: string[]) => L.map((t) => m.get(t)).filter((x): x is Item => !!x && !held.has(x.t)); return [f(sc.top), f(sc.drop)]; }, [sc, items, held]), H20 = !k && by === 'why' ? help?.[drop ? 1 : 0] ?? null : null, gain = sc?.all[drop ? 1 : 0] ?? 0;
   const move = (e: KeyboardEvent<HTMLElement>, first?: boolean) => { const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!d) return; const B = [...(box.current?.querySelectorAll<HTMLButtonElement>('button[data-co]') ?? [])], i = first ? -1 : B.indexOf(document.activeElement as HTMLButtonElement); if (first && d < 0) return; e.preventDefault(); if (i + d < 0) box.current?.parentElement?.querySelector('input')?.focus(); else B[i + d]?.focus(); };
-  const line = (x: Item, fresh?: boolean, alone = true) => { const o = set.has(x.t), s = x.y ? short(x.y, alone) : ''; return <button key={x.t} data-co type="button" aria-pressed={o} aria-label={look ? [x.n, x.px ? dollars(x.px) : '', s].filter(Boolean).join(', ') : undefined} onClick={() => pick(x, fresh)} className={st('hover', `background:${HI}`)} style={{ ...bare, width: 'calc(100% - 2px)', margin: '0 1px', minHeight: look ? ROW : 42, display: 'flex', alignItems: 'center', gap: 12, padding: look ? '9px 23px' : '0 23px', fontSize: 15, lineHeight: '20px', fontWeight: o ? 600 : 400, color: C.ink, background: o ? HI : 'transparent' }}>
-    <span style={{ flex: 1, minWidth: 0, ...col(1) }}><span>{x.n}</span>{s && <span style={{ ...t13, fontWeight: 400, whiteSpace: 'nowrap', color: C.mute }}>{s}</span>}</span>
-    {look && x.px != null && <span style={{ flex: 'none', fontSize: 14, fontWeight: 400, color: C.mute }}>{dollars(x.px)}</span>}
+  const line = (x: Item, fresh?: boolean, alone = true, down = false) => { const o = set.has(x.t), s = !x.y ? '' : down && x.y.f.m3 != null ? `Down ${-x.y.f.m3}% in 3 months` : short(x.y, alone); return <button key={x.t} data-co type="button" aria-pressed={o} aria-label={look ? [x.n, x.px ? dollars(x.px) : '', s, x.d != null ? `score ${sg(x.d / 100) || '0.00'}` : ''].filter(Boolean).join(', ') : undefined} onClick={() => pick(x, fresh)} className={st('hover', `background:${HI}`)} style={{ ...bare, width: 'calc(100% - 2px)', margin: '0 1px', minHeight: look ? ROW : 42, display: 'flex', alignItems: 'center', gap: 12, padding: look ? '9px 23px' : '0 23px', fontSize: 15, lineHeight: '20px', fontWeight: o ? 600 : 400, color: C.ink, background: o ? HI : 'transparent' }}>
+    <span style={{ flex: 1, minWidth: 0, ...col(1) }}><span>{x.n}</span>{s && <span style={{ ...t13, fontWeight: 400, whiteSpace: 'nowrap', color: C.mute, fontVariantNumeric: 'normal' }}>{s}</span>}</span>
+    {look && x.px != null && <span style={{ flex: 'none', ...col(1), textAlign: 'right', fontSize: 14, fontWeight: 400, color: C.mute }}><span>{dollars(x.px)}</span>{x.d != null && <span style={{ ...t13, color: x.d >= 2 ? C.gain : x.d <= -2 ? C.loss : C.mute }}>{Math.abs(x.d) < 1 ? '0.00' : sg(x.d / 100)}</span>}</span>}
     <span aria-hidden="true" style={{ display: o ? 'flex' : 'none', flex: 'none', width: 20, height: 20, borderRadius: '50%', background: C.ink, alignItems: 'center', justifyContent: 'center' }}><svg width="12" height="12" viewBox="0 0 12 12" style={{ display: 'block' }}><path d="M2.5 6.2L5 8.7L9.5 3.7" style={{ fill: 'none', stroke: C.card, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }} /></svg></span>
   </button>; };
-  const quiet = (t: string) => <span role="status" style={{ display: 'block', padding: '18px 24px', fontSize: 14, lineHeight: '20px', color: C.mute }}>{t}</span>, head = (t: string, n?: number) => <div style={{ position: 'sticky', top: 0, zIndex: 1, boxSizing: 'border-box', margin: '0 1px', padding: look ? '20px 23px 8px' : '14px 23px 6px', background: C.card, ...(look ? { ...t13, fontWeight: 500 } : { ...t12, fontWeight: 600 }), color: C.mute }}>{t}{n != null && <span style={{ fontWeight: 400, opacity: 0.7 }}> {n.toLocaleString('en-US')}</span>}</div>;
+  const quiet = (t: string) => <span role="status" style={{ display: 'block', padding: '18px 24px', fontSize: 14, lineHeight: '20px', color: C.mute }}>{t}</span>, head = (t: string, n?: number) => <div style={{ position: 'sticky', top: 0, zIndex: 1, boxSizing: 'border-box', margin: '0 1px', padding: look ? '20px 23px 8px' : '14px 23px 6px', background: C.card, ...(look ? { ...t13, fontWeight: 500 } : { ...t12, fontWeight: 600 }), color: C.mute, fontVariantNumeric: 'normal' }}>{t}{n != null && <span style={{ fontWeight: 400, opacity: 0.7 }}> {n.toLocaleString('en-US')}</span>}</div>;
   return <div style={{ flex: 'none', boxSizing: 'border-box', width: 320, height: 'min(732px,calc(100vh - 88px))', minHeight: 480, alignSelf: 'flex-start', position: 'sticky', top: 64, borderRadius: 28, overflow: 'hidden', background: C.card, boxShadow: RING, display: 'flex', flexDirection: 'column' }}>
     <div style={{ flex: 'none', ...col(14), padding: '20px 20px 14px', borderBottom: `1px solid ${HAIR}` }}>
       <label className="find" style={{ boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 9, height: 42, padding: '0 8px 0 15px', borderRadius: 999, background: TRK, color: C.mute }}>
@@ -214,6 +220,11 @@ const List = memo(function List({ items, look, on, pick, note }: { items: Item[]
       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 4px', ...t13, color: C.mute }}><span>{k ? `${hits.length.toLocaleString('en-US')} of ${items.length.toLocaleString('en-US')} companies` : `${items.length.toLocaleString('en-US')} companies`}</span><span style={{ color: C.ink, fontWeight: 600 }}>{n ? `${n} picked` : ''}</span></div>
     </div>
     <div ref={box} onKeyDown={(e) => move(e)} style={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'none', paddingBottom: 28, WebkitMaskImage: 'linear-gradient(#000 calc(100% - 44px),transparent)', maskImage: 'linear-gradient(#000 calc(100% - 44px),transparent)' }}>
+      {H20 && <div role="group" aria-label="Helps your score">{head('Helps your score', H20.length)}
+        <div style={{ ...col(12), padding: '0 24px 10px', ...t13, color: C.mute }}>
+          <span style={{ textWrap: 'pretty' }}>What ${cm(EACH)} of each adds to your {now.toFixed(2)}.{H20.length > 1 ? ` All ${H20.length} together: ${(now + gain / 100).toFixed(2)}.` : ''}</span>
+          {!!help?.[1].length && <button type="button" aria-pressed={drop} onClick={() => setDrop(!drop)} style={{ ...bare, alignSelf: 'flex-start', height: 30, display: 'flex', alignItems: 'center', padding: '0 14px', borderRadius: 999, background: drop ? C.ink : VEIL, color: drop ? C.page : C.ink, transition: 'background .2s ease,color .2s ease' }}>Dropped 20% or more</button>}
+        </div>{H20.map((x) => line(x, false, true, drop))}</div>}
       {groups.map(([h, L], g) => <div key={`${by}${h}`} role="group" aria-label={h}>{head(h, by === 'why' ? L.length : undefined)}{Array.from({ length: Math.ceil(L.length / FEW) }, (_, i) => <Some key={L[i * FEW].t} high={Math.min(FEW, L.length - i * FEW) * (look ? ROW : 42)} first={g + i < 2} box={box}>{() => L.slice(i * FEW, i * FEW + FEW).map((x) => line(x, false, !(by === 'why' && h === GROUPS[3])))}</Some>)}</div>)}
       {none && (FX || !far ? quiet('Nothing on your list matches that.') : far.s === 'busy' ? quiet(`Looking for ${W}...`) : far.s === 'down' ? quiet('Can’t look it up right now. Try again.') : far.L.length ? <div role="group" aria-label="Not on your list yet">{head('Not on your list yet')}{far.L.map((x) => line(x, true))}</div> : quiet(`We couldn’t find ${W}. Check the spelling.`))}
       {note && k && hits.some((x) => x.t === note) && quiet('Added to your list.')}

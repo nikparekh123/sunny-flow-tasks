@@ -87,7 +87,7 @@ function Pattern({ d }: { d: Pack }) {
         <span style={{ fontSize: 20, lineHeight: '28px', fontWeight: 600, letterSpacing: '-.015em', textWrap: 'pretty' }}>{d.RC.say}</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span className="hp-avg" style={{ display: 'grid', gridTemplateColumns: COL, gap: 4, fontSize: 12, lineHeight: '16px', color: T.mu, paddingBottom: 4 }}><span>Bet</span>{DAYS.map((n) => <span key={n} style={{ textAlign: 'center' }}>{n}-day</span>)}</span>
+        <span className="hp-avg" style={{ display: 'grid', gridTemplateColumns: COL, gap: 4, fontSize: 12, lineHeight: '16px', color: T.mu, paddingBottom: 4 }}><span>Bet</span>{DAYS.map((n) => <span key={n} style={{ textAlign: 'center', fontVariantNumeric: 'normal' }}>{n}‑day</span>)}</span>
         {(d.RC.G as Pack[]).map((g) => (
           <span key={g.u} className="hp-avg" style={{ display: 'grid', gridTemplateColumns: COL, gap: 4, alignItems: 'center' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, fontSize: 14, lineHeight: '20px', fontWeight: 600, whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ flex: 'none', width: 7, height: 7, borderRadius: '50%', background: dot(g.u, d.U[g.u].k) }} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.U[g.u].n}</span></span>

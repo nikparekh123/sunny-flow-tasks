@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { warm } from '../lib/data';
+import { start } from '../lib/days';
 import { signOut, useSession } from '../lib/session';
 import { every, get } from '../lib/state';
 import { useCss } from '../ui/style';
@@ -41,11 +42,11 @@ export default function Login() {
   useEffect(() => { live.current = true; const t = setTimeout(() => setLate(true), 1500); return () => { live.current = false; clearTimeout(t); clearTimeout(soon.current); }; }, []);
 
   // already signed in: straight to Home. Signed in here just now: "You're logged in" stays its 1.3 seconds while Home loads behind it
-  useEffect(() => { if (who === 'in' && !mine.current) nav('/home', { replace: true }); }, [who, nav]);
+  useEffect(() => { if (who === 'in' && !mine.current) nav(start(), { replace: true }); }, [who, nav]);
   useEffect(() => {
     if (step !== 'in') return;
     void import('../Shell').catch(() => {}); void import('../home/Home').catch(() => {});
-    const t = setTimeout(() => { if (seen.current !== 'denied') nav('/home', { replace: true }); }, 1300);
+    const t = setTimeout(() => { if (seen.current !== 'denied') nav(start(), { replace: true }); }, 1300);
     return () => clearTimeout(t);
   }, [step, nav]);
   useEffect(() => { if (step === 'in' && who === 'in') warm(every(get()), 'home'); }, [step, who]);

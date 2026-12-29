@@ -8,6 +8,7 @@ const Login = lazy(() => import('./app/login/Login'));
 const Gate = lazy(() => import('./app/Gate'));
 const Shell = lazy(() => import('./app/Shell'));
 const Home = lazy(() => import('./app/home/Home'));
+const RightNow = lazy(() => import('./app/now/RightNow'));
 const Sundial = lazy(() => import('./app/sundial/Sundial'));
 const Performance = lazy(() => import('./app/performance/Performance'));
 const Research = lazy(() => import('./app/research/Research'));
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/" element={<Marketing />} />
           <Route path="/login" element={<Login />} />
           <Route element={<Gate><Shell /></Gate>}>
+            <Route path="/now" element={<RightNow />} />
             <Route path="/home" element={<Home />} />
             <Route path="/sundial" element={<Sundial />} />
             <Route path="/sundial/:tab" element={<Sundial />} />

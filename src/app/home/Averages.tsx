@@ -6,7 +6,7 @@ import type { Pack } from './BlendParts';
 
 const CSS = `.avg button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.app .avg button:focus-visible{outline:2px solid #E4E5E8;outline-offset:2px;border-radius:8px}.avg-r{transition:background .15s}.avg .avg-r:hover{background:rgba(255,255,255,.05)!important}.avg .avg-m{transition:left .9s cubic-bezier(.3,.8,.25,1),top .9s cubic-bezier(.3,.8,.25,1),opacity .5s ease}@media (prefers-reduced-motion:reduce){.avg .avg-m{transition:none}}
 @media (max-width:1240px){.avg-c{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:32px}.avg-c>div:nth-child(odd){padding-left:0!important;border-left:0!important}.avg-c>div:nth-child(even){padding-right:0!important}.avg-k{display:none}}`;
-const AV = ['20-day', '50-day', '100-day', '200-day'], MU = '#8B8E95', I2 = '#AEB1B8', HAIR = '1px solid rgba(255,255,255,.08)', W = ['', 'one', 'two', 'three', 'all four'];
+const AV = ['20\u2011day', '50\u2011day', '100\u2011day', '200\u2011day'], MU = '#8B8E95', I2 = '#AEB1B8', HAIR = '1px solid rgba(255,255,255,.08)', W = ['', 'one', 'two', 'three', 'all four'];
 const LV: [number, string][] = [[4, 'above all'], [3, 'above three'], [2, 'above two'], [1, 'above one'], [0, 'below all']];
 interface R { k: string; n: string; a: (number | null)[]; y: (number | null)[]; i: number }
 /** 1 = it closed below and is above now, -1 = the other way. */
@@ -41,7 +41,7 @@ export default memo(function Averages({ rc }: { rc: Pack }) {
   return (
     <div ref={box} className="avg" data-no-motion style={{ color: '#E4E5E8' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, minHeight: 34 }}>
-        <span style={{ fontSize: 24, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.02em' }}>{say}</span>
+        <span style={{ fontSize: 24, lineHeight: '32px', fontWeight: 600, letterSpacing: '-.02em', fontVariantNumeric: 'normal' }}>{say}</span>
         <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 20 }}>
           {list && <button type="button" onClick={play} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 32, padding: '0 14px', borderRadius: 999, background: '#25262A', fontSize: 13, lineHeight: '32px', fontWeight: 600 }}><svg aria-hidden="true" width="9" height="10" viewBox="0 0 9 10" style={{ display: 'block' }}><path d="M0 0L9 5L0 10Z" fill="currentColor" /></svg>Play {today ? 'today' : day}’s moves</button>}
           <button type="button" onClick={flip} aria-expanded={list} style={{ height: 32, fontSize: 15, lineHeight: '32px', color: I2 }}>{list ? '\u2039 Back' : `See all ${D.length} \u203a`}</button>
@@ -80,8 +80,8 @@ export default memo(function Averages({ rc }: { rc: Pack }) {
         </div>
         <div aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 28, marginTop: 16, paddingTop: 18, borderTop: HAIR, fontSize: 15, lineHeight: '22px' }}>
           <span style={{ fontWeight: 600, minWidth: 130 }}>{h?.n}</span>
-          {h?.a.map((v, i) => <span key={i} style={{ whiteSpace: 'nowrap' }}><span style={{ color: MU }}>{AV[i]}</span> <span style={{ fontWeight: 500, color: v == null ? MU : v >= 0 ? '#8CB29B' : '#D0868A' }}>{num(v)}</span></span>)}
-          <span className="avg-k" style={{ marginLeft: 'auto', fontSize: 13, color: MU }}>The four small bars are the 20, 50, 100 and 200-day average. Bright means above.</span>
+          {h?.a.map((v, i) => <span key={i} style={{ whiteSpace: 'nowrap' }}><span style={{ color: MU, fontVariantNumeric: 'normal' }}>{AV[i]}</span> <span style={{ fontWeight: 500, color: v == null ? MU : v >= 0 ? '#8CB29B' : '#D0868A' }}>{num(v)}</span></span>)}
+          <span className="avg-k" style={{ marginLeft: 'auto', fontSize: 13, color: MU, fontVariantNumeric: 'normal' }}>The four small bars are the 20, 50, 100 and 200‑day average. Bright means above.</span>
         </div>
       </div>}
     </div>

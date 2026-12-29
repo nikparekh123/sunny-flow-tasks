@@ -47,7 +47,7 @@ const Markets = memo(function Markets({ v }: { v: Pack }) {
               const k = line(r.sp, 64, 20, 2), rate = r.d.includes('point');
               return (
                 <span key={r.n} style={{ display: 'grid', gridTemplateColumns: `minmax(0,1fr) 64px auto ${wide(g) ? 84 : 64}px`, gap: 12, alignItems: 'center', padding: '7px 0', fontSize: 14, lineHeight: '20px', whiteSpace: 'nowrap' }}>
-                  <span title={`${r.n} ${r.s}`} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ fontWeight: 600 }}>{r.n}</span> <span style={{ fontSize: 12, color: T.mu }}>{r.s}</span></span>
+                  <span style={{ minWidth: 0, whiteSpace: 'normal' }}><span style={{ fontWeight: 600 }}>{r.n}</span> <span style={{ fontSize: 12, color: T.mu }}>{r.s}</span></span>
                   {k ? <svg viewBox="0 0 64 20" preserveAspectRatio="none" role="img" aria-label={`${r.n}, past month ${k.up ? 'up' : 'down'}`} style={{ display: 'block', width: 64, height: 20, overflow: 'visible' }}>
                     <path d={k.tr} style={{ fill: 'none', stroke: T.mu, strokeWidth: 1, strokeDasharray: '3 3' }} vectorEffect="non-scaling-stroke" />
                     <path d={k.sp} style={{ fill: 'none', stroke: T.ink, strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round' }} vectorEffect="non-scaling-stroke" />

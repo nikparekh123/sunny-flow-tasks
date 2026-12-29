@@ -35,6 +35,8 @@ export function moment(q: Date = ny()): Moment {
   const end = today(q).early ? 780 : 960;
   return mins(q) < 570 ? 'pre' : mins(q) < end ? 'open' : 'post';
 }
+/** Where the site opens by itself: Right now while the market is open, Home at any other time. */
+export const start = () => (moment(ny()) === 'open' ? '/now' : '/home');
 /** What Home's big chart is about at this minute (Nik, 29 December 2026). `pre` where the market points · `first` the first five minutes, only
  *  his account · `open` until 10:00, only this morning · `day` today's stories · `mid` 12:30 to 12:45, the last quarter of an hour of the first half ·
  *  `close` twenty minutes after the bell, how the day went · `rest` the evening, the night, weekends and holidays. On a short day 11:00 to 11:15. */

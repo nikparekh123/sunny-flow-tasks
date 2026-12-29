@@ -10,7 +10,7 @@ import { endNote, undoNote, useViews } from './ViewsStore';
 
 /** One yellow pill, however many steps are reached: only the names. A name slides to its card. Sunny writes it, he cannot tick it off. */
 function Reached({ L, onOpen }: { L: Pos[]; onOpen: (t: string) => void }) {
-  const more = L.length > 4 ? L.length - 3 : 0, S = more ? L.slice(0, 3) : L, lab = L.length > 1 ? `${L.length} steps reached:` : 'Step reached:';
+  const more = L.length > 4 ? L.length - 3 : 0, S = more ? L.slice(0, 3) : L, lab = L.length > 1 ? `${L.length} steps ready:` : 'Step ready:';
   const slide = (t: string) => { const e = document.querySelector(`[data-step="${CSS.escape(t)}"]`); if (e) e.scrollIntoView({ behavior: less() ? 'auto' : 'smooth', block: 'center', inline: 'center' }); else onOpen(t); };
   const W = [...S.map((n, i) => ({ t: n.t, nm: n.nm, w: n.nm + (i < S.length - 1 ? ',' : '') })), ...(more ? [{ t: L[3].t, nm: L[3].nm, w: `and ${more} more` }] : [])];
   return <span role="group" aria-label={lab} style={{ boxSizing: 'border-box', maxWidth: '100%', display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '0 5px', minHeight: 32, padding: '5px 14px', borderRadius: 16, background: '#FFF000', color: '#161616', fontWeight: 500 }}>

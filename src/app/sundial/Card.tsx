@@ -3,11 +3,12 @@ import { Fragment, memo, useEffect, useRef, useState, type KeyboardEvent, type M
 import { useApp } from '../lib/state';
 import { cx, st } from '../ui/style';
 import { build, C, gap, nf, read, say, tidy, type Big, type HedgeD, type Pos, type Say } from './CardData';
+import type { month } from './facts';
 import { StepCard } from './Steps';
 import type { S1 } from './StepsDraw';
 import { addNote, editNote, endNote, type Mine, type Note, type Ranges } from './ViewsStore';
 
-interface P { steps: S1[]; acct: string; n: Pos; m: Mine; rg: Ranges; hz: HedgeD['z'] | null; lead: 'fair' | 'delta'; big: Big | null; hot: boolean; notes: Note[]; book: string; can: boolean; edit: boolean; when: string; onOpen: (t: string) => void; onView: (t: string) => void }
+interface P { /** the last month of closes as a small line, its dot in the color of the day */ mo: ReturnType<typeof month>; steps: S1[]; acct: string; n: Pos; m: Mine; rg: Ranges; hz: HedgeD['z'] | null; lead: 'fair' | 'delta'; big: Big | null; hot: boolean; notes: Note[]; book: string; can: boolean; edit: boolean; when: string; onOpen: (t: string) => void; onView: (t: string) => void }
 const W = { mt: '#8B8E95', cbg: '#1A1B1E', pbg: '#222327' }, Z = { pad: '26px', nm: '24px', px: '15px', gn: '10px', gq: '12px' };
 export const Card = memo(function Card(p: P) {
   useApp();   // hidden amounts
@@ -19,8 +20,9 @@ export const Card = memo(function Card(p: P) {
   // opening and closing the note box swaps the button that was pressed for another one, so the focus is handed over
   const note = useRef<HTMLDivElement>(null), press = useRef<HTMLButtonElement>(null), was = useRef(open);
   useEffect(() => { if (was.current === open) return; was.current = open; const a = document.activeElement; if (a && a !== document.body && !note.current?.contains(a) && a !== press.current) return; (open ? note.current?.querySelector('button') : press.current)?.focus({ preventScroll: true }); }, [open]);
+  const mo = p.mo ? `Last month ${p.mo.pct < 0 ? '\u2212' : '+'}${Math.abs(p.mo.pct).toFixed(1)}%` : '';
   const v = {
-    w, rank: n.rk, rkD: 'flex', c, t: W, z: Z, f: p.big ?? c.F[p.lead], Q: c.Q.map((x) => ({ ...x, gT: x.g })), ro: !p.can,
+    w, rank: n.rk, c, t: W, z: Z, f: p.big ?? c.F[p.lead], Q: c.Q.map((x) => ({ ...x, gT: x.g })), ro: !p.can,
     onView: (e: MouseEvent) => { stop(e); p.onView(n.t); }, vAl: `Your view: ${c.vT}. ${p.edit ? 'Change it in My views' : 'Open My views'}`, vCu: 'pointer', vTi: 0,
     canOpen: can, noOpen: !can, onOpen: () => can && p.onOpen(n.t), onOpenB: (e: MouseEvent) => { stop(e); p.onOpen(n.t); }, cur: can ? 'pointer' : 'auto', sel: false, ring: 'none',
     open, bare: !open && !L.length && p.can, drawer: open || L.length > 0, tog, tgT: open ? 'Close' : 'Add another', tgM: open ? '6px' : '38px',
@@ -48,7 +50,7 @@ export const Card = memo(function Card(p: P) {
               <span style={{ marginTop: "12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
                 <span style={{ minWidth: "0", display: "flex", alignItems: "baseline", gap: v.z.gn, whiteSpace: "nowrap" }}>
                   <span style={{ fontSize: v.z.nm, lineHeight: "32px", fontWeight: "600", letterSpacing: "-.02em" }}>
-                    {v.canOpen && <>
+                    <span aria-label={`Position ${v.rank} by size.`} style={{ marginRight: ".28em", fontWeight: "500", color: "#8B8E95" }}>{v.rank}.</span>{v.canOpen && <>
                       <button type="button" onClick={v.onOpenB} aria-expanded={v.sel} aria-label={`Open ${v.c.nm}`} style={{ all: "unset", cursor: "pointer" }}>{v.c.nm}</button>
                     </>}
                     {v.noOpen && <>{v.c.nm}
@@ -59,10 +61,10 @@ export const Card = memo(function Card(p: P) {
                     <span style={{ fontSize: "12px", color: v.c.tC }}>{v.c.tA}</span>{' '}{v.c.tV}
                   </span>
                 </span>
-                <span aria-label={`Position ${v.rank} by size`} style={{ flex: "none", boxSizing: "border-box", minWidth: "32px", height: "32px", padding: "0 9px", borderRadius: "16px", background: "rgba(255,255,255,.08)", display: v.rkD, alignItems: "center", justifyContent: "center", fontSize: "15px", lineHeight: "20px", fontWeight: "600", color: "#E4E5E8" }}>{v.rank}</span>
               </span>
-              <span style={{ marginTop: "8px", fontSize: "14px", lineHeight: "20px", color: v.t.mt, whiteSpace: "nowrap" }}>Since bought{' '}
+              <span style={{ marginTop: "8px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", height: "22px", fontSize: "14px", lineHeight: "20px", color: v.t.mt, whiteSpace: "nowrap" }}><span>Since bought{' '}
                 <span style={{ fontWeight: "600", color: v.c.sC }}>{v.c.s}</span>{' '}{v.c.sD}</span>
+                {p.mo && <svg role="img" aria-label={mo} width="60" height="22" viewBox="0 0 60 22" style={{ flex: "none", display: "block" }}><title>{mo}</title><path d={p.mo.d} fill="none" stroke="#8B8E95" strokeWidth="1.500" strokeLinejoin="round" strokeLinecap="round" /><circle cx="57" cy={p.mo.y} r="2.500" fill={p.mo.up ? '#00ECA0' : '#FF3D52'} /></svg>}</span>
               <span style={{ marginTop: "28px", display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: v.z.gq }}>
                 {(v.Q || []).map((q: any, _i: number) => <Fragment key={_i}>
                   <span style={{ display: "flex", flexDirection: "column", minWidth: "0", whiteSpace: "nowrap" }}>

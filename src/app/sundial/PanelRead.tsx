@@ -1,10 +1,11 @@
 // Sundial's read: what happened in one or two sentences, how the day, the week or the month adds up, and small marks
 // that are only there when they are true (design: the top card of Sundial).
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { isoOf, ny, WL } from '../lib/days';
 import { usd, words } from '../lib/fmt';
 import { useApp } from '../lib/state';
 import { C, type Data } from './CardData';
+import { some, useMoved } from './Moved';
 import { mine, useViews } from './ViewsStore';
 
 const T = { mu: '#8B8E95', ink: '#E4E5E8', card: '#1A1B1E', ring: 'inset 0 0 0 1px rgba(255,255,255,.06)', hair: 'rgba(255,255,255,.08)', trk: 'rgba(255,255,255,.12)' };
@@ -13,12 +14,13 @@ export function PanelRead({ data }: { data: Data }) {
   useApp(); const s = useViews(), [tf, setTf] = useState<'d' | 'w' | 'm'>('d');
   // named as Performance names them: puts sold count with the calls sold, and the name says so when there were any
   const NM = ['Shares', 'Calls bought', data.legs[tf].ps ? 'Calls and puts sold' : 'Calls sold', 'Puts bought', 'Hedge'], V = data.legs[tf].v, tot = data.legs[tf].tot, x = V.map((q) => q ?? 0), kf = (q: number) => usd(q, true) || '$0', day = WL[new Date(`${data.sess}T12:00:00Z`).getUTCDay()];
+  const Wd0 = data.sess === isoOf(ny()) ? 'Today' : day, by = data.legs[tf].by, nms = useMemo(() => new Map(data.names.map((n) => [n.t, n.nm])), [data]), mv = useMoved(by, nms, tf);
   const Wd = tf === 'd' ? (data.sess === isoOf(ny()) ? 'Today' : day) : tf === 'w' ? 'This week' : 'This month';
   const neg = Math.max(0, ...x.map((q) => -q)), pos = Math.max(0, ...x), span = neg + pos || 1, zx = (neg / span) * 100, prot = x[2] + x[3] + x[4], n = V.filter((q) => q != null).length;
   const cell = (i: number) => ({ pad: i ? '0 18px' : '0 18px 0 0', bl: i ? `1px solid ${T.hair}` : 'none' });
   const LEG = {
     h: `How ${Wd.toLowerCase() === 'today' ? 'today' : Wd} adds up`, ai: 'center', zx: `${zx.toFixed(2)}%`,
-    TF: ([['d', '1 day'], ['w', '1 week'], ['m', 'This month']] as const).map(([k, l]) => ({ l, on: tf === k, bg: tf === k ? '#E4E5E8' : 'transparent', fg: tf === k ? '#161616' : '#AEB1B8', go: () => setTf(k) })),
+    TF: ([['d', Wd0], ['w', '1 week'], ['m', 'This month']] as const).map(([k, l]) => ({ l, on: tf === k, bg: tf === k ? '#E4E5E8' : 'transparent', fg: tf === k ? '#161616' : '#AEB1B8', go: () => setTf(k) })),
     note: `Shares ${x[0] < 0 ? 'lost' : 'made'} ${usd(Math.abs(x[0]))}, and protection ${prot < 0 ? 'cost' : x[0] < 0 && prot <= -x[0] ? 'gave back' : 'made'} ${usd(Math.abs(prot))}.`,
     L: [...V.map((q, i) => (q == null ? { l: NM[i], v: 'None', c: '#AEB1B8', bc: '', a: `${NM[i]}, none`, bD: 'none', tD: 'none', s: '', x: '0', w: '0', ...cell(i) }
       : { l: NM[i], v: kf(q), c: q < 0 ? C.r : C.g, bc: q < 0 ? C.r : C.g, a: `${NM[i]} ${kf(q)}`, bD: 'block', tD: 'none', s: '', x: `${(q < 0 ? zx - (-q / span) * 100 : zx).toFixed(2)}%`, w: `${Math.max(1.5, (Math.abs(q) / span) * 100).toFixed(2)}%`, ...cell(i) })),
@@ -48,8 +50,8 @@ export function PanelRead({ data }: { data: Data }) {
                   </div>
                   <div className="rd-t" style={{ display: "flex", flexWrap: "wrap", gap: "14px 0" }}>
                     {(v.LEG.L || []).map((g: any, _i: number) => <Fragment key={_i}>
-                      <div style={{ flex: "1 1 150px", minWidth: "0", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "6px", padding: g.pad, borderLeft: g.bl }}>
-                        <span style={{ fontSize: "13px", lineHeight: "18px", color: v.T.mu, whiteSpace: "nowrap" }}>{g.l}</span>
+                      <div {...mv.tile(_i)} style={{ flex: "1 1 150px", minWidth: "0", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "6px", padding: g.pad, borderLeft: g.bl }}>
+                        <span style={{ fontSize: "13px", lineHeight: "18px", color: v.T.mu, whiteSpace: "nowrap" }}><span className={_i < 4 && some(by, _i) ? 'sm-u' : undefined}>{g.l}</span></span>
                         <span style={{ fontSize: "20px", lineHeight: "26px", fontWeight: "700", letterSpacing: "-.02em", color: g.c, whiteSpace: "nowrap" }}>{g.v}</span>
                         <span role="img" aria-label={g.a} style={{ position: "relative", display: g.bD, height: "6px", borderRadius: "3px", background: v.T.trk }}>
                           <span style={{ position: "absolute", top: "0", bottom: "0", left: g.x, width: g.w, borderRadius: "3px", background: g.bc, transition: "left .5s cubic-bezier(.2,.7,.2,1),width .5s cubic-bezier(.2,.7,.2,1)" }} />
@@ -69,6 +71,7 @@ export function PanelRead({ data }: { data: Data }) {
                     </span>
                   </Fragment>)}
                 </div>
+                {mv.card}
               </section>
   );
 }

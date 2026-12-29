@@ -1,15 +1,16 @@
 // What a Sundial card says, worked out once for every look (from the design's sundial-cards.js). The numbers come from
 // the page's package, his views and fair values from ViewsStore. Notes are only notes: nothing here can place an order.
-import { num, pct, pct1, price, strike, usd } from '../lib/fmt';
+import { num, pct1, price, strike, usd } from '../lib/fmt';
 import { mine, type Mine, type Ranges } from './ViewsStore';
 import type { StepsData } from './StepsDraw';
+import type { Made } from './Moved';
 
 /** One option of a position: [1 = put, how many (sold is negative), strike, its last day, its own volatility, price now, price then]. */
 export type Leg = [number, number, number, string, number, number | null, number];
 export interface Pos { t: string; nm: string; px: number; mv: number; sh: number; avg: number | null; up: number | null; upD: number | null; cs: number; ph: number; cb: number; csG: [number, number] | null; phG: [number, number] | null; cbG: [number, number] | null; prot: number | null; d: number; bad: boolean; eD: number | null; iv: number; ivU: number | null; ivX: number | null; fall: number | null; hb: number | null; el: [string, string, string] | null; rk: number; legs: Leg[]; /** the analysts' average price target */ tg?: number | null }
 export interface HedgeD { z: 'on' | 'drift' | 'start' | 'close'; tk: string; long: string; f: string; k: string; gone: number; stay?: 1; R: [string, string, string][]; book: number[]; made: number[] }
 export interface Bet { id: string; /** what the bet is called */ n?: string; now: number; was: number; ms: [string, number][] }
-export interface Split { v: (number | null)[]; tot: number; ps?: 1 }
+export interface Split { v: (number | null)[]; tot: number; ps?: 1; /** what each company made in the first four */ by?: Made[] }
 export interface Data { /** where shares are added on the way up, by company, one row for each account */ steps?: StepsData; sess: string; count: number; read: string; marks: [string, string, string][]; legs: { d: Split; w: Split; m: Split }; names: Pos[]; bets: Bet[]; corr: [number | null, number | null]; /** real bets: now, and the session before */ score?: [number | null, number | null]; shares: number; calls: string[]; metrics: [string, string, string][]; hedge: HedgeD | null; views: Record<string, Mine>; rg: Ranges; notes: { id: string; b: string; t: string; x: string }[]; book: Record<string, string> }
 
 export const VW: [number, string, string, string][] = [[2, 'Extremely bullish', '▲▲', 'g'], [1, 'Bullish', '▲', 'g'], [0, 'Neutral', '', ''], [-1, 'Bearish', '▼', 'r'], [-2, 'Extremely bearish', '▼▼', 'r']];
@@ -54,11 +55,11 @@ export function build(n: Pos, m: Mine, rg: Ranges, hz: HedgeD['z'] | null, when 
   if (v === 0) T.push(['Add', stp, 'shares']); if (n.ph && v > 0) T.push(['Close', Math.min(n.ph, 5), 'puts']); if (!n.ph && !pu && n.sh) T.push(['Buy', 1, 'puts']); if (v >= 0 && n.sh) T.push(['Sell', stp, 'shares']);
   const eOn = n.eD != null, up = n.up ?? 0;
   return {
-    nm: n.nm, px: price(n.px), tA: n.mv < 0 ? '▼' : '▲', tC: n.mv < 0 ? C.r : C.g, tV: pct(Math.abs(n.mv), false), s: n.up == null ? 'Not in yet' : pct1(up), sD: n.upD == null ? '' : `(${k(n.upD)})`, sC: n.up == null ? C.mu : up < 0 ? C.rT : C.gT,
+    nm: n.nm, px: price(n.px), tA: n.mv < 0 ? '▼' : '▲', tC: n.mv < 0 ? C.r : C.g, tV: pct1(Math.abs(n.mv), false), s: n.up == null ? 'Not in yet' : pct1(up), sD: n.upD == null ? '' : `(${k(n.upD)})`, sC: n.up == null ? C.mu : up < 0 ? C.rT : C.gT,
     vT: vw ? vw[1] : 'Set your view', vA: vw ? vw[2] : '', vC: vw ? (vw[3] ? C[vw[3]] : C.mu) : C.y, dash: vw && !vw[2] ? 'block' : 'none', dot: vw ? 'none' : 'block', arr: vw && vw[2] ? 'inline' : 'none',
     Q, F, tg, tgP, tgC: n.tg ? C.ink : C.ink2, d2: n.fall == null ? 'Not in yet' : k(n.fall), prot, protC: n.prot ? C.ink : C.ink2, prS: to, prG: to ? '6px' : '0', hb, hbC: n.hb && hz !== 'start' && hz != null ? C.ink : C.ink2,
     eOn, eT: !eOn ? '' : n.eD === 0 ? 'Earnings today' : `Earnings in ${n.eD}${n.eD === 1 ? ' day' : ' days'}`, has, st, jT, jC: st === 'over' ? C.y : C.ink, ...J, RT: T.slice(0, 5),
-    aria: `${n.nm}. ${vw ? vw[1] : 'No view set'}. ${n.mv < 0 ? 'Down' : 'Up'} ${pct(Math.abs(n.mv), false)} ${when}${n.up == null ? '' : `, ${pct1(up)} since bought`}.${has ? ` Fair value ${fvR}, ${jT}.` : ' No fair value set.'}${n.tg ? ` Analysts, on average, ${tg}, ${tgP}.` : ''}${n.fall == null ? '' : ` If it falls 20 percent, ${k(n.fall)}.`}`,
+    aria: `${n.nm}. ${vw ? vw[1] : 'No view set'}. ${n.mv < 0 ? 'Down' : 'Up'} ${pct1(Math.abs(n.mv), false)} ${when}${n.up == null ? '' : `, ${pct1(up)} since bought`}.${has ? ` Fair value ${fvR}, ${jT}.` : ' No fair value set.'}${n.tg ? ` Analysts, on average, ${tg}, ${tgP}.` : ''}${n.fall == null ? '' : ` If it falls 20 percent, ${k(n.fall)}.`}`,
   };
 }
 export type Say = [string, number, string];
