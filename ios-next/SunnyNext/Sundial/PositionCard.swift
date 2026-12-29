@@ -40,8 +40,10 @@ struct PositionCard: View, Equatable {
     }
     /** His view, and at the right the one warning. The longest way to say it that fits in the line. */
     private func top(_ T: [String]) -> some View {
-        ViewThatFits(in: .horizontal) { ForEach(T, id: \.self) { t in HStack(spacing: 8) { ViewTag(v: i.m.v); Spacer(minLength: 0); HStack(spacing: 7) { Circle().fill(C.yellow).frame(width: 7, height: 7); Text(t).f(.text).oneLine() } } }; ViewTag(v: i.m.v) }
+        // with very large text the warning goes under his view: it is never left out
+        ViewThatFits(in: .horizontal) { ForEach(T, id: \.self) { t in HStack(spacing: 8) { ViewTag(v: i.m.v); Spacer(minLength: 0); note(t) } }; VStack(alignment: .leading, spacing: 6) { ViewTag(v: i.m.v); if let t = T.last { note(t) } } }
     }
+    private func note(_ t: String) -> some View { HStack(spacing: 7) { Circle().fill(C.yellow).frame(width: 7, height: 7); Text(t).f(.text).oneLine() } }
     /** Name, price and the day's move on one line. When they do not fit, the day's move goes. The name never does. */
     private func name(_ n: Pos, _ day: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {

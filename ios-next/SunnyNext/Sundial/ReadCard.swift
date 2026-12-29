@@ -34,21 +34,21 @@ struct ReadCard: View, Equatable {
             HStack(spacing: 0) { ForEach([("d", one), ("w", "1 week"), ("m", "This month")], id: \.0) { t in
                 Button { withAnimation(Move.go(.timingCurve(0.2, 0.7, 0.2, 1, duration: 0.5))) { tf = t.0; again() } } label: { Text(t.1).f(.text, tf == t.0 ? Color(0x161616) : C.ink2, .m).oneLine().padding(.horizontal, 12).frame(height: 28).background(tf == t.0 ? C.ink : .clear, in: Capsule()).padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8) }.buttonStyle(Press()).accessibilityAddTraits(tf == t.0 ? .isSelected : [])
             } }.padding(3).background(C.raised, in: Capsule())
-            VStack(spacing: 14) { ForEach(0..<3, id: \.self) { r in VStack(spacing: 18) { HStack(alignment: .top, spacing: 0) { ForEach(0..<2, id: \.self) { c in
+            VStack(spacing: 28) { ForEach(0..<3, id: \.self) { r in VStack(spacing: 18) { HStack(alignment: .top, spacing: 0) { ForEach(0..<2, id: \.self) { c in
                 let k = r * 2 + c, can = Tapped.some(l.by, k), lit = open?.i == k
                 let tile = VStack(alignment: .leading, spacing: 5) {
                     if k < 5 {
                         let v = l.v[k]
                         Text(names[k]).f(.text, lit ? C.ink : C.mute).modifier(Dotted(on: can, lit: lit)).padding(.bottom, 3); Text(v.map(kf) ?? "None").f(.line, v.map { $0 < 0 ? C.red : C.green } ?? C.ink2)
-                        if let v { Bar(z: zx, w: max(0.015, abs(v) / span), neg: v < 0) } else { Color.clear.frame(height: 6) }
+                        if let v { Bar(z: zx, w: max(0.015, abs(v) / span), neg: v < 0).padding(.top, 5) } else { Color.clear.frame(height: 6) }
                     } else { Text(wd).f(.text, C.mute); Text(kf(l.tot)).f(.line); Text("all \(N5[min(5, n)]) together").f(.text, C.mute) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, c == 0 ? 0 : 18).padding(.trailing, c == 0 ? 18 : 0)
                     .overlay(alignment: .leading) { if c == 1 { Rectangle().fill(.white.opacity(k == 5 ? 0.18 : 0.08)).frame(width: 1) } }.contentShape(Rectangle()).accessibilityElement(children: .combine)
                 if can { Button { tap(k, l.by) } label: { tile }.buttonStyle(Press()).accessibilityValue(lit ? "Open" : "Closed") } else { tile }
             } }
                 if let a = open, a.i / 2 == r, a.i < 4, Tapped.some(l.by, a.i) { MovedList(title: "\(names[a.i]), \(tf == "d" && d.sess != Days.today() ? "on " + day : wd.lowercased())", by: l.by, ask: a, names: Dictionary(d.names.map { ($0.t, $0.nm) }, uniquingKeysWith: { x, _ in x })).padding(.bottom, 6).transition(.opacity) }
-            } } }.padding(.top, 4)
-            Hair().padding(.top, 2)
+            } } }.padding(.top, 10)
+            Hair().padding(.top, 14)
         }
     }
     private struct Bar: View {

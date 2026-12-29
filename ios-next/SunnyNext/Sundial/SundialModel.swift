@@ -74,12 +74,12 @@ struct CardText {
         prot = p != 0 ? Fmt.pct1(p, plus: false) : "None"; protC = p != 0 ? C.ink : C.ink2; protTo = p != 0 && p < 100 ? "to \(Fmt.strike((n.px * (1 - p / 100)).rounded()))" : ""
         hb = hz == nil ? "No hedge on" : hz == "start" ? "Not on yet" : (n.hb ?? 0) != 0 ? Fmt.usd(n.hb, plus: true) : "No help"; hbC = (n.hb ?? 0) != 0 && hz != nil && hz != "start" ? C.ink : C.ink2
         // the book's one warning that has no other place on the phone: more calls sold than shares, or calls held, to cover them
-        let jump = n.eD == nil && n.cs > (n.sh / 100).rounded(.down) + n.cb
-        tag = n.eD.map { $0 == 0 ? "Earnings today" : "Earnings in " + Fmt.many($0, "day", "days") } ?? (jump ? "No limit if it jumps" : ""); tagDot = !tag.isEmpty
-        // beside "Extremely bullish" there is less room: then it is said shorter, and stays in its line
-        tags = tag.isEmpty ? [] : jump ? [tag, "No limit"] : n.eD == 0 ? [tag, "Earnings"] : [tag, "Earnings, " + Fmt.many(n.eD ?? 0, "day", "days"), "Earnings"]
+        let extra = Int(n.cs - max(0, (n.sh / 100).rounded(.down)) - n.cb), jump = n.eD == nil && extra > 0
+        tag = n.eD.map { $0 == 0 ? "Earnings today" : "Earnings in " + Fmt.many($0, "day", "days") } ?? (jump ? Fmt.many(extra, "extra call", "extra calls") : ""); tagDot = !tag.isEmpty
+        // beside "Extremely bullish" there is less room: then it is said shorter ("8 extra"), and stays in its line
+        tags = tag.isEmpty ? [] : jump ? [tag, "\(extra) extra"] : n.eD == 0 ? [tag, "Earnings"] : [tag, "Earnings, " + Fmt.many(n.eD ?? 0, "day", "days"), "Earnings"]
         let vw = View5.name(m.v) ?? "No view set", up = n.up ?? 0
-        say = "\(n.nm). \(vw). \(n.mv < 0 ? "Down" : "Up") \(Fmt.pct1(abs(n.mv), plus: false)) \(when)" + (n.up == nil ? "." : ", \(Fmt.pct1(up)) since bought.") + (has ? " \(worth), \(fl.lowercased()) \(fv)." : " No fair value set.") + (n.tg == nil ? "" : " Analysts, on average, \(tg), \(tgP).") + (n.fall == nil ? "" : " If it falls 20 percent, \(fall).") + (tag.isEmpty ? "" : " \(tag).")
+        say = "\(n.nm). \(vw). \(n.mv < 0 ? "Down" : "Up") \(Fmt.pct1(abs(n.mv), plus: false)) \(when)" + (n.up == nil ? "." : ", \(Fmt.pct1(up)) since bought.") + (has ? " \(worth), \(fl.lowercased()) \(fv)." : " No fair value set.") + (n.tg == nil ? "" : " Analysts, on average, \(tg), \(tgP).") + (n.fall == nil ? "" : " If it falls 20 percent, \(fall).") + (tag.isEmpty ? "" : jump ? " \(Fmt.many(extra, "call", "calls")) sold without shares behind them." : " \(tag).")
         // ready notes, from what the position is missing and what he thinks of it
         let need = max(0, whole(n.sh / 100)), cs = whole(n.cs), ph = whole(n.ph), free = need - cs, pu = need - ph, v = m.v ?? 0, stp = n.sh >= 500 || n.sh == 0 ? 100 : 50; var T: [Said] = []
         if v > 0 { T.append(Said("Add", stp, "shares")) }; if v < 0, n.sh != 0 { T.append(Said("Sell", stp, "shares")) }; if free > 0 { T.append(Said("Sell", min(free, 2), "calls")) }; if pu > 0 { T.append(Said("Buy", min(pu, 5), "puts")) }; if cs > 0 { T.append(Said("Close", min(cs, 2), "calls")) }
