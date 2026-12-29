@@ -1,5 +1,5 @@
 // The sums behind Performance. Everything is dollars made since a day he picks: each line starts at zero, Both is
-// Realized plus Unrealized on every day, and the parts, the bets, the sectors or the companies always add up to the whole.
+// Realized plus Unrealized on every day, and the rows of "Where it came from" always add up to the total.
 // No drawing and no page here, so it can be tested on its own.
 import { usd } from '../lib/fmt';
 import { ACCT_NAME, type Acct } from '../lib/state';
@@ -11,10 +11,12 @@ export interface Days { v: 2; D: string[]; co: Record<string, CoDays>; he: [numb
 export interface Now { v: 2; day: string; live: boolean; today: { c: Record<string, number[]>; he: [number, number]; own: number | null; px: Record<string, number | null>; ps: string[] } | null; co: [string, string, string, 0 | 1][]; bets: [string, string[]][] }
 export type Of = 'book' | 'bets' | 'secs' | 'top' | 'cos' | `k:${string}`;
 export type Bar = 'week' | 'month' | 'year';
-export interface Pick { st: number[] | null; of: Of; since: string; vs: string[]; ru: 'b' | 'r' | 'u'; view: 'parts' | 'one'; bar: Bar | null }
-export const FIRST: Pick = { st: null, of: 'book', since: 'start', vs: [], ru: 'b', view: 'parts', bar: 'month' };
+export interface Pick { st: number[] | null; of: Of; since: string; vs: string[]; ru: 'b' | 'r' | 'u'; bar: Bar | null }
+export const FIRST: Pick = { st: null, of: 'book', since: 'start', vs: [], ru: 'b', bar: 'month' };
 /** One line of the chart. `v` has one number for the chosen day (always 0) and one for the end of every day since. */
-export interface L { id: string; n: string; v: number[]; c: string; w: number; a: number; lab?: boolean; z: number; dot?: boolean; tail?: boolean; pop?: boolean; big?: boolean; fill?: boolean; glow?: boolean }
+export interface L { id: string; n: string; v: number[]; c: string; w: number; a: number; z: number; /** something to compare with */ dot?: boolean; /** the total: green or red at its end, with a soft light under it */ main?: boolean }
+/** One row of the list: a part of the total, day by day. */
+export interface Part { id: string; n: string; v: number[]; c: string }
 export interface Stick { a: number; b: number; v: number; l: string }
 
 export const COL = { ink: '#E4E5E8', gray: '#8B8E95', white: '#F2F3F5', parts: ['#4C8DF6', '#1FA39A', '#C98500', '#C94FB0', '#9FA3AB'], set: ['#4C8DF6', '#C98500', '#C94FB0', '#1FA39A', '#8E7BEF', '#7FA7B8'] };
@@ -73,12 +75,12 @@ function same(b: Book, fund: string, i0: number, T: string[] | null): number[] |
 
 export interface View {
   /** every choice, as it stands for this person */ of: Of; has: number[]; sel: number[]; whole: boolean; top: boolean; bets: boolean; secs: boolean; stocks: string[];
-  L: L[]; say: string; both: Record<'b' | 'r' | 'u', number>; sticks: Stick[]; X: [number, string][]; D: string[]; near: boolean; note: string | null; days: number;
+  /** the total and what it is compared with */ L: L[]; /** every part of it that is not nothing, the biggest first */ parts: Part[]; /** what the last row of the list is called */ sum: string; say: string; both: Record<'b' | 'r' | 'u', number>; sticks: Stick[]; X: [number, string][]; D: string[]; note: string | null; days: number;
   words: { st: string; of: string; since: string; vs: string }; partName: (i: number) => string; paint: Map<string, string>;
 }
 const PART = ['Shares', 'Calls bought', 'Calls sold', 'Puts bought', 'Hedge'];
 
-export function view(b: Book, p: Pick, acct: Acct, was: Map<string, string>, near: string | null): View {
+export function view(b: Book, p: Pick, acct: Acct, was: Map<string, string>, many = true): View {
   const i0 = from(b, p.since), m = b.n - i0, one = acct !== 'T', PS = one ? ACCT_NAME[acct] : '', YR = one ? `${PS}\u2019s ` : 'Your ', $ = (v: number) => usd(Math.abs(v)), nm = (t: string) => b.nm.get(t) ?? t;
   const run = (day: number[]) => { const o = new Array<number>(m + 1); let c = 0; o[0] = 0; for (let i = 0; i < m; i++) o[i + 1] = c += day[i0 + i]; return o; }, flat = () => new Array<number>(m + 1).fill(0);
   type RU = 'b' | 'r' | 'u'; const cell = (made: number[], real: number[], ru: RU) => { const a = ru === 'r' ? real : ru === 'b' ? made : made.map((x, i) => x - real[i]); return run(a); };
@@ -104,26 +106,22 @@ export function view(b: Book, p: Pick, acct: Acct, was: Map<string, string>, nea
 
   // ---- the lines
   const vs = p.vs.filter((k) => FUND[k]).map((k) => ({ k, v: same(b, k, i0, wide ? null : T) })).filter((q): q is { k: string; v: number[] } => !!q.v); words.vs = p.vs.length ? list(p.vs.filter((k) => FUND[k])) : 'nothing';
-  let S: { id: string; n: string; v: number[]; c: string; r?: boolean }[] = [], every = false; const paint = new Map(was);
-  const colour = (ids: string[]) => { const got = new Map<string, string>(), free = new Set(COL.set); ids.forEach((q) => { const c = paint.get(q); if (c && free.has(c)) { got.set(q, c); free.delete(c); } }); ids.forEach((q) => { if (!got.has(q)) { const c = [...free][0] ?? COL.gray; free.delete(c); got.set(q, c); } }); got.forEach((c, q) => paint.set(q, c)); return got; };
+  let S: (Part & { r?: boolean })[] = [], every = false; const paint = new Map(was);
+  const colour = (ids: string[]) => { const got = new Map<string, string>(), free = new Set(COL.set); ids.forEach((q) => { const c = paint.get(q); if (c && free.has(c)) { got.set(q, c); free.delete(c); } }); ids.forEach((q) => { if (!got.has(q)) { const c = [...free][0] ?? COL.set[got.size % COL.set.length]; free.delete(c); got.set(q, c); } }); got.forEach((c, q) => paint.set(q, c)); return got; };
   if (of === 'book' || co) S = sel.map((i) => ({ id: `p${i}`, n: partName(i), v: raw(i, ru), c: COL.parts[i] }));
   else if (of === 'bets') {
-    const inB = new Set(BT.flatMap((g) => g.t)), rest = T.filter((t) => !inB.has(t)); let G = BT.map((g) => ({ id: g.id, n: g.n, v: sumOf(g.t, ru) }));
-    // six colors: with more bets than fit, the smallest movers go with the companies on their own
-    if (G.length > 5) { G = G.sort((x, y) => Math.abs(end(y.v)) - Math.abs(end(x.v))); G.slice(5).forEach((g) => rest.push(...BT.find((q) => q.id === g.id)!.t)); G = G.slice(0, 5); }
-    const more = BT.length > 5; if (rest.length) G.push({ id: 'own', n: more ? 'All the rest' : 'On their own', v: sumOf(rest, ru) });
+    const inB = new Set(BT.flatMap((g) => g.t)), rest = T.filter((t) => !inB.has(t)), G = BT.map((g) => ({ id: g.id, n: g.n, v: sumOf(g.t, ru) }));
+    if (rest.length) G.push({ id: 'own', n: 'On their own', v: sumOf(rest, ru) });
     const C = colour(G.map((g) => g.id)); S = G.map((g) => ({ ...g, c: C.get(g.id)! })); if (sel.includes(4)) S.push({ id: 'p4', n: 'Hedge', v: hedge(ru), c: COL.parts[4], r: true });
   } else if (of === 'secs') {
-    const A = [...S0].map(([n, t]) => ({ id: `s:${n}`, n, v: sumOf(t, ru) })).sort((x, y) => Math.abs(end(y.v)) - Math.abs(end(x.v))), top = A.slice(0, 5), C = colour(top.map((g) => g.id)), rest = A.slice(5).map((g) => g.v).concat(sel.includes(4) ? [hedge(ru)] : []);
-    S = top.map((g) => ({ ...g, c: C.get(g.id)! })); const rv = add(rest, m + 1); if (rv.some((x) => Math.abs(x) > NIL)) S.push({ id: 'rest', n: A.length > 5 ? 'All the rest' : 'Hedge', v: rv, c: COL.gray, r: true });
+    const A = [...S0].map(([n, t]) => ({ id: `s:${n}`, n, v: sumOf(t, ru) })).sort((x, y) => Math.abs(end(y.v)) - Math.abs(end(x.v))), C = colour(A.map((g) => g.id));
+    S = A.map((g) => ({ ...g, c: C.get(g.id)! })); if (sel.includes(4)) S.push({ id: 'p4', n: 'Hedge', v: hedge(ru), c: COL.parts[4], r: true });
   } else if (of === 'top') { const C = colour(T); S = T.map((t) => ({ id: t, n: nm(t), v: coLine(t, ru), c: C.get(t)! })); } else every = true;
-  const R = every ? T.map((t) => ({ id: t, n: nm(t), v: coLine(t, ru) })).sort((x, y) => end(y.v) - end(x.v)) : S.filter((q) => !q.r).sort((x, y) => end(y.v) - end(x.v)), U = R.filter((q) => end(q.v) > NIL).slice(0, 2), Dn = R.filter((q) => end(q.v) < -NIL).slice(-1);
-  const fold = p.view === 'one'; let LL: L[] = [];
-  if (!fold && every) { const lit = new Set([...U, ...Dn].map((q) => q.id)); LL = R.map((q) => { const h = near === q.id, i = lit.has(q.id); return { id: q.id, n: q.n, v: q.v, c: COL.ink, tail: h || (i && !near), w: h ? 2.25 : i ? 1.75 : 1, a: h ? 1 : near ? (i ? 0.4 : 0.2) : i ? 0.85 : 0.26, lab: h || (!near && i), z: h ? 4 : i ? 2 : 1 }; }); }
-  else if (!fold && S.length > 1) LL = S.map((q) => ({ id: q.id, n: q.n, v: q.v, c: q.c, w: 1.75, a: q.r ? 0.6 : 0.9, lab: true, z: 1 }));
-  vs.forEach((q) => LL.push({ id: `v${q.k}`, n: `In ${q.k}`, v: q.v, c: COL.ink, w: 1.75, dot: true, a: 0.7, lab: true, z: 0 }));
-  const lone = S.length === 1 && !every && !fold ? S[0] : null;
-  LL.push({ id: 'all', n: lone ? lone.n : of === 'top' ? 'Together' : co ? nm(co) : whole ? 'Everything' : 'Together', v: tot, c: lone ? lone.c : fold ? COL.white : COL.ink, w: 2.25, a: near && every && !fold ? 0.4 : 1, lab: true, big: true, pop: true, glow: fold, fill: !every || fold, z: 3 });
+  const R: Part[] = every ? T.map((t, i) => ({ id: t, n: nm(t), v: coLine(t, ru), c: COL.set[i % COL.set.length] })).sort((x, y) => end(y.v) - end(x.v)) : S.filter((q) => !q.r).sort((x, y) => end(y.v) - end(x.v)), U = R.filter((q) => end(q.v) > NIL).slice(0, 2), Dn = R.filter((q) => end(q.v) < -NIL).slice(-1);
+  // only the total is drawn, with what it is compared with. The parts are the rows of the list, and one of them can stand beside it
+  const hd = every && sel.includes(4) ? [{ id: 'p4', n: 'Hedge', v: hedge(ru), c: COL.parts[4] }] : [], parts: Part[] = (every ? [...R, ...hd] : S.map(({ id, n, v, c }) => ({ id, n, v, c }))).filter((q) => q.v.some((x) => Math.abs(x) > NIL)).sort((x, y) => Math.abs(end(y.v)) - Math.abs(end(x.v)));
+  const lone = S.length === 1 && !every ? S[0] : null, LL: L[] = vs.map((q) => ({ id: `v${q.k}`, n: q.k, v: q.v, c: COL.ink, w: 1.75, dot: true, a: 0.7, z: 0 }));
+  LL.push({ id: 'all', n: lone ? lone.n : of === 'top' ? 'Together' : co ? nm(co) : whole ? 'Everything' : 'Together', v: tot, c: lone ? lone.c : COL.ink, w: 2.25, a: 1, main: true, z: 3 });
 
   // ---- the little sticks: each covers its trading days, and together they are the main line's number
   const cut = (key: (d: string) => string, l: (d: string) => string): Stick[] => { const o: Stick[] = []; let k = '', a = 0; for (let i = 0; i < m; i++) { const q = key(b.D[i0 + i]); if (q !== k) { k = q; a = i; o.push({ a: i / m, b: 0, v: 0, l: l(b.D[i0 + i]) }); } const z = o[o.length - 1]; z.b = (i + 1) / m; z.v = tot[i + 1] - tot[a]; } return o; };
@@ -133,13 +131,12 @@ export function view(b: Book, p: Pick, acct: Acct, was: Map<string, string>, nea
   // ---- the headline: fixed sentences, and only ones that are true
   const pv = (i: number) => (sel.includes(i) ? end(raw(i, ru)) : 0), gu = (q: { n: string }) => (/bet$/.test(q.n) ? `The ${q.n}` : q.n === 'Hedge' ? 'The hedge' : q.n === 'On their own' ? 'The ones on their own' : q.n), years = m ? yr(b.D[i0]) !== Y : false; let say = '';
   if (vs.length) { const x = vs.filter((q) => end(q.v) > e); say = `${did(who, e)}. ${vs.length === 1 ? `${did(`The same money in ${vs[0].k}`, end(vs[0].v))}.` : `The same money did better in ${x.length ? (x.length === vs.length ? (vs.length === 2 ? 'both of them' : 'all of them') : list(x.map((q) => q.k))) : 'none of them'}.`}`; }
-  else if (fold) { const B = ms.slice().sort((x, y) => y.v - x.v)[0]; say = did(who, e) + (B && B.v > NIL && ms.length > 1 ? `. The best month was ${MON.find((q) => q.startsWith(B.l.slice(0, 3)))}${years ? ` ${B.l.slice(4)}` : ''}.` : ` ${since}.`); }
   else if ((of === 'book' || co) && whole && S.length > 1) say = strategy(co ? `${nm(co)} ` : YR, [0, 1, 2, 3, 4].map(pv), sold, did, $, `${did(who, e)} ${since}.`);
   else if (of === 'book' || co) say = `${did(who, e)} ${since}.`;
   else if (every) { const us = U.reduce((a, q) => a + end(q.v), 0), dv = Dn.length ? end(Dn[0].v) : 0, rest = e - us - dv, left = R.length - U.length - Dn.length + (sel.includes(4) ? 1 : 0); say = `${U.length ? `${did(list(U.map((q) => q.n)), us)}. ` : ''}${Dn.length ? `${Dn[0].n} ${us > -dv && U.length ? 'gave back' : 'lost'} ${$(dv)}. ` : ''}${left > 0 && Math.abs(rest) > NIL ? `All the rest came to ${usd(rest)}.` : ''}`; if (!say.trim()) say = `${did(who, e)} ${since}.`; }
   else {
     // the hedge is one of the lines, so it can be what carried it or what lost the most
-    const A = (sel.includes(4) && of === 'bets' ? [...R, S[S.length - 1]] : R).slice().sort((x, y) => end(y.v) - end(x.v)), a = A[0], z = A[A.length - 1], up = a && end(a.v) > NIL, dn = z && z !== a && end(z.v) < -NIL, best = S.every((q) => end(q.v) <= end(a?.v ?? [0])), worst = S.every((q) => end(q.v) >= end(z?.v ?? [0]));
+    const A = (sel.includes(4) && (of === 'bets' || of === 'secs') ? [...R, S[S.length - 1]] : R).slice().sort((x, y) => end(y.v) - end(x.v)), a = A[0], z = A[A.length - 1], up = a && end(a.v) > NIL, dn = z && z !== a && end(z.v) < -NIL, best = S.every((q) => end(q.v) <= end(a?.v ?? [0])), worst = S.every((q) => end(q.v) >= end(z?.v ?? [0]));
     say = e > NIL ? `${up ? (best ? `${gu(a)} carried it. ` : `${did(gu(a), end(a.v))}. `) : ''}${dn ? (worst ? `${gu(z)} held it back.` : `${did(gu(z), end(z.v))}.`) : ''}` : `${dn ? (worst ? `${gu(z)} lost the most. ` : `${did(gu(z), end(z.v))}. `) : ''}${up ? `${did(gu(a), end(a.v))}.` : ''}`;
     if (!say) say = `${did(who, e)} ${since}.`;
   }
@@ -153,7 +150,14 @@ export function view(b: Book, p: Pick, acct: Acct, was: Map<string, string>, nea
   let dv = 0, it = 0, fe = 0; for (let i = 0; i < b.inc.length; i += 4) if (b.inc[i] >= i0) { dv += b.inc[i + 1]; it += b.inc[i + 2]; fe += b.inc[i + 3]; }
   const paid = [it <= -1 ? `${$(it)} in interest` : '', fe <= -1 ? `${$(fe)} in fees` : '', dv <= -1 ? `${$(dv)} in dividends` : ''].filter(Boolean), got = [dv >= 1 ? `${$(dv)} in dividends` : '', it >= 1 ? `${$(it)} in interest` : ''].filter(Boolean);
   const note = wide && whole && (paid.length || got.length) ? `Apart from this, the account${b.books > 1 ? 's' : ''} ${[paid.length ? `paid ${list(paid)}` : '', got.length ? `got ${list(got)}` : ''].filter(Boolean).join(' and ')} ${since}.` : null;
-  return { of, has, sel, whole, top: held.length > 5, bets: BT.length > 1, secs: S0.size > 1, stocks: b.T, L: LL, say: say.trim(), both, sticks, X, D, near: every && !fold, note, days: m, words, partName, paint };
+  return { of, has, sel, whole, top: held.length > 5, bets: BT.length > 1, secs: S0.size > 1, stocks: b.T, L: LL, parts, sum: many ? ACCT_NAME[acct] : 'Total', say: say.trim(), both, sticks, X, D, note, days: m, words, partName, paint };
+}
+
+/** The rows of the list. `order` is the one he already sees: a new number never moves a row while he looks at it. */
+export const ROWS = 10;
+export function rows(parts: Part[], order: string[]): Part[] {
+  const at = new Map(order.map((id, i) => [id, i])), P = parts.every((q) => at.has(q.id)) && order.length === parts.length ? [...parts].sort((x, y) => at.get(x.id)! - at.get(y.id)!) : parts;
+  return P.length > ROWS + 1 ? [...P.slice(0, ROWS), { id: 'less', n: `${P.length - ROWS} smaller ones`, v: add(P.slice(ROWS).map((q) => q.v), P[0].v.length), c: COL.gray }] : P;
 }
 
 /** The whole strategy in two short sentences: the shares, then what matters most of the rest. Each one only when it is true. */

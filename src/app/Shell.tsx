@@ -56,7 +56,8 @@ export default function Shell() {
         <Room />
         <Suspense fallback={<div style={{ height: '100vh' }} aria-busy="true" />}><div key={cur} style={{ animation: 'snIn20 .35s ease backwards' }}><Outlet /></div></Suspense>
       </div>
-      <header style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, height: 48, background: 'rgba(26,27,30,.8)', WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)', boxShadow: 'inset 0 -.5px 0 rgba(255,255,255,.1)' }}>
+      {/* solid, always with its line: the page goes under it and is gone (Nik, 29 December: 'keep it clean, clear line') */}
+      <header style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, height: 48, background: '#101113', boxShadow: 'inset 0 -1px 0 rgba(255,255,255,.1)' }}>
         <div style={{ maxWidth: 1440, height: '100%', margin: '0 auto', padding: '0 48px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 24 }}>
           <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><button type="button" className="tb-sun" onClick={() => nav('/home')} aria-label="Sunny, Home" style={{ all: 'unset', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center' }}><Sun /></button></span>
           <nav aria-label="Pages" style={{ display: 'flex', alignItems: 'center', gap: 29 }}>

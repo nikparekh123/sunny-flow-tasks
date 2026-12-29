@@ -1,4 +1,4 @@
-// The first screen of Home: the big chart and the headline, standing still while the page slides over it and it fades.
+// The first screen of Home: the big chart and the headline.
 import { useEffect, useMemo, useRef } from 'react';
 import { MINUS, full, usd } from '../lib/fmt';
 import { dayStory, isoOf, left, ny, phase, type Moment } from '../lib/days';
@@ -48,19 +48,11 @@ export default function Banner({ d, now, all, acct, m, at, hide }: { d: any; now
   // the last ten minutes count down by the second
   useEffect(() => { if (m !== 'open') return; const id = setInterval(() => { const t = left(); if (feed.current && feed.current.cd !== t) { feed.current.cd = t; mb.current?.redraw(); } }, 1000); return () => clearInterval(id); }, [m]);
 
-  // the chart stays where it is and fades while the page slides over it
+  // it scrolls up with the page and goes under the line of the bar. Out of sight it rests (Nik, 29 December: no fade, no blur, nothing stands still)
   useEffect(() => {
-    const bx = el.current!, h = bx.closest<HTMLElement>('[data-stage]'), sc = bx.closest<HTMLElement>('[data-scroll]'); if (!h || !sc) return;
-    let held = false, y0 = 0; const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-    const top = () => { h.style.position = 'relative'; h.style.top = '0'; y0 = h.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop; h.style.position = 'sticky'; h.style.top = `${y0}px`; };
-    const paint = () => {
-      const y = Math.max(0, sc.scrollTop), H = h.offsetHeight || 1, t = cl(y / (H * 0.86)), e = t * t * (3 - 2 * t), sh = y * 0.1, ed = H + 26 + UP - y + sh, bl = Math.round(e * 10) / 2, s = bx.style;
-      s.opacity = (1 - e).toFixed(3); s.filter = bl ? `blur(${bl}px)` : 'none'; s.transform = `translateY(${(-sh).toFixed(1)}px)`;
-      const g = y > 1 ? `linear-gradient(#000 ${(ed - 150).toFixed(0)}px,transparent ${(ed - 8).toFixed(0)}px)` : 'none'; s.webkitMaskImage = s.maskImage = g; s.pointerEvents = e > 0.7 ? 'none' : 'auto';
-      const on = e > 0.97; if (on !== held) { held = on; mb.current?.hold(on); }
-    };
-    const rs = () => { top(); paint(); }; sc.addEventListener('scroll', paint, { passive: true }); window.addEventListener('resize', rs); rs();
-    return () => { sc.removeEventListener('scroll', paint); window.removeEventListener('resize', rs); };
+    const h = el.current!.closest<HTMLElement>('[data-stage]'), sc = el.current!.closest<HTMLElement>('[data-scroll]'); if (!h || !sc) return; let held = false;
+    const at = () => { const on = sc.scrollTop > (h.offsetHeight || 1) + 40; if (on !== held) { held = on; mb.current?.hold(on); } };
+    sc.addEventListener('scroll', at, { passive: true }); at(); return () => sc.removeEventListener('scroll', at);
   }, []);
 
   const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${[...(heaps.clock[phase()] ?? []).slice(0, 5), ...heaps.home.slice(0, 5), ...heaps.now.slice(0, 5)].filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}`;

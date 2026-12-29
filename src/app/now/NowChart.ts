@@ -2,13 +2,20 @@
 // readings, five-minute prices of the markets. Dots are moments, rings are what still comes. The mouse or a finger on the line goes back in time.
 import { less } from '../lib/motion';
 
-export interface Moment1 { m: number; k: string; n: string; t: string; s: string; v: number | null; p: number | null; tc?: 1; w?: string }
+export interface Moment1 { m: number; k: string; n: string; t: string; s: string; v: number | null; p: number | null; tc?: 1; w?: string; /** good for him: his whole position is up */ g?: 0 | 1 }
+/** The few gray words of what happened, with a dot: green when it was good for him. */
+export interface Ev { t: string; g: 0 | 1 }
+/** The list that adds up: every row is the whole position, and all rows together are exactly the change at the top. */
+export interface Made {
+  by: string; rows: { k: string; n: string; sh: number; op: number; v: number; p: number | null; only: string; ev: Ev | null }[]; hedge: { v: number; ev: Ev | null } | null;
+  rest: { c: number; v: number; L: { k: string; n: string; v: number }[]; few: number; fv: number }; also: { k: string; n: string; t: string; g: 0 | 1; p: number | null }[];
+}
 export interface Now {
   when: 'open' | 'quiet' | 'pre' | 'post' | 'weekend'; day: string; dl: string; /** minutes from 3:00 AM that are drawn before the open */ om: number; /** now, in minutes after 9:30 */ now: number; len: number;
   value: number; usd: number | null; pct: number | null; own: number | null; say: string; h: string; none: string;
   L: [number, number][]; M: { n: string; c: string; p: [number, number][]; e: 0 | 1 }[]; E: Moment1[];
   soon: { m: number; t: string; n: string; s: string; c: 'y' | 'd' | 'i' }[]; step: { k: string; n: string; q: number }[]; next: { w: string; t: string; s: string; y?: 1; m?: number }[]; near: { k: string; n: string; s: string; p: number }[];
-  drive?: { t: string; s: string; b: number[]; z: number } | null; vs?: { t: string; s: string; b: [number, number] } | null; in: Record<string, string>;
+  made?: Made | null; vs?: { t: string; s: string; b: [number, number] } | null; in: Record<string, string>;
 }
 /** What the page has to know: `m` minutes after 9:30, `live` = at now, `on` = the moment that is lit. */
 export interface Look { m: number; live: boolean; on: number; ready: boolean }
@@ -46,7 +53,7 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
   /** Where every dot and every name stands. Dots of the same minute stand side by side; a name takes the first free place beside its dot, or shows only when it is picked. */
   function lay(d: Now, W: number, H: number, YY: (v: number) => number, X: (m: number) => number, xe: number, tagW: number, font: string) {
     const f = (m: number) => (m < 0 ? (d.M[0] ? on(d.M[0].p, m + NIGHT) * ((d.own ?? 0) / 100) : 0) : parts(d).mine ? on(d.L, m) : 0), end = d.when === 'post' ? xe : xe - 13, back = (x: number) => (x <= X(0) ? null : ((x - X(0)) / (xe - X(0))) * d.now);
-    const xs = d.E.map((e) => X(e.m)), gap = (i: number) => (d.E[i].tc ? 4 : 5.5) + (d.E[i - 1].tc ? 4 : 5.5) + 3;
+    const xs = d.E.map((e) => X(e.m)), gap = (i: number) => (d.E[i].tc ? 3.5 : 5) + (d.E[i - 1].tc ? 3.5 : 5) + 4;
     for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + gap(i));
     if (xs.length && xs[xs.length - 1] > end) { xs[xs.length - 1] = end; for (let i = xs.length - 1; i > 0; i--) xs[i - 1] = Math.min(xs[i - 1], xs[i] - gap(i)); }
     const D: Dot[] = d.E.map((e, i) => { const m = Math.abs(xs[i] - X(e.m)) < 0.5 ? e.m : back(xs[i]) ?? e.m; return { x: xs[i], y: YY(f(m)), m: e.m, name: null }; });
@@ -124,7 +131,7 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
     const front: (() => void)[] = [];   // the picked name stands before the time line
     dots.forEach((q, j) => {
       const e = d.E[j], isNew = j === d.E.length - 1 && d.when === 'open'; if (p.mine && e.m >= 0 && q.x > xO + (xe - xO) * ge + 1) return;
-      const mine = lit === j, past = live || here >= e.m - 1; c.globalAlpha = (past ? 1 : 0.35) * (isNew ? S.nw : 1); c.fillStyle = mine ? Y : PAGE; c.strokeStyle = mine ? Y : e.tc ? I2 : INK; c.lineWidth = e.tc ? 1.5 : 1.75; c.beginPath(); c.arc(q.x, q.y, mine ? 6 : e.tc ? 4 : 5.5, 0, 7); c.fill(); c.stroke();
+      const mine = lit === j, past = live || here >= e.m - 1; c.globalAlpha = (past ? 1 : 0.35) * (isNew ? S.nw : 1); c.fillStyle = c.strokeStyle = mine ? Y : e.g ? G : R; c.lineWidth = e.tc ? 1.5 : 1.75; c.beginPath(); c.arc(q.x, q.y, mine ? 6 : e.tc ? 3.5 : 5, 0, 7); c.fill(); c.stroke();
       if (q.name || mine) { c.font = e.tc && !mine ? thin : bold; c.textAlign = 'left'; c.fillStyle = mine || (live && !e.tc) ? INK : I2; const w = c.measureText(e.n).width, at = q.name ?? { x: cl(q.x - w / 2, 0, W - w), y: q.y > 46 ? q.y - 18 : q.y + 32 }; if (!q.name || (mine && !live)) front.push(() => { c.font = bold; c.fillStyle = PAGE; c.beginPath(); c.roundRect(at.x - 7, at.y - 16, w + 14, 23, 8); c.fill(); c.textAlign = 'left'; c.fillStyle = INK; c.fillText(e.n, at.x, at.y); }); else c.fillText(e.n, at.x, at.y); }
       c.globalAlpha = 1;
     });

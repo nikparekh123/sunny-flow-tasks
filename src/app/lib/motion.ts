@@ -1,5 +1,6 @@
-// Quiet movement, from the design's sunny-motion.js: a block rises once as it scrolls into view, the first cards of a row
-// come in one after the other, small lines draw from left to right. Off when the device asks for less motion.
+// Quiet movement, from the design's sunny-motion.js: what is on the screen when a page opens rises once, the first cards of a row one after
+// the other. What he scrolls to is simply there: nothing fades because of a scroll (Nik, 29 December). Small lines draw from left to right.
+// Off when the device asks for less motion.
 import { useEffect, type RefObject } from 'react';
 const E = 'cubic-bezier(.2,.7,.2,1)';
 export const less = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,7 +16,7 @@ export function useMotion(root: RefObject<HTMLElement>, dep: unknown) {
     }, { threshold: 0 });
     function run(e: HTMLElement, came: Element[]) {
       if (e.tagName.toLowerCase() === 'svg') { e.animate([{ clipPath: 'inset(-12px 100% -12px -12px)' }, { clipPath: 'inset(-12px -12px -12px -12px)' }], { duration: 1300, delay: 160, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' }); return; }
-      const p = e.parentElement; if (!p) return;   // taken away just before it would rise
+      const p = e.parentElement; if (!p || (e.closest('[data-scroll]')?.scrollTop ?? 0) > 0) return;   // taken away just before it would rise, or he scrolled to it
       const row = p.classList.contains('hp-row'), i = row ? Math.min(6, [...p.children].indexOf(e)) : 0;
       if (row) { if (rows.has(p)) return; if (!came.includes(p)) came.push(p); }   // a card that arrives by swiping its row is simply there
       e.animate([{ opacity: 0, transform: `translateY(${row ? 14 : 20}px)` }, { opacity: 1, transform: 'none' }], { duration: row ? 520 : 640, delay: i * 70, easing: E, fill: 'backwards' });
