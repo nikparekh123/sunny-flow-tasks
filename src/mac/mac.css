@@ -11,7 +11,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .mw button,.mw a,.mw label,.mw [role=button],.mw input[type=range]{cursor:default!important}
 .mw [role=slider]{cursor:crosshair!important}.mw input[type=text],.mw input[type=search]{cursor:text!important}.mw label.find,.mw .find label{cursor:text!important}
 /* the light on what the mouse is over, and nothing that grows, shrinks or bounces when it is pressed */
-.mw .rs-tile>span:first-child{transition:background-color .15s}.mw .rs-tile:hover>span:first-child{background-color:rgba(255,255,255,.03)}
+.mw .rs-tile,.mw .rs-ft{transition:background-color .16s ease!important}.mw .rs-tile:hover{filter:none!important}.mw .rs-tile.rs-on{background:#26282D!important}.mw .rs-on .rs-ft{background:#303238!important}
+.mw [data-f][aria-pressed=false]:not([disabled]):hover,.mw button.cq-c[aria-pressed=false]:hover{background:#26282D!important}
+.mw button[data-open]:hover{background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.04) 12%,rgba(255,255,255,.04) 88%,rgba(255,255,255,0))!important}
 .mw button:active{transform:none}
 /* a picked box has a thin light edge, never a white one */
 .mw [data-f][aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)!important}.mw .cq-c[aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(255,255,255,.42)!important}
