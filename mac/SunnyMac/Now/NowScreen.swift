@@ -149,7 +149,7 @@ private struct NowList: View {
     @State private var more = false
     @State private var app = AppState.shared
     var body: some View {
-        let open = more, live = r.look.live, on = r.look.on, lit = r.d.flatMap { on >= 0 && $0.E.indices.contains(on) ? $0.E[on].k : nil }
+        let open = more, on = r.look.on, lit = r.d.flatMap { on >= 0 && $0.E.indices.contains(on) ? $0.E[on].k : nil }
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 0) {
                 ForEach(Array(m.rows.enumerated()), id: \.element.k) { i, x in
@@ -167,7 +167,7 @@ private struct NowList: View {
                     }
                 }
                 Hair(color: .white.opacity(0.2)); HStack { Text("\(app.accts.count > 1 ? NowStore.acct.name : "All of it"), \(day)"); Spacer(minLength: 16); Text(Fmt.usd(m.total, plus: true)).rolls(Fmt.usd(m.total, plus: true), by: m.total) }.f(.text, nil, .s).oneRow().padding(.vertical, 12).accessibilityElement(children: .combine)
-            }.opacity(live ? 1 : 0.35).animation(Move.go(.easeOut(duration: 0.25)), value: live)
+            }
             if !m.also.isEmpty {
                 Text("Also today").f(.note, C.mute).oneLine().padding(.top, 28).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
                 ForEach(m.also, id: \.k) { x in Row(k: x.k, first: true, pad: 7, hot: hot) { over in name(x.n, over) } mid: { What(e: x.ev, on: lit == x.k) } end: { if let p = x.p { note(Fmt.pct1(p)) } } }
