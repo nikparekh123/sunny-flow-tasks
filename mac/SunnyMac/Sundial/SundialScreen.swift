@@ -7,9 +7,10 @@ struct SundialScreen: View {
     @State private var last = SundialTab.today
     @Environment(\.showing) private var showing
     var body: some View {
+        let v = app.at.tab == .sundial && app.at.top ? app.at.view : last   // the page he left keeps its place while it fades
         ZStack(alignment: .top) {
-            Place(on: showing && app.at.view == .today) { Today() }.padding(.top, Dist.top(low) + Dist.today)
-            Place(on: showing && app.at.view != .today, key: app.at.view.name) { WebBox(p: .sundial).overlay(alignment: .top) { Veil(top: Dist.web, a: 0, b: 28) } }.padding(.top, Dist.web)
+            Place(on: v == .today) { Today() }.padding(.top, Dist.top(low) + Dist.today)
+            Place(on: v != .today, key: v == .today ? "" : v.name, web: .sundial) { WebBox(p: .sundial).overlay(alignment: .top) { Veil(top: Dist.web, a: 0, b: 28) } }.padding(.top, Dist.web)
             Top(low: low)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: Bool.self) { $0.size.height < Dist.low } action: { low = $0 }

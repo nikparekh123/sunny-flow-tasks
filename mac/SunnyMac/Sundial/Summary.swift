@@ -23,7 +23,7 @@ struct Summary: View {
                         HStack(spacing: 20) {
                             Text(x.0).f(.text, i < 5 && !lit ? C.ink2 : C.ink).oneLine().modifier(Dotted(on: more, lit: lit)).animation(.easeOut(duration: 0.15), value: lit).frame(width: 200, alignment: .leading)
                             Bar(k: x.1.map { $0 / F.mx } ?? 0, up: (x.1 ?? 0) >= 0, none: x.1 == nil, tf: tf)
-                            Text(x.1.map { Fmt.usd($0, plus: true) } ?? "None").f(.part, x.1 == nil ? C.ink2 : nil, .m).oneLine().frame(width: 84, alignment: .trailing)
+                            Text(x.1.map { Fmt.usd($0, plus: true) } ?? "None").f(.part, x.1 == nil ? C.ink2 : nil, .m).rolls(x.1.map { Fmt.usd($0, plus: true) } ?? "None", by: x.1 ?? 0).oneLine().frame(width: 84, alignment: .trailing)
                         }.frame(height: 46).accessibilityElement(children: .combine).accessibilityHint(more ? spoken(F.M[i]!, all) : "")
                     }
                 }.overlay(alignment: .topLeading) { moved(F.M, all) }.padding(.top, 10).zIndex(1)
@@ -99,7 +99,7 @@ struct Summary: View {
     /** From the middle: to the left in red, to the right in green. It moves only when he picks another time, a new price is simply there. */
     private struct Bar: View {
         let k: Double, up: Bool, none: Bool, tf: String
-        var body: some View { GeometryReader { g in let w = g.size.width, b = none ? 0 : min(w / 2, max(w * 0.004, w / 2 * abs(k))); ZStack(alignment: .topLeading) { Capsule().fill(.white.opacity(0.07)).frame(height: 4).offset(y: 4); Capsule().fill(up ? C.green : C.red).frame(width: b, height: 4).offset(x: up ? w / 2 : w / 2 - b, y: 4).animation(Move.go(Move.ease(0.5)), value: tf); Rectangle().fill(C.ink2).frame(width: 1, height: 12).offset(x: w / 2) } }.frame(height: 12).accessibilityHidden(true) }
+        var body: some View { GeometryReader { g in let w = g.size.width, b = none ? 0 : min(w / 2, max(w * 0.004, w / 2 * abs(k))); ZStack(alignment: .topLeading) { Capsule().fill(.white.opacity(0.07)).frame(height: 4).offset(y: 4); Capsule().fill(up ? C.green : C.red).frame(width: b, height: 4).grows(up ? .leading : .trailing).offset(x: up ? w / 2 : w / 2 - b, y: 4).animation(Move.go(Move.ease(0.5)), value: tf); Rectangle().fill(C.ink2).frame(width: 1, height: 12).offset(x: w / 2) } }.frame(height: 12).accessibilityHidden(true) }
     }
 }
 /** A label, its value, and a few small words beside it. */

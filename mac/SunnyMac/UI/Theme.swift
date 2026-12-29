@@ -143,7 +143,7 @@ nonisolated enum Move {
     /** The light on the four pages. */
     static let glide = ease(0.38)
     /** What was opened in Sundial. */
-    static let open = ease(0.26)
+    static let open = ease(0.3)
     static let menu = ease(0.16)
     static let fade = Animation.easeOut(duration: 0.2)
     static let lock = Animation.easeOut(duration: 0.35)

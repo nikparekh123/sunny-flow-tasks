@@ -37,6 +37,8 @@ nonisolated struct DayModel: Sendable, Equatable {
     var all: DayModel { days[AppState.shared.every] ?? DayModel() }
     /** Nothing was ever read, so there is no line to draw. */
     private(set) var none = false
+    /** It has looked once, so what is here is all there is. */
+    private(set) var ready = false
     static let indexes = ["QQQ", "SPY", "IWM"]
 
     @ObservationIgnored private var loop: Task<Void, Never>?
@@ -64,14 +66,14 @@ nonisolated struct DayModel: Sendable, Equatable {
                 let first = Self.which(); if first != asked { asked = first; skip = 0 }
                 var day = first; for _ in 0..<skip { day = Days.prev(day) }; if day != shown { empty(); shown = day }
                 if !kept { kept = true; if let r = await Self.read(), r.day == day, all.ticks.isEmpty { days[AppState.shared.every] = r } }
-                await load(day)
+                await load(day); if !ready { ready = true }
                 if rows.isEmpty, answered, skip < 5, first != Days.D(Days.now()) { skip += 1; if skip < 5 { continue }; none = true } else if !rows.isEmpty, none { none = false }
                 let open = Days.moment() == .open || Days.justClosed()
                 try? await Task.sleep(for: .seconds(open ? 60 : 180), tolerance: .seconds(2))
             }
         }
     }
-    func drop() { loop?.cancel(); loop = nil; empty(); days = [:]; kept = false; shown = Days.D(1970, 1, 1) }
+    func drop() { loop?.cancel(); loop = nil; empty(); days = [:]; kept = false; ready = false; shown = Days.D(1970, 1, 1) }
     private func empty() { got = [:]; rows = [:]; cos = [:]; mine = [:]; cross = [:]; runs = [:]; seen = .distantPast; events = nil; answered = false }
 
     private func rest(_ path: String) async -> J? { (try? await API.shared.get(path)).flatMap { J(data: $0) } }
@@ -90,17 +92,25 @@ nonisolated struct DayModel: Sendable, Equatable {
                 for (c, x) in r["by_company"].o { var v = [0.0, 0, 0, 0, 0]; for (k, n) in x.o { if let p = Part(k) { v[p.rawValue] += n.num } }; cos[b, default: [:]][m, default: [:]][c] = v }
             }
         }
+        if ended?.0 != day { await close(day) }
         for t in Self.indexes { await index(t, day, iso(a), iso(z)) }
         await movers(day, iso(Days.date(day, 0)), iso(z))
         build(day)
     }
     @ObservationIgnored private var bases: [String: (Days.D, Double)] = [:]
+    /** What each index closed at the day before, from its real trades. The option feed goes by its own close, up to a sixth of a percent off, and the same index would show two moves on one page. */
+    @ObservationIgnored private var ended: (Days.D, [String: Double])?
+    private func close(_ day: Days.D) async {
+        guard let j = await rest("market_live?select=symbol,regular_price,regular_change_pct,regular_time&symbol=in.(\(Self.indexes.joined(separator: ",")))") else { return }; var o: [String: Double] = [:]
+        for r in j.a { if let q = Days.date(r["regular_time"].s), Days.D(q) == day, r["regular_price"].num > 0, let c = r["regular_change_pct"].number { o[r["symbol"].s] = r["regular_price"].num / (1 + c / 100) } }
+        guard !o.isEmpty else { return }; ended = (day, o)
+    }
     /** The index beside him: a reading every half minute, thinned to one a minute for the drawing. */
     private func index(_ t: String, _ day: Days.D, _ a: String, _ z: String) async {
         for _ in 0..<4 {
             let from = got[t]?.last.map { Days.date(day, Double($0.x) + 0.02).ISO8601Format() } ?? a
-            guard let j = await rest("ticker_quotes?select=captured_at,day_change_pct&ticker=eq.\(t)&captured_at=gt.\(from)&captured_at=lte.\(z)&day_change_pct=not.is.null&order=captured_at&limit=1000") else { return }
-            for r in j.a { if let q = Days.date(r["captured_at"].s), let v = r["day_change_pct"].number { got[t, default: []].append(CGPoint(x: Days.since(q), y: v)) } }
+            guard let j = await rest("ticker_quotes?select=captured_at,spot,day_change_pct&ticker=eq.\(t)&captured_at=gt.\(from)&captured_at=lte.\(z)&day_change_pct=not.is.null&order=captured_at&limit=1000") else { return }
+            for r in j.a { if let q = Days.date(r["captured_at"].s), let v = r["day_change_pct"].number { let e = ended?.0 == day ? ended?.1[t] : nil; got[t, default: []].append(CGPoint(x: Days.since(q), y: e.map { (r["spot"].num / $0 - 1) * 100 } ?? v)) } }
             if j.a.count < 1000 { return }
         }
     }

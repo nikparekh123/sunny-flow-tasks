@@ -3,6 +3,18 @@ import CryptoKit
 import Foundation
 import Security
 
+/** Saving in the Keychain. macOS does not let a new version of the app delete what an older one saved (it answers "invalid attempt to change
+ *  the owner"), but it may write over it. So saving writes over what is there, and never deletes first: with that, every sign-in after an update
+ *  was lost when the app closed (29 December). */
+nonisolated enum Item {
+    @discardableResult static func put(_ q: [String: Any], _ d: Data, _ label: String) -> Bool {
+        let st = SecItemUpdate(q as CFDictionary, [kSecValueData as String: d] as CFDictionary); if st == errSecSuccess { return true }
+        guard st == errSecItemNotFound else { return false }
+        var a = q; a[kSecValueData as String] = d; a[kSecAttrLabel as String] = label; return SecItemAdd(a as CFDictionary, nil) == errSecSuccess
+    }
+    /** Gone, or written over with a dash when it may not be deleted (nothing at all in its place would leave the old one standing). */
+    static func drop(_ q: [String: Any]) { let st = SecItemDelete(q as CFDictionary); if st != errSecSuccess, st != errSecItemNotFound { SecItemUpdate(q as CFDictionary, [kSecValueData as String: Data("-".utf8)] as CFDictionary) } }
+}
 nonisolated enum Secret {
     private static let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.sunnyfi.mac.store", kSecAttrAccount as String: "key"]
     private static let lock = NSLock()
@@ -16,12 +28,11 @@ nonisolated enum Secret {
         var a = q; a[kSecReturnData as String] = true; var o: AnyObject?
         let st = SecItemCopyMatching(a as CFDictionary, &o)
         if st == errSecSuccess, let d = o as? Data, d.count == 32 { let k = SymmetricKey(data: d); key = k; return k }
-        guard st == errSecItemNotFound else { return nil }   // the Keychain is closed: nothing is read and nothing is written
-        let k = SymmetricKey(size: .bits256); var n = q; n[kSecValueData as String] = k.withUnsafeBytes { Data($0) }; n[kSecAttrLabel as String] = "Sunny, kept numbers"
-        guard SecItemAdd(n as CFDictionary, nil) == errSecSuccess else { return nil }
+        guard st == errSecItemNotFound || st == errSecSuccess else { return nil }   // the Keychain is closed: nothing is read and nothing is written
+        let k = SymmetricKey(size: .bits256); guard Item.put(q, k.withUnsafeBytes { Data($0) }, "Sunny, kept numbers") else { return nil }
         key = k; return k
     }
-    static func forget() { lock.lock(); key = nil; lock.unlock(); if Debug.url == nil { SecItemDelete(q as CFDictionary) } }
+    static func forget() { lock.lock(); key = nil; lock.unlock(); if Debug.url == nil { Item.drop(q) } }
     static func seal(_ d: Data) -> Data? { open().flatMap { try? AES.GCM.seal(d, using: $0).combined } }
     static func unseal(_ d: Data) -> Data? { guard let k = open(), let b = try? AES.GCM.SealedBox(combined: d) else { return nil }; return try? AES.GCM.open(b, using: k) }
 }

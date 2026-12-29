@@ -27,6 +27,8 @@ nonisolated struct Shot: Sendable {
     func parts(_ a: Acct) -> [Double] { var v = [Double](repeating: 0, count: 5); for l in of(a) { v[l.part.rawValue] += l.made }; return v }
     func made(_ a: Acct) -> Double { of(a).reduce(0) { $0 + $1.made } }
     func base(_ a: Acct) -> Double { a == .T ? base.values.reduce(0, +) : base[a.rawValue] ?? 0 }
+    /** What the account is worth, in whole dollars. Together is the two of them added up, so the three always fit. */
+    func value(_ a: Acct) -> Double { a == .T ? base.keys.reduce(0) { $0 + (Acct(rawValue: $1).map(value) ?? 0) } : (base(a) + made(a)).rounded() }
     func company(_ a: Acct, _ t: String) -> [Double] { var v = [Double](repeating: 0, count: 5); for l in of(a) where l.t == t { v[l.part.rawValue] += l.made }; return v }
     /** What the calls sold are worth now. */
     func sold(_ a: Acct) -> Double { -of(a).filter { $0.part == .sold }.reduce(0) { $0 + $1.value } }
@@ -42,6 +44,12 @@ nonisolated struct Shot: Sendable {
 
     @ObservationIgnored private var legs: [Held] = []
     @ObservationIgnored private var px: [String: Quote] = [:]
+    /** The last real trades, written every minute, and the option feed's own prices of the last minutes. */
+    @ObservationIgnored private var trades: [String: Trade] = [:]
+    @ObservationIgnored private var seen: [String: [(at: Date, px: Double)]] = [:]
+    @ObservationIgnored private var gotTrades = Date.distantPast
+    @ObservationIgnored private var show: [String: Quote] = [:]
+    private struct Trade { let at: Date, px: Double, prev: Double }
     @ObservationIgnored private var base: [String: Double] = [:]
     @ObservationIgnored private var ids: [String: Contract] = [:]
     @ObservationIgnored private var since = ""
@@ -61,7 +69,7 @@ nonisolated struct Shot: Sendable {
             }
         }
     }
-    func drop() { loop?.cancel(); loop = nil; legs = []; px = [:]; base = [:]; ids = [:]; now = nil; since = ""; gotLegs = .distantPast }
+    func drop() { loop?.cancel(); loop = nil; legs = []; px = [:]; trades = [:]; seen = [:]; show = [:]; gotTrades = .distantPast; base = [:]; ids = [:]; now = nil; since = ""; gotLegs = .distantPast }
     /** A trade came in, or the Mac woke up. */
     func again() { gotLegs = .distantPast }
 
@@ -99,8 +107,25 @@ nonisolated struct Shot: Sendable {
         for r in A.a { let t = r["ticker"].s.uppercased(), q = Quote(px: r["spot"].num, mv: r["day_change_pct"].number); top = max(top, r["captured_at"].s); if q.px > 0, px[t] != q { px[t] = q; moved = true } }
         var m: [Contract: (Double, Double)] = [:]; for r in B.a { if let c = ids[r["option_trade_id"].s], let v = r["last_mark"].number { m[c] = (v, r["delta"].num) } }
         price(m); if let d = Days.date(top) { last = d }
+        if Days.now().timeIntervalSince(gotTrades) > 25 { await real() }; if shown() { moved = true }
         if !from { from = true }
         if moved || !m.isEmpty { push() }
+    }
+    /** What a company really traded at. The option feed makes its own price of a share: good every 15 seconds, but up to a third of a percent off. */
+    private func real() async {
+        guard let j = (try? await API.shared.get("market_live?select=symbol,regular_price,regular_change_pct,regular_time&regular_price=not.is.null&limit=1000")).flatMap({ J(data: $0) }) else { return }
+        gotTrades = Days.now()
+        for r in j.a { if let d = Days.date(r["regular_time"].s), r["regular_price"].num > 0, let c = r["regular_change_pct"].number { trades[r["symbol"].s.uppercased()] = Trade(at: d, px: r["regular_price"].num, prev: r["regular_price"].num / (1 + c / 100)) } }
+    }
+    /** The price and the move he sees: the real trade, and between two of them the way the option feed went since. The sums stay the database's own. */
+    private func shown() -> Bool {
+        let t = Days.now(); var out: [String: Quote] = [:]
+        for (k, q) in px {
+            var L = seen[k] ?? []; if L.last?.px != q.px { L.append((last, q.px)); L.removeAll { last.timeIntervalSince($0.at) > 300 }; seen[k] = L }
+            guard let r = trades[k], t.timeIntervalSince(r.at) < 240 || Days.moment() != .open, let was = L.last(where: { $0.at <= r.at }) ?? L.first, was.px > 0 else { out[k] = q; continue }
+            let v = Days.moment() == .open ? r.px * q.px / was.px : r.px; out[k] = Quote(px: v, mv: (v / r.prev - 1) * 100)
+        }
+        if out == show { return false }; show = out; return true
     }
     private func price(_ m: [Contract: (Double, Double)]) {
         for i in legs.indices { if let c = legs[i].c { if let v = m[c] { legs[i].price = v.0; legs[i].delta = v.1 * legs[i].q * legs[i].mul } } else if let q = px[legs[i].t] { legs[i].price = q.px } }
@@ -109,7 +134,7 @@ nonisolated struct Shot: Sendable {
         guard !legs.isEmpty else { return }
         // from 9:31: in the first minute the options have no real prices yet, and the account would show a loss or a gain that is not there
         let d = Days.D(Days.now()), t = !Days.shut(d) && Days.mins(Days.now()) >= 571 && since >= Days.prev(d).iso && since < d.iso
-        now = Shot(at: last == .distantPast ? Days.now() : last, legs: legs, px: px, base: base, today: t); beat += 1
+        now = Shot(at: last == .distantPast ? Days.now() : last, legs: legs, px: show.isEmpty ? px : show, base: base, today: t); beat += 1
         if t, Days.moment() == .open { DayStore.shared.live(now!) }
     }
 }

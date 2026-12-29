@@ -4,31 +4,29 @@ import SwiftUI
 nonisolated enum Acct: String, Sendable, CaseIterable { case T, S, N
     var name: String { self == .T ? "Together" : self == .S ? "Sunny" : "Nicolay" }
 }
-nonisolated enum Tab: Int, Sendable, CaseIterable { case home, sundial, performance, research
-    var name: String { ["Home", "Sundial", "Performance", "Research"][rawValue] }
+nonisolated enum Tab: Int, Sendable, CaseIterable { case now, home, sundial, performance, research
+    var name: String { ["Right now", "Home", "Sundial", "Performance", "Research"][rawValue] }
+    /** The word a link or a test uses. */
+    var word: String { ["now", "home", "sundial", "performance", "research"][rawValue] }
 }
 nonisolated enum Sheet: String, Identifiable, Sendable { case news, keys, hedge; var id: String { rawValue } }
 nonisolated enum SundialTab: Int, Sendable, CaseIterable { case today, forecast, planner, coverage
     var name: String { ["Today", "Forecast", "Planner", "Coverage"][rawValue] }
 }
-/** One place in the window. A company stands on top of the page he came from. */
-nonisolated struct Spot: Equatable, Sendable { var tab: Tab, view: SundialTab = .today, co: String? = nil }
+/** One place in the window. A company and Calls sold stand on top of the page he came from. */
+nonisolated struct Spot: Equatable, Sendable { var tab: Tab, view: SundialTab = .today, co: String? = nil, calls = false; var top: Bool { co == nil && !calls } }
 
 @Observable final class AppState {
     static let shared = AppState()
     private(set) var at = Spot(tab: .home)
-    /** Where he came from, the last one at the end. Only a company page has a way back. */
+    /** Where he came from, the last one at the end. Only a company page and Calls sold have a way back. */
     private(set) var past: [Spot] = []
-    /** From which side the page on screen came in, in points. */
-    private(set) var from: CGFloat = 0
     /** The company opened in Sundial's list. Nothing is the whole day. */
     var pick: String? { didSet { if pick != oldValue { Quiet.shared.scrolled("today", false) } } }
     var activity = false
     var find = false
     /** A small window over the page: what changed, or the keys. */
     var sheet: Sheet?
-    /** Goes up by one when the day should play. */
-    var play = 0
     /** The company Coverage goes to. */
     var cover: String?
 
@@ -57,22 +55,23 @@ nonisolated struct Spot: Equatable, Sendable { var tab: Tab, view: SundialTab = 
     }
     func tick() { let m = Days.moment(), p = Days.phase(); if m != moment { moment = m }; if p != phase { phase = p } }
 
-    // ---- going somewhere: another page comes 20 points from the side of its tab, a company 56 from the right, and back the other way ----
+    // ---- going somewhere: how a page comes in is Place's (UI/Enter.swift) ----
     func go(_ t: Tab, _ v: SundialTab? = nil) {
         let n = Spot(tab: t, view: v ?? (t == .sundial ? .today : at.view)); shut()
-        if at.co == nil, at.tab == t, v == nil || at.view == v { return }
-        move(at.co != nil ? -56 : t == at.tab ? (n.view.rawValue > at.view.rawValue ? 20 : -20) : t.rawValue > at.tab.rawValue ? 20 : -20) { at = n; past = [] }
+        if at.top, at.tab == t, v == nil || at.view == v { return }
+        at = n; past = []
     }
     func company(_ t: String) {
         shut(); if at.co == t { return }
         Webs.shared.company(t)
-        move(56) { past = Array((past + [at]).suffix(20)); at = Spot(tab: at.tab, view: at.view, co: t) }
+        past = Array((past + [at]).suffix(20)); at = Spot(tab: at.tab, view: at.view, co: t)
     }
+    /** Every call he sold, from Time value on Home. */
+    func calls() { shut(); if at.co == nil, at.calls { return }; past = Array((past + [at]).suffix(20)); at = Spot(tab: .home, view: at.view, calls: true) }
     func back() {
         guard let l = past.last else { return }; shut(); if let c = l.co { Webs.shared.company(c) }
-        move(-56) { past.removeLast(); at = l }
+        past.removeLast(); at = l
     }
-    private func move(_ dx: CGFloat, _ f: () -> Void) { from = dx; f() }
     func shut() { if find { withAnimation(Move.go(Move.fade)) { find = false } }; if activity { withAnimation(Move.go(Move.page)) { activity = false } } }
     func bell() { withAnimation(Move.go(Move.page)) { activity.toggle() } }
     func search() { withAnimation(Move.go(Move.fade)) { find.toggle() } }

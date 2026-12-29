@@ -7,7 +7,7 @@ import Foundation
 
 nonisolated struct Heaps: Sendable {
     /** a holiday or an early close: always first */ var odd: Story? = nil; var home: [Story] = [], now: [Story] = [], all: [Story] = []
-    /** the stories of a part of the day, in their order, and his companies that moved more than 5% */ var clock: [String: [Story]] = [:], big: [Story] = []
+    /** the stories of a part of the day, in their order, and his companies that moved more than 5% */ var clock: [String: [Story]] = [:], big: [Story] = [], money: [Story] = []
     /** when Home's package was made */ var at: Date? = nil
 }
 /** The finder's package: the stories of this session, or the longer ones. */
@@ -25,20 +25,22 @@ enum Deck {
     private static let key = "told", most = 1500
     private struct Seen: Codable { var s: String, at: Double }
     private static var seen: [String: Seen] = { Debug.url != nil ? [:] : UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: Seen].self, from: $0) } ?? [:] }()
+    static func fresh(_ s: Story) -> Bool { seen[s.id]?.s != s.sig }
     static func told(_ s: Story) {
-        if s.id == "day" { return }; seen[s.id] = Seen(s: s.sig, at: Date().timeIntervalSince1970)
+        if s.id == "day" || s.id.hasPrefix("my:") { return }; seen[s.id] = Seen(s: s.sig, at: Date().timeIntervalSince1970)
         if seen.count > most { for k in seen.sorted(by: { $0.value.at < $1.value.at }).prefix(seen.count - most + 200) { seen[k.key] = nil } }
         if Debug.url == nil, let d = try? JSONEncoder().encode(seen) { UserDefaults.standard.set(d, forKey: key) }
     }
+    /** In the session a story of one day is only told when that day is today. Later it says which day it was, for five days. */
+    static func holds(_ s: Story) -> Bool { guard let d = s.day else { return true }; let n = Days.D(Days.now()).n - d.n; return [.pre, .rest].contains(AppState.shared.phase) ? n < 5 : n == 0 }
+    static func dated(_ s: Story) -> Story { guard let d = s.day, d.n != Days.D(Days.now()).n else { return s }; var t = s; t.o = "on \(Days.wlong[d.w])"; return t }
     /** The next one after `before` (what he saw since he came). Never the same subject twice in a row, nor the same company within eight. Nil = his account stays. */
     static func next(_ H: Heaps, after before: [Story], hide: Bool, phase P: Phase = Days.phase()) -> Story? {
-        let n = before.count, live = P != .pre && P != .rest, only = live && P != .day; if P == .first { return nil }; if let o = H.odd, n % 20 == 0 { return o }
+        let group = before.last.map { Rack.of($0).g }, n = before.count, live = P != .pre && P != .rest, only = live && P != .day; if P == .first { return nil }; if let o = H.odd, n % 20 == 0 { return o }
         let today = Days.D(Days.now()), z = before.last, near = Set(before.suffix(8).compactMap(\.co)), ids = Set(before.suffix(60).map(\.id)), was = Set(before.map(\.id)), now = Days.now()
         func can(_ s: Story) -> Bool { (!hide || !s.usd) && (s.till.map { $0 > now } ?? true) && (s.day.map { today.n - $0.n < 5 } ?? true) }
-        func fits(_ s: Story) -> Bool { !(s.g != nil && s.g == z?.g) && !(s.co.map { near.contains($0) } ?? false) }
-        func fresh(_ s: Story) -> Bool { seen[s.id]?.s != s.sig }
+        func fits(_ s: Story) -> Bool { !(s.g != nil && s.g == z?.g) && !(s.co.map { near.contains($0) } ?? false) && group.map { Rack.of(s).g != $0 } ?? true }   // from another group each time
         func ours(_ s: Story) -> Bool { s.day == today && can(s) }
-        func dated(_ s: Story) -> Story { guard let d = s.day, d.n != today.n else { return s }; var t = s; t.o = "on \(Days.wlong[d.w])"; return t }
         let late = live && (H.at.map { now.timeIntervalSince($0) > freshFor } ?? false)
         // this part of the day's own stories: his account first, then what moved a lot, then the others, each once a visit; and his account again after every ten
         let own = P == .day || late ? [] : (H.clock[P.rawValue] ?? []).filter(ours), hot = live && !late ? H.big.first { ours($0) && !was.contains($0.id) && fresh($0) } : nil, mine = own.first { !was.contains($0.id) }

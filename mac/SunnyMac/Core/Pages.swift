@@ -99,7 +99,7 @@ final class Entry {
             }
         }
     }
-    private static let every = ["home", "sundial", "timevalue", "blend", "forecast", "perf", "perfdays", "research", "market", "marketnow"]
+    private static let every = ["now", "home", "sundial", "timevalue", "blend", "forecast", "perf", "perfdays", "research", "market", "marketnow"]
     private func sweep() async {
         let B = AppState.shared.accts.map(\.rawValue); guard !B.isEmpty else { return }
         guard let j = (try? await API.shared.get("pages?select=book_id,page,stamp&book_id=in.(\(B.joined(separator: ",")))&or=(page.in.(\(Self.every.joined(separator: ","))),page.like.company*)&order=page,book_id&limit=1000")).flatMap({ J(data: $0) }) else { return }

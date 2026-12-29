@@ -13,7 +13,7 @@ import SwiftUI
     /** The window fills the screen, so it has no buttons of its own at the left. */
     var full = false
     func scrolled(_ part: String, _ y: Bool) { if y != down.contains(part) { if y { down.insert(part) } else { down.remove(part) } } }
-    private static var part: String { let a = AppState.shared.at; return a.co != nil ? "company" : a.tab != .sundial ? "\(a.tab)" : a.view == .today ? "today" : "sundial" }
+    private static var part: String { let a = AppState.shared.at; return a.co != nil ? "company" : a.calls ? "calls" : a.tab != .sundial ? "\(a.tab)" : a.view == .today ? "today" : "sundial" }
     /** How much of the toolbar there is. */
     var a: Double { near || keys ? 1 : down.contains(Self.part) ? 0.14 : 0.82 }
     /** From the top edge down to here the mouse brings it back; on Sundial that is down to the end of its tabs. */

@@ -51,6 +51,10 @@ nonisolated enum Days {
     static func early(_ q: D) -> Bool { if q == nth(q.y, 11, 4, 4).plus(1) { return true }; return ((q.m == 7 && q.d == 3) || (q.m == 12 && q.d == 24)) && q.w > 0 && q.w < 6 && holiday(q) == nil }
     static func shut(_ q: D) -> Bool { q.w == 0 || q.w == 6 || holiday(q) != nil }
     static func next(_ q: D) -> D { var d = q.plus(1); while shut(d) { d = d.plus(1) }; return d }
+    /** The first day of his accounts here. */
+    static let start = D(2026, 9, 1)
+    /** "Sep 1": the last time it was that day. */
+    static func back(_ t: String) -> D? { let p = t.split(separator: " "); guard p.count == 2, let m = months.firstIndex(of: String(p[0])), let d = Int(p[1]) else { return nil }; let q = D(Days.now()), x = D(q.y, m + 1, d); return x.n > q.n ? D(q.y - 1, m + 1, d) : x }
     static func prev(_ q: D) -> D { var d = q.plus(-1); while shut(d) { d = d.plus(-1) }; return d }
     static func mins(_ t: Date) -> Int { let c = cal.dateComponents([.hour, .minute], from: t); return c.hour! * 60 + c.minute! }
 

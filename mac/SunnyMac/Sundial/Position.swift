@@ -14,7 +14,7 @@ struct Position: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Button { app.company(n.t) } label: { HStack(alignment: .firstTextBaseline, spacing: 7) { Text(n.nm).f(.title); Glyph(d: "M6 2.500L11.500 8 6 13.500", box: 16).stroke(C.mute, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 7 } } }.buttonStyle(Press()).accessibilityLabel("\(n.nm). Opens its page").accessibilityAddTraits(.isHeader)
-                Text(Fmt.price(n.px)).f(.text, C.mute)
+                Text(Fmt.price(n.px)).f(.text, C.mute).rolls(Fmt.price(n.px), by: n.px)
                 HStack(alignment: .firstTextBaseline, spacing: 5) { Triangle(up: n.mv >= 0).fill(n.mv >= 0 ? C.green : C.red).frame(width: 11, height: 9.5); Text("\(Fmt.fix(abs(n.mv), 1))% \(d.sess == Days.today() ? "today" : "on \(Days.weekday(d.sess))")").f(.text) }
                 Spacer(minLength: 12)
                 HStack(alignment: .firstTextBaseline, spacing: 8) { ViewMarks(v: my.v, w: 11); Text(View5.name(my.v) ?? "No view set").f(.text, nil, .m); Text("Position \(at) of \(of)").f(.text, C.mute).padding(.leading, 10) }.accessibilityElement(children: .combine)
@@ -130,19 +130,21 @@ struct StepsWide: View, Equatable {
 /** A race: today is where the runner is, a numbered stop for each step, a flag at each strike. */
 private struct Race: View {
     let s: S1, w: DotWait
+    /** The line grows first, then the steps come one by one. */
+    @State private var come = true
     var body: some View {
         let o = s.o, px = s.i.px, one = o.sets.count == 1, all = (o.done + o.steps).sorted { $0.p < $1.p }, g = o.goal, last = max(o.sets.map(\.k).max() ?? px, g?.p ?? 0), lo = min(px, o.sets.map(\.f).min() ?? px, all.first?.p ?? px), hi = max(px, last), LY: CGFloat = 74
         GeometryReader { z in
             let W = z.size.width, X = { (p: Double) in hi > lo ? CGFloat((p - lo) / (hi - lo)) * W : 0 }, nx = X(px), S = stops(all, X, W, one), K = strikes(o, g, last, X, nx, W), N = one ? names(S, X, W) : []
             ZStack(alignment: .topLeading) {
-                Capsule().fill(.white.opacity(0.14)).frame(width: W, height: 2).offset(y: LY - 1); Capsule().fill(C.ink).frame(width: max(0, nx), height: 2).offset(y: LY - 1)
+                Capsule().fill(.white.opacity(0.14)).frame(width: W, height: 2).offset(y: LY - 1); Capsule().fill(C.ink).frame(width: max(0, nx), height: 2).grows(.leading).offset(y: LY - 1)
                 ForEach(K, id: \.0) { k, name in
-                    let L = k == last; Flag(last: L).offset(x: X(k) - (L ? 22 : 16), y: LY - (L ? 28 : 21))
+                    let L = k == last; Flag(last: L).modifier(OneByOne(i: S.count, on: come)).offset(x: X(k) - (L ? 22 : 16), y: LY - (L ? 28 : 21))
                     if name { Group { if L { HStack(alignment: .firstTextBaseline, spacing: 6) { Text("Goal").f(.text, C.mute); Text(S1.pr(k)).f(.part) } } else { Text(S1.pr(k)).f(.text, C.ink2, .s) } }.oneLine().modifier(At(x: X(k), w: W)).offset(y: L ? 14 : 24) }
                 }
                 ForEach(Array(S.enumerated()), id: \.offset) { i, x in
-                    StepDot(st: x.st, s: 24, n: x.n, lit: w.lit == x.n).background(Circle().fill(C.card).padding(-4)).overlay { if w.card == x.n { Circle().stroke(C.ink, lineWidth: 2).padding(-3) } }.offset(x: X(x.p) - 12, y: LY - 12)
-                    if one { VStack(spacing: 0) { Text(S1.pr(x.p)).f(.text, x.st == .waiting ? C.ink2 : C.ink, .s); Text(S1.shs(x.q)).f(.note, x.st == .waiting ? C.mute : C.ink2); Text(S1.pts(x.u)).f(.note, C.mute) }.oneLine().modifier(At(x: N[i], w: W)).offset(y: LY + 20) }
+                    StepDot(st: x.st, s: 24, n: x.n, lit: w.lit == x.n).background(Circle().fill(C.card).padding(-4)).overlay { if w.card == x.n { Circle().stroke(C.ink, lineWidth: 2).padding(-3) } }.modifier(OneByOne(i: i, on: come)).offset(x: X(x.p) - 12, y: LY - 12)
+                    if one { VStack(spacing: 0) { Text(S1.pr(x.p)).f(.text, x.st == .waiting ? C.ink2 : C.ink, .s); Text(S1.shs(x.q)).f(.note, x.st == .waiting ? C.mute : C.ink2); Text(S1.pts(x.u)).f(.note, C.mute) }.oneLine().modifier(OneByOne(i: i, on: come)).modifier(At(x: N[i], w: W)).offset(y: LY + 20) }
                 }
                 Circle().fill(C.ink).frame(width: 14, height: 14).background(Circle().fill(C.card).padding(-4)).offset(x: min(W - 14, max(0, nx - 7)), y: LY - 7)
                 VStack(spacing: 0) { Text("Today").f(.note, C.mute); Text(S1.pr(StepsRules.whole(px))).f(.text, nil, .s) }.oneLine().modifier(At(x: nx, w: W)).offset(y: o.sets.contains { abs(X($0.k) - nx) < W * 0.07 } ? 3 : 21)
@@ -150,7 +152,7 @@ private struct Race: View {
                 if let x = S.first(where: { $0.n == w.card }) { DotCard(x: x).modifier(At(x: X(x.p) + 40, w: W + 80)).offset(x: -40).frame(height: 0, alignment: .bottom).offset(y: LY - 26).transition(.opacity).id(x.n) }
             }.frame(width: W, height: z.size.height, alignment: .topLeading).overlay(MouseAt { p in w.on(p.flatMap { p in S.min { abs(X($0.p) - p.x) < abs(X($1.p) - p.x) }.flatMap { max(abs(X($0.p) - p.x), abs(LY - p.y)) <= 12 ? $0.n : nil } }) })
             .onChange(of: z.frame(in: .global).minY) { w.off() }.onDisappear { w.off() }
-        }.frame(height: LY + (one ? 82 : 24)).accessibilityElement(children: .ignore).accessibilityLabel(S1.tell([s], s.nm))
+        }.frame(height: LY + (one ? 82 : 24)).seen { var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { come = false }; Task { try? await Task.sleep(for: .milliseconds(30)); come = true } }.accessibilityElement(children: .ignore).accessibilityLabel(S1.tell([s], s.nm))
     }
     /** Where the names under the line stand: under their stop. Two that would touch move apart by just what is missing, half each. */
     private func names(_ S: [Step], _ X: (Double) -> CGFloat, _ W: CGFloat) -> [CGFloat] {
@@ -200,7 +202,7 @@ struct PayChart: View {
             GeometryReader { g in
                 let G = Geo(L, g.size.width, T, B), labs = labels(G), D = m.L.filter { $0.e >= t && $0.K > L.lo && $0.K < L.hi }
                 ZStack(alignment: .topLeading) {
-                    Base(m: m, L: L, t: t, plus: plus, G: G, T: T, B: B, H: H, labs: labs, hide: hide).equatable()
+                    Base(m: m, L: L, t: t, plus: plus, G: G, T: T, B: B, H: H, labs: labs, hide: hide).equatable().draws()
                     point(G, x, v, a.1)
                     if let p = pop { note(p, G) }
                 }

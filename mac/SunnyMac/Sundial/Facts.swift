@@ -86,7 +86,7 @@ enum Say {
         }
         if n.iv > 0 { A.append("Volatility is \(Fmt.fix(n.iv, 0))%" + (n.ivU.map { $0 > 0 ? n.iv > $0 * 1.2 ? ", high for it" : n.iv < $0 * 0.9 ? ", low for it" : ", usual for it" : "" } ?? "") + ".") }
         if let r = report, let d = Days.D(iso: r.day) { let k = d.n - Days.D(Days.now()).n; A.append(k == 0 ? "It reports today." : k == 1 ? "It reports tomorrow." : "It reports next \(r.sure ? "on" : "around") \(d.md).") }
-        return A.joined(separator: " ")
+        return A.joined(separator: " ").replacingOccurrences(of: "-day", with: "\u{2011}day")   // the plain hyphen stands as wide as a digit here
     }
     /** "To do today" while the market is open, else for when it opens next. The same words as on the phone and the web. */
     static func todo() -> String {

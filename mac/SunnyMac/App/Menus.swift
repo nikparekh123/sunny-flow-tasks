@@ -22,7 +22,7 @@ struct Menus: Commands {
             ForEach(Array(accts.enumerated()), id: \.element) { i, a in Toggle(a.name, isOn: Binding { acct == a } set: { _ in app.acct = a }).keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .option).disabled(off) }
             Divider()
             Toggle("Hide Amounts", isOn: Binding { hide } set: { app.hide = $0 }).keyboardShortcut("h", modifiers: [.command, .shift]).disabled(off)
-            Button("Play the Day") { app.go(.home); app.play += 1 }.disabled(off)
+            Button("Next Story on Home") { app.go(.home); HomeModel.shared.step(1) }.disabled(off)
             Divider()
         }
         CommandMenu("Go") {
@@ -46,7 +46,9 @@ enum Copy {
     static func text(_ t: String) { if Debug.url != nil { return NSLog("%@", "COPY " + t.replacingOccurrences(of: "\t", with: " | ").replacingOccurrences(of: "\n", with: " // ")) }; NSPasteboard.general.clearContents(); NSPasteboard.general.setString(t, forType: .string) }
     static func page() {
         let a = AppState.shared
-        if a.at.co == nil, a.at.tab == .home { put(HomeModel.shared.lines()) }
+        if a.at.co == nil, a.at.calls { put(SoldModel.lines()) }
+        else if a.at.co == nil, a.at.tab == .now { put(NowStore.lines()) }
+        else if a.at.co == nil, a.at.tab == .home { put(HomeModel.shared.lines()) }
         else if a.at.co == nil, a.at.tab == .sundial, a.at.view == .today { if let t = a.pick { company(t) } else { put(Book.lines()) } }
         else { let p: WebPage = a.at.co != nil ? .company : a.at.tab == .performance ? .performance : a.at.tab == .research ? .research : .sundial; Webs.shared.copy(p) }
     }
@@ -62,7 +64,7 @@ enum Shortcuts {
         if f == .command {
             switch k {
             case "k": a.search()
-            case "1", "2", "3", "4": a.go(Tab.allCases[Int(k)! - 1])
+            case "1", "2", "3", "4", "5": a.go(Tab.allCases[Int(k)! - 1])
             case "[": guard !a.past.isEmpty else { return false }; a.back()
             case "l": guard Prefs.shared.lock else { return false }; Lock.shared.close()
             case "/": a.sheet = .keys

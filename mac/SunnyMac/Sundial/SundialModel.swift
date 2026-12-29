@@ -108,7 +108,7 @@ struct CardText {
         // beside "Extremely bullish" there is less room: then it is said shorter, and stays in its line
         tags = tag.isEmpty ? [] : jump ? [tag, "No limit"] : n.eD == 0 ? [tag, "Earnings"] : [tag, "Earnings, " + Fmt.many(n.eD ?? 0, "day", "days"), "Earnings"]
         let vw = View5.name(m.v) ?? "No view set", up = n.up ?? 0
-        say = "\(n.nm). \(vw). \(n.mv < 0 ? "Down" : "Up") \(Fmt.pct(abs(n.mv), plus: false)) \(when)" + (n.up == nil ? "." : ", \(Fmt.pct1(up)) since bought.") + (has ? " \(worth), \(fl.lowercased()) \(fv)." : " No fair value set.") + (n.tg == nil ? "" : " Analysts, on average, \(tg), \(tgP).") + (n.fall == nil ? "" : " If it falls 20 percent, \(fall).") + (tag.isEmpty ? "" : " \(tag).")
+        say = "\(n.nm). \(vw). \(n.mv < 0 ? "Down" : "Up") \(Fmt.pct1(abs(n.mv), plus: false)) \(when)" + (n.up == nil ? "." : ", \(Fmt.pct1(up)) since bought.") + (has ? " \(worth), \(fl.lowercased()) \(fv)." : " No fair value set.") + (n.tg == nil ? "" : " Analysts, on average, \(tg), \(tgP).") + (n.fall == nil ? "" : " If it falls 20 percent, \(fall).") + (tag.isEmpty ? "" : " \(tag).")
         // ready notes, from what the position is missing and what he thinks of it
         let need = max(0, whole(n.sh / 100)), cs = whole(n.cs), ph = whole(n.ph), free = need - cs, pu = need - ph, v = m.v ?? 0, stp = n.sh >= 500 || n.sh == 0 ? 100 : 50; var T: [Said] = []
         if v > 0 { T.append(Said("Add", stp, "shares")) }; if v < 0, n.sh != 0 { T.append(Said("Sell", stp, "shares")) }; if free > 0 { T.append(Said("Sell", min(free, 2), "calls")) }; if pu > 0 { T.append(Said("Buy", min(pu, 5), "puts")) }; if cs > 0 { T.append(Said("Close", min(cs, 2), "calls")) }

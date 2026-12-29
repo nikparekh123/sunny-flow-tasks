@@ -22,16 +22,21 @@ import SwiftUI
 /** Where the mouse is in a part, or nil when it left. Presses and scrolls go on to what is under it. */
 struct MouseAt: NSViewRepresentable {
     let say: (CGPoint?) -> Void
-    func makeNSView(context: Context) -> V { let v = V(); v.say = say; return v }
-    func updateNSView(_ v: V, context: Context) { v.say = say }
+    /** A press here is its own, with the hand as the pointer. */
+    var press: ((CGPoint) -> Void)? = nil
+    func makeNSView(context: Context) -> V { let v = V(); v.say = say; v.press = press; return v }
+    func updateNSView(_ v: V, context: Context) { v.say = say; v.press = press }
     final class V: NSView {
-        var say: (CGPoint?) -> Void = { _ in }
+        var say: (CGPoint?) -> Void = { _ in }, press: ((CGPoint) -> Void)?
+        override var mouseDownCanMoveWindow: Bool { press == nil }
+        override func acceptsFirstMouse(for e: NSEvent?) -> Bool { press != nil }
         override var isFlipped: Bool { true }
         override func updateTrackingAreas() { trackingAreas.forEach(removeTrackingArea); addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self)); super.updateTrackingAreas() }
         override func mouseEntered(with e: NSEvent) { say(convert(e.locationInWindow, from: nil)) }
-        override func mouseMoved(with e: NSEvent) { say(convert(e.locationInWindow, from: nil)) }
-        override func mouseExited(with e: NSEvent) { say(nil) }
-        override func mouseDown(with e: NSEvent) { say(nil); super.mouseDown(with: e) }
+        override func mouseMoved(with e: NSEvent) { if press != nil { NSCursor.pointingHand.set() }; say(convert(e.locationInWindow, from: nil)) }
+        override func mouseExited(with e: NSEvent) { if press != nil { NSCursor.arrow.set() }; say(nil) }
+        override func mouseDown(with e: NSEvent) { say(nil); if press == nil { super.mouseDown(with: e) } }
+        override func mouseUp(with e: NSEvent) { let p = convert(e.locationInWindow, from: nil); if let press, bounds.contains(p) { press(p) } else { super.mouseUp(with: e) } }
         override func isAccessibilityElement() -> Bool { false }
     }
 }

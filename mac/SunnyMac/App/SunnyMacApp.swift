@@ -54,10 +54,10 @@ final class Heart {
     /** After signing in: the pages every part of the app needs, asked for as long as it runs. */
     func on() {
         guard !going else { return }; going = true; let a = AppState.shared.every.rawValue
-        for p in ["home", "sundial", "activity"] { Pages.shared.use(a, p) }
+        for p in ["now", "home", "sundial", "activity"] { Pages.shared.use(a, p) }
         DayStore.shared.start(); Live.shared.start(); Pages.shared.ahead(); Task { await MineStore.shared.pull(); await Notices.shared.pull() }
     }
-    func off() { guard going else { return }; going = false; let a = AppState.shared.every.rawValue; for p in ["home", "sundial", "activity"] { Pages.shared.done(a, p) } }
+    func off() { guard going else { return }; going = false; let a = AppState.shared.every.rawValue; for p in ["now", "home", "sundial", "activity"] { Pages.shared.done(a, p) } }
 }
 /** Bringing the window forward, and going to a place from outside. */
 enum Door {
@@ -68,7 +68,7 @@ enum Door {
     }
     static func open(_ u: URL) {
         front(); let p = [u.host() ?? ""] + u.pathComponents.filter { $0 != "/" }
-        if p[0] == "company", p.count > 1 { AppState.shared.company(p[1].uppercased()) } else if let t = Tab.allCases.first(where: { $0.name.lowercased() == p[0] }) { AppState.shared.go(t, p.count > 1 ? SundialTab.allCases.first { $0.name.lowercased() == p[1] } : nil) }
+        if p[0] == "company", p.count > 1 { AppState.shared.company(p[1].uppercased()) } else if let t = Tab.allCases.first(where: { $0.word == p[0] }) { AppState.shared.go(t, p.count > 1 ? SundialTab.allCases.first { $0.name.lowercased() == p[1] } : nil) }
     }
     /** A company in Sundial, with its position open. */
     static func position(_ t: String) { front(); AppState.shared.pick = t; AppState.shared.go(.sundial, .today) }

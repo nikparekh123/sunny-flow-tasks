@@ -118,8 +118,7 @@ nonisolated enum Vault {
     static func write(_ s: API.Session) {
         if test { return }
         guard let d = try? JSONEncoder().encode(s) else { return }
-        SecItemDelete(q as CFDictionary); var a = q; a[kSecValueData as String] = d; a[kSecAttrLabel as String] = "Sunny, sign-in"
-        SecItemAdd(a as CFDictionary, nil)
+        Item.put(q, d, "Sunny, sign-in")
     }
-    static func clear() { if !test { SecItemDelete(q as CFDictionary) } }
+    static func clear() { if !test { Item.drop(q) } }
 }

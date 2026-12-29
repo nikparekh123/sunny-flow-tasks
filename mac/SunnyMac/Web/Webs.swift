@@ -64,6 +64,15 @@ final class Web: WKWebView {
     /** A newer package of a page came. */
     func came(_ k: String) { for p in made.keys { tell(p, "__sunny.came('\(k)')") } }
     func go(_ p: WebPage, _ path: String) { _ = view(p); tell(p, "__sunny.go('\(path)')") }
+    /** Waits until a page has drawn what it was told, never longer than half a second. */
+    func drawn(_ p: WebPage) async {
+        guard ready.contains(p), let w = made[p] else { return }
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            var open = true; let end = { if open { open = false; c.resume() } }
+            w.callAsyncJavaScript("await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,0))));", in: nil, in: .page) { _ in end() }
+            Task { try? await Task.sleep(for: .seconds(0.5)); end() }
+        }
+    }
     func company(_ t: String) { guard t != co else { tell(.company, "__sunny.top()"); return }; co = t; go(.company, "/research/\(t.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? t)") }
     /** Another tab of Sundial opens at its top. */
     func top(_ p: WebPage) { tell(p, "__sunny.top()") }
@@ -79,7 +88,7 @@ final class Web: WKWebView {
     func view(_ p: WebPage, on: Bool) { guard shown.contains(p) != on else { return }; if on { shown.insert(p) } else { shown.remove(p) }; tell(p, "__sunny.on(\(on))") }
     func drop() { made.values.forEach { $0.stopLoading(); $0.removeFromSuperview() }; made = [:]; ready = []; tall = 0; co = ""; WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {} }
     /** Is this page the one on screen? (for the test pictures) */
-    func shown(_ w: Web) -> Bool { let a = AppState.shared.at, p = made.first { $0.value === w }?.key; return a.co != nil ? p == .company : a.tab == .home ? p == .home : a.tab == .sundial ? p == .sundial && a.view != .today : a.tab == .performance ? p == .performance : p == .research }
+    func shown(_ w: Web) -> Bool { let a = AppState.shared.at, p = made.first { $0.value === w }?.key; return a.co != nil ? p == .company : a.tab == .now ? false : a.tab == .home ? p == .home && !a.calls : a.tab == .sundial ? p == .sundial && a.view != .today : a.tab == .performance ? p == .performance : p == .research }
     func eval(_ p: String, _ js: String) async -> String { guard let w = WebPage(rawValue: p).flatMap({ made[$0] }) else { return "no page" }; do { return String(describing: try await w.evaluateJavaScript(js)) } catch { return "error: \(error)" } }
 
     fileprivate func heard(_ j: J, _ w: WKWebView?) {

@@ -1,104 +1,142 @@
-// What the big chart on Home says at every moment of the day: three stories, the sentence over them, the numbers under them. The hand moves
-// through the day, and every word and number goes back in time with it.
+// Home's big chart: which story stands there, the sentence over it, the numbers under it, and the hand that goes back in time through it. The stories
+// take turns by themselves, by the clock (Deck): never while the mouse is on the chart, and not for half a minute after he picked one.
 import SwiftUI
 
-/** One line of a story, already at 221 even points. */
-struct Tale {
-    struct L { let n: String, c: Color, w: CGFloat; var dots = false, pop = false, step = false; let v: [Double]
-        func at(_ t: Double) -> Double { let x = min(1, max(0, t)) * Double(v.count - 1), i = min(v.count - 2, Int(x)); return step ? v[min(v.count - 1, Int(x + 1e-6))] : v[i] + (v[i + 1] - v[i]) * (x - Double(i)) } }
-    struct Ev { let t: Double, n: String, tk: String, say: String }
-    let k: Int, L: [L], ev: [Ev], soon: [(Double, String, String, Color)], end: Double, start: String, now: String
-    var fill = false, pct = false
-}
 struct Foot: Equatable { let n: String, v: String, c: Color }
 
 @Observable final class HomeModel {
     static let shared = HomeModel()
-    static let names = ["Your day", "Against the market", "Time value"], n = 220
-    /** The stories run by themselves, over the whole of Home (Nik, 29 December). The three charts of his day are one press away. */
-    private(set) var told = true
-    func tell() { guard !told else { return }; pick(0); withAnimation(Move.go(Move.fade)) { told = true } }
-    private(set) var i = 0
-    /** Where the hand is, 0 to 1, and where it glides to. */
+    /** One mark for each story, at the top right. `on` lights at once, `cur` is what the chart shows. */
+    private(set) var marks: [Mark] = []
+    private(set) var on = Mark.index
+    private(set) var cur = Mark.index
+    /** The story on the chart. Nothing for the three charts Sunny draws from its own numbers. */
+    private(set) var s: Story?
+    private(set) var tale = Tale()
+    /** The old one fades before the new one draws itself. */
+    private(set) var shown = true
+    /** Where the hand is, 0 to 1. */
     private(set) var t = 1.0
     private(set) var g = 0.0
-    private(set) var playing = false
-    /** Where the mouse rests over the chart. It shows a thin line and the value there, the words stay. */
-    var over: Double? { didSet { if over != oldValue { stir += 1 } } }
+    /** The line that is lit, on the chart and under it; the others step back. */
+    private(set) var hot: Int?
+    /** What is still to come, under the mouse. */
+    private(set) var ring: String?
     /** Goes up when the drawing has to go on: the view's display link then runs until everything stands still. */
     private(set) var stir = 0
+    /** Goes up when he asked for a story from further down the page. */
+    private(set) var up = 0
     @ObservationIgnored private var to = 1.0
-    @ObservationIgnored var down = false
-    @ObservationIgnored private var tick: Double?
+    @ObservationIgnored private var hand = false
+    /** The mouse is on the chart or on the marks. */
+    @ObservationIgnored var here = false
+    /** He has scrolled past it. */
+    @ObservationIgnored var far = false
+    @ObservationIgnored private var heaps = Heaps()
+    @ObservationIgnored private var told: [Story] = []
+    @ObservationIgnored private var acct = Acct.T
+    @ObservationIgnored private var turn = 0
+    @ObservationIgnored private var next = Date.distantFuture
+    /** Where the words at the ends of the lines stand, for the mouse. */
+    @ObservationIgnored var ends: [(j: Int, y: CGFloat)] = []
+    static let first = 12.0, each = 11.0, picked = 30.0
 
     private var app: AppState { .shared }
     var live: Bool { t > 0.995 }
     private var d: DayModel { DayStore.shared.d }
     private var home: J? { Pages.shared.slot(app.acct, "home", Raw.self).m?.j }
 
+    // ---- which story ----
+    /** New numbers, another account or another part of the day. What he is looking at stays; only its numbers are new. */
+    func fresh() {
+        if !DayStore.shared.ready, marks.isEmpty, DayStore.shared.d.ticks.isEmpty { return }   // the first chart is his day, so it waits for it
+        heaps = Feeds.make() ?? Heaps(); marks = Rack.make(heaps, app.acct); let other = acct != app.acct; acct = app.acct; if other { told = [] }
+        guard let m = marks.first(where: { $0.id == cur }) else { if let f = marks.first { on = f.id; put(f, best(f)) }; return }
+        if other { return put(m, m.pool.first { $0.id == s?.id } ?? best(m)) }
+        if let n = m.pool.first(where: { $0.id == s?.id }) { s = n }; tale = chart(m.id, s); stir += 1
+    }
+    /** Of the stories of one company or one subject: one he has not seen, else the first. */
+    private func best(_ m: Mark) -> Story? { m.pool.first { Deck.fresh($0) } ?? m.pool.first }
+    /** A mark he pressed. Pressed again it goes on to the next story about the same. */
+    func pick(_ id: String) {
+        guard let m = marks.first(where: { $0.id == id }) else { return }; hold(Self.picked)
+        if id != on { return show(m, best(m)) }; guard m.pool.count > 1, let i = m.pool.firstIndex(where: { $0.id == s?.id }) else { return }
+        let L = m.pool[(i + 1)...] + m.pool[..<i]; show(m, L.first { Deck.fresh($0) } ?? L.first)
+    }
+    /** The mark before or after. */
+    func step(_ k: Int) { guard !marks.isEmpty else { return }; let i = marks.firstIndex { $0.id == on } ?? 0; pick(marks[(i + k + marks.count) % marks.count].id) }
+    /** Margin, Interest and Fees further down the page. False when there is no such story. */
+    func ask(_ kind: String) -> Bool { guard let m = marks.first(where: { $0.id == "money:" + kind }) else { return false }; up += 1; hold(Self.picked); if m.id != on { show(m, best(m)) }; return true }
+    private func show(_ m: Mark, _ st: Story?) {
+        on = m.id; turn += 1; let k = turn; if Move.less { return put(m, st) }
+        withAnimation(.easeOut(duration: 0.22)) { shown = false }
+        Task { try? await Task.sleep(for: .seconds(0.2)); guard k == turn else { return }; put(m, st); withAnimation(.easeOut(duration: 0.22)) { shown = true } }
+    }
+    private func put(_ m: Mark, _ st: Story?) {
+        cur = m.id; s = st; tale = chart(m.id, st); t = 1; to = 1; g = Move.less ? 1 : 0; hot = nil; ring = nil; hand = false; stir += 1
+        let x = st ?? Story(id: m.id, w: "", l: [], a: m.kind); told.append(x); if told.count > 200 { told.removeFirst(80) }; if st != nil { Deck.told(x) }
+    }
+    func hold(_ sec: Double) { next = Date().addingTimeInterval(sec) }
+    /** While Home is on screen: a look a second whether it is time for the next one. */
+    func run() async {
+        if next == .distantFuture || next < Date() { hold(Self.first) }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1), tolerance: .milliseconds(200)); if Task.isCancelled || Move.less { continue }
+            guard Date() >= next else { continue }; if here || !(Debug.url != nil || NSApp.occlusionState.contains(.visible)) || far { hold(4); continue }
+            later(); hold(Self.each)
+        }
+    }
+    private func later() {
+        var H = heaps, L = told; let P = app.phase
+        // the charts Sunny draws itself take their turn with the server's stories
+        if let m = marks.first(where: { $0.id == Mark.accounts }) { let w = words(m.id, 1); H.home.insert(Story(id: m.id, w: w, l: [], k: true, day: d.day, sig: w, a: m.kind), at: 0) }
+        H.home += marks.filter { $0.g == 3 }.flatMap(\.pool)
+        if let f = L.first, f.id == Mark.index, let y = (H.clock[P.rawValue] ?? []).first(where: { $0.id.hasSuffix(":you") }) { L[0] = y }   // the day begins with the indexes: that was his account's own story
+        for _ in 0..<6 { guard let n = Deck.next(H, after: L, hide: app.hidden, phase: P) else { return }; let k = Rack.of(n).id; if k != cur || n.id != s?.id, let m = marks.first(where: { $0.id == k }), k != cur || m.pool.count > 1 { return show(m, [Mark.index, Mark.accounts, Mark.time].contains(k) ? nil : n) }; L.append(n) }
+    }
+
     // ---- moving ----
     /** One picture further. False when nothing moves any more. */
     func frame(_ dt: Double) -> Bool {
         var mv = false
         if Move.less { g = 1 } else if g < 1 { g = min(1, g + dt / 1.1); mv = true }
-        if playing { t = min(1, t + dt / 9); to = t; mv = true; if t >= 1 { playing = false }; ticks() }
-        else if t != to { let k = Move.less ? 1 : 1 - exp(-dt * (down ? 26 : 9)); let x = t + (to - t) * k; t = abs(to - x) < 0.0012 ? to : x; mv = true }
+        if t != to { let k = Move.less ? 1 : 1 - exp(-dt * (hand ? 22 : 8)); let x = t + (to - t) * k; t = abs(to - x) < 0.0012 ? to : x; mv = true }
         return mv
     }
-    func set(_ x: Double, at once: Bool = false) {
-        playing = false; var x = min(1, max(0, x)); if x > 0.985 { x = 1 }
-        var on: Double?; for e in tale.ev where abs(x - e.t) < 0.009 { x = e.t; on = e.t }
-        if on != tick { tick = on; if on != nil { Haptic.tick() } }
-        to = x; if once { t = x }; stir += 1
-    }
-    /** Two fingers sideways. */
-    func slide(_ dx: Double) { set(to + dx / 1600) }
-    /** While the day plays, the trackpad ticks at every moment too. */
-    private func ticks() { let on = tale.ev.last { t >= $0.t && t - $0.t < 0.01 }?.t; if on != tick { tick = on; if on != nil { Haptic.tick() } } }
-    func pick(_ x: Int) { if x < 0 || x > 2 { return tell() }; if told { withAnimation(Move.go(Move.fade)) { told = false } }; over = nil; i = x; t = 1; to = 1; g = 0; playing = false; stir += 1 }
-    func play() { if t > 0.995 { t = 0; to = 0 }; playing.toggle(); stir += 1 }
-    /** The moment before or after; without moments, a step of 4%. */
-    func key(_ dir: Int) {
-        let A = [0] + tale.ev.map(\.t) + [1]; if tale.ev.isEmpty { return set(to + Double(dir) * 0.04) }
-        if let x = dir < 0 ? A.last(where: { $0 < to - 0.005 }) : A.first(where: { $0 > to + 0.005 }) { set(x) }
-    }
-    func begin() { if g >= 1 { return }; stir += 1 }
+    /** The mouse goes back in time with the chart. */
+    func set(_ x: Double) { if tale.still || tale.L.isEmpty { return }; hand = true; lit(nil); if ring != nil { ring = nil }; let x = min(1, max(0, x)), y = x > 0.985 ? 1 : x; if y != to { to = y; stir += 1 } }
+    /** On the right of the line: back to now, and what is there lights up. */
+    func right(_ line: Int?, _ r: String?) { if to != 1 { to = 1; stir += 1 }; lit(line); if ring != r { ring = r; stir += 1 } }
+    func leave() { hand = false; right(nil, nil); here = false; if next < Date().addingTimeInterval(4) { hold(4) } }
+    func lit(_ j: Int?) { if hot != j { hot = j; stir += 1 } }
+    /** With the arrow keys, 4% at a time. */
+    func key(_ dir: Int) { if tale.still { return }; hand = false; hold(Self.picked); let x = min(1, max(0, to + Double(dir) * 0.04)); to = x > 0.985 ? 1 : x; stir += 1 }
 
-    // ---- the three stories ----
-    private func m(_ t: Double) -> Double { t * d.last }
-    private func grid(_ f: (Double) -> Double) -> [Double] { (0...Self.n).map { f(Double($0) / Double(Self.n)) } }
-    var tale: Tale {
-        let d = d, end = d.over ? 1.0 : 0.8
-        if i == 2 { return time }; if d.ticks.count < 2 { return Tale(k: i, L: [], ev: [], soon: [], end: 1, start: "", now: "") }
-        let soon: [(Double, String, String, Color)] = d.ahead.enumerated().map { j, a in (a.needs ? (d.ahead.count > 2 ? (j == 0 ? 0.865 : 0.925) : 0.89) : 0.985, a.time, a.name, a.needs ? C.yellow : C.dim) }
-        let now = d.over ? Days.clock(at: d.last) : "Now \(Days.clock(at: d.last))"
-        if i == 0 {
-            let c = Curve(d.ticks.map { ($0.m, $0.made) })
-            return Tale(k: 0, L: [.init(n: "", c: C.ink, w: 2.25, pop: true, v: Self.soft(grid { c.at(m($0)) }))], ev: moments, soon: soon, end: end, start: "9:30 AM", now: now)
-        }
-        let b = max(1, d.base), c = Curve(d.ticks.map { ($0.m, $0.made / b * 100) })
-        return Tale(k: 1, L: [.init(n: "You", c: C.ink, w: 2.25, pop: true, v: Self.soft(grid { c.at(m($0)) }))] + ["SPY", "QQQ", "IWM"].filter { d.ix[$0] != nil }.map { t in .init(n: t, c: C.ink2, w: 1.25, dots: true, v: grid { d.index(t, m($0)) ?? 0 }) }, ev: [], soon: soon, end: end, start: "9:30 AM", now: now, pct: true)
+    // ---- the three charts from his own numbers ----
+    private func chart(_ id: String, _ st: Story?) -> Tale {
+        switch id { case Mark.index: indexes; case Mark.accounts: accounts; case Mark.time: time; default: st.map { Tale($0) } ?? Tale() }
     }
-    /** Readings five minutes apart meet without a corner. The first and the last stay exact. */
-    static func soft(_ v: [Double]) -> [Double] { var a = v; for _ in 0..<5 { var b = a; for i in 1..<max(1, a.count - 1) { b[i] = (a[i - 1] + 2 * a[i] + a[i + 1]) / 4 }; a = b }; return a }
-    /** A day in percent of what the account was worth that morning, at even points: his line behind the stories. */
-    static func line(_ d: DayModel) -> [Double] { let c = Curve(d.ticks.map { ($0.m, $0.made / max(1, d.base) * 100) }); return soft((0...n).map { c.at(Double($0) / Double(n) * d.last) }) }
-    /** The moments of the day. Two that would stand on each other are told as one. */
-    private var moments: [Tale.Ev] {
-        guard d.last > 0 else { return [] }; var G: [[Turn]] = []
-        for x in d.turns { if let f = G.last?.first, (x.m - f.m) / d.last < 0.03 { G[G.count - 1].append(x) } else { G.append([x]) } }
-        return G.map { g in
-            let t = min(0.985, max(0, g[0].m / d.last)); guard g.count > 1 else { return .init(t: t, n: g[0].nm, tk: g[0].t, say: g[0].say) }
-            let far = g.map(\.far).min() ?? 5, up = g.filter(\.up).map(\.nm), dn = g.filter { !$0.up }.map(\.nm), and = { (a: [String]) in a.count < 2 ? a.first ?? "" : a.dropLast().joined(separator: ", ") + " and " + a[a.count - 1] }
-            return .init(t: t, n: g.count == 2 ? and(g.map(\.nm)) : "\(g[0].nm) and \(g.count - 1) more", tk: g[0].t, say: (dn.isEmpty ? "\(and(up)) rose" : up.isEmpty ? "\(and(dn)) fell" : "\(and(dn)) fell and \(and(up)) rose") + " more than \(far)%.")
-        }
+    private func day(_ L: [Tale.Line]) -> Tale {
+        let d = d; var x = Tale(); x.L = L; x.end = d.over ? 0.86 : 0.8; x.soon = Tale.ahead(d); x.start = "9:30 AM"; x.now = d.over ? Days.clock(at: d.last) : "Now \(Days.clock(at: d.last))"; let e = d.last; x.at = { Days.clock(at: $0 * e) }; return x
+    }
+    private static func pc(_ v: Double) -> String { Fmt.pct1(v) }
+    private static func share(_ d: DayModel, _ last: Double) -> [Double] { let b = max(1, d.base), c = Curve(d.ticks.map { ($0.m, $0.made / b * 100) }); return Tale.soft(Tale.grid { c.at($0 * last) }) }
+    private func index(_ t: String, _ last: Double) -> Tale.Line? { let d = d; return d.ix[t] == nil ? nil : .init(n: t, c: C.ink2, w: 1.25, dots: true, v: Tale.grid { d.index(t, $0 * last) ?? 0 }, say: Self.pc) }
+    private var indexes: Tale {
+        let d = d; guard d.ticks.count > 1 else { return Tale() }; let v = Self.share(d, d.last)
+        return day([.init(n: "You", c: C.ink, w: 2.25, pop: C.pop(v[Tale.n]), v: v, say: Self.pc)] + ["SPY", "QQQ", "IWM"].compactMap { index($0, d.last) })
+    }
+    private var accounts: Tale {
+        let d = d, a = DayStore.shared.of(.S), b = DayStore.shared.of(.N); guard d.ticks.count > 1, a.ticks.count > 1, b.ticks.count > 1 else { return Tale() }
+        return day([.init(n: Acct.S.name, c: C.ink, w: 2.25, v: Self.share(a, d.last), say: Self.pc), .init(n: Acct.N.name, c: C.ink2, w: 2.25, v: Self.share(b, d.last), say: Self.pc)] + [index("QQQ", d.last)].compactMap { $0 })
     }
     /** What he sold his calls for, and what their time is worth, since the first one. */
     private var time: Tale {
-        guard let j = Pages.shared.slot(app.acct, "timevalue", Raw.self).m?.j, j["x"].a.count > 1 else { return Tale(k: 2, L: [], ev: [], soon: [], end: 1, start: "", now: "") }
-        let x = j["x"].nums, s = j["ls"].nums, w = j["lw"].nums, c = Curve(zip(x, w).map { ($0, $1) })
+        guard let j = Pages.shared.slot(app.acct, "timevalue", Raw.self).m?.j, j["x"].a.count > 1 else { return Tale() }
+        let x = j["x"].nums, s = j["ls"].nums, w = j["lw"].nums, c = Curve(zip(x, w).map { ($0, $1) }), say = { (v: Double) in Fmt.usd(v) }
         func step(_ t: Double) -> Double { var v = 0.0; for (k, a) in x.enumerated() where a <= t + 1e-9 && k < s.count { v = s[k] }; return v }
-        return Tale(k: 2, L: [.init(n: "Sold for", c: C.ink2, w: 1.5, step: true, v: grid(step)), .init(n: "Worth now", c: C.ink, w: 2.25, v: grid { c.at($0) })], ev: [], soon: [], end: 1, start: j["since"].s, now: "Now", fill: true)
+        var T = Tale(); T.L = [.init(n: "Sold for", c: C.ink2, w: 1.5, step: true, v: Tale.grid(step), say: say), .init(n: "Worth now", c: C.ink, w: 2.25, v: Tale.grid { c.at($0) }, say: say)]
+        T.fill = 1; T.start = j["since"].s; T.now = "Now"; T.at = { [weak self] t in self.map { let q = $0.date(t); return "\(Days.months[q.m - 1]) \(q.y)" } ?? "" }; return T
     }
     /** The day of the time value's axis at `t`. */
     private func date(_ t: Double) -> Days.D {
@@ -107,58 +145,54 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
 
     // ---- the words ----
     /** "today", or "on Monday" while the last full day stands there. */
-    private var when: String { let q = Days.D(Days.now()); return d.day == q ? "today" : "on \(Days.wlong[d.day.w])" }
+    private var when: String { past ? "on \(Days.wlong[d.day.w])" : "today" }
     private var past: Bool { d.day != Days.D(Days.now()) }
-    var word: String { i == 2 ? "Calls sold" : i == 1 ? "The indexes" : live ? "Your book" : (tale.ev.last { t >= $0.t - 0.004 } == nil ? "Your book" : "Big move") }
+    var word: String { if let s { return s.a + (s.y.isEmpty ? "" : " · " + s.y) }; return marks.first { $0.id == cur }?.kind ?? "" }
     private static func one(_ v: Double) -> Double { let x = (v * 10).rounded() / 10; return x == 0 ? 0 : x }
-    static func p1(_ v: Double) -> String { Fmt.fix(abs(v), 1) + "%" }
-    var say: String {
-        let d = d, be = past ? "were" : "are"; guard d.ticks.count > 1 || i == 2 else { return DayStore.shared.none ? "The day shows here from the next open." : " " }
-        switch i {
-        case 0:
-            if !live { let e = tale.ev.last { t >= $0.t - 0.004 }; return e.map { Fmt.words($0.say) } ?? "The market opened and you were flat." }
-            let v = d.made(d.last) / max(1, d.base) * 100, q = d.index("QQQ", d.last), flat = Self.one(v) == 0
-            let than = q.map { q in Self.one(v) == Self.one(q) ? ", the same as QQQ" : v > q ? ", better than QQQ" : ", behind QQQ" } ?? ""
-            return "You \(be) \(flat ? "flat" : "\(v < 0 ? "down" : "up") \(Self.p1(v))") \(when)\(than)."
-        case 1:
+    static func full(_ s: String) -> String { s.isEmpty || ".!?".contains(s.last!) ? s : s + "." }
+    var say: String { if let s { return Self.full(Fmt.words(s.w)) }; return marks.isEmpty ? (DayStore.shared.none ? "The day shows here from the next open." : " ") : words(cur, t) }
+    /** The sentence of one of the three, at a moment. */
+    private func words(_ id: String, _ t: Double) -> String {
+        let T = id == cur ? tale : chart(id, nil), live = t > 0.995, were = past || !live; guard T.L.count > 1 else { return " " }
+        switch id {
+        case Mark.index:
             if t < 0.02 { return "Everyone starts at zero." }
-            let y = Self.one(tale.L[0].at(t)), O = tale.L.dropFirst(), b = O.filter { Self.one($0.at(t)) < y }.map(\.n), e = O.filter { Self.one($0.at(t)) == y }.map(\.n), a = O.filter { Self.one($0.at(t)) > y }.map(\.n), be = past || !live ? "were" : "are"; guard !O.isEmpty else { return " " }
             // with one digit behind the point, as the numbers under it: the same number is never "ahead"
+            let y = Self.one(T.L[0].at(t)), O = T.L.dropFirst(), b = O.filter { Self.one($0.at(t)) < y }.map(\.n), e = O.filter { Self.one($0.at(t)) == y }.map(\.n), a = O.filter { Self.one($0.at(t)) > y }.map(\.n), be = were ? "were" : "are"
             let A = b.count == O.count ? "You \(be) ahead of all three" : a.count == O.count ? "All three \(be) ahead of you" : e.count == O.count ? "You \(be) level with all three" : b.isEmpty ? "You \(be) level with \(e.joined(separator: " and ")), behind \(a.joined(separator: " and "))" : "You \(be) ahead of \(b.joined(separator: " and "))\(e.isEmpty ? "" : ", level with \(e.joined(separator: " and "))")"
             return A + (live && past ? " \(when)." : ".")
+        case Mark.accounts:
+            if t < 0.02 { return "Both start at zero." }
+            let x = Self.one(T.L[0].at(t)), y = Self.one(T.L[1].at(t)), a = x >= y, hi = T.L[a ? 0 : 1].n, lo = T.L[a ? 1 : 0].n, u = max(x, y), z = min(x, y), be = were ? "was" : "is", end = live && past ? " \(when)." : "."
+            if x == y { return "\(T.L[0].n) and \(T.L[1].n) \(were ? "were" : "are") level" + end }
+            return (u > 0 && z < 0 ? "\(hi) \(be) up while \(lo) \(be) down" : z >= 0 ? "\(hi) \(be) up more than \(lo)" : "\(lo) \(be) down more than \(hi)") + end
         default:
-            guard tale.L.count == 2 else { return " " }; let s = tale.L[0].at(t), y = s - tale.L[1].at(t), mon = Days.mlong[date(t).m - 1]
+            let s = T.L[0].at(t), y = s - T.L[1].at(t), mon = Days.mlong[date(t).m - 1]
             if s <= 0 { return "The first calls were just sold." }
             if live { return y >= 0 ? "\(Fmt.usd(y)) is yours so far, of the \(Fmt.usd(s)) you sold." : "The calls cost \(Fmt.usd(-y)) more now than you sold them for." }
             return y >= 0 ? "By \(mon), \(Fmt.usd(y)) of the \(Fmt.usd(s)) was yours." : "In \(mon), the calls cost \(Fmt.usd(-y)) more than you sold them for."
         }
     }
     /** Under the sentence: the account and today, or the time he went back to. */
-    struct Under: Equatable { let a: String, v: String, up: Bool, made: String, then: Bool }
+    struct Under: Equatable { let a: String, v: String, n: Double, up: Bool, made: String, then: Bool }
     var under: Under {
         let who = app.acct.name
-        if i == 2, !live { let q = date(t); return Under(a: "\(Days.mlong[q.m - 1]) \(q.y)", v: "", up: true, made: "", then: true) }
-        if live, d.ticks.count < 2, i != 2 { return Under(a: who, v: value > 0 ? Fmt.full(value) : "", up: true, made: "", then: false) }
-        if live { let v = made, x = value; return Under(a: who, v: x > 0 ? Fmt.full(x) : "", up: v >= 0, made: "\(Fmt.usd(abs(v))) \(when)", then: false) }
-        let v = d.made(m(t)); return Under(a: Days.clock(at: m(t)), v: Fmt.full(d.base + v), up: v >= 0, made: "\(Fmt.usd(abs(v))) at that moment", then: true)
+        if live { let v = made, x = value; return Under(a: who, v: x > 0 ? Fmt.full(x) : "", n: x, up: v >= 0, made: d.ticks.count < 2 ? "" : "\(Fmt.usd(abs(v))) \(when)", then: false) }
+        if cur == Mark.index { let v = d.made(t * d.last); return Under(a: tale.at(t), v: Fmt.full(d.base + v), n: 0, up: v >= 0, made: "\(Fmt.usd(abs(v))) at that moment", then: true) }
+        return Under(a: tale.at(t).isEmpty ? " " : tale.at(t), v: "", n: 0, up: true, made: "", then: true)
     }
     /** The account now: live while the market is open, else the page's own number, with the prices after hours in it. */
-    var value: Double { if let s = Live.shared.now, s.today, app.moment == .open { return s.base(app.acct) + s.made(app.acct) }; return home?["accts"][app.acct.rawValue].n ?? (d.base + made) }
+    var value: Double { if let s = Live.shared.now, s.today, app.moment == .open { return s.value(app.acct) }; return home?["accts"][app.acct.rawValue].n ?? (d.base + made) }
     var made: Double { d.made(d.last) }
-    var pct: Double { made / max(1, d.base) * 100 }
+    /** Under the chart: every line by name, with its number at the hand. */
     var foot: [Foot] {
-        let d = d; if i < 2, d.ticks.count < 2 { return Part.names.enumerated().map { Foot(n: $1, v: " ", c: Part.colors[$0]) } }
-        switch i {
-        case 0: let v = d.parts(m(t)); return Part.names.enumerated().map { Foot(n: $1, v: Fmt.usd(v[$0], plus: true), c: Part.colors[$0]) } + [Foot(n: past && live ? Days.wlong[d.day.w] : live ? "Today" : "All together", v: Fmt.usd(v.reduce(0, +), plus: true), c: C.ink)]
-        case 1: return tale.L.map { Foot(n: $0.n, v: Fmt.pct1($0.at(t)), c: $0.pop ? C.ink : C.ink2) }
-        default: guard tale.L.count == 2 else { return [] }; let s = tale.L[0].at(t), w = tale.L[1].at(t); return [Foot(n: "Sold for", v: Fmt.usd(s), c: C.ink2), Foot(n: live ? "Worth now" : "Worth then", v: Fmt.usd(w), c: C.ink), Foot(n: "Yours so far", v: Fmt.usd(s - w, plus: true), c: s >= w ? C.green : C.red)]
-        }
+        let T = tale; var F = T.L.map { l in Foot(n: l.n == "Worth now" && !live ? "Worth then" : l.n, v: l.said(t), c: l.c) }
+        if cur == Mark.time, T.L.count == 2 { let v = T.L[0].at(t) - T.L[1].at(t); F.append(Foot(n: "Yours so far", v: Fmt.usd(v, plus: true), c: v >= 0 ? C.green : C.red)) }
+        return F
     }
-    /** The time under the hand. */
-    func axis(_ t: Double) -> String { if i == 2 { let q = date(t); return "\(Days.months[q.m - 1]) \(q.y)" }; return Days.clock(at: m(t)) }
-    /** The number said at the line: the true one, also where the line itself is drawn a little softer. */
-    func said(_ l: Tale.L, _ t: Double) -> Double { let v = d.ticks.count > 1 ? d.made(m(t)) : 0; return i == 2 || !l.pop || d.ticks.count < 2 ? l.at(t) : i == 0 ? v : v / max(1, d.base) * 100 }
-    func label(_ v: Double) -> String { i == 1 ? Fmt.pct1(v) : i == 2 ? Fmt.usd(v) : Fmt.usd(v, plus: true) }
+    var lead: Lead? { marks.first { $0.id == cur }.flatMap { Lead.of($0, s) } }
+    /** What a mark says when the mouse rests on it. */
+    func tip(_ m: Mark) -> (String, String) { if let x = m.id == cur ? s : best(m) { return (x.a, Self.full(Fmt.words(x.w))) }; return (m.kind, words(m.id, 1)) }
     /** What "Copy the numbers" takes. */
     func lines() -> [[String]] { [[say], [under.a, under.v, (under.up ? "+" : Fmt.minus) + under.made]] + foot.map { [$0.n, $0.v] } + Six.rows(home, app.acct).map { [$0.0, $0.1, $0.2] } }
     /** For the menu bar's small line: today at 81 even points. */

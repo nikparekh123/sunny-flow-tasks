@@ -65,7 +65,7 @@ struct SunMark: View {
         }.frame(width: size, height: size * 42 / 72).accessibilityHidden(true)
     }
 }
-/** Home, Sundial, Performance, Research. A light glides to the picked one. */
+/** Right now, Home, Sundial, Performance, Research. A light glides to the picked one. */
 struct Tabs: View {
     let ns: Namespace.ID
     @State private var app = AppState.shared
@@ -83,6 +83,7 @@ struct Tabs: View {
 }
 /** A dot and the time. Words only when something is not as usual: no internet, numbers that are not new, or a market that is not open. */
 struct Status: View {
+    var small = false   // under 1300 wide the longer words would stand on the tabs
     @State private var app = AppState.shared
     @State private var pg = Pages.shared
     @State private var live = Live.shared
@@ -96,7 +97,7 @@ struct Status: View {
     }
     private var said: Say {
         let now = Days.now(), f = pg.fresh.map { $0 > now ? now : $0 }, at = f.map { Days.clock($0) } ?? "", c = Days.clock(now)
-        if !pg.online { return Say(a: "No internet", b: at.isEmpty ? "" : "numbers from \(at)", dot: C.yellow, loud: true, why: at.isEmpty ? "New numbers come by themselves." : "The last numbers are from \(at). New ones come by themselves.") }
+        if !pg.online { return Say(a: "No internet", b: at.isEmpty ? "" : small ? at : "numbers from \(at)", dot: C.yellow, loud: true, why: at.isEmpty ? "New numbers come by themselves." : "The last numbers are from \(at). New ones come by themselves.") }
         let m = app.moment
         // market hours and the package on screen is older than three minutes: the last known numbers are there and the new ones are on their way
         if m == .open, let f, now.timeIntervalSince(f) > 180, !live.from { return Say(a: "From \(at)", loud: true, why: "Getting new numbers.") }
@@ -111,12 +112,13 @@ struct Status: View {
 /** The clear glass of macOS under a group of buttons. It lightens the window by itself, more than the design wants, so a little black in it leaves
     4% white (measured: #191A1B on #101113). The quick camera of the tests cannot draw glass, there it is the plain color of it. */
 private struct BarGlass<F: InsettableShape>: ViewModifier { let f: F; func body(content: Content) -> some View { if Debug.flat { content.background(.white.opacity(0.035), in: f).overlay(f.strokeBorder(.white.opacity(0.055), lineWidth: 0.5)) } else { content.glassEffect(.clear.tint(.black.opacity(0.3)), in: f) } } }
-/** The toolbar: the sun and the way back, the four pages, how fresh the numbers are, and three tools. It is ours only because macOS keeps its
+/** The toolbar: the sun and the way back, the five pages, how fresh the numbers are, and three tools. It is ours only because macOS keeps its
     own one 52 high; the glass is macOS's. Anywhere between the buttons it moves the window, as a toolbar does. */
 struct Header: View {
     let ns: Namespace.ID
     @State private var app = AppState.shared
     @State private var quiet = Quiet.shared
+    @State private var small = false
     var body: some View {
         ZStack {
             Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture()).accessibilityHidden(true)
@@ -129,48 +131,34 @@ struct Header: View {
                     }
                 }.modifier(StepsBack())
                 Spacer(minLength: 0)
-                Status().padding(.trailing, 16)
+                Status(small: small).padding(.trailing, 16)
                 HStack(spacing: 0) {
                     Tool(help: "Find  \u{2318}K", say: "Find a company or a page") { app.search() } icon: { Glyph(d: "M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.800 10.800L14.500 14.500", box: 16).stroke(C.icon, style: Tooth.line).frame(width: 16, height: 16) }
                     Tool(help: (app.hide ? "Show" : "Hide") + " amounts  \u{2318}\u{21E7}H", say: app.hide ? "Show amounts" : "Hide amounts") { app.hide.toggle() } icon: { EyeIcon(off: app.hidden) }
                     Tool(help: "Activity", say: "Activity", dot: Notices.shared.unread) { app.bell() } icon: { BellIcon() }
                 }.padding(2).modifier(BarGlass(f: Capsule())).modifier(StepsBack())
             }.padding(.leading, quiet.full ? 24 : 102).padding(.trailing, 20)   // the window's own three buttons stand before the sun
-        }.frame(height: Dist.bar)
+        }.frame(height: Dist.bar).onGeometryChange(for: Bool.self) { $0.size.width < Dist.turn } action: { small = $0 }
     }
 }
 
-/** The five places. Only one is drawn, the others wait hidden with everything in them. */
+/** The seven places. Only one is drawn, the others wait hidden with everything in them. */
 struct Pages5: View {
     @State private var app = AppState.shared
     var body: some View {
         ZStack(alignment: .top) {
-            Place(on: app.at.co == nil && app.at.tab == .home) { HomeScreen() }
-            Place(on: app.at.co == nil && app.at.tab == .sundial) { SundialScreen() }
-            Place(on: app.at.co == nil && app.at.tab == .performance) { PerformanceScreen() }
-            Place(on: app.at.co == nil && app.at.tab == .research) { WebBox(p: .research) }
-            Place(on: app.at.co != nil, key: app.at.co ?? "") { WebBox(p: .company) }
+            Place(on: app.at.top && app.at.tab == .now) { NowScreen() }
+            Place(on: app.at.top && app.at.tab == .home) { HomeScreen() }
+            Place(on: app.at.co == nil && app.at.calls) { CallsScreen() }
+            Place(on: app.at.top && app.at.tab == .sundial) { SundialScreen() }
+            Place(on: app.at.top && app.at.tab == .performance) { PerformanceScreen() }
+            Place(on: app.at.top && app.at.tab == .research, web: .research) { WebBox(p: .research) }
+            Place(on: app.at.co != nil, key: app.at.co ?? "", web: .company) { WebBox(p: .company) }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 private struct Showing: EnvironmentKey { static let defaultValue = true }
 extension EnvironmentValues { /** Is this page the one on screen? */ var showing: Bool { get { self[Showing.self] } set { self[Showing.self] = newValue } } }
-/** A page comes in from the side of its tab and fades in. The one before is simply gone. */
-struct Place<V: View>: View {
-    let on: Bool; var key = ""; @ViewBuilder let page: () -> V
-    @State private var p = 1.0
-    @State private var dx: CGFloat = 0
-    @State private var was = false
-    var body: some View {
-        page().environment(\.showing, on).opacity(on ? p : 0).offset(x: on ? dx * (1 - p) : 0).allowsHitTesting(on).accessibilityHidden(!on)
-            .onChange(of: on ? key + "1" : "", initial: true) { _, k in
-                guard on else { was = false; return }
-                if !was, dx == 0, AppState.shared.from == 0 { was = true; return }   // the very first page is simply there
-                was = true; dx = AppState.shared.from; var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { p = 0 }
-                DispatchQueue.main.async { withAnimation(Move.go(Move.page)) { p = 1 } }
-            }
-    }
-}
 /** What SwiftUI does not say about a window: it moves by its toolbar, it is dark behind, and it remembers its place. */
 struct WindowSetup: NSViewRepresentable {
     /** Sundial's tabs belong to the strip too, so it is looked at again when he goes there. */

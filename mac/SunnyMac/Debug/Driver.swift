@@ -5,12 +5,24 @@ import WebKit
 
 /** Reads commands from a file, one a line, and does them in the app's own window: what a hand would do, as real events. */
 final class Driver {
+    /** Prints every time the app was too busy to answer for more than a tenth of a second. */
+    nonisolated private static func stalls() {
+        Thread.detachNewThread {
+            let t0 = ProcessInfo.processInfo.systemUptime
+            while true {
+                let a = ProcessInfo.processInfo.systemUptime, g = DispatchSemaphore(value: 0); DispatchQueue.main.async { g.signal() }; g.wait()
+                let d = ProcessInfo.processInfo.systemUptime - a; if d > 0.1 { print("STALL", Int(d * 1000), "ms at", String(format: "%.1f", a - t0)); fflush(stdout) }
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+        }
+    }
     static let shared = Driver()
     private var done = 0, tag = 0, under: NSView?
     private var file: String { Debug.drive ?? "" }
     var win: NSWindow? { NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") ?? false } ?? NSApp.windows.first { $0.isVisible && $0.canBecomeMain } }
     func start() {
         guard Debug.drive != nil else { return }
+        Self.stalls()
         Task { while true {
             let L = ((try? String(contentsOfFile: file, encoding: .utf8)) ?? "").split(separator: "\n", omittingEmptySubsequences: false).dropLast().map(String.init)
             while done < L.count { let l = L[done]; done += 1; let r = await run(l); say("\(done) \(l.prefix(90)) -> \(r)") }
@@ -35,6 +47,9 @@ final class Driver {
         case "settings": let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsForm())); w.appearance = NSAppearance(named: .darkAqua); w.isReleasedWhenClosed = false; w.orderFront(nil); await rest(0.6); return "ok"
         case "close": NSApp.windows.filter { $0 !== win && !$0.className.contains("StatusBar") }.forEach { $0.orderOut(nil) }; return "ok"
         case "shot": return await shot(a[1], over: a.count > 2)
+        case "film": // film path count ms: pictures one after the other, each with the time since the first
+            let c = Int(a[2]) ?? 6, ms = Double(a[3]) ?? 50; let t0 = ProcessInfo.processInfo.systemUptime; var T: [String] = []
+            for i in 0..<c { T.append("\(Int((ProcessInfo.processInfo.systemUptime - t0) * 1000))"); _ = await shot(a[1] + String(format: "%02d.png", i)); await rest(ms / 1000) }; return T.joined(separator: " ")
         case "click": guard n.count >= 2 else { return "?" }; let p = pt(n[0], n[1]); mouse(.mouseMoved, p); mouse(.leftMouseDown, p); await rest(0.04); mouse(.leftMouseUp, p); await rest(0.05); return "ok"
         case "right": let p = pt(n[0], n[1]); mouse(.rightMouseDown, p); mouse(.rightMouseUp, p); return "ok"
         case "move": let q = pt(n[0], n[1]); mouse(.mouseMoved, q); if let w = win, let v = w.contentView?.superview?.hitTest(q), let e = NSEvent.mouseEvent(with: .mouseMoved, location: q, modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) { if let o = under, o !== v { o.mouseExited(with: e) }; under = v; v.mouseMoved(with: e); return "\(type(of: v))" }; return "ok"
@@ -52,7 +67,7 @@ final class Driver {
         case "key": return key(a.dropFirst().joined(separator: " "))
         case "type": for ch in l.dropFirst(5) { stroke(String(ch), 0, []) ; await rest(0.02) }; return "ok"
         case "js": let p = a[1], code = l.dropFirst(4 + p.count); return await Webs.shared.eval(p, String(code))
-        case "page": AppState.shared.go(Tab.allCases.first { $0.name.lowercased() == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.name.lowercased() == a[2] } : nil); return "ok"
+        case "page": AppState.shared.go(Tab.allCases.first { $0.word == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.name.lowercased() == a[2] } : nil); return "ok"
         case "co": AppState.shared.company(a[1]); return "ok"
         case "at": let q = AppState.shared; return "\(q.acct.rawValue) \(q.sheet.map { "\($0)" } ?? "-") \(q.tab) \(q.pick ?? "summary") \(q.at)"
         case "pick": AppState.shared.pick = a.count > 1 ? a[1] : nil; return "ok"
@@ -72,7 +87,7 @@ final class Driver {
     private func key(_ k: String) -> String {
         let p = k.split(separator: "+").map(String.init), f: NSEvent.ModifierFlags = p.dropLast().reduce([]) { $0.union($1 == "cmd" ? .command : $1 == "shift" ? .shift : $1 == "alt" ? .option : .control) }
         let codes: [String: (UInt16, Int)] = ["left": (123, NSLeftArrowFunctionKey), "right": (124, NSRightArrowFunctionKey), "down": (125, NSDownArrowFunctionKey), "up": (126, NSUpArrowFunctionKey), "return": (36, 13), "esc": (53, 27), "space": (49, 32), "tab": (48, 9)]
-        let t = p.last ?? ""; if let n = Int(t), (1...4).contains(n) { return stroke(t, UInt16([18, 19, 20, 21][n - 1]), f) }; if let c = codes[t] { return stroke(String(UnicodeScalar(c.1)!), c.0, c.1 > 0xF000 ? f.union([.function, .numericPad]) : f) }
+        let t = p.last ?? ""; if let n = Int(t), (1...5).contains(n) { return stroke(t, UInt16([18, 19, 20, 21, 23][n - 1]), f) }; if let c = codes[t] { return stroke(String(UnicodeScalar(c.1)!), c.0, c.1 > 0xF000 ? f.union([.function, .numericPad]) : f) }
         return stroke(t, 0, f)
     }
     @discardableResult private func stroke(_ s: String, _ code: UInt16, _ f: NSEvent.ModifierFlags) -> String {
@@ -113,7 +128,7 @@ enum Extra {
             for i in NSApp.mainMenu?.items ?? [] { guard let m = i.submenu else { continue }; let d = m.delegate; let b = m.items.filter(\.isEnabled).count; d?.menuNeedsUpdate?(m); d?.menuWillOpen?(m); m.update(); try? await Task.sleep(for: .milliseconds(80)); o.append("\(i.title): \(d.map { String(describing: type(of: $0)) } ?? "none") \(b)->\(m.items.filter(\.isEnabled).count)"); d?.menuDidClose?(m) }
             return o.joined(separator: " | ")
         case "time": // time sundial planner: from the press until the page itself shows that tab
-            let t0 = CACurrentMediaTime(); AppState.shared.go(Tab.allCases.first { $0.name.lowercased() == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.name.lowercased() == a[2] } : nil); if a.count < 3 { return "?" }
+            let t0 = CACurrentMediaTime(); AppState.shared.go(Tab.allCases.first { $0.word == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.name.lowercased() == a[2] } : nil); if a.count < 3 { return "?" }
             while CACurrentMediaTime() - t0 < 3 { if await Webs.shared.eval("sundial", "document.querySelector('[data-tab]:not([hidden])')?.offsetHeight>200&&document.querySelector('[data-tab]:not([hidden])').dataset.tab") == "Optional(\(a[2]))" { break } }
             return "\(Int((CACurrentMediaTime() - t0) * 1000)) ms"
         case "top": // how high the toolbar is, and where the window's buttons stand

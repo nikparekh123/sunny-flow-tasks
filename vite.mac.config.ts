@@ -15,7 +15,7 @@ const css = (s: string) => s.replace(/scrollbar-width:none;?/g, '').replace(/,?[
 type Swap = [from: string | RegExp, to: string, times?: number];
 const WIDE: Swap = ['maxWidth: 1440, ', ''];
 const SWAPS: Record<string, Swap[]> = {
-  'home/Blend.tsx': [WIDE, ['{v.NOW?.C.length > 0 && <Now n={v.NOW} hide={hide} />}', '']],   // "Right now" is the day chart on the Mac
+  'home/Blend.tsx': [WIDE],
   'performance/Performance.tsx': [
     [WIDE[0], ''], ["padding: '78px 48px 60px'", "padding: 'calc(var(--first) + 3px) var(--side) var(--part)'"], ["height: 'clamp(380px, calc(100vh - 470px), 620px)'", "height: 'var(--chart)'"],
     ["touchAction: 'pan-y' }} />", "touchAction: 'pan-y' }} /><MacSpan feed={feed} box={box} />"], ["import { mountPerf", "import MacSpan from '@/mac/Span';\nimport { mountPerf"],
@@ -36,8 +36,7 @@ const SWAPS: Record<string, Swap[]> = {
     // the thin line of the score stands under the tabs. What scrolls away does not look out between the two
     ["background: C.page, borderBottom: `1px solid ${HAIR}`, whiteSpace: 'nowrap'", "background: C.page, boxShadow: `0 -48px 0 ${C.page}`, borderBottom: `1px solid ${HAIR}`, whiteSpace: 'nowrap'"],
     // while nothing is picked the right side is Allocation, and the score stands in it (package of 29 December, part 7)
-    [/<div style=\{\{ display: 'flex', flex: 1, boxSizing: 'border-box', borderRadius: 28, border: `1\.5px dashed \$\{TRK\}`[^>]*>Pick a company on the left and its card shows here<\/div>/, '<Allocation />'],
-    ["<div ref={hero} aria-live=\"polite\" style={{ position: 'relative', zIndex: 1, ...col(2) }}>", "<div ref={hero} aria-live=\"polite\" style={{ position: 'relative', zIndex: 1, ...col(2), ...(n ? {} : { display: 'none' }) }}>"],
+    ['{!n && now ? <PanelAllocation small data={now} /> : <>', '{!n && now ? <Allocation /> : <>'],
     ["import { price, strike, usd }", "import Allocation from '@/mac/Allocation';\nimport { price, strike, usd }"]],
   // the check's clock is the app's: the button beside the tabs and the card here always show the same step
   'sundial/FcCheck.tsx': [["const tell = () => S.subs.forEach((f) => f());", "const tell = () => S.subs.forEach((f) => f());\nconst M = { id: '', k: -1 }; window.addEventListener('mac-check', (e) => { const [id, k] = (e as CustomEvent<[string, number]>).detail; M.id = id; M.k = k; if (S.c?.id === id && S.k !== k) { S.k = k; tell(); } });"],

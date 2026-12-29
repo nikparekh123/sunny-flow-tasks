@@ -13,12 +13,12 @@ struct NowLine {
 }
 struct Need: Identifiable { enum K { case step, up, down, soon }; let k: K, a: String, b: String, t: String?; var id: String { a + b } }
 extension Need {
-    /** Steps reached first, then what moved 5% or more, then the next thing on today's list. */
+    /** The last moment of the day and its time, a step that is ready, and the next thing on today's list: the words of Right now. */
     static func all() -> [Need] {
-        guard Session.shared.step == .on else { return [] }; let app = AppState.shared, d = DayStore.shared.all, s = app.moment == .open ? Live.shared.now : nil; var L: [Need] = []
-        for (x, y) in Book.reached(app.every).prefix(3) where !L.contains(where: { $0.t == x.t }) { L.append(Need(k: .step, a: "\(x.nm) reached a step", b: S1.pr(y.p), t: x.t)) }
-        if let m = Book.model(app.every) { for n in m.names.map({ $0.live(s, app.every) }).filter({ abs($0.mv) >= 5 }).sorted(by: { abs($0.mv) > abs($1.mv) }).prefix(3) { L.append(Need(k: n.mv > 0 ? .up : .down, a: "\(n.nm) is \(n.mv > 0 ? "up" : "down") \(Fmt.fix(abs(n.mv), 1))%", b: "", t: n.t)) } }
-        if !d.over, let e = d.ahead.first(where: { $0.needs && $0.m > Days.since(Days.now()) }) { L.append(Need(k: .soon, a: e.name, b: e.time, t: nil)) }
+        guard Session.shared.step == .on, let d = NowStore.it else { return [] }; var L: [Need] = []; let now = Days.since(Days.now())
+        if d.when == .open || d.when == .quiet || d.when == .post, let e = d.E.last { let v = e.v ?? e.p ?? 0; L.append(Need(k: v < 0 ? .down : .up, a: e.t, b: e.at, t: e.k == "hedge" ? nil : e.k)) }
+        for s in d.step.prefix(3) { L.append(Need(k: .step, a: "\(s.n), step ready", b: "\(Fmt.num(s.q)) \(s.q == 1 ? "share" : "shares")", t: s.k)) }
+        if d.when != .post, d.when != .weekend, let x = d.soon.first(where: { $0.first && $0.m > now }) { L.append(Need(k: .soon, a: x.n, b: x.t, t: nil)) }
         return L
     }
 }
@@ -60,7 +60,7 @@ struct BarPanel: View {
                     HStack { Text("9:30 AM"); Spacer(); Text(Days.clock(at: DayStore.shared.all.last)) }.f(.tag, C.mute).oneRow().padding(.top, 4)
                 }.padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 4).frame(maxWidth: .infinity, alignment: .leading)
             } else { Text("Today\u{2019}s numbers are on their way.").f(.note, C.ink2).padding(10) }
-            if !L.isEmpty { line; ForEach(L) { x in Row(x: x) { dismiss(); if let t = x.t { Door.position(t) } else { Door.front(); app.go(.home) } } } }
+            if !L.isEmpty { line; ForEach(L) { x in Row(x: x) { dismiss(); Door.front(); if x.k == .step, let t = x.t { Door.position(t) } else { app.go(.now) } } } }
             line
             Row(x: Need(k: .step, a: "Open Sunny", b: "\u{2325} Space", t: nil), dot: false) { dismiss(); Door.front() }
         }.padding(8).frame(width: 320).preferredColorScheme(.dark)
@@ -72,13 +72,12 @@ struct BarPanel: View {
             Button(action: go) {
                 HStack(spacing: 10) {
                     if dot { Group { if x.k == .soon { Circle().strokeBorder(C.yellow, lineWidth: 1.5).frame(width: 8, height: 8) } else { Circle().fill(x.k == .step ? C.yellow : x.k == .up ? C.green : C.red).frame(width: 7, height: 7) } }.frame(width: 8) }
-                    Text(x.a).f(.note, nil, .m); Spacer(minLength: 8); Text(x.b).f(.note, C.mute)
-                }.oneLineIn().padding(.horizontal, 10).frame(height: dot ? 36 : 34).over(9, .white.opacity(0.1))
+                    Text(x.a).f(.note, nil, .m).wraps(); Spacer(minLength: 8); Text(x.b).f(.note, C.mute).oneLine()
+                }.padding(.horizontal, 10).padding(.vertical, 6).frame(minHeight: dot ? 36 : 34).over(9, .white.opacity(0.1))
             }.buttonStyle(Press(to: 1)).accessibilityElement(children: .combine)
         }
     }
 }
-private extension View { /** One line that may still use the whole width. */ func oneLineIn() -> some View { lineLimit(1) } }
 /** Today's line, small. It fades in from the left and ends in a dot. */
 private struct Spark: View {
     var body: some View {
