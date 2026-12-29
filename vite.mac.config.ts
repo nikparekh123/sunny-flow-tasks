@@ -1,0 +1,56 @@
+// The web pages inside Sunny for Mac (`npm run mac:web`). It packs the web's own pages, without its top bar and without its server code, into
+// mac/WebBuild. The web's files stay as they are: what the Mac wants differently is listed here, each point found exactly as often as it says,
+// so a change on the web that touches one of them stops this build instead of quietly drawing it wrong.
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react-swc';
+import path from 'path';
+
+const at = (p: string) => path.resolve(__dirname, p), APP = at('src/app') + '/';
+/** The six text sizes: 28, 20, 17, 15, 13 and 12 (sunny-mac/02-BUILD). */
+export const six = (n: number): [number, number] => (n >= 36 ? [28, 36] : n >= 22 ? [20, 26] : n >= 17.5 ? [17, 24] : n >= 15 ? (n >= 16.5 ? [17, 24] : [15, 21]) : n >= 12.6 ? [13, 18] : [12, 16]);
+/** Rules in the pages' own CSS. Sizes on an element itself are turned in mac.css. */
+const css = (s: string) => s.replace(/(?<=[\w\])>*~+-])\{[^{}`'"=<$]*\}/g, (b) => (!b.includes('font-size:') ? b : b
+  .replace(/font-size:([\d.]+)px;line-height:([\d.]+)px/g, (_, n) => { const [a, l] = six(+n); return `font-size:${a}px;line-height:${l}px${+n >= 36 ? ';font-weight:500' : ''}`; }).replace(/font-size:([\d.]+)px(?!;line-height)/g, (_, n) => `font-size:${six(+n)[0]}px`)).replace(/font-weight:700/g, 'font-weight:600'));
+
+type Swap = [from: string | RegExp, to: string, times?: number];
+const WIDE: Swap = ['maxWidth: 1440, ', ''];
+const SWAPS: Record<string, Swap[]> = {
+  'home/Blend.tsx': [WIDE, ['{v.NOW?.C.length > 0 && <Now n={v.NOW} hide={hide} />}', '']],   // "Right now" is the day chart on the Mac
+  'performance/Performance.tsx': [
+    [WIDE[0], ''], ["padding: '78px 48px 60px'", "padding: '32px 40px 40px'"], ["height: 'clamp(380px, calc(100vh - 470px), 620px)'", "height: 'var(--chart)'"],
+    ["touchAction: 'pan-y' }} />", "touchAction: 'pan-y' }} /><MacSpan feed={feed} box={box} />"], ["import { mountPerf", "import MacSpan from '@/mac/Span';\nimport { mountPerf"],
+    // the sentence has one size and may take a second line: it is never made smaller to fit
+    [/e\.style\.fontSize = `[^`]*`/, 'void w'],
+  ],
+  'performance/PerfChart.ts': [['c.font = `500 14px ${F}`', 'c.font = `500 13px ${F}`'], ['gw && s.l.big ? 24 :', 'gw && s.l.big ? 20 :'], ['const x1 = W - RT;', 'const x1 = W - RT; box.dataset.x1 = String(x1);']],
+  'research/Research.tsx': [[WIDE[0], ''], ["padding: '78px 48px 112px'", "padding: '32px 40px 60px'"], ['className="rs-tile"', 'data-t={t.t} className="rs-tile"']],
+  'research/Company.tsx': [[WIDE[0], ''], ["padding: '78px 48px 184px'", "padding: '23px 40px 60px'"], ["height: 'clamp(360px,calc(100vh - 320px),820px)'", "height: 'clamp(340px,calc(100vh - 236px),760px)'"]],
+  'research/banner.ts': [['B0 = 60, B1 = 44, TOP = 134', 'B0 = 28, B1 = 28, TOP = 104'], ['height:68px;line-height:68px;', 'height:40px;line-height:40px;'], ['height:42px;margin-left:4px', 'height:26px;margin-left:4px'], ['height:24px;line-height:24px;font-size:17px', 'height:22px;line-height:22px;font-size:15px'], ['400 14px', '400 13px', 3], ["'-.025em' : '-.035em'", "'-.02em' : '-.02em'"]],
+  'sundial/Forecast.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '4px 48px 72px'", "padding: '32px 40px 60px'"]],
+  'sundial/Coverage.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '24px 48px 80px'", "padding: '32px 40px 60px'"], ['- 110, behavior', '- 60, behavior'],
+    ["const h = useMemo(() => board(A, st, known)", "useEffect(() => { const f = (e: Event) => { const t = (e as CustomEvent).detail, o = now.current.find((x) => x.t === t); if (o) { go.current = keyOf(o); setSt((x) => ({ ...x, f: 'all', open: keyOf(o), cov: x.cov || !!o.state && !o.miss })); } }; window.addEventListener('mac-cover', f); return () => window.removeEventListener('mac-cover', f); }, []);\n  const h = useMemo(() => board(A, st, known)"]],
+  'sundial/Planner.tsx': [["height: 'min(732px,calc(100vh - 88px))'", "height: 'min(732px,calc(100vh - 56px))'"], ["position: 'sticky', top: 64,", "position: 'sticky', top: 28,"], ["position: 'sticky', top: 48, zIndex: 2", "position: 'sticky', top: 0, zIndex: 2"]],
+};
+function mac(): Plugin {
+  const done = new Set<string>();
+  return {
+    name: 'sunny-mac', enforce: 'pre',
+    resolveId(id, from) {
+      if (!from) return null; const to = id.startsWith('@/') ? at(`src/${id.slice(2)}`) : id.startsWith('.') ? path.resolve(path.dirname(from.split('?')[0]), id) : id;   // the alias may have been turned into a path already
+      if (to === at('src/integrations/supabase/client')) return at('src/mac/client.ts');
+      if (to === APP + 'lib/data') return at('src/mac/data.ts');
+      if (to === APP + 'Shell') return at('src/mac/moment.ts');
+      return null;
+    },
+    transform(code, id) {
+      const f = id.split('?')[0]; if (/\/src\/(integrations\/supabase\/client\.ts|app\/lib\/data\.ts|app\/Shell\.tsx)$/.test(f)) this.error(`Mac: ${f} is the web's own and must not be packed.`); if (!f.startsWith(APP)) return null; const k = f.slice(APP.length); let s = code; done.add(k);
+      for (const [from, to, n = 1] of SWAPS[k] ?? []) { const p = typeof from === 'string' ? s.split(from) : s.split(new RegExp(from.source, 'g')); if (p.length - 1 !== n) this.error(`Mac: "${from}" stands ${p.length - 1} times in src/app/${k}, not ${n}. Look at what changed on the web, then at vite.mac.config.ts.`); s = p.join(to); }
+      s = css(s); return s === code ? null : { code: s, map: null };
+    },
+    buildEnd(e) { if (e) return; const left = Object.keys(SWAPS).filter((k) => !done.has(k)); if (left.length) this.error(`Mac: not found any more: ${left.join(', ')}`); },
+  };
+}
+export default defineConfig({
+  base: '/', publicDir: false, plugins: [mac(), react()], resolve: { alias: { '@': at('src') }, dedupe: ['react', 'react-dom'] },
+  build: { outDir: 'mac/WebBuild', emptyOutDir: true, target: 'safari18', assetsInlineLimit: 0, rollupOptions: { input: at('mac.html'), output: { manualChunks: { react: ['react', 'react-dom', 'react-router-dom'], supabase: ['@supabase/supabase-js'] } } } },
+});

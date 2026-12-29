@@ -1,0 +1,8 @@
+xcuserdata/
+*.xcuserstate
+build/
+DerivedData/
+# the public server address and key: ios-next/Keys.example.swift.txt shows the shape
+SunnyMac/Core/Keys.swift
+# made by `npm run mac:web`
+WebBuild/

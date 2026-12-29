@@ -1,0 +1,77 @@
+// What the whole window shares: the page on screen and the way back, the account picked on Sundial, hidden amounts, and which panel is open.
+import SwiftUI
+
+nonisolated enum Acct: String, Sendable, CaseIterable { case T, S, N
+    var name: String { self == .T ? "Together" : self == .S ? "Sunny" : "Nicolay" }
+}
+nonisolated enum Tab: Int, Sendable, CaseIterable { case home, sundial, performance, research
+    var name: String { ["Home", "Sundial", "Performance", "Research"][rawValue] }
+}
+nonisolated enum Sheet: String, Identifiable, Sendable { case news, keys; var id: String { rawValue } }
+nonisolated enum SundialTab: Int, Sendable, CaseIterable { case today, forecast, planner, coverage
+    var name: String { ["Today", "Forecast", "Planner", "Coverage"][rawValue] }
+}
+/** One place in the window. A company stands on top of the page he came from. */
+nonisolated struct Spot: Equatable, Sendable { var tab: Tab, view: SundialTab = .today, co: String? = nil }
+
+@Observable final class AppState {
+    static let shared = AppState()
+    private(set) var at = Spot(tab: .home)
+    /** Where he came from, the last one at the end. Only a company page has a way back. */
+    private(set) var past: [Spot] = []
+    /** From which side the page on screen came in, in points. */
+    private(set) var from: CGFloat = 0
+    /** The company opened in Sundial's list. Nothing is the whole day. */
+    var pick: String?
+    var activity = false
+    var find = false
+    /** A small window over the page: what changed, or the keys. */
+    var sheet: Sheet?
+    /** Goes up by one when the day should play. */
+    var play = 0
+    /** The company Coverage goes to. */
+    var cover: String?
+
+    var tab: Tab { at.co == nil ? at.tab : past.first?.tab ?? at.tab }
+    /** The account picked in the View menu or on Sundial. Home, Performance and Sundial show it; it starts with everything together. The menu bar, the Dock and Find always show everything. */
+    var acct: Acct = .T { didSet { if acct != oldValue { Webs.shared.state() } } }
+    var accts: [Acct] = [.T]
+    var hide: Bool = Debug.hide || UserDefaults.standard.bool(forKey: "hide") { didSet { if hide != oldValue { UserDefaults.standard.set(hide, forKey: "hide"); Webs.shared.state() } } }
+    /** Amounts are hidden by the Work focus, without changing what he set himself. */
+    var quiet = false { didSet { if quiet != oldValue { Webs.shared.state() } } }
+    var hidden: Bool { hide || quiet }
+    var uid: String?
+    /** The part of the day. Changes at the open, the close and at midnight, so a page that reads it is drawn again only then. */
+    var moment: Moment = Days.moment()
+
+    var every: Acct { accts.contains(.T) ? .T : accts.first ?? .T }
+    func setBooks(_ b: [String], uid: String?) {
+        var a: [Acct] = []
+        if b.contains("S"), b.contains("N") { a.append(.T) }
+        if b.contains("S") { a.append(.S) }
+        if b.contains("N") { a.append(.N) }
+        accts = a; self.uid = uid
+        if !a.contains(acct), let f = a.first { acct = f }
+    }
+    func tick() { let m = Days.moment(); if m != moment { moment = m } }
+
+    // ---- going somewhere: another page comes 20 points from the side of its tab, a company 56 from the right, and back the other way ----
+    func go(_ t: Tab, _ v: SundialTab? = nil) {
+        let n = Spot(tab: t, view: v ?? (t == .sundial ? .today : at.view)); shut()
+        if at.co == nil, at.tab == t, v == nil || at.view == v { return }
+        move(at.co != nil ? -56 : t == at.tab ? (n.view.rawValue > at.view.rawValue ? 20 : -20) : t.rawValue > at.tab.rawValue ? 20 : -20) { at = n; past = [] }
+    }
+    func company(_ t: String) {
+        shut(); if at.co == t { return }
+        Webs.shared.company(t)
+        move(56) { past = Array((past + [at]).suffix(20)); at = Spot(tab: at.tab, view: at.view, co: t) }
+    }
+    func back() {
+        guard let l = past.last else { return }; shut(); if let c = l.co { Webs.shared.company(c) }
+        move(-56) { past.removeLast(); at = l }
+    }
+    private func move(_ dx: CGFloat, _ f: () -> Void) { from = dx; f() }
+    func shut() { if find { withAnimation(Move.go(Move.fade)) { find = false } }; if activity { withAnimation(Move.go(Move.page)) { activity = false } } }
+    func bell() { withAnimation(Move.go(Move.page)) { activity.toggle() } }
+    func search() { withAnimation(Move.go(Move.fade)) { find.toggle() } }
+}
