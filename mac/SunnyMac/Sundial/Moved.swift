@@ -15,15 +15,15 @@ struct Movers {
 /** The mouse rests 0.7 s on a row, then its card is there. The next row changes it right away. It fades away when the mouse leaves. */
 @Observable final class RowWait {
     static let wait = 0.7
-    /** The row the mouse is on, and the one whose card is up: from which end, and in which order. A new price changes the numbers, never the order. */
+    /** The row the mouse is on, and the one whose card is up, and in which order. A new price changes the numbers, never the order. */
     private(set) var lit: Int?
-    private(set) var card: (i: Int, right: Bool, order: [String])?
+    private(set) var card: (i: Int, order: [String])?
     @ObservationIgnored private var soon: Task<Void, Never>?
-    func on(_ i: Int?, right: Bool, order: @escaping (Int) -> [String]) {
+    func on(_ i: Int?, order: @escaping (Int) -> [String]) {
         guard i != lit else { return }; soon?.cancel(); soon = nil; lit = i
         guard let i else { if card != nil { withAnimation(Move.go(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.55))) { card = nil } }; return }
-        if card != nil { card = (i, right, order(i)); return }
-        soon = Task { [weak self] in try? await Task.sleep(for: .seconds(Self.wait)); guard !Task.isCancelled, let self else { return }; withAnimation(Move.go(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.4))) { self.card = (i, right, order(i)) } }
+        if card != nil { card = (i, order(i)); return }
+        soon = Task { [weak self] in try? await Task.sleep(for: .seconds(Self.wait)); guard !Task.isCancelled, let self else { return }; withAnimation(Move.go(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.4))) { self.card = (i, order(i)) } }
     }
 }
 /** Five names a side, or six when there are no more. What is left goes into one last line, so each side adds up. */

@@ -26,7 +26,7 @@ struct Summary: View {
                             Text(x.1.map { Fmt.usd($0, plus: true) } ?? "None").f(.part, x.1 == nil ? C.ink2 : nil, .m).rolls(x.1.map { Fmt.usd($0, plus: true) } ?? "None", by: x.1 ?? 0).oneLine().frame(width: 84, alignment: .trailing)
                         }.frame(height: 46).accessibilityElement(children: .combine).accessibilityHint(more ? spoken(F.M[i]!, all) : "")
                     }
-                }.overlay(alignment: .topLeading) { moved(F.M, all) }.padding(.top, 10).zIndex(1)
+                }.overlay(alignment: .topLeading) { moved(F.M, all, F.R.prefix(5).map(\.0)) }.padding(.top, 10).zIndex(1)
                 let M = marks; if !M.isEmpty {
                     Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 12) { ForEach(M, id: \.0) { m in GridRow {
                         HStack(spacing: 10) { Circle().fill(m.2 == "r" ? C.red : C.yellow).frame(width: 6, height: 6); Text(m.0).f(.text, C.mute) }.oneLine()
@@ -68,19 +68,20 @@ struct Summary: View {
         if on { for l in live.now!.of(app.acct) where l.part.rawValue < 4 { M[l.part.rawValue].v[l.t, default: 0] += l.made } }
         return M
     }
-    /** The place where the mouse opens a card, and the card: right beside the word, or beside the amount when the mouse is at that side. It never covers either. */
-    private func moved(_ M: [Movers?], _ names: [String: String]) -> some View {
+    /** The place where the mouse opens a card, and the card: right beside the words (Nik, 29 December 2026), at one place for all four, so it does not jump
+     from row to row. It covers no word, and it ends above the line with the sum. */
+    private func moved(_ M: [Movers?], _ names: [String: String], _ words: [String]) -> some View {
         GeometryReader { g in
-            let x0: CGFloat = 220, room = max(0, g.size.width - x0 - 104)
+            let x0 = (words.map { Size.text.width($0) }.max() ?? 0) + 16, room = max(0, g.size.width - x0 - 104)
             MouseAt { p in
                 let i = p.flatMap { p -> Int? in let i = Int(p.y / 47); return p.y >= 0 && i < 4 && M[i]?.some ?? false ? i : nil }
-                wait.on(i, right: (p?.x ?? 0) > x0 + room * 0.6) { M[$0]?.order ?? [] }
+                wait.on(i) { M[$0]?.order ?? [] }
             }.frame(height: 47 * 4)
             if let c = wait.card, let m = M[c.i], m.some {
-                let y = 47 * CGFloat(c.i) - 2, low = g.bounds(of: .scrollView).map { $0.maxY - MovedCard.high(m) - 12 } ?? y
-                MovedCard(m: m, order: c.order, names: names, room: room).offset(x: c.right ? x0 + room - MovedCard.wide(room) : x0, y: min(y, low)).transition(.opacity)
+                let high = MovedCard.high(m), y = max(-2, min(47 * CGFloat(c.i) - 2, 47 * 5 - high - 4)), low = g.bounds(of: .scrollView).map { $0.maxY - high - 12 } ?? y
+                MovedCard(m: m, order: c.order, names: names, room: room).offset(x: x0, y: min(y, low)).transition(.opacity)
             }
-        }.onChange(of: "\(tf)\(app.acct.rawValue)") { wait.on(nil, right: false) { _ in [] } }
+        }.onChange(of: "\(tf)\(app.acct.rawValue)") { wait.on(nil) { _ in [] } }
     }
     private func spoken(_ m: Movers, _ names: [String: String]) -> String {
         let L = m.order.compactMap { t in m.v[t].map { (names[t] ?? t, $0) } }.filter { abs($0.1) >= 0.5 }, say = { (A: [(String, Double)]) in A.isEmpty ? "none" : A.prefix(5).map { "\($0.0) \(Fmt.usd($0.1, plus: true))" }.joined(separator: ", ") }
