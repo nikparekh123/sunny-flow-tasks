@@ -1,7 +1,7 @@
 // The big chart at the top of Home and the headline over it, as on the web: the same timing and the phone's own sizes.
 // The value rests with the account's own line. Then it is erased, a story is typed in its place, the value moves to the small
-// line and the lines grow. Five stories run one into the next, then the value comes back, each time the next one's: Together,
-// Sunny, Nicolay. In market hours the round keeps going; at other times each story plays once. Every line is a real series.
+// line and the lines grow. Ten stories run one into the next, then the value comes back, each time the next one's: Together,
+// Sunny, Nicolay. It never runs out: Deck picks the next story when one is needed. Every line is a real series.
 // The clock only runs at full speed while something really moves: while a story is being read it looks a few times a second.
 import SwiftUI
 
@@ -38,12 +38,14 @@ nonisolated struct Series: Sendable {
 }
 nonisolated struct Story: Sendable, Identifiable {
     var id: String, w: String, c = "w", l: [Series], o: String? = nil, t = "", sp = 0.0, mk: String? = nil, usd = false, till: Date? = nil
+    /** The finder's: its subject, its company, the session it is about; `sig` changes when it counts as a new story. */
+    var k = false, g: String? = nil, co: String? = nil, day: Days.D? = nil, sig = ""
     var en: (String, String)? = nil, band: (Double, String)? = nil, stop = 0.0
     var odd: Bool { en != nil }
 }
 /** One account's turn at the top: its name, value, small line and own line. */
 nonisolated struct Turn: Sendable { var name = "", value: Double? = nil, today = "", you: Series? = nil, youName = "" }
-nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = [Turn()], round: [Story] = [], hide = false }
+nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = [Turn()], heaps = Heaps(), hide = false }
 
 @Observable final class Banner {
     // what the words over the chart show
@@ -59,21 +61,16 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
     private(set) var after = ""
     private(set) var count = ""
     private(set) var dot = -1
-    private(set) var dots = 0
-    private(set) var live = false
     private(set) var fill = 0.0
     /** Goes up when the picture has to be drawn again. */
     private(set) var pic = 0
 
-    @ObservationIgnored var feed = Feed() { didSet { if feed.key != was { start() } else if resting || Move.less { wake() } } }
+    @ObservationIgnored var feed = Feed() { didSet { if feed.key != was { start() } else if list.isEmpty { u = min(u, 2); wake() } else if resting || Move.less { wake() } } }
     @ObservationIgnored private var was = "-"
     @ObservationIgnored private var list: [Story] = []
-    @ObservationIgnored private var L = 1
-    @ObservationIgnored private var told = -1
-    @ObservationIgnored private var n0 = 0
+    @ObservationIgnored private var heard = -1
     @ObservationIgnored private var u = 0.0
     @ObservationIgnored private var last: CFTimeInterval = 0
-    @ObservationIgnored private var more = 0
     @ObservationIgnored private var still = 0
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var held = false
@@ -82,21 +79,22 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
     @ObservationIgnored private(set) var st = State()
     struct State { var n = 0, q = 0.0, over = true, none = true, F1 = true, F2 = true, story = Story(id: "", w: "", l: []), rests = Turn(), moment = Moment.open }
 
-    static let CY = 17.0, S0 = 3.7, S1 = 15.1, GR = 5
-    private func first(_ n: Int) -> Bool { (!live && n >= L) || n % Self.GR == 0 }
-    private func lastOf(_ n: Int) -> Bool { (!live && n >= L - 1) || n % Self.GR == Self.GR - 1 }
-    private func len(_ n: Int) -> Double { (lastOf(n) ? Self.CY : Self.S1) - (first(n) ? 0 : Self.S0) }
-    private func begin(_ n: Int) -> Double { var t = 0.0; for i in 0..<max(0, n) { t += len(i) }; return t }
-    private func at(_ u: Double) -> (Int, Double) {
-        var n = 0, t = u
-        if live { var g = 0.0; for i in 0..<Self.GR { g += len(i) }; let k = (u / g).rounded(.down); n = Int(k) * Self.GR; t = u - k * g }
-        while t >= len(n) { t -= len(n); n += 1; if n > 9999 { break } }
-        return (n, t + (first(n) ? 0 : Self.S0))
+    static let CY = 17.0, S0 = 3.7, S1 = 15.1, GR = 10
+    private static let lap: Double = (0..<GR).reduce(0) { $0 + len($1) }
+    private static func first(_ n: Int) -> Bool { n % GR == 0 }
+    private static func lastOf(_ n: Int) -> Bool { n % GR == GR - 1 }
+    private static func len(_ n: Int) -> Double { (lastOf(n) ? CY : S1) - (first(n) ? 0 : S0) }
+    private static func begin(_ n: Int) -> Double { Double(n / GR) * lap + (0..<n % GR).reduce(0) { $0 + len($1) } }
+    private static func at(_ u: Double) -> (Int, Double) {
+        let k = (u / lap).rounded(.down); var n = Int(k) * GR, t = u - k * lap
+        while t >= len(n) { t -= len(n); n += 1 }
+        return (n, t + (first(n) ? 0 : S0))
     }
-    private func usable() -> [Story] { feed.round.filter { (!feed.hide || !$0.usd) && ($0.till.map { $0 > Date() } ?? true) } }
-    private func start() { was = feed.key; live = feed.moment == .open; u = 0; still = 0; more = 0; list = usable(); L = max(1, list.count); told = -1; n0 = 0; shownWheel = true; wake() }
-    /* less motion: each press shows the next thing as it stands. A value, five stories, the next value, and so on */
-    private func story() -> Int { let r = still % (Self.GR + 1); return still / (Self.GR + 1) * Self.GR + max(0, r - 1) }
+    private func start() { was = feed.key; u = Debug.story == nil ? 0 : 10; still = 0; list = []; heard = -1; shownWheel = true; wake() }
+    /** A story is chosen when it starts, so it always has the newest numbers. It stays in its place, so a press on a dot goes back to it. */
+    private func story(_ n: Int) -> Story? { while list.count <= n { guard let s = Deck.next(feed.heaps, after: list, hide: feed.hide) else { return nil }; list.append(s) }; return list[n] }
+    /* less motion: each press shows the next thing as it stands. A value, ten stories, the next value, and so on */
+    private func stands() -> Int { let r = still % (Self.GR + 1); return still / (Self.GR + 1) * Self.GR + max(0, r - 1) }
 
     // ---- the clock ----
     func hold(_ on: Bool) { guard held != on else { return }; held = on; if on { link?.invalidate(); link = nil; last = 0 } else { wake() } }
@@ -124,12 +122,11 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
 
     /** One moment of the story. True when nothing will move until the next press or a new number. */
     private func step(_ rm: Bool) -> Bool {
-        let S = feed, pos = at(u), n = rm ? story() : pos.0, GR = Self.GR
-        if live, !rm, n - n0 >= L { n0 += (n - n0) / L * L; let k = usable(); if !k.isEmpty { list = k }; L = max(1, list.count) }
-        let none = list.isEmpty, over = none || (!live && !rm && n >= L + more), q = rm ? (still % (GR + 1) != 0 && !none ? 11 : 1) : over ? 1 : pos.1, F1 = first(n), F2 = lastOf(n), k = (((n - n0) % L) + L) % L
-        let who0 = S.turns, T0 = who0[0], VG = who0[over || (!live && !rm && n >= L) ? 0 : (n / GR) % who0.count], VH = who0[!live && n >= L - 1 ? 0 : (n / GR + 1) % who0.count], rests = F1 ? VG : F2 ? VH : T0
-        if told != n || rm, !none, !over { told = n; if let now = S.round.first(where: { $0.id == list[k].id }) { list[k] = now } }
-        let N = none ? Story(id: "", w: "", l: []) : list[k], says = Self.full(Fmt.words(N.w)), num = S.hide ? nil : T0.value
+        let S = feed, pos = Self.at(u), n = rm ? stands() : pos.0, GR = Self.GR, now = story(n)
+        let none = now == nil, over = none, q = rm ? (still % (GR + 1) != 0 && !none ? 11 : 1) : over ? 1 : pos.1, F1 = Self.first(n), F2 = Self.lastOf(n)
+        let who0 = S.turns, T0 = who0[0], VG = who0[over ? 0 : (n / GR) % who0.count], VH = who0[(n / GR + 1) % who0.count], rests = F1 ? VG : F2 ? VH : T0
+        if let now, q > 9.4, heard != n { heard = n; Deck.told(now) }   // the lines are there and the sentence is written: he has seen it
+        let N = now ?? Story(id: "", w: "", l: []), says = Self.full(Fmt.words(N.w)), num = S.hide ? nil : T0.value
         func worth(_ t: Turn) -> String { t.value.map { S.hide ? Fmt.dots : Self.cash($0) } ?? "" }
         // the headline: the value goes, the story is typed, and later the other way round
         let (words, isStory) = Self.swap(worth(VG), says, F2 ? worth(VH) : "", q, (3, 3.7, 14, 15.1, 14, 19)), tx = isStory || (!F2 && q > 14)
@@ -142,7 +139,7 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
         // the picture: only when it differs from the last one
         let prev = st; st = State(n: n, q: q, over: over, none: none, F1: F1, F2: F2, story: N, rests: rests, moment: S.moment)
         let quiet = prev.n == n && prev.over == over && !rm && ((q > 9.35 && q < 13.95 && prev.q > 9.35) || (F1 && q < 3.35 && prev.q < 3.35 && prev.q > 0)); if !quiet { pic += 1 }
-        set(\.dot, over || (!live && n >= L) ? -1 : n); set(\.dots, list.count); let a = F1 ? 0 : Self.S0; set(\.fill, rm ? (q > 9 ? 1 : 0) : Ease.cl((q - a) / ((F2 ? Self.CY : Self.S1) - a)))
+        set(\.dot, over ? -1 : n); let a = F1 ? 0 : Self.S0; set(\.fill, rm ? (q > 9 ? 1 : 0) : Ease.cl((q - a) / ((F2 ? Self.CY : Self.S1) - a)))
         return over || none
     }
     /** New numbers for the picture that is standing. */
@@ -155,18 +152,18 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
         if q < A.0 { return (o, false) }; if q < A.1 { return (del(o, A.0, A.4), false) }; if q < A.2 { return (add(nw, A.1, A.5), true) }; if q < A.3 { return (del(nw, A.2, 46), true) }; return (add(z, A.3, A.4), false)
     }
     func next() {
-        guard !list.isEmpty else { return }; let (n, q) = at(u)
-        if Move.less { still += 1; let r = still % (Self.GR + 1); if (r != 0 ? story() : still / (Self.GR + 1) * Self.GR) >= L { still = 0 } } else if !live, n >= L + more { more += 1; u = begin(L + more - 1) + 2.9 } else if first(n), q < 2.9 { u += 2.9 - q } else if q < 14, !lastOf(n) { u += 14 - q } else if lastOf(n) { u += Self.CY - q + 2.4 }
+        guard !list.isEmpty else { return }; let (n, q) = Self.at(u)
+        if Move.less { still += 1 } else if Self.first(n), q < 2.9 { u += 2.9 - q } else if q < 14, !Self.lastOf(n) { u += 14 - q } else if Self.lastOf(n) { u += Self.CY - q + 2.4 }
         wake()
     }
-    func go(_ m: Int) { more = 0; if Move.less { still = m / Self.GR * (Self.GR + 1) + m % Self.GR + 1 } else { u = begin(m) + (first(m) ? Self.S0 : 0) }; wake() }
+    func go(_ m: Int) { if Move.less { still = m / Self.GR * (Self.GR + 1) + m % Self.GR + 1 } else { u = Self.begin(m) + (Self.first(m) ? Self.S0 : 0) }; wake() }
 
     // ---- the picture ----
-    private struct Tag { var x: CGFloat, y: CGFloat, a: Double, da: Double, n: String, v: String, q = "", old = false, cmp = false, dim = false, pop: Color? = nil, lit = 0.0, lx: CGFloat = 0, l: CGFloat = 0 }
+    private struct Tag { var x: CGFloat, y: CGFloat, a: Double, da: Double, n: String, v: String, q = "", old = false, cmp = false, dim = false, pop: Color? = nil, lit = 0.0, lx: CGFloat = 0, l: CGFloat = 0, rows: [String] = []; /** its number and every row under it */ var tall: CGFloat { 28 + 18 * CGFloat(rows.count) } }
     static let TOP: CGFloat = 128, SIDE: CGFloat = 98
     func paint(_ g: GraphicsContext, _ size: CGSize) {
         let S = st, N = S.story, q = S.q, W = size.width, H = size.height, io = Ease.io, HI = C.ink; guard W > 100, H > 200 else { return }
-        let all = N.l, few = Array(all.prefix(3)), cmp = all.count > 2 || !N.t.isEmpty || all.contains { $0.lev }, unit = all.first?.u ?? "", own = !unit.isEmpty || cmp || N.odd
+        let all = N.l, few = Array(all.prefix(3)), cmp = all.count > 2 || !N.t.isEmpty || all.contains { $0.lev }, unit = all.first?.u ?? "", own = !unit.isEmpty || cmp || N.odd || N.k || N.o != nil
         let over = ["open": "today", "post": "today", "pre": "overnight", "weekend": "this week"][S.moment.rawValue]!
         let m = (S.F1 ? io((q - 3.4) / 1.9) : 1) * (S.F2 ? 1 - io((q - 14.1) / 1.5) : 1), k2 = (S.F1 ? 1 : io((q - 3.6) / 0.4)) * (S.F2 ? 1 : 1 - io((q - 14.1) / 0.9)), M2 = S.none ? 0 : m * k2, grow = q < 14 ? io((q - 3.7) / 5.6) : 1
         let x0: CGFloat = 0, x1 = W - Self.SIDE, TOP = Self.TOP, bot = H - 34, tall = Double(bot - TOP), you = S.rests.you, f = Frame2(x0: x0, x1: x1, top: TOP - 20, bot: H)
@@ -202,16 +199,14 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
         } }
         for t in tags where t.da >= 0.01 && !t.old { Ink.dot(g, t.x, t.y, HI, al: t.da, neon: t.pop, lit: t.lit) }
         // the names at the ends of the lines keep clear of each other
-        var P = tags.filter { $0.a > 0.01 }.sorted { $0.y < $1.y }; for i in P.indices { P[i].l = P[i].y }
-        if P.count > 1 { for _ in 0..<30 { for j in 1..<P.count { let need: CGFloat = P[j].cmp && P[j - 1].cmp ? (P[j - 1].q.isEmpty ? 46 : 60) : 60, ov = need * CGFloat(min(1, P[j].a * 1.6, P[j - 1].a * 1.6)) - (P[j].l - P[j - 1].l); if ov > 0 { P[j].l += ov / 2; P[j - 1].l -= ov / 2 } } } }
-        if let z = P.last { let lo = z.l + (z.cmp && z.q.isEmpty ? 24 : 40) - (H - 2); if lo > 0 { for i in P.indices { P[i].l -= lo } } }
+        var P = tags.filter { $0.a > 0.01 }.sorted { $0.y < $1.y }
+        for i in P.indices { let t = P[i]; P[i].l = t.y; P[i].rows = Array((t.cmp ? [t.n, t.q] : t.n.components(separatedBy: ", ")).filter { !$0.isEmpty }.flatMap { Self.fold($0, W + 14 - (t.lx > 0 ? t.lx : x1 + 14)) }.prefix(4)) }   // a long name goes on in the next line, it is never cut
+        if P.count > 1 { for _ in 0..<60 { for j in 1..<P.count { let ov = P[j - 1].tall * CGFloat(min(1, P[j].a * 1.6, P[j - 1].a * 1.6)) - (P[j].l - P[j - 1].l); if ov > 0 { P[j].l += ov / 2; P[j - 1].l -= ov / 2 } } } }
+        if let z = P.last { let lo = z.l + z.tall - 22 - (H - 2); if lo > 0 { for i in P.indices { P[i].l -= lo } } }
         for t in P {
-            let lx = t.lx > 0 ? t.lx : x1 + 14, room = W + 14 - lx; var c = g; c.opacity = t.a; Ink.text(c, t.v, 18, .m, t.dim ? C.ink2 : HI, x: lx, y: t.l + 1)
+            let lx = t.lx > 0 ? t.lx : x1 + 14; var c = g; c.opacity = t.a; Ink.text(c, t.v, 18, .m, t.dim ? C.ink2 : HI, x: lx, y: t.l + 1)
             if let p = t.pop, t.lit > 0.01 { var d = g; d.opacity = t.a * t.lit; Ink.text(d, t.v, 18, .m, p, x: lx, y: t.l + 1) }
-            let nm = t.cmp ? [t.n, t.q] : t.n.components(separatedBy: ", ")
-            // a long name goes on in the next line, it is never cut
-            var rows: [String] = []; for s in nm where !s.isEmpty { rows += Self.fold(s, room) }
-            for (i, s) in rows.prefix(2).enumerated() { Ink.text(c, s, 15, .r, C.mute, x: lx, y: t.l + 20 + CGFloat(i) * 18) }
+            for (i, s) in t.rows.enumerated() { Ink.text(c, s, 15, .r, C.mute, x: lx, y: t.l + 20 + CGFloat(i) * 18) }
         }
     }
     @ObservationIgnored private static var folds: [String: [String]] = [:]

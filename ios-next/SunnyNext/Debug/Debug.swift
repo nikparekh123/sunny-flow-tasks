@@ -15,6 +15,8 @@ nonisolated enum Debug {
     static let y: CGFloat = CGFloat(Double(arg("-y") ?? "") ?? 0)
     /** -pop BABA opens that position, -pop filter the filter panel */
     static let pop: String? = arg("-pop")
+    /** -story y:RIOT starts Home with that story, its lines already there */
+    static let story: String? = arg("-story")
     /** -drv all picks what moves in What if; -plan AMZN,KO puts companies in the Planner */
     static let drv: String = arg("-drv") ?? ""
     static let plan: [String] = (arg("-plan") ?? "").split(separator: ",").map(String.init)
@@ -58,6 +60,7 @@ nonisolated enum Debug {
     static let books: [String] = []
     static let y: CGFloat = 0
     static let pop: String? = nil
+    static let story: String? = nil
     static let drv = ""
     static let plan: [String] = []
     static let stay: Double? = nil

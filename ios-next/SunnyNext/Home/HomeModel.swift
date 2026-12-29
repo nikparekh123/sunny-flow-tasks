@@ -11,11 +11,14 @@ nonisolated struct HomeModel: PageModel {
         var w = ["": who(j)]; for (k, v) in j["who"].o { w[k] = who(v) }; of = w
         rounds = j["rounds"].o.mapValues { $0.a.compactMap(Self.story) }
     }
-    private static func story(_ s: J) -> Story? {
-        let l = s["l"].a.map { Series(n: $0["n"].s, p: $0["p"].nums, v: $0["v"].str, x: $0["x"].some ? $0["x"].nums : nil, u: $0["u"].s, lev: $0["lev"].yes) }.filter { !$0.p.isEmpty }
+    static func story(_ s: J) -> Story? {
+        let l = s["l"].a.map { Series(n: $0["n"].s, p: $0["p"].nums, v: $0["v"].str, x: $0["x"].some ? $0["x"].nums : nil, u: $0["u"].str ?? $0["u"].n.map { "\(Int($0))" } ?? "", lev: $0["lev"].yes) }.filter { !$0.p.isEmpty }
         guard !l.isEmpty, let w = s["pw"].str ?? s["w"].str else { return nil }
         let t = s["t"].str ?? (s["t"].yes ? "1" : "")
-        return Story(id: s["id"].s, w: w, c: s["c"].str ?? "w", l: l, o: s["o"].str, t: t, sp: s["sp"].d, mk: s["mk"].str, usd: s["usd"].yes, till: s["till"].str.flatMap { Days.date($0) })
+        // the finder's count as new when their words or their rounded number change; Home's own with a number only when the number does
+        let k = s["k"].some, n = s["n"].n.map { "\($0)" }, sig = k ? "\(n == nil ? w : w.filter { !$0.isNumber })|\(n ?? "")|\(s["day"].s)" : n ?? w
+        return Story(id: s["id"].s, w: w, c: s["c"].str ?? "w", l: l, o: s["o"].str, t: t, sp: s["sp"].d, mk: s["mk"].str, usd: s["usd"].yes, till: s["till"].str.flatMap { Days.date($0) },
+                     k: k, g: s["g"].str, co: s["co"].str, day: s["day"].str.flatMap { Days.D(iso: $0) }, sig: sig)
     }
 
     // ---- the top of Home ----
@@ -53,7 +56,7 @@ nonisolated struct HomeModel: PageModel {
         case .tomorrow(_, let n, let w, let op): return Story(id: "day", w: "Closed \(w), \(n)", l: [l], sp: sp, mk: m == .post ? "close" : "now", en: (op, "opens again"), band: (0.5, "Closed"))
         }
     }
-    func feed(_ m: Moment, _ acct: Acct, _ hide: Bool) -> Feed { Feed(key: "\(m.rawValue)\(acct.rawValue)\(hide)", moment: m, turns: turns(m, acct, hide), round: (odd(m).map { [$0] } ?? []) + (rounds[m.rawValue] ?? []), hide: hide) }
+    func feed(_ m: Moment, _ acct: Acct, _ hide: Bool, now: [Story] = [], all: [Story] = []) -> Feed { Feed(key: "\(m.rawValue)\(acct.rawValue)\(hide)", moment: m, turns: turns(m, acct, hide), heaps: Heaps(odd: odd(m), home: rounds[m.rawValue] ?? [], now: now, all: all), hide: hide) }
 }
 
 /** The eight rows and the pages behind them. */

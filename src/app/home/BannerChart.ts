@@ -1,23 +1,24 @@
 // The big chart at the top of Home and the headline over it, ported from the design's home-banner-big.js: same sizes,
 // colours and timing. The value rests with the account's own line; then it is erased, a story is typed in its place, the
-// value moves to the small line and the lines grow. Five stories run one into the next, then the value comes back once, and
+// value moves to the small line and the lines grow. Ten stories run one into the next, then the value comes back once, and
 // each time it is the next one's: Together, Sunny, Nicolay. The dots under the chart show the story playing and the next ones.
-// In market hours the round keeps going; at other times each story plays once and it rests on the account. Every line
+// It never runs out: deck.ts picks the next story when one is needed (Nik, 28 December: hundreds of them, the account after every ten). Every line
 // is a real series from the page's package, so nothing here is random: the design's small waves are gone.
 import { less } from '../lib/motion';
 import { pct1, usd, words } from '../lib/fmt';
 import type { Moment } from '../lib/days';
+import { next as pick, told, type Heaps } from './deck';
 import { NEON as LIT, stroke, under, type Frame } from '../ui/stroke';
 
 export interface Line { n: string; p: number[]; /** the text beside its end, when it is not the line's own number */ v?: string; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
-export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; xd?: { en?: [string, string]; band?: [number, string]; stop?: number } }
+export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; /** the finder's: kind, subject, rounded number, session, company */ k?: string; g?: string; n?: number; day?: string; co?: string; xd?: { en?: [string, string]; band?: [number, string]; stop?: number } }
 /** One account's turn at the top: its name, value, small line and own line. `num` rolls like wheels; null while amounts are hidden. */
 export interface Turn { name: string; value: string; num: number | null; today: string; you: Line | null; youName: string }
 /** What the chart asks for on every frame. `key` starts the round again when it changes. The first turn is the whole of what he sees. */
-export interface Feed { key: string; moment: Moment; turns: Turn[]; round: Story[]; cd: string }
+export interface Feed { key: string; moment: Moment; turns: Turn[]; heaps: Heaps; cd: string }
 export interface Banner { next(): void; redraw(): void; hold(on: boolean): void; stop(): void; go(t: number, n?: number): void }
 
-const HI = '#E4E5E8', LO = '#8B8E95', MID = '#C6C8CD', CY = 17, F = "'Inter', system-ui, sans-serif", GR = 5, S0 = 3.7, S1 = 15.1, B0 = 60, B1 = 44, HB = 68, TOP = 134, SIDE = 150, STEP = 15, LONG = 28;
+const HI = '#E4E5E8', LO = '#8B8E95', MID = '#C6C8CD', CY = 17, F = "'Inter', system-ui, sans-serif", GR = 10, S0 = 3.7, S1 = 15.1, B0 = 60, B1 = 44, HB = 68, TOP = 134, SIDE = 150, STEP = 15, LONG = 28;
 const NEON = { g: '0,236,160', r: '255,61,82', y: '255,240,0' } as Record<string, string>, OVER: Record<Moment, string> = { open: 'today', post: 'today', pre: 'overnight', weekend: 'this week' };
 const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x), mix = (a: number, z: number, t: number) => a + (z - a) * t, io = (x: number) => { x = cl(x); return x * x * x * (x * (x * 6 - 15) + 10); };
 const cash = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`, rgb = (a: number) => `rgba(228,229,232,${a.toFixed(3)})`;
@@ -50,19 +51,17 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
   const r2 = el('div', `display:flex;align-items:center;height:24px;line-height:24px;font-size:17px;font-variant-numeric:tabular-nums;color:${LO};white-space:pre`, w), whom = el('span', `flex:none;color:${MID};transition:opacity .25s ease`, r2), sm = el('span', 'flex:none', r2), ar = el('span', 'flex:none', r2), s2 = el('span', 'overflow:hidden;text-overflow:ellipsis', r2), cd = el('span', `flex:none;color:${HI}`, r2);
   const od = el('div', `position:absolute;left:0;top:0;height:${HB}px;display:flex;font-size:${B0}px;line-height:${HB}px;font-weight:500;letter-spacing:-.03em;-webkit-mask-image:linear-gradient(transparent 0,#000 22%,#000 78%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 22%,#000 78%,transparent 100%)`, r1);
 
-  /* where we are: story n and its own clock q. The first of five starts from the account value (q 0), the others start typing
+  /* where we are: story n and its own clock q. The first of ten starts from the account value (q 0), the others start typing
      at once (S0). The last one goes back to it (q 17), the others stop when their words are gone (S1) */
-  let L = 1, live = false;
-  const first = (n: number) => (!live && n >= L) || n % GR === 0, lastOf = (n: number) => (!live && n >= L - 1) || n % GR === GR - 1;
-  const len = (n: number) => (lastOf(n) ? CY : S1) - (first(n) ? 0 : S0), begin = (n: number) => { let t = 0; for (let i = 0; i < n; i++) t += len(i); return t; };
-  const at = (u: number): [number, number] => { let n = 0, t = u; if (live) { let g = 0; for (let i = 0; i < GR; i++) g += len(i); n = Math.floor(u / g) * GR; t = u - Math.floor(u / g) * g; } while (t >= len(n)) { t -= len(n); n++; if (n > 9999) break; } return [n, t + (first(n) ? 0 : S0)]; };
-  let pos: [number, number] = [0, 0], u = 0, last = 0, dt = 0, vis = false, raf = 0, dead = false, held = false, z = 1, W = 0, H = 0, was = '', more = 0, rm = less(), still = 0, turn = 0;
-  /* the round is fixed while it plays: new numbers come in only when a story starts, new stories only when a lap starts */
-  let list: Story[] = [], told = -1, n0 = 0;
-  const usable = (S: Feed) => S.round.filter((s) => (S.turns[0].num != null || !s.usd) && (!s.till || Date.now() < Date.parse(s.till)));
-  const lap = (S: Feed) => { list = usable(S); L = Math.max(1, list.length); told = -1; n0 = 0; };
-  /* less motion: each press shows the next thing as it stands. A value, five stories, the next value, and so on */
-  const step = (n: number) => Math.floor(n / GR) * (GR + 1) + (n % GR) + 1, story = () => { const r = still % (GR + 1); return Math.floor(still / (GR + 1)) * GR + Math.max(0, r - 1); };
+  const first = (n: number) => n % GR === 0, lastOf = (n: number) => n % GR === GR - 1, len = (n: number) => (lastOf(n) ? CY : S1) - (first(n) ? 0 : S0), LAP = Array.from({ length: GR }, (_, i) => len(i)).reduce((a, b) => a + b, 0);
+  const begin = (n: number) => { let t = Math.floor(n / GR) * LAP; for (let i = 0; i < n % GR; i++) t += len(i); return t; };
+  const at = (u: number): [number, number] => { let n = Math.floor(u / LAP) * GR, t = u - Math.floor(u / LAP) * LAP; while (t >= len(n)) { t -= len(n); n++; } return [n, t + (first(n) ? 0 : S0)]; };
+  let pos: [number, number] = [0, 0], u = 0, last = 0, dt = 0, vis = false, raf = 0, dead = false, held = false, z = 1, W = 0, H = 0, was = '', rm = less(), still = 0, turn = 0;
+  /* a story is chosen when it starts, so it always has the newest numbers. It stays in its place, so a press on a dot goes back to it */
+  let list: Story[] = [], heard = -1;
+  const story = (S: Feed, n: number): Story | undefined => { while (list.length <= n) { const s = pick(S.heaps, list, S.turns[0].num == null); if (!s) return undefined; list.push(s); } return list[n]; };
+  /* less motion: each press shows the next thing as it stands. A value, ten stories, the next value, and so on */
+  const step = (n: number) => Math.floor(n / GR) * (GR + 1) + (n % GR) + 1, stands = () => { const r = still % (GR + 1); return Math.floor(still / (GR + 1)) * GR + Math.max(0, r - 1); };
 
   /* the account value is a row of wheels: each digit rolls on its own, the small ones first, only when the real value changes */
   let cells: { a: E; b: E; p: number | null; g: number; fast?: boolean }[] = [], shape = '', shown = true;
@@ -80,7 +79,8 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
     return moving;
   }
   const fits: Record<string, number> = {}, fit = (t: string) => { if (!W) return B1; const k = t + W; if (!fits[k]) { c.save(); c.font = `500 ${B1}px ${F}`; fits[k] = Math.max(16, Math.min(B1, Math.floor(((B1 * (W - 8)) / (c.measureText(t).width || 1)) * 1.02))); c.restore(); } return fits[k]; };
-  const short = (t: string, room: number) => { if (c.measureText(t).width <= room) return t; t = t.replace(' and ', ', '); if (c.measureText(t).width <= room) return t; let s = t; while (s.length > 3 && c.measureText(`${s}…`).width > room) s = s.slice(0, -1); return `${s.trimEnd()}…`; };
+  /* a long name goes on in the next line, it is never cut */
+  const folds: Record<string, string[]> = {}, fold = (t: string, room: number) => { const k = `${Math.round(room)}|${t}`; if (folds[k]) return folds[k]; c.font = `400 14px ${F}`; const R: string[] = []; let cur = ''; for (const w of t.split(' ')) { const n = cur ? `${cur} ${w}` : w; if (!cur || c.measureText(n).width <= room) cur = n; else { R.push(cur); cur = w; } } if (cur) R.push(cur); return (folds[k] = R); };
   function size() { const d = Math.min(3, Math.max(2, window.devicePixelRatio || 1)), a = box.clientWidth, b = box.clientHeight; if (a === W && b === H && d === z) return; W = a; H = b; z = d; cv.width = Math.round(W * z); cv.height = Math.round(H * z); }
   let x1 = 0;
   function line(f: (x: number) => number, to: number, X: (x: number) => number, Y: (v: number) => number, al: number, wd: number, fill: number, pop: string, pa: number, dash?: boolean, from?: number): [number, number] {
@@ -95,12 +95,11 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
 
   /** Draws one frame. True when nothing will move until the next click or new number. */
   function draw(S: Feed): boolean {
-    pos = at(u); const n = rm ? story() : pos[0]; if (live && !rm && n - n0 >= L) { n0 += Math.floor((n - n0) / L) * L; const k = usable(S); if (k.length) list = k; L = Math.max(1, list.length); }
-    const none = !list.length, over = none || (!live && !rm && n >= L + more), q = rm ? (still % (GR + 1) && !none ? 11 : 1) : over ? 1 : pos[1], F1 = first(n), F2 = lastOf(n), k = (((n - n0) % L) + L) % L;
-    /* the value takes turns, one for each round of five, and the line behind it is the same person's. It always ends on the first */
-    const who = S.turns, T0 = who[0], g0 = Math.floor(n / GR), VG = who[over || (!live && !rm && n >= L) ? 0 : g0 % who.length], VH = who[!live && n >= L - 1 ? 0 : (g0 + 1) % who.length], rests = F1 ? VG : F2 ? VH : T0;
-    if ((told !== n || rm) && !none && !over) { told = n; const now = S.round.find((s) => s.id === list[k].id); if (now) list[k] = now; }   // the newest numbers of the story that starts now
-    const N: Story = list[k] ?? { id: '', w: '', c: 'w', l: [] }, says = full(words(N.w)), all = N.l, few = all.slice(0, 4), cmp = all.length > 2 || !!N.t || all.some((l) => l.lev), unit = all[0]?.u, XD = N.xd ?? {}, own = !!(unit || cmp || N.xd), over1 = OVER[S.moment], num = T0.num, sp0 = N.sp ?? 0;
+    pos = at(u); const n = rm ? stands() : pos[0], now = story(S, n), none = !now, over = none, q = rm ? (still % (GR + 1) && !none ? 11 : 1) : over ? 1 : pos[1], F1 = first(n), F2 = lastOf(n);
+    /* the value takes turns, one for each round of ten, and the line behind it is the same person's */
+    const who = S.turns, T0 = who[0], g0 = Math.floor(n / GR), VG = who[over ? 0 : g0 % who.length], VH = who[(g0 + 1) % who.length], rests = F1 ? VG : F2 ? VH : T0;
+    if (now && q > 9.4 && heard !== n) { heard = n; told(now); }   // the lines are there and the sentence is written: he has seen it
+    const N: Story = now ?? { id: '', w: '', c: 'w', l: [] }, says = full(words(N.w)), all = N.l, few = all.slice(0, 4), cmp = all.length > 2 || !!N.t || all.some((l) => l.lev), unit = all[0]?.u, XD = N.xd ?? {}, own = !!(unit || cmp || N.xd || N.k || N.o), over1 = OVER[S.moment], num = T0.num, sp0 = N.sp ?? 0;
     const worth = (t: Turn) => (t.num != null ? cash(t.num) : t.value), e = worth(VH), bz = !over && ((q > 3 && q < 6.4) || (q > 14 && q < 15.8)), ca = over || rm || q < 2.6 || q > 16.3 ? 0 : bz || q % 1.1 < 0.6 ? 1 : 0;
     const T = swap(worth(VG), says, F2 ? e : '', q, [3, 3.7, 14, 15.1, 14, 19]), tx = T[1] || (!F2 && q > 14) ? 1 : 0; put(big, !tx && num != null ? '' : T[0]);
     const on = !tx && num != null && (q < 3.35 || q > 14.9); od.style.transition = 'opacity .35s ease'; op(od, on ? 1 : 0); let roll = false; if (num != null) roll = wheels(q < 9 ? worth(VG) : e, on && !shown) && on; shown = on;
@@ -113,7 +112,7 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
     const m = (F1 ? io((q - 3.4) / 1.9) : 1) * (F2 ? 1 - io((q - 14.1) / 1.5) : 1), k2 = (F1 ? 1 : io((q - 3.6) / 0.4)) * (F2 ? 1 : 1 - io((q - 14.1) / 0.9)), M2 = none ? 0 : m * k2, grow = q < 14 ? io((q - 3.7) / 5.6) : 1, x0 = 0; x1 = W - SIDE;
     const bot = H - 34, X = (x: number) => mix(x0, x1, x), you = rests.you, R0 = range(you ? [you] : [], true), R1 = own || !you ? R0 : range([you, ...few], true), a = mix(R0[0], R1[0], m), b = mix(R0[1], R1[1], m) || 0.01, fr = (s: number, un?: unknown) => (un ? 0.98 : Math.max(0.7, Math.min(1, 0.66 + s * 0.06))), tall = bot - TOP, h1 = tall * fr(b - a), t1 = TOP + (tall - h1) * 0.55, Y = (y: number) => t1 + h1 - ((y - a) / (b - a || 1)) * h1;
     const RO = range(few, !unit || (unit === 'K' && !!N.t)), sz = RO[1] - RO[0] || 1, pd = unit && !N.t ? sz * 0.12 : 0, h2 = tall * fr(sz, unit), t2 = TOP + (tall - h2) * 0.55, YO = (y: number) => t2 + h2 - ((y - RO[0] + pd) / (sz + pd * 2)) * h2;
-    interface Tag { x: number; y: number; a: number; da: number; n: string; v: string; q?: string; old?: boolean; cmp?: boolean; dim?: boolean; pop?: string; lit?: number; lx?: number; l: number }
+    interface Tag { x: number; y: number; a: number; da: number; n: string; v: string; q?: string; old?: boolean; cmp?: boolean; dim?: boolean; pop?: string; lit?: number; lx?: number; l: number; rows?: string[] }
     const tags: Tag[] = [];
     c.setTransform(z, 0, 0, z, 0, 0); c.clearRect(0, 0, W, H); c.lineWidth = 1;
     const base = (y: number, al: number) => { if (al < 0.01) return; c.strokeStyle = `rgba(139,142,149,${(0.2 * al).toFixed(3)})`; c.beginPath(); c.moveTo(x0, Math.round(y) + 0.5); c.lineTo(x1, Math.round(y) + 0.5); c.stroke(); };
@@ -138,13 +137,15 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
     }
     /* the names at the ends of the lines keep clear of each other */
     const P = tags.filter((g) => g.a > 0.01).sort((p, r) => p.y - r.y); for (const g of P) g.l = g.y;
-    for (let it = 0; it < 30; it++) for (let j = 1; j < P.length; j++) { const ov = (P[j].cmp && P[j - 1].cmp ? (P[j - 1].q ? 58 : 42) : 54) * Math.min(1, P[j].a * 1.6, P[j - 1].a * 1.6) - (P[j].l - P[j - 1].l); if (ov > 0) { P[j].l += ov / 2; P[j - 1].l -= ov / 2; } }
-    const lo = P.length ? P[P.length - 1].l + (P[P.length - 1].cmp && !P[P.length - 1].q ? 24 : 40) - (H - 2) : 0; if (lo > 0) for (const g of P) g.l -= lo;
+    for (const g of P) g.rows = (g.cmp ? [g.n, g.q] : g.n.split(', ')).flatMap((t) => (t ? fold(t, W - (g.lx || x1 + 20) - 2) : [])).slice(0, 3);
+    const tall1 = (g: Tag) => 26 + 16 * g.rows!.length;   // its number and every row under it
+    for (let it = 0; it < 60; it++) for (let j = 1; j < P.length; j++) { const ov = tall1(P[j - 1]) * Math.min(1, P[j].a * 1.6, P[j - 1].a * 1.6) - (P[j].l - P[j - 1].l); if (ov > 0) { P[j].l += ov / 2; P[j - 1].l -= ov / 2; } }
+    const lo = P.length ? P[P.length - 1].l + tall1(P[P.length - 1]) - 18 - (H - 2) : 0; if (lo > 0) for (const g of P) g.l -= lo;
     c.textAlign = 'left'; for (const g of P) {
-      const lx = g.lx || x1 + 20, room = W - lx - 2; c.globalAlpha = g.a; c.font = `500 20px ${F}`; c.fillStyle = g.dim ? '#AEB1B8' : HI; c.fillText(g.v, lx, g.l + 1); if (g.pop && (g.lit ?? 0) > 0.01) { c.globalAlpha = g.a * g.lit!; c.fillStyle = `rgb(${NEON[g.pop]})`; c.fillText(g.v, lx, g.l + 1); c.globalAlpha = g.a; }
-      c.fillStyle = LO; c.font = `400 14px ${F}`; const nm = g.cmp ? [g.n, g.q] : g.n.split(', '); c.fillText(short(nm[0]!, room), lx, g.l + 18); if (nm[1]) c.fillText(short(nm[1], room), lx, g.l + 34); c.globalAlpha = 1;
+      const lx = g.lx || x1 + 20; c.globalAlpha = g.a; c.font = `500 20px ${F}`; c.fillStyle = g.dim ? '#AEB1B8' : HI; c.fillText(g.v, lx, g.l + 1); if (g.pop && (g.lit ?? 0) > 0.01) { c.globalAlpha = g.a * g.lit!; c.fillStyle = `rgb(${NEON[g.pop]})`; c.fillText(g.v, lx, g.l + 1); c.globalAlpha = g.a; }
+      c.fillStyle = LO; c.font = `400 14px ${F}`; g.rows!.forEach((t, i) => c.fillText(t, lx, g.l + 18 + i * 16)); c.globalAlpha = 1;
     }
-    dots(over || (!live && n >= L) ? -1 : n, rm ? (q > 9 ? 1 : 0) : (q - (F1 ? 0 : S0)) / ((F2 ? CY : S1) - (F1 ? 0 : S0)), list.length);
+    dots(over ? -1 : n, rm ? (q > 9 ? 1 : 0) : (q - (F1 ? 0 : S0)) / ((F2 ? CY : S1) - (F1 ? 0 : S0)));
     return (over || none) && !roll && !turn;
   }
   /* the row never says how many there are. The short line is the story playing, it fills. Up to two behind it and three ahead,
@@ -153,15 +154,15 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
   const row = el('div', 'position:absolute;left:-5px;bottom:-4px;width:150px;height:28px;z-index:1', box), D = Array.from({ length: 8 }, () => {
     const b = el('button', 'all:unset;box-sizing:border-box;cursor:pointer;position:absolute;left:0;top:0;display:flex;align-items:center;height:28px;padding:0 5px;opacity:0;-webkit-tap-highlight-color:transparent', row) as unknown as HTMLButtonElement, t = el('span', 'position:relative;display:block;width:5px;height:5px;border-radius:3px;background:rgba(228,229,232,.3);overflow:hidden', b), f = el('span', `position:absolute;left:0;top:0;bottom:0;width:0;border-radius:3px;background:${HI}`, t), d = { b, t, f, m: -1 };
     b.type = 'button'; b.addEventListener('focus', () => { if (b.matches(':focus-visible')) b.style.outline = `2px solid ${HI}`; }); b.addEventListener('blur', () => { b.style.outline = 'none'; });
-    b.addEventListener('click', (ev) => { ev.stopPropagation(); if (d.m < 0) return; more = 0; if (rm) still = step(d.m); else u = begin(d.m) + (first(d.m) ? S0 : 0); wake(); });
+    b.addEventListener('click', (ev) => { ev.stopPropagation(); if (d.m < 0) return; if (rm) still = step(d.m); else u = begin(d.m) + (first(d.m) ? S0 : 0); wake(); });
     return d;
   });
-  function dots(n: number, fill: number, count: number) {
-    const k = `${n}/${count}/${live}/${rm}`;
+  function dots(n: number, fill: number) {
+    const k = `${n}/${rm}`;
     if (k !== seen) {
       seen = k; width = ''; const x0 = Math.max(0, Math.min(n, 2)) * STEP;
       for (let i = -3; i < 5; i++) {
-        const m = n + i, d = D[((m % 8) + 8) % 8], see = count > 0 && m >= 0 && ((live && !rm) || m < count) && i > -3 && i < 4, on = !i && n >= 0, far = Math.abs(i), edge = i === -2 || i === 3;
+        const m = n + i, d = D[((m % 8) + 8) % 8], see = n >= 0 && m >= 0 && i > -3 && i < 4, on = !i && n >= 0, far = Math.abs(i), edge = i === -2 || i === 3;
         const x = i < 0 ? x0 + i * STEP : !i ? x0 : n < 0 ? (i - 1) * STEP : x0 + LONG + 10 + (i - 1) * STEP;
         d.m = see ? m : -1; d.b.style.transition = rm ? 'none' : 'transform .45s cubic-bezier(.3,.8,.25,1),opacity .45s ease'; d.t.style.transition = rm ? 'none' : 'width .45s cubic-bezier(.3,.8,.25,1),transform .45s ease';
         d.b.style.transform = `translateX(${x}px)`; d.b.style.opacity = see ? (edge ? '.45' : i === 2 ? '.75' : '1') : '0'; d.b.style.pointerEvents = see ? '' : 'none'; d.b.tabIndex = see ? 0 : -1; d.b.setAttribute('aria-hidden', String(!see));
@@ -172,7 +173,7 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
   }
   function frame(ts: number) {
     raf = 0; if (dead) return; if (held) { last = 0; return; } size(); const S = get();
-    if (S.key !== was) { was = S.key; live = S.moment === 'open'; u = 0; still = 0; more = 0; shown = true; lap(S); } else if (told < 0 && !list.length) lap(S);
+    if (S.key !== was) { was = S.key; u = 0; still = 0; shown = true; list = []; heard = -1; } else if (!list.length) u = Math.min(u, 2);   // nothing to tell yet: the first story starts when it comes
     dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; u += dt; last = ts; const done = W && H ? draw(S) : false; if (vis && !rm && !done) raf = requestAnimationFrame(frame); else last = 0;
   }
   const wake = () => { if (!raf && !dead) raf = requestAnimationFrame(frame); };
@@ -180,7 +181,7 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
   const ob = new IntersectionObserver((es) => { vis = es[es.length - 1].isIntersecting; if (vis) { last = 0; wake(); } }), ro = new ResizeObserver(wake); ob.observe(box); ro.observe(box);
   void document.fonts?.ready.then(wake);
   return {
-    next() { if (!list.length) return; const [n, q] = pos; if (rm) { still++; const r = still % (GR + 1); if ((r ? story() : Math.floor(still / (GR + 1)) * GR) >= L) still = 0; } else if (!live && n >= L + more) { more++; u = begin(L + more - 1) + 2.9; } else if (first(n) && q < 2.9) u += 2.9 - q; else if (q < 14 && !lastOf(n)) u += 14 - q; else if (lastOf(n)) u += CY - q + 2.4; wake(); },
+    next() { if (!list.length) return; const [n, q] = pos; if (rm) still++; else if (first(n) && q < 2.9) u += 2.9 - q; else if (q < 14 && !lastOf(n)) u += 14 - q; else if (lastOf(n)) u += CY - q + 2.4; wake(); },
     redraw: wake, hold(on) { held = on; if (!on) wake(); }, go(t, n) { u = n == null ? t : begin(n) + t - (first(n) ? 0 : S0); wake(); },
     stop() { dead = true; cancelAnimationFrame(raf); ob.disconnect(); ro.disconnect(); mq.removeEventListener('change', mch); box.textContent = ''; },
   };

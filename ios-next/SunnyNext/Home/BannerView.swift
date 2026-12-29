@@ -100,11 +100,11 @@ struct Dots: View {
     static let LONG: CGFloat = 26, STEP: CGFloat = 15
     static func x(_ i: Int, _ n: Int) -> CGFloat { let x0 = CGFloat(max(0, min(n, 2))) * STEP; return i < 0 ? x0 + CGFloat(i) * STEP : i == 0 ? x0 : n < 0 ? CGFloat(i - 1) * STEP : x0 + LONG + 10 + CGFloat(i - 1) * STEP }
     var body: some View {
-        let n = b.dot, live = b.live && !Move.less
+        let n = b.dot
         ZStack(alignment: .leading) {
             ForEach(max(0, n - 2)..<max(1, n + 4), id: \.self) { m in
                 let i = m - n, on = i == 0 && n >= 0, edge = i == -2 || i == 3
-                if b.dots > 0, live || m < b.dots {
+                if n >= 0 {
                     ZStack(alignment: .leading) { Capsule().fill(C.ink.opacity(0.3)); if on { Fill(b: b) } }
                         .frame(width: on ? Self.LONG : 5, height: 5).clipShape(Capsule()).scaleEffect(edge ? 0.6 : i == 2 ? 0.8 : 1).opacity(edge ? 0.45 : i == 2 ? 0.75 : 1).offset(x: Self.x(i, n)).transition(.opacity)
                 }
@@ -116,7 +116,7 @@ struct Dots: View {
     /** Which story a press in the row asks for. */
     static func hit(_ x: CGFloat, _ b: Banner) -> Int? {
         let n = b.dot; var best: (CGFloat, Int)?
-        for i in -2...3 { let m = n + i; if m < 0 || !(b.live && !Move.less || m < b.dots) { continue }; let c = Self.x(i, n) + (i == 0 && n >= 0 ? LONG / 2 : 2.5), d = abs(c - x); if d < 16, d < best?.0 ?? 99 { best = (d, m) } }
+        for i in -2...3 { let m = n + i; if n < 0 || m < 0 { continue }; let c = Self.x(i, n) + (i == 0 && n >= 0 ? LONG / 2 : 2.5), d = abs(c - x); if d < 16, d < best?.0 ?? 99 { best = (d, m) } }
         return best?.1
     }
 }

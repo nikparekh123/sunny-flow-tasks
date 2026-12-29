@@ -54,12 +54,13 @@ async function load(k: string, force = false): Promise<void> {
   })();
   return s.busy;
 }
-const every = () => { const m = moment(ny()); return m === 'open' ? 15_000 : m === 'weekend' ? 120_000 : 45_000; };
+/** The market stories are made a few times a day, not every minute: asking once in five minutes is enough. */
+const every = (k: string) => { if (k.includes('/market')) return 300_000; const m = moment(ny()); return m === 'open' ? 15_000 : m === 'weekend' ? 120_000 : 45_000; };
 function watch(k: string) {
   const s = slot(k);
   if (++s.users === 1) {
     void load(k);
-    const go = () => { s.timer = setTimeout(() => { if (!document.hidden) void load(k); go(); }, every()); };
+    const go = () => { s.timer = setTimeout(() => { if (!document.hidden) void load(k); go(); }, every(k)); };
     go();
   }
   return () => { if (--s.users === 0 && s.timer) { clearTimeout(s.timer); s.timer = null; } };

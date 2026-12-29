@@ -46,8 +46,9 @@ export function context(s: Src, a: Acct): Ctx | null {
   const ext = (t: string) => { const m = s.market[t]; return mo === 'pre' && m?.pre_change_pct != null && m.ext_time && nyDate(m.ext_time) === day ? +m.pre_change_pct : null; };
   const tot = sum(c.names as any[], (n) => n.value);
   const N: Name[] = (c.names as any[]).map((n) => {
-    const b = closeOn(closes(s, n.t), base);
-    return { t: n.t, nm: nameOf(s, n.t), w: tot ? (n.value / tot) * 100 : 0, val: n.value, sh: n.shares, mv: { p: ext(n.t), d: n.move ?? null, w: b && n.price ? (n.price / b - 1) * 100 : null }, u: -1, c: n, H: s.holdings.filter((h) => h.ticker === n.t && books.includes(h.book_id) && h.leg !== 'hedge') };
+    // the price feed first: Sundial's own price can stand still for hours (28 Dec: Lucid at 2.79 while it closed at 2.86)
+    const b = closeOn(closes(s, n.t), base), q = quote(s, n.t), now = q.on === sess && q.px != null && q.d != null, px = now ? q.px : n.price;
+    return { t: n.t, nm: nameOf(s, n.t), w: tot ? (n.value / tot) * 100 : 0, val: n.value, sh: n.shares, mv: { p: ext(n.t), d: now ? q.d : n.move ?? null, w: b && px ? (px / b - 1) * 100 : null }, u: -1, c: n, H: s.holdings.filter((h) => h.ticker === n.t && books.includes(h.book_id) && h.leg !== 'hedge') };
   }).sort((p, q) => q.w - p.w || (q.val - p.val));
   const by = new Map(N.map((n) => [n.t, n])), held = N.filter((n) => n.sh > 0);
   const size = (tk: string[]) => sum(tk.map((t) => by.get(t)!), (n) => n.w), order = (tk: string[]) => tk.filter((t) => by.get(t)?.sh).sort((p, q) => by.get(q)!.w - by.get(p)!.w);

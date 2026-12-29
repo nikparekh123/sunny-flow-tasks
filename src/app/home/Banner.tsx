@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { MINUS, full, usd } from '../lib/fmt';
 import { dayStory, isoOf, left, ny, type Moment } from '../lib/days';
 import { ACCT_NAME, type Acct } from '../lib/state';
+import { NONE, type Heaps } from './deck';
 import { mountBanner, type Banner as B, type Feed, type Line, type Story, type Turn } from './BannerChart';
 
 const key = (m: Moment) => (m === 'pre' || m === 'weekend' ? m : 'day') as 'pre' | 'day' | 'weekend';
@@ -33,12 +34,14 @@ function odd(d: any, m: Moment): Story | null {
   return { id: 'day', w: `Markets are closed ${di.w}, ${di.n}`, c: 'w', l: [l], sp, mk: m === 'post' ? 'close' : 'now', xd: { en: [op, 'opens again'], band: [0.5, 'Closed'] } };
 }
 
-export default function Banner({ d, acct, m, at, hide }: { d: any; acct: Acct; m: Moment; at: string; hide: boolean }) {
+type Pack = { S?: Story[] } | null;
+/** `now` this session's stories, `all` the longer ones, both from the finder (sunny-stories). */
+export default function Banner({ d, now, all, acct, m, at, hide }: { d: any; now: Pack; all: Pack; acct: Acct; m: Moment; at: string; hide: boolean }) {
   const el = useRef<HTMLDivElement>(null), feed = useRef<Feed | null>(null), mb = useRef<B | null>(null);
   // `at` is here so a holiday, an early close or the last ten minutes are looked up again as the clock runs
   const day = useMemo(() => odd(d, m), [d, m, at]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const who = turns(d, acct, part(d, m), key(m), hide);
-  feed.current = { key: `${m}${acct}${hide ? 'h' : ''}${d ? '' : '-'}`, moment: m, turns: who, cd: m === 'open' ? left() : '', round: [...(day ? [day] : []), ...((d?.rounds?.[m] as Story[]) ?? [])] };
+  const who = turns(d, acct, part(d, m), key(m), hide), heaps: Heaps = d ? { odd: day, home: (d.rounds?.[m] as Story[]) ?? [], now: now?.S ?? [], all: all?.S ?? [] } : NONE;
+  feed.current = { key: `${m}${acct}${hide ? 'h' : ''}${d ? '' : '-'}`, moment: m, turns: who, cd: m === 'open' ? left() : '', heaps };
   useEffect(() => { const b = (mb.current = mountBanner(el.current!, () => feed.current!)); return () => { mb.current = null; b.stop(); }; }, []);
   useEffect(() => { mb.current?.redraw(); });
   // the last ten minutes count down by the second
@@ -59,7 +62,7 @@ export default function Banner({ d, acct, m, at, hide }: { d: any; acct: Acct; m
     return () => { sc.removeEventListener('scroll', paint); window.removeEventListener('resize', rs); };
   }, []);
 
-  const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${feed.current.round.filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}`;
+  const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${[...heaps.home.slice(0, 5), ...heaps.now.slice(0, 5)].filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}`;
   // a click anywhere brings the next story; the dots under the chart are buttons of their own, so this is a group, not a button
   return <div ref={el} role="group" aria-label={say} title="Click for the next one" onClick={() => mb.current?.next()} style={{ position: 'relative', width: '100%', height: '100%', cursor: 'pointer', fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />;
 }

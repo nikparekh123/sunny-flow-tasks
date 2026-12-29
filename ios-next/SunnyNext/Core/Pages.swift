@@ -82,14 +82,14 @@ final class Pages {
         users[k, default: 0] += 1; defer { users[k, default: 1] -= 1 }
         while !Task.isCancelled {
             await s.load(acct.rawValue, page)
-            let m = Days.moment(), wait: Double = m == .open ? 15 : m == .weekend ? 120 : 45
+            let m = Days.moment(), wait: Double = page.hasPrefix("market") ? 300 /* the market stories are made a few times a day */ : m == .open ? 15 : m == .weekend ? 120 : 45
             try? await Task.sleep(for: .seconds(wait), tolerance: .seconds(1))
         }
     }
     /** Back from the background: everything on screen asks at once. */
     func again() { for (k, n) in users where n > 0 { if let s = slots[k] { let p = k.split(separator: "#")[0].split(separator: "/", maxSplits: 1).map(String.init); Task { await s.load(p[0], p[1]) } } } }
     /** When the numbers on the screen were last updated. */
-    func updated() -> Date? { users.filter { $0.value > 0 }.compactMap { slots[$0.key]?.last }.max() }
+    func updated() -> Date? { users.filter { $0.value > 0 && !$0.key.contains("/market") }.compactMap { slots[$0.key]?.last }.max() }
     func drop() { slots.values.forEach { $0.drop() }; Kept.clear() }
 }
 extension View {
