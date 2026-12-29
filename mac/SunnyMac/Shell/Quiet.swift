@@ -18,7 +18,15 @@ import SwiftUI
     var a: Double { near || keys ? 1 : down.contains(Self.part) ? 0.14 : 0.82 }
     /** From the top edge down to here the mouse brings it back; on Sundial that is down to the end of its tabs. */
     static let reach: CGFloat = 96
-    static var zone: CGFloat { let a = AppState.shared.at; return a.co == nil && a.tab == .sundial ? Dist.tabs + Dist.tabsHigh : reach }
+    static var zone: CGFloat { let a = AppState.shared.at; return a.co == nil && a.tab == .sundial ? Dist.near : reach }
+}
+/** How far the page of Sundial is scrolled, up to where its tabs stay: the name and whose numbers ride up with it. */
+@Observable final class Ride {
+    static let shared = Ride()
+    private(set) var y: CGFloat = 0
+    func to(_ v: CGFloat) { let v = max(0, min(90, v)); if v != y { y = v } }
+    /** Another tab: everything is back. */
+    func back() { if y != 0 { withAnimation(Move.go(Move.ease(0.3))) { y = 0 } } }
 }
 /** A part of the toolbar that steps back. */
 struct StepsBack: ViewModifier {

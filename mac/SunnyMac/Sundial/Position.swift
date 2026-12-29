@@ -2,35 +2,60 @@
 import SwiftUI
 
 struct Position: View {
-    let n: Pos, d: SundialModel
+    let n: Pos, d: SundialModel, /** its place by size, and of how many */ at: Int, of: Int, tight: Bool
     @State private var app = AppState.shared
     @State private var mine = MineStore.shared
+    @State private var facts = Facts.shared
     @State private var day: Int?
     @State private var zoom: Int?
     @State private var since = false
     var body: some View {
-        let my = mine.set[n.t] ?? d.views[n.t] ?? .none, steps = Book.steps(d, n.t, n.nm, px: app.moment == .open ? n.px : nil).filter { $0.o.miss > 0 && !$0.o.steps.isEmpty }
+        let my = mine.set[n.t] ?? d.views[n.t] ?? .none, all = Book.steps(d, n.t, n.nm, px: app.moment == .open ? n.px : nil), side: CGFloat = tight ? 28 : Dist.beside, gap = Cards.gap(n, my, mine.rg.isEmpty ? d.rg : mine.rg)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Button { app.company(n.t) } label: { HStack(alignment: .firstTextBaseline, spacing: 7) { Text(n.nm).f(.title); Glyph(d: "M6 2.500L11.500 8 6 13.500", box: 16).stroke(C.mute, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 7 } } }.buttonStyle(Press()).accessibilityLabel("\(n.nm). Opens its page").accessibilityAddTraits(.isHeader)
                 Text(Fmt.price(n.px)).f(.text, C.mute)
-            }.oneLine().padding(EdgeInsets(top: 36, leading: Dist.beside, bottom: 16, trailing: Dist.beside))
+                HStack(alignment: .firstTextBaseline, spacing: 5) { Triangle(up: n.mv >= 0).fill(n.mv >= 0 ? C.green : C.red).frame(width: 11, height: 9.5); Text("\(Fmt.fix(abs(n.mv), 1))% \(d.sess == Days.today() ? "today" : "on \(Days.weekday(d.sess))")").f(.text) }
+                Spacer(minLength: 12)
+                HStack(alignment: .firstTextBaseline, spacing: 8) { ViewMarks(v: my.v, w: 11); Text(View5.name(my.v) ?? "No view set").f(.text, nil, .m); Text("Position \(at) of \(of)").f(.text, C.mute).padding(.leading, 10) }.accessibilityElement(children: .combine)
+            }.oneRow().frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).padding(EdgeInsets(top: tight ? 28 : 32, leading: side, bottom: tight ? 16 : 20, trailing: side))
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if !steps.isEmpty {
-                        Text("Steps to cover").f(.text, nil, .s).padding(.top, 8).accessibilityAddTraits(.isHeader)
-                        ForEach(steps, id: \.b) { s in VStack(alignment: .leading, spacing: 0) { if steps.count > 1 { Text(s.who).f(.text, C.ink2, .m).padding(.top, 14) }; StepsWide(s: s, hide: app.hidden) }.padding(.bottom, s.b == steps.last?.b ? Dist.part : 30) }
-                    }
-                    if n.opens, !n.legs.isEmpty || n.sh != 0 { pay(my) }
-                }.padding(EdgeInsets(top: 0, leading: Dist.beside, bottom: Dist.part, trailing: Dist.beside)).frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 16) {
+                    First(n: n, d: d, my: my, S: all, tight: tight)
+                    Box(h: "Coverage required for \(n.nm)", tight: tight) { cover(all) }
+                    if n.opens, !n.legs.isEmpty || n.sh != 0 { Box(h: "Payoff chart", tight: tight) { pay(my) } }
+                    Box(h: "Other data that matters", tight: tight) { Cells(L: other(my, all, gap), n: tight ? 3 : 4) }
+                    Box(h: "Notes", tight: tight) { Notes5(n: n, d: d) }
+                }.padding(EdgeInsets(top: 4, leading: side, bottom: tight ? 56 : 64, trailing: side)).frame(maxWidth: .infinity, alignment: .leading)
             }.tells("today")
-        }.contextMenu { CoMenuView(t: n.t) }
+        }.contextMenu { CoMenuView(t: n.t) }.task(id: app.acct) { Pages.shared.warm(app.acct.rawValue, "company:\(n.t)") }.keeps(app.acct, "company:\(n.t)").keeps(app.acct, "blend")
+    }
+    /** The steps of every account that misses shares, or the one sentence that says why there are none. */
+    @ViewBuilder private func cover(_ all: [S1]) -> some View {
+        let S = all.filter { $0.o.miss > 0 && !$0.o.steps.isEmpty }
+        if S.isEmpty { Text(covered(all)).f(.text, C.ink2).wraps() }
+        ForEach(S, id: \.b) { s in VStack(alignment: .leading, spacing: 0) { if S.count > 1 { Text(s.who).f(.text, nil, .m).padding(.bottom, 2) }; StepsWide(s: s, hide: app.hidden) }.padding(.top, S.count > 1 && s.b != S[0].b ? 34 : -10) }
+    }
+    private func covered(_ all: [S1]) -> String {
+        if n.cs == 0 { return "No calls sold, so nothing to cover." }
+        if all.contains(where: { $0.o.state == "noview" }) { return "Set your view for \(n.nm) and its steps show here." }
+        let one = n.cs == 1, a = one ? "Your 1 call is covered by" : "All \(Fmt.com(n.cs)) calls are covered by", sh = "your \(S1.shs(n.sh))", cb = n.cb == 1 ? "the 1 call you bought" : "the \(Fmt.com(n.cb)) calls you bought"
+        return a + " " + (n.sh == 0 ? cb : n.sh >= n.cs * 100 || n.cb == 0 ? sh : "\(sh) and \(cb)") + ". Nothing to add."
+    }
+    /** His other numbers. One that is not known is not there. */
+    private func other(_ my: Mine, _ all: [S1], _ gap: Gap?) -> [Cell] {
+        func gain(_ l: String, _ g: Gain?) -> Cell? { g.map { Cell(l: l, v: Fmt.usd($0.d, plus: true), c: C.pop($0.d), s: Cards.sg($0.p)) } }
+        let S = all.filter { $0.o.miss > 0 && !$0.o.steps.isEmpty }, G = S.compactMap(\.o.goal), fv = Say.Fair(my, n.px), p = n.prot ?? 0, h = Say.hedge(n)
+        var L: [Cell?] = [n.upD.map { Cell(l: "Since bought", v: Fmt.usd($0, plus: true), c: C.pop($0), s: n.up.map { Fmt.pct1($0) } ?? "") }, n.cb > 0 ? gain("Profit on calls bought", n.cbG) : nil, n.cs > 0 ? gain("Profit on calls sold", n.csG) : nil, n.ph > 0 ? gain("Profit on puts", n.phG) : nil, Cell(l: "Delta", v: Fmt.num(n.d), off: gap?.off ?? 0)]
+        if !S.isEmpty, fv != .none { L += [Cell(l: "Worth", v: Cards.span(my.lo ?? 0, my.hi ?? 0)), Cell(l: "To fair value", v: fv.box)] }
+        L += [n.tg.map { Cell(l: "Analysts", v: Fmt.strike($0 < 20 ? ($0 * 100).rounded() / 100 : $0.rounded()), s: Cards.sg(($0 / n.px - 1) * 100)) }, n.fall.map { Cell(l: "If it falls 20%", v: Fmt.usd($0, plus: true)) }]
+        if n.sh != 0 { L += [Cell(l: "Calls protect", v: p != 0 ? Fmt.pct1(p, plus: false) : "None", s: p != 0 && p < 100 ? "to \(Fmt.strike((n.px * (1 - p / 100)).rounded()))" : ""), Cell(l: "Hedge, if the market falls", v: h, s: h == "No help" ? "" : Fmt.usd(n.hb, plus: true))] }
+        if !S.isEmpty { L.append(Cell(l: "Cost of the shares to add", v: Fmt.usd(S.reduce(0) { $0 + $1.o.cost }))) }
+        if !G.isEmpty { L += [Cell(l: "Shares you hold, at the goal", v: Fmt.usd(G.reduce(0) { $0 + $1.held }, plus: true)), Cell(l: "Shares added, at the goal", v: Fmt.usd(G.reduce(0) { $0 + $1.add }, plus: true)), Cell(l: "Left to earn on the calls", v: Fmt.usd(G.reduce(0) { $0 + $1.left }, plus: true)), Cell(l: "Puts and interest", v: Fmt.usd(G.reduce(0) { $0 + $1.fee }, plus: true))] }
+        return L.compactMap { $0 }
     }
     @ViewBuilder private func pay(_ my: Mine) -> some View {
         let m = Payoff(n, Days.D(Days.now())), at = min(day ?? m.end, m.end), r = zoom ?? m.wide, L = m.line(at, r, since ? m.so : 0), g = Cards.gap(n, my, mine.rg.isEmpty ? d.rg : mine.rg), W = g.map { m.ways($0) } ?? []
-        if let e = n.el, e.count > 2 {
-            HStack(alignment: .firstTextBaseline, spacing: 9) { Circle().fill(e[2].hasPrefix("Helped") || e[2].hasPrefix("Ahead") ? C.gain : e[2].hasPrefix("Hurt") ? C.loss : e[2].hasPrefix("Behind") ? C.yellow : C.mute).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }; Text(e[0]).f(.text, nil, .m).oneLine(); Text(e[1]).f(.text, C.ink2).wraps() }.padding(.bottom, 20)
-        }
         PayChart(m: m, L: L, t: at, r: r, plus: since ? m.so : 0, since: $since, hide: app.hidden)
         controls(m, at, r).padding(.top, 18)
         facts(m, L).padding(.top, 28)
@@ -53,10 +78,8 @@ struct Position: View {
     }
     private func facts(_ m: Payoff, _ L: Payoff.Line) -> some View {
         func one(_ l: String, _ v: String, _ s: String, _ x: String = "") -> some View { VStack(alignment: .leading, spacing: 1) { Text(l).f(.note, C.mute).oneLine(); Text(v).f(.part).wraps(); Text(s).f(.note, C.mute).wraps(); if !x.isEmpty { Text(x).f(.note).wraps() } }.frame(maxWidth: .infinity, alignment: .topLeading).accessibilityElement(children: .combine) }
-        return Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 20) {
-            GridRow { one("Most you can make", L.mx.map { Fmt.usd($0, plus: true) } ?? "No limit", L.mxs); one("Most you can lose", L.mn.map { Fmt.usd($0, plus: true) } ?? "No limit", L.mns, L.mnp); one("You break even at", L.be, L.bes) }
-            GridRow { There.Delta(m: m, one: { AnyView(one($0, $1, $2)) }); There.Decay(m: m, one: { AnyView(one($0, $1, $2)) }); Color.clear.frame(height: 1) }
-        }
+        let a = one("Most you can make", L.mx.map { Fmt.usd($0, plus: true) } ?? "No limit", L.mxs), b = one("Most you can lose", L.mn.map { Fmt.usd($0, plus: true) } ?? "No limit", L.mns, L.mnp), c = one("You break even at", L.be, L.bes), d = There.Delta(m: m, one: { AnyView(one($0, $1, $2)) }), e = There.Decay(m: m, one: { AnyView(one($0, $1, $2)) })
+        return Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 22) { if tight { GridRow { a; b; c }; GridRow { d; e; Color.clear.frame(height: 1) } } else { GridRow { a; b; c; d; e } } }
     }
     private func back(_ g: Gap, _ W: [Payoff.Way], _ view: String) -> some View {
         func s(_ v: Int) -> String { v < 0 ? "\(Fmt.minus)\(-v)" : "\(v)" }
@@ -74,40 +97,21 @@ struct StepsWide: View, Equatable {
     var body: some View {
         let o = s.o, past = o.state == "past"
         VStack(alignment: .leading, spacing: 0) {
-            // side by side, or under each other where the window is small
-            ViewThatFits(in: .horizontal) { HStack(alignment: .bottom, spacing: 24) { lead; Spacer(minLength: 0); held }; VStack(alignment: .leading, spacing: 16) { lead; held } }.padding(.top, 16)
+            lead
             if !o.steps.isEmpty {
-                if !o.say.isEmpty, !past { HStack(alignment: .firstTextBaseline, spacing: 8) { Circle().fill(o.tone == "r" ? C.red : o.tone == "y" ? C.yellow : C.mute).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }; Text(note).f(.text, o.tone.isEmpty ? C.ink2 : C.ink, o.tone.isEmpty ? .r : .m).wraps() }.padding(.top, 16) }
+                if !o.say.isEmpty { HStack(alignment: .firstTextBaseline, spacing: 8) { Circle().fill(o.tone == "r" ? C.red : o.tone == "y" ? C.yellow : C.mute).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }; Text(note).f(.text, o.tone.isEmpty ? C.ink2 : C.ink, o.tone.isEmpty ? .r : .m).wraps() }.padding(.top, 16) }
                 Race(s: s, w: w).padding(.top, 26).padding(.horizontal, 8)
                 if o.sets.count > 1 { table.padding(.top, 18) }
-                Hair().padding(.top, 18)
-                sums.padding(.top, 16)
             }
         }
     }
+    /** What was reached, and the next step with how far it is. */
     @ViewBuilder private var lead: some View {
-        let o = s.o, t = s.hit.first ?? s.next
-        if o.state == "past", let k = o.sets.first { head("Past the strike", true, S1.pr(k.k), ["\(Fmt.com(o.miss)) shares still missing", s.over(k.k)].filter { !$0.isEmpty }.joined(separator: ", ")) }
-        else if let t, !s.quiet { let r = t.st == .reached; head(r ? "Reached" : "Next step", r, S1.pr(t.p), r ? [S1.and(t.q, t.u), s.over(t.p)].filter { !$0.isEmpty }.joined(separator: ", ") : S1.away(o.away)) }
-        else { Text(o.say).f(.part, C.ink2, .m).wraps() }
-    }
-    private var held: some View { HStack(spacing: 36) { big("Calls sold", Fmt.com(s.o.cs)); big("Shares held", Fmt.com(s.i.sh)); if s.i.cb > 0 { big("Calls bought", Fmt.com(s.i.cb)) }; big("Missing", Fmt.com(s.o.miss)) } }
-    /** What it adds up to: one line, or two of three. */
-    @ViewBuilder private var sums: some View {
-        let o = s.o, cost = big("Cost of the shares", Fmt.usd(o.cost))
-        if let g = o.goal {
-            let a = big("Shares you hold", Fmt.usd(g.held, plus: true)), b = big("Shares added", Fmt.usd(g.add, plus: true)), c = big("Left to earn on the calls", Fmt.usd(g.left, plus: true)), d = big("Puts and interest", Fmt.usd(g.fee, plus: true))
-            let all = { (x: HorizontalAlignment) in VStack(alignment: x, spacing: 0) { Text("Profit from today, at the goal").f(.note, C.mute); Text(Fmt.usd(g.all, plus: true)).f(.part, g.all < 0 ? C.loss : C.gain) }.oneLine().accessibilityElement(children: .combine) }
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 40) { cost; a; b; c; d; Spacer(minLength: 0); all(.trailing) }
-                Grid(alignment: .topLeading, horizontalSpacing: 40, verticalSpacing: 16) { GridRow { cost; a; b }; GridRow { c; d; all(.leading) } }
-            }
-        } else { cost }
+        let o = s.o, a = s.hit.last.map { x in "Reached \(S1.pr(x.p))" + { $0.isEmpty ? "" : ", \($0)" }(s.over(x.p)) } ?? "", b = s.next.map { "Next \(S1.pr($0.p)), \(S1.away(o.away))" } ?? ""
+        if !a.isEmpty || !b.isEmpty { HStack(spacing: 14) { if !a.isEmpty { Text(a).f(.text, C.yellow, .m) }; if !b.isEmpty { Text(b).f(.text, C.mute) } }.oneLine().padding(.bottom, 4) } else if s.quiet { Text(o.say).f(.text, C.ink2).wraps() }
     }
     /** On the day it closed above, the next close is the one that can take it back. */
-    private var note: String { !s.hit.isEmpty && s.over(s.top) == "closed above it today" ? s.o.say.replacingOccurrences(of: ". If it closes below today,", with: " today. If the next close is below it,") : s.o.say }
-    private func head(_ a: String, _ y: Bool, _ b: String, _ c: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(a).f(.note, y ? C.yellow : C.mute, y ? .s : .r); HStack(alignment: .firstTextBaseline, spacing: 10) { Text(b).f(.title); Text(c).f(.text, C.ink2) } }.oneLine().accessibilityElement(children: .combine) }
-    private func big(_ a: String, _ b: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(a).f(.note, C.mute); Text(b).f(.part) }.oneLine().accessibilityElement(children: .combine) }
+    private var note: String { s.o.state == "past" ? s.o.say.replacingOccurrences(of: #", [0-9,]+ shares? still missing"#, with: "", options: .regularExpression) : !s.hit.isEmpty && s.over(s.top) == "closed above it today" ? s.o.say.replacingOccurrences(of: ". If it closes below today,", with: " today. If the next close is below it,") : s.o.say }
     private var table: some View {
         VStack(spacing: 0) {
             ForEach(Array((s.o.steps + s.o.done).enumerated()), id: \.offset) { _, x in
@@ -123,7 +127,7 @@ struct StepsWide: View, Equatable {
     }
     private func cell(_ t: String, _ c: Color, _ w: Type.W) -> some View { Text(t).f(.text, c, w).oneLine().frame(maxWidth: .infinity, alignment: .leading) }
 }
-/** A race: today is where the runner is, a numbered stop for each step, a flag at each strike, the profit under the last flag. */
+/** A race: today is where the runner is, a numbered stop for each step, a flag at each strike. */
 private struct Race: View {
     let s: S1, w: DotWait
     var body: some View {
@@ -142,12 +146,11 @@ private struct Race: View {
                 }
                 Circle().fill(C.ink).frame(width: 14, height: 14).background(Circle().fill(C.card).padding(-4)).offset(x: min(W - 14, max(0, nx - 7)), y: LY - 7)
                 VStack(spacing: 0) { Text("Today").f(.note, C.mute); Text(S1.pr(StepsRules.whole(px))).f(.text, nil, .s) }.oneLine().modifier(At(x: nx, w: W)).offset(y: o.sets.contains { abs(X($0.k) - nx) < W * 0.07 } ? 3 : 21)
-                if let g { VStack(alignment: .trailing, spacing: 0) { Text(Fmt.usd(g.all, plus: true)).f(.title, g.all < 0 ? C.loss : C.gain); Text("at the goal").f(.note, C.mute) }.oneLine().frame(width: W, alignment: .trailing).offset(y: LY + 18) }
                 // the card stands over its dot, whatever is there
                 if let x = S.first(where: { $0.n == w.card }) { DotCard(x: x).modifier(At(x: X(x.p) + 40, w: W + 80)).offset(x: -40).frame(height: 0, alignment: .bottom).offset(y: LY - 26).transition(.opacity).id(x.n) }
             }.frame(width: W, height: z.size.height, alignment: .topLeading).overlay(MouseAt { p in w.on(p.flatMap { p in S.min { abs(X($0.p) - p.x) < abs(X($1.p) - p.x) }.flatMap { max(abs(X($0.p) - p.x), abs(LY - p.y)) <= 12 ? $0.n : nil } }) })
             .onChange(of: z.frame(in: .global).minY) { w.off() }.onDisappear { w.off() }
-        }.frame(height: LY + (one ? 82 : 66)).accessibilityElement(children: .ignore).accessibilityLabel(S1.tell([s], s.nm))
+        }.frame(height: LY + (one ? 82 : 24)).accessibilityElement(children: .ignore).accessibilityLabel(S1.tell([s], s.nm))
     }
     /** Two steps very close are one stop. The list below names both. */
     private func stops(_ A: [Step], _ X: (Double) -> CGFloat, _ W: CGFloat, _ one: Bool) -> [Step] { var seen: CGFloat = -99; return A.filter { x in let y = X(x.p); if !one, x.st == .waiting, y - seen < max(26, W * 0.022) { return false }; seen = y; return true } }
@@ -186,7 +189,7 @@ struct PayChart: View {
                     Text("If \(m.n.nm) is at \(em(Payoff.px(x))) on \(Days.wdays[q.w]) \(q.mdy) · \(since ? "from today" : "since bought") \(em(Fmt.glue(Fmt.usd(other, plus: true))))").f(.note, C.mute).wraps()
                 }
                 Spacer(minLength: 0)
-                Picker("", selection: $since) { Text("From today").tag(false); Text("Since bought").tag(true) }.pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 6)
+                Switch2(L: [(false, "From today"), (true, "Since bought")], on: $since, name: "Counted from").padding(.top, 4)
             }
             GeometryReader { g in
                 let G = Geo(L, g.size.width, T, B), labs = labels(G), D = m.L.filter { $0.e >= t && $0.K > L.lo && $0.K < L.hi }

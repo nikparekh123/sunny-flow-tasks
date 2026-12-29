@@ -29,10 +29,20 @@ const SWAPS: Record<string, Swap[]> = {
   'sundial/CoverDraw.ts': [['H += `<span style="position:absolute;left:${y.toFixed(1)}%;top:7px;', 'H += `<span data-stp="${x.n}|${x.p}|${x.q}|${x.k}" style="position:absolute;left:${y.toFixed(1)}%;top:7px;'], ['<span aria-hidden="true" style="position:relative;display:block;height:24px">', '<span aria-hidden="true" data-trk style="position:relative;display:block;height:24px">'], ["background:${on ? INK : 'transparent'};color:${on ? '#161616' : I2}", "background:${on ? 'rgba(255,255,255,.11)' : 'transparent'};color:${on ? '#fff' : I2}"], ['border-radius:999px;background:#25262A">${TIMES', 'border-radius:999px;background:rgba(255,255,255,.04)">${TIMES']],
   // every dot of a timeline says which step it is: its number, price, shares and strike (src/mac/dots.ts)
   'sundial/StepsDraw.ts': [['H += `<span style="position:absolute;left:${y.toFixed(2)}%;top:${LY - 12}px;', 'H += `<span data-stp="${x.n}|${x.p}|${x.q}|${x.k}" style="position:absolute;left:${y.toFixed(2)}%;top:${LY - 12}px;'], ['return `<div style="display:grid;grid-template-columns:44px repeat(4', 'return `<div data-stp="${x.n}|${x.p}|${x.q}|${x.k}" style="display:grid;grid-template-columns:44px repeat(4']],
-  'sundial/Forecast.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '4px 48px 72px'", "padding: 'var(--under) var(--side) var(--part)'"]],
-  'sundial/Coverage.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '24px 48px 80px'", "padding: 'var(--under) var(--side) var(--part)'"], ['- 110, behavior', '- 60, behavior'],
+  'sundial/Forecast.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '4px 48px 72px'", "padding: 'calc(var(--top) + 4px) var(--side) var(--part)'"]],
+  'sundial/Coverage.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '24px 48px 80px'", "padding: 'var(--top) var(--side) var(--part)'"], ['- 110, behavior', '- 60, behavior'],
     ["const h = useMemo(() => board(A, st, known)", "useEffect(() => { const f = (e: Event) => { const t = (e as CustomEvent).detail, o = now.current.find((x) => x.t === t); if (o) { go.current = keyOf(o); setSt((x) => ({ ...x, f: 'all', open: keyOf(o), cov: x.cov || !!o.state && !o.miss })); } }; window.addEventListener('mac-cover', f); return () => window.removeEventListener('mac-cover', f); }, []);\n  const h = useMemo(() => board(A, st, known)"]],
-  'sundial/Planner.tsx': [["height: 'min(732px,calc(100vh - 88px))'", "height: 'min(732px,calc(100vh - 56px))'"], ["position: 'sticky', top: 64,", "position: 'sticky', top: 28,"], ["position: 'sticky', top: 48, zIndex: 2", "position: 'sticky', top: 0, zIndex: 2"]],
+  'sundial/Planner.tsx': [["height: 'min(732px,calc(100vh - 88px))'", "height: 'min(732px,calc(100vh - 56px))'"], ["position: 'sticky', top: 64,", "position: 'sticky', top: 30, marginBottom: 'calc(26px - var(--part))',"],   // at the very end of a scroll the list still stands under the tabs
+    // the thin line of the score stands under the tabs. What scrolls away does not look out between the two
+    ["background: C.page, borderBottom: `1px solid ${HAIR}`, whiteSpace: 'nowrap'", "background: C.page, boxShadow: `0 -48px 0 ${C.page}`, borderBottom: `1px solid ${HAIR}`, whiteSpace: 'nowrap'"],
+    // while nothing is picked the right side is Allocation, and the score stands in it (package of 29 December, part 7)
+    [/<div style=\{\{ display: 'flex', flex: 1, boxSizing: 'border-box', borderRadius: 28, border: `1\.5px dashed \$\{TRK\}`[^>]*>Pick a company on the left and its card shows here<\/div>/, '<Allocation />'],
+    ["<div ref={hero} aria-live=\"polite\" style={{ position: 'relative', zIndex: 1, ...col(2) }}>", "<div ref={hero} aria-live=\"polite\" style={{ position: 'relative', zIndex: 1, ...col(2), ...(n ? {} : { display: 'none' }) }}>"],
+    ["import { price, strike, usd }", "import Allocation from '@/mac/Allocation';\nimport { price, strike, usd }"]],
+  // the check's clock is the app's: the button beside the tabs and the card here always show the same step
+  'sundial/FcCheck.tsx': [["const tell = () => S.subs.forEach((f) => f());", "const tell = () => S.subs.forEach((f) => f());\nconst M = { id: '', k: -1 }; window.addEventListener('mac-check', (e) => { const [id, k] = (e as CustomEvent<[string, number]>).detail; M.id = id; M.k = k; if (S.c?.id === id && S.k !== k) { S.k = k; tell(); } });"],
+    ["if (k >= A.rest || !S.subs.size) return;", "if (k < A.ans || k >= A.rest || !S.subs.size || (M.id === c.id && M.k === k)) return;"],
+    ["S.k = !less() && r.some((x) => !old.includes(x)) ? 0 : at(c).rest;", "void k; void r; void old; void less; S.k = M.id === c.id ? M.k : at(c).rest;"]],
 };
 function mac(): Plugin {
   const done = new Set<string>();

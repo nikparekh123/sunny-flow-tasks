@@ -20,7 +20,7 @@ struct Root: View {
         .frame(minWidth: 1100, minHeight: 668)   // with macOS's own strip of 32 this is the small window, 1100 by 700
         .overlay { if on { Panels() } }
         .background(WindowSetup(at: app.at))
-        .sheet(item: Binding { app.sheet } set: { app.sheet = $0 }) { SheetView(s: $0) }
+        .sheet(item: Binding { app.sheet } set: { app.sheet = $0 }) { if $0 == .hedge { HedgeWindow() } else { SheetView(s: $0) } }
         .onChange(of: ses.step, initial: true) { _, s in if s == .on { Heart.shared.on(); Webs.shared.warm() } else if s == .out { Heart.shared.off() } }
         .onAppear { Door.opener = { openWindow(id: "main") } }
         .preferredColorScheme(.dark).tint(C.ink)

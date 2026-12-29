@@ -7,7 +7,7 @@ nonisolated enum Acct: String, Sendable, CaseIterable { case T, S, N
 nonisolated enum Tab: Int, Sendable, CaseIterable { case home, sundial, performance, research
     var name: String { ["Home", "Sundial", "Performance", "Research"][rawValue] }
 }
-nonisolated enum Sheet: String, Identifiable, Sendable { case news, keys; var id: String { rawValue } }
+nonisolated enum Sheet: String, Identifiable, Sendable { case news, keys, hedge; var id: String { rawValue } }
 nonisolated enum SundialTab: Int, Sendable, CaseIterable { case today, forecast, planner, coverage
     var name: String { ["Today", "Forecast", "Planner", "Coverage"][rawValue] }
 }

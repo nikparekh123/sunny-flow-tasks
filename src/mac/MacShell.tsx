@@ -37,6 +37,8 @@ const words = () => {
 };
 
 let low = false; const down = (y: boolean) => { if (y !== low) { low = y; post({ do: 'down', y }); } };
+/** Sundial's name and tabs, which the window has, ride up with the page. */
+let rode = 0; const ride = (e: Element | null) => { const y = Math.max(0, Math.min(90, e?.scrollTop ?? 0)); if (y !== rode) { rode = y; post({ do: 'ride', y }); } };
 const none = { current: null };
 export default function MacShell() {
   const page = word.page, [path, setPath] = useState(location.pathname), sc = useRef<HTMLDivElement>(null), tops = useRef<Record<string, number>>({}), was = useRef(path), home = page === 'home';
@@ -44,17 +46,18 @@ export default function MacShell() {
   useEffect(() => {
     listen({
       state: take, came, seen,
-      go: (p: string) => { tops.current[was.current] = sc.current?.scrollTop ?? 0; was.current = p; flushSync(() => setPath(p)); down((sc.current?.scrollTop ?? 0) > 12); },
+      go: (p: string) => { tops.current[was.current] = sc.current?.scrollTop ?? 0; was.current = p; flushSync(() => setPath(p)); down((sc.current?.scrollTop ?? 0) > 12); if (page === 'sundial') ride(sc.current); },
       top: () => { if (sc.current) sc.current.scrollTop = 0; },
       on: (b: boolean) => { document.documentElement.dataset.on = b ? '1' : ''; front(b); stand(b, page === 'home'); if (b) window.dispatchEvent(new Event('mac-on')); },
       copy: () => post({ do: 'copy', t: words() }),
       cover: (t: string) => window.dispatchEvent(new CustomEvent('mac-cover', { detail: t })),
+      check: (id: string, k: number) => window.dispatchEvent(new CustomEvent('mac-check', { detail: [id, k] })),
     });
     post({ do: 'ready' });
     // what the mouse is over when he presses the right button
     const menu = (e: MouseEvent) => { const el = e.target as Element, a = el.closest('a[href*="/research/"]')?.getAttribute('href')?.split('/research/')[1]; post({ do: 'under', t: a ?? near(el) ?? (page === 'company' ? decodeURIComponent(was.current.split('/')[2] ?? '') : null) }); };
     // the toolbar steps back as soon as he has scrolled any part of the page
-    const roll = (e: Event) => { const t = e.target as Element; if (t instanceof Element && t.scrollHeight > t.clientHeight + 4) down(t.scrollTop > 12); };
+    const roll = (e: Event) => { const t = e.target as Element; if (t instanceof Element && t.scrollHeight > t.clientHeight + 4) down(t.scrollTop > 12); if (page === 'sundial' && t === sc.current) ride(t); };
     document.addEventListener('contextmenu', menu, true); document.addEventListener('scroll', roll, { capture: true, passive: true }); return () => { document.removeEventListener('contextmenu', menu, true); document.removeEventListener('scroll', roll, true); };
   }, [page]);
   // another company opens at its top; back in the same one, he is where he was

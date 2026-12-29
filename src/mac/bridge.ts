@@ -4,7 +4,7 @@ export type Kind = 'home' | 'sundial' | 'performance' | 'research' | 'company';
 export interface Word { page: Kind; acct: 'S' | 'N' | 'T'; accts: ('S' | 'N' | 'T')[]; hide: boolean; uid: string; online: boolean; less: boolean; now: number; room: Record<string, number> }
 interface Hands { sunny?: { postMessage(m: unknown): void }; ask?: { postMessage(m: unknown): Promise<{ status: number; body: string }> } }
 const w = window as unknown as { sunnyMac?: Word; webkit?: { messageHandlers?: Hands }; __sunny?: unknown }, H = w.webkit?.messageHandlers ?? {};
-export const word: Word = w.sunnyMac ?? { page: 'research', acct: 'T', accts: ['S', 'N', 'T'], hide: false, uid: '', online: true, less: false, now: 0, room: { wide: 56, small: 40, first: 108, under: 32, part: 72 } };
+export const word: Word = w.sunnyMac ?? { page: 'research', acct: 'T', accts: ['S', 'N', 'T'], hide: false, uid: '', online: true, less: false, now: 0, room: { wide: 56, small: 40, first: 108, under: 124, underlow: 104, part: 72 } };
 Object.entries(word.room).forEach(([k, v]) => document.documentElement.style.setProperty(`--${k}`, `${v}px`));   // all distances come from the app (Dist in Theme.swift)
 export const post = (m: Record<string, unknown>) => { try { H.sunny?.postMessage(m); } catch { /* not inside the app */ } };
 export const log = (t: string) => post({ do: 'log', t });
@@ -23,7 +23,16 @@ if (word.now) {   // only in tests: the same pretend time as the app around it
   const D = Date, off = word.now - D.now();
   // a locked screen draws nothing, so the clock of the drawings would stand still
   window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 16); window.cancelAnimationFrame = (i) => clearTimeout(i);
-  window.IntersectionObserver = class { constructor(private f: IntersectionObserverCallback) {} observe(e: Element) { setTimeout(() => this.f([{ isIntersecting: true, target: e } as IntersectionObserverEntry], this as unknown as IntersectionObserver), 30); } unobserve() {} disconnect() {} takeRecords() { return []; } } as unknown as typeof IntersectionObserver;
+  window.IntersectionObserver = class {
+    private L = new Map<Element, string>(); private t = 0; private m: number[];
+    constructor(private f: IntersectionObserverCallback, private o: IntersectionObserverInit = {}) { const m = (o.rootMargin ?? '0px').split(/\s+/).map(parseFloat); this.m = [m[0], m[1] ?? m[0], m[2] ?? m[0], m[3] ?? m[1] ?? m[0]]; }
+    private look = () => {
+      const r = this.o.root instanceof Element ? this.o.root.getBoundingClientRect() : { top: 0, left: 0, right: innerWidth, bottom: innerHeight }, [a, b, c, d] = this.m, E: IntersectionObserverEntry[] = [];
+      this.L.forEach((was, e) => { const q = e.getBoundingClientRect(), on = e.getClientRects().length > 0 && q.bottom >= r.top - a && q.top <= r.bottom + c && q.right >= r.left - d && q.left <= r.right + b, k = String(on); if (k !== was) { this.L.set(e, k); E.push({ isIntersecting: on, target: e, boundingClientRect: q } as IntersectionObserverEntry); } });
+      if (E.length) this.f(E, this as unknown as IntersectionObserver);
+    };
+    observe(e: Element) { this.L.set(e, ''); if (!this.t) this.t = window.setInterval(this.look, 60); } unobserve(e: Element) { this.L.delete(e); } disconnect() { clearInterval(this.t); this.t = 0; this.L.clear(); } takeRecords() { return []; }
+  } as unknown as typeof IntersectionObserver;
   window.ResizeObserver = class { private L = new Map<Element, string>(); private t = 0; constructor(private f: ResizeObserverCallback) {} private look = () => { const E: ResizeObserverEntry[] = []; this.L.forEach((was, e) => { const r = e.getBoundingClientRect(), k = `${r.width} ${r.height}`; if (k !== was) { this.L.set(e, k); E.push({ target: e, contentRect: r } as ResizeObserverEntry); } }); if (E.length) this.f(E, this as unknown as ResizeObserver); }; observe(e: Element) { this.L.set(e, ''); if (!this.t) this.t = window.setInterval(this.look, 60); } unobserve(e: Element) { this.L.delete(e); } disconnect() { clearInterval(this.t); this.t = 0; this.L.clear(); } } as unknown as typeof ResizeObserver;
   window.Date = class extends D { constructor(...a: unknown[]) { if (a.length) super(...(a as [number])); else super(D.now() + off); } static now() { return D.now() + off; } } as DateConstructor;
 }

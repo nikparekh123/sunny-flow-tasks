@@ -55,21 +55,26 @@ final class Web: WKWebView {
 
     /** What every page has to know: whose numbers, hidden or not, the size of the window, the time. */
     private func word(_ p: WebPage) -> String {
-        let a = AppState.shared, d: [String: Any] = ["page": p.rawValue, "acct": a.acct.rawValue, "accts": a.accts.map(\.rawValue), "hide": a.hidden, "uid": a.uid ?? "", "online": Pages.shared.online, "less": Debug.less, "room": ["wide": Dist.wide, "small": Dist.small, "first": Dist.first, "under": Dist.under, "part": Dist.part], "now": Debug.url == nil ? 0 : Days.now().timeIntervalSince1970 * 1000]
+        let a = AppState.shared, d: [String: Any] = ["page": p.rawValue, "acct": a.acct.rawValue, "accts": a.accts.map(\.rawValue), "hide": a.hidden, "uid": a.uid ?? "", "online": Pages.shared.online, "less": Debug.less, "room": ["wide": Dist.wide, "small": Dist.small, "first": Dist.first, "under": Dist.under, "underlow": Dist.underLow, "part": Dist.part], "now": Debug.url == nil ? 0 : Days.now().timeIntervalSince1970 * 1000]
         return String(decoding: (try? JSONSerialization.data(withJSONObject: d)) ?? Data("{}".utf8), as: UTF8.self)
     }
+    private var step: (String, Int)?
     private func tell(_ p: WebPage, _ js: String) { if ready.contains(p) { made[p]?.evaluateJavaScript("window.__sunny&&(\(js))") } }
     func state() { for p in made.keys { tell(p, "__sunny.state(\(word(p)))") } }
     /** A newer package of a page came. */
     func came(_ k: String) { for p in made.keys { tell(p, "__sunny.came('\(k)')") } }
     func go(_ p: WebPage, _ path: String) { _ = view(p); tell(p, "__sunny.go('\(path)')") }
     func company(_ t: String) { guard t != co else { tell(.company, "__sunny.top()"); return }; co = t; go(.company, "/research/\(t.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? t)") }
+    /** Another tab of Sundial opens at its top. */
+    func top(_ p: WebPage) { tell(p, "__sunny.top()") }
     /** Home's page is taller than the window: this is the part he sees. */
     func seen(_ y: CGFloat, _ h: CGFloat) { part = (y, h); tell(.home, "__sunny.seen(\(Int(y)),\(Int(h)))") }
     /** Cmd C on a page of the web: it knows its own numbers. */
     func copy(_ p: WebPage) { tell(p, "__sunny.copy()") }
     /** Coverage scrolls to a company. */
     func cover(_ t: String) { _ = view(.sundial); tell(.sundial, "__sunny.cover('\(t)')") }
+    /** At which step the hedge check is: Forecast's card follows the button. */
+    func check(_ id: String, _ k: Int) { step = (id, k); if let q = try? JSONEncoder().encode(id) { tell(.sundial, "__sunny.check&&__sunny.check(\(String(decoding: q, as: UTF8.self)),\(k))") } }
     /** Is it the page on screen? What waits behind stands still. */
     func view(_ p: WebPage, on: Bool) { guard shown.contains(p) != on else { return }; if on { shown.insert(p) } else { shown.remove(p) }; tell(p, "__sunny.on(\(on))") }
     func drop() { made.values.forEach { $0.stopLoading(); $0.removeFromSuperview() }; made = [:]; ready = []; tall = 0; co = ""; WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {} }
@@ -80,7 +85,7 @@ final class Web: WKWebView {
     fileprivate func heard(_ j: J, _ w: WKWebView?) {
         let p = made.first { $0.value === w }?.key
         switch j["do"].s {
-        case "ready": if let p { ready.insert(p); state(); if p == .home { seen(part.0, part.1) }; if p == .company, !co.isEmpty { tell(p, "__sunny.go('/research/\(co)')") }; if p == .sundial { tell(p, "__sunny.go('/sundial/\(max(1, AppState.shared.at.view.rawValue) == 1 ? "forecast" : AppState.shared.at.view.name.lowercased())')") }; tell(p, "__sunny.on(\(shown.contains(p)))") }
+        case "ready": if let p { ready.insert(p); state(); if p == .home { seen(part.0, part.1) }; if p == .company, !co.isEmpty { tell(p, "__sunny.go('/research/\(co)')") }; if p == .sundial { tell(p, "__sunny.go('/sundial/\(max(1, AppState.shared.at.view.rawValue) == 1 ? "forecast" : AppState.shared.at.view.name.lowercased())')") }; tell(p, "__sunny.on(\(shown.contains(p)))"); if p == .sundial, let s = step { check(s.0, s.1) } }
         case "tall": let h = CGFloat(j["h"].d); if h > 100, abs(h - tall) > 0.5 { tall = h }
         case "use": Pages.shared.use(j["a"].s, j["p"].s)
         case "done": Pages.shared.done(j["a"].s, j["p"].s)
@@ -91,6 +96,7 @@ final class Web: WKWebView {
         case "acct": if let a = Acct(rawValue: j["a"].s) { AppState.shared.acct = a }
         case "tick": Haptic.tick()
         case "down": if let p { Quiet.shared.scrolled(p.rawValue, j["y"].d == 1) }
+        case "ride": if AppState.shared.at.view != .today { Ride.shared.to(j["y"].d) }
         case "copy": Copy.text(j["t"].s)
         case "log": #if DEBUG
             print("WEB", p?.rawValue ?? "", j["t"].s)
@@ -105,7 +111,7 @@ enum Lists {
         let k = "list-" + path; if let j = await read(k) { if Date().timeIntervalSince1970 - j.1 > 86400 { Task { _ = await fetch(path, head, k) } }; return (200, j.0) }
         return await fetch(path, head, k)
     }
-    private static func fetch(_ path: String, _ head: [String: String], _ k: String) async -> (Int, String) { let r = await API.shared.pass(path, "GET", head, nil); if r.0 == 200 || r.0 == 206 { await write(k, r.1) }; return r }
+    private static func fetch(_ path: String, _ head: [String: String], _ k: String) async -> (Int, String) { let r = await API.shared.pass(path, "GET", head, nil); if r.0 == 200 || r.0 == 206, r.1.count > 2 { await write(k, r.1) }; return r }   // an empty answer is never kept
     @concurrent nonisolated private static func read(_ k: String) async -> (String, Double)? { guard let j = Kept.read(k).flatMap({ J(data: $0) }), let t = j["t"].str else { return nil }; return (t, j["at"].d) }
     @concurrent nonisolated private static func write(_ k: String, _ t: String) async { if let d = try? JSONSerialization.data(withJSONObject: ["t": t, "at": Date().timeIntervalSince1970]) { Kept.write(k, d) } }
 }

@@ -30,17 +30,29 @@ nonisolated struct Pos: Sendable, Equatable, Identifiable {
 nonisolated struct Mine: Sendable, Equatable { var v: Int?, lo: Double?, hi: Double?; static let none = Mine(v: nil, lo: nil, hi: nil) }
 nonisolated struct Keep: Sendable, Equatable { let lo: Double, hi: Double }
 nonisolated struct Note: Sendable, Equatable, Identifiable { let id: String, b: String, t: String; var x: String; var d = false }
-nonisolated struct Split: Sendable, Equatable { let v: [Double?], tot: Double, ps: Bool; init(_ j: J) { v = j["v"].a.map(\.n); tot = j["tot"].d; ps = j["ps"].yes } }
+nonisolated struct Split: Sendable, Equatable { let v: [Double?], tot: Double, ps: Bool, /** what each company made, nil while the server does not say it yet */ by: [Made]?; init(_ j: J) { v = j["v"].a.map(\.n); tot = j["tot"].d; ps = j["ps"].yes; by = j["by"].some ? j["by"].a.map { Made($0) } : nil } }
+/** The hedge, whole: what it says, four facts, and what the book and the hedge make at a fall of 0, 2.5 … 20%. */
+nonisolated struct Hedge: Sendable, Equatable {
+    struct Fact: Sendable, Equatable { let l: String, v: String, s: String }
+    let z: String, tk: String, long: String, k: String, gone: Int, stay: Bool, R: [Fact], book: [Double], made: [Double]
+    init?(_ j: J) { guard let z = j["z"].str else { return nil }; self.z = z; tk = j["tk"].s; long = j["long"].s; k = j["k"].s; gone = j["gone"].i; stay = j["stay"].yes; R = j["R"].a.map { Fact(l: $0[0].s, v: $0[1].s, s: $0[2].s) }; book = j["book"].nums; made = j["made"].nums }
+    var name: String { ["on": "Hedge on", "drift": "Hedge has drifted", "start": "Put the hedge on", "close": "Close the hedge"][z] ?? "Hedge on" }
+}
+nonisolated struct Metric: Sendable, Equatable { let l: String, v: String }
 nonisolated struct SundialModel: PageModel {
     /** Sundial's sentence with the move of this very moment, so it never disagrees with the row beside it. */
-    func read(_ s: Shot?) -> String {
+    func read(_ s: Shot?, _ a: Acct) -> String {
+        if let s, s.today, let r = read.range(of: #"^(A quiet day\.|(Up|Down) \S+ today, [0-9.]+% of the account’s own money\.)"#, options: .regularExpression), case let own = s.base(a), own > 0 {
+            let v = s.made(a), p = v / own * 100
+            return read.replacingCharacters(in: r, with: abs(p) >= 0.5 ? "\(v < 0 ? "Down" : "Up") {\(Fmt.usd(abs(v)))} today, \(Fmt.fix(abs(p), 1))% of the account’s own money." : "A quiet day.")
+        }
         guard let s, s.today, let r = read.range(of: #" is (up|down) [0-9.]+%"#, options: .regularExpression), let p = names.first(where: { $0.nm == read[..<r.lowerBound] }), case let mv = p.live(s, .T).mv, abs(mv) >= 0.05, (mv > 0) == read[r].contains(" up ") else { return read }
         return read.replacingCharacters(in: r, with: " is \(mv > 0 ? "up" : "down") \(Fmt.fix(abs(mv), 1))%")
     }
-    let sess: String, count: Int, read: String, marks: [(String, String, String)], legs: [String: Split], names: [Pos], hedge: String?, views: [String: Mine], rg: [Int: Keep], notes: [Note], book: [String: String], steps: [String: [StepRow]]
+    let sess: String, count: Int, read: String, marks: [(String, String, String)], legs: [String: Split], /** names of companies he no longer holds */ gone: [String: String], names: [Pos], hedge: String?, hz: Hedge?, metrics: [Metric], views: [String: Mine], rg: [Int: Keep], notes: [Note], book: [String: String], steps: [String: [StepRow]]
     init(_ j: J) {
         sess = j["sess"].s; count = j["count"].i; read = j["read"].s; marks = j["marks"].a.map { ($0[0].s, $0[1].s, $0[2].s) }
-        legs = j["legs"].o.mapValues { Split($0) }; names = j["names"].a.map { Pos($0) }.sorted { $0.rk < $1.rk }; hedge = j["hedge"]["z"].str
+        legs = j["legs"].o.mapValues { Split($0) }; gone = j["gone"].o.mapValues(\.s); names = j["names"].a.map { Pos($0) }.sorted { $0.rk < $1.rk }; hedge = j["hedge"]["z"].str; hz = Hedge(j["hedge"]); metrics = j["metrics"].a.map { Metric(l: $0[0].s, v: $0[2].s) }
         views = j["views"].o.mapValues { Mine(v: $0["v"].n.map { Int($0) }, lo: $0["lo"].n, hi: $0["hi"].n) }
         rg = Dictionary(uniqueKeysWithValues: j["rg"].o.compactMap { k, v in Int(k).map { ($0, Keep(lo: v[0].d, hi: v[1].d)) } })
         notes = j["notes"].a.map { Note(id: $0["id"].s, b: $0["b"].s, t: $0["t"].s, x: $0["x"].s) }; book = j["book"].o.mapValues(\.s); steps = j["steps"].o.mapValues { $0.a.map { StepRow($0) } }
@@ -65,6 +77,9 @@ nonisolated enum Cards {
     /** The three furthest from what he wants to keep, in dollars: their small arrow is yellow. */
     static func far(_ N: [Pos], _ set: [String: Mine], _ rg: [Int: Keep]) -> Set<String> { Set(N.compactMap { n in gap(n, set[n.t] ?? .none, rg).flatMap { $0.ok ? nil : (n.t, $0.usd) } }.sorted { $0.1 > $1.1 }.prefix(3).map(\.0)) }
     static func sg(_ v: Double, _ d: Int = 0) -> String { (abs(v) < 0.5 * pow(10, -Double(d)) ? "" : v < 0 ? Fmt.minus : "+") + Fmt.fix(abs(v), d) + "%" }
+    /** "$170 to $260" or "$250": the strikes of some of its options. */
+    static func between(_ n: Pos, _ f: (Leg) -> Bool) -> String { let K = n.legs.filter(f).map(\.K); guard let a = K.min(), let b = K.max() else { return "" }; return span(a, b) }
+    static func span(_ a: Double, _ b: Double) -> String { a == b ? Fmt.strike(a) : "\(Fmt.strike(a)) to \(Fmt.strike(b))" }
     static func strikes(_ n: Pos, _ f: (Leg) -> Bool) -> String { let K = Array(Set(n.legs.filter(f).map(\.K))).sorted(); return K.count > 1 ? Fmt.range(K[0], K[K.count - 1]) : K.isEmpty ? "" : "at \(Fmt.strike(K[0]))" }
 }
 /** One of the three small blocks of a card. */

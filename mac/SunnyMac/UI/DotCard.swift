@@ -1,5 +1,5 @@
-// The only pop-up of the app (Nik, 29 December 2026): on a dot of a timeline, when the mouse has rested on the dot itself for a second. It fades
-// in and away slowly, and the next dot waits a full second again. No row, name, word, number, tile or empty place ever opens one.
+// The pop-ups of the app (Nik, 29 December 2026). One is on a dot of a timeline, when the mouse has rested on the dot itself for a second. It fades in
+// and away slowly, and the next dot waits a full second again. The other is on four rows of Today's summary (Moved.swift). Nothing else ever opens one.
 import SwiftUI
 
 /** What the mouse is on: the dot (its number in the race), and whether its card is up. */
@@ -42,7 +42,8 @@ struct DotCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 24) { Text(S1.pr(x.p)).f(.note, C.ink, .s); Text(Fmt.usd(x.p * x.q) + " of shares").f(.note, C.ink2) }
             Text("For the calls at \(S1.pr(x.k))").f(.note, C.ink2)
-        }.oneLine().padding(EdgeInsets(top: 13, leading: 16, bottom: 14, trailing: 16)).modifier(Glass()).shadow(color: .black.opacity(0.42), radius: 17, y: 10).allowsHitTesting(false).accessibilityHidden(true)
+        }.oneLine().padding(EdgeInsets(top: 13, leading: 16, bottom: 14, trailing: 16)).modifier(CardGlass()).shadow(color: .black.opacity(0.42), radius: 17, y: 10).allowsHitTesting(false).accessibilityHidden(true)
     }
-    private struct Glass: ViewModifier { func body(content: Content) -> some View { let f = RoundedRectangle(cornerRadius: 16, style: .continuous); if Debug.flat { content.background(Color(0x26282D, 0.97), in: f).overlay(f.strokeBorder(.white.opacity(0.1), lineWidth: 0.5)) } else { content.glassEffect(.regular.tint(Color(0x26282D, 0.72)), in: f) } } }
 }
+/** The ground of both. */
+struct CardGlass: ViewModifier { func body(content: Content) -> some View { let f = RoundedRectangle(cornerRadius: 16, style: .continuous); if Debug.flat { content.background(Color(0x26282D, 0.97), in: f).overlay(f.strokeBorder(.white.opacity(0.1), lineWidth: 0.5)) } else { content.glassEffect(.regular.tint(Color(0x26282D, 0.72)), in: f) } } }

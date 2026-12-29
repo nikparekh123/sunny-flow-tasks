@@ -12,8 +12,15 @@ nonisolated enum Dist {
     static let bar: CGFloat = 72
     /** The first text of every page, from the top of the window. */
     static let first: CGFloat = 108
-    /** Sundial's own tabs start here, and are this high. Under them 32 to the page. */
-    static let tabs: CGFloat = 80, tabsHigh: CGFloat = 56, under: CGFloat = 32
+    /** Sundial: its name, under it whose numbers, and 70 below the name its tabs. In a window under 800 high all of it stands 20 higher. */
+    static let low: CGFloat = 800, head: CGFloat = 70
+    static func top(_ low: Bool) -> CGFloat { low ? 88 : first }
+    /** On a scroll the tabs ride up to here and stay. */
+    static let stays: CGFloat = 88
+    /** Today starts this far below the name. The other three start here from the top of the window, and their first text this far into them. */
+    static let today: CGFloat = 124, web: CGFloat = 136, under: CGFloat = 124, underLow: CGFloat = 104
+    /** The mouse brings the top back from here up. */
+    static let near: CGFloat = 228
     /** Between two parts, and under the last one. */
     static let part: CGFloat = 72
     /** A row in a list, and the room in it at the left and the right. */

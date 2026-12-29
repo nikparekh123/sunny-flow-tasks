@@ -6,7 +6,7 @@ import WebKit
 /** Reads commands from a file, one a line, and does them in the app's own window: what a hand would do, as real events. */
 final class Driver {
     static let shared = Driver()
-    private var done = 0, tag = 0
+    private var done = 0, tag = 0, under: NSView?
     private var file: String { Debug.drive ?? "" }
     var win: NSWindow? { NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") ?? false } ?? NSApp.windows.first { $0.isVisible && $0.canBecomeMain } }
     func start() {
@@ -37,7 +37,7 @@ final class Driver {
         case "shot": return await shot(a[1], over: a.count > 2)
         case "click": guard n.count >= 2 else { return "?" }; let p = pt(n[0], n[1]); mouse(.mouseMoved, p); mouse(.leftMouseDown, p); await rest(0.04); mouse(.leftMouseUp, p); await rest(0.05); return "ok"
         case "right": let p = pt(n[0], n[1]); mouse(.rightMouseDown, p); mouse(.rightMouseUp, p); return "ok"
-        case "move": let q = pt(n[0], n[1]); mouse(.mouseMoved, q); if let w = win, let v = w.contentView?.superview?.hitTest(q), let e = NSEvent.mouseEvent(with: .mouseMoved, location: q, modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) { v.mouseMoved(with: e); return "\(type(of: v))" }; return "ok"
+        case "move": let q = pt(n[0], n[1]); mouse(.mouseMoved, q); if let w = win, let v = w.contentView?.superview?.hitTest(q), let e = NSEvent.mouseEvent(with: .mouseMoved, location: q, modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) { if let o = under, o !== v { o.mouseExited(with: e) }; under = v; v.mouseMoved(with: e); return "\(type(of: v))" }; return "ok"
         case "real": return await shot(a[1], real: true) + " \(NSApp.isActive)"
         case "near": Quiet.shared.near = n.first == 1; return "\(Quiet.shared.a) " + (win?.contentView?.superview.map { v in v.trackingAreas.filter { $0.owner is NSView && $0.options.contains(.activeInActiveApp) }.map { "\($0.rect) flipped \(v.isFlipped)" }.joined(separator: ", ") } ?? "")
         case "down": mouse(.leftMouseDown, pt(n[0], n[1])); return "ok"
@@ -54,10 +54,10 @@ final class Driver {
         case "js": let p = a[1], code = l.dropFirst(4 + p.count); return await Webs.shared.eval(p, String(code))
         case "page": AppState.shared.go(Tab.allCases.first { $0.name.lowercased() == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.name.lowercased() == a[2] } : nil); return "ok"
         case "co": AppState.shared.company(a[1]); return "ok"
+        case "at": let q = AppState.shared; return "\(q.acct.rawValue) \(q.sheet.map { "\($0)" } ?? "-") \(q.tab) \(q.pick ?? "summary") \(q.at)"
         case "pick": AppState.shared.pick = a.count > 1 ? a[1] : nil; return "ok"
         case "menu": return menu(l.dropFirst(5).split(separator: ">").map { $0.trimmingCharacters(in: .whitespaces) })
         case "windows": return NSApp.windows.map { "\($0.identifier?.rawValue ?? "-") \($0.frame) \($0.isVisible) \($0.className)" }.joined(separator: " | ")
-        case "active": NSApp.activate(); win?.makeKeyAndOrderFront(nil); return "\(NSApp.isActive)"
         case "mem": var i = task_vm_info_data_t(), k = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(k)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &k) } }; return "\(i.phys_footprint / 1_048_576) MB"
         case "lock": Lock.shared.close(); return "ok"
         case "quit": NSApp.terminate(nil); return ""
@@ -66,7 +66,7 @@ final class Driver {
     }
     private func menu(_ p: [String]) -> String {
         var m = NSApp.mainMenu, i: NSMenuItem?; for t in p { m?.update(); i = m?.items.first { $0.title == t }; m = i?.submenu }
-        guard let x = i, let act = x.action else { return "no such item: " + (NSApp.mainMenu?.items.map { $0.title + "[" + ($0.submenu?.items.map { $0.title + ($0.keyEquivalent.isEmpty ? "" : "(\($0.keyEquivalent))") + ($0.isEnabled ? "" : "×") }.joined(separator: ", ") ?? "") + "]" }.joined(separator: " ") ?? "") }
+        guard let x = i, !x.hasSubmenu, let act = x.action else { return "no such item: " + (NSApp.mainMenu?.items.map { $0.title + "[" + ($0.submenu?.items.map { $0.title + ($0.keyEquivalent.isEmpty ? "" : "(\($0.keyEquivalent))") + ($0.isEnabled ? "" : "×") }.joined(separator: ", ") ?? "") + "]" }.joined(separator: " ") ?? "") }
         return "\(NSApp.sendAction(act, to: x.target, from: x))"
     }
     private func key(_ k: String) -> String {
@@ -103,6 +103,8 @@ final class Driver {
 enum Extra {
     static func run(_ c: String, _ a: [String], _ l: String) async -> String {
         switch c {
+        case "keys": // is this window the one that gets keys and presses. "keys on" makes it so inside this app only, nothing comes to the front
+            guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") ?? false }) else { return "?" }; if a.count > 1 { w.becomeKey(); w.becomeMain() }; return "app \(NSApp.isActive) key \(w.isKeyWindow) main \(w.isMainWindow) first \(w.firstResponder.map { "\(type(of: $0))".prefix(50) } ?? "none")"
         case "chain": // chain x y: who gets a scroll there
             guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") ?? false }), let v = w.contentView?.superview, let x = Double(a[1]), let y = Double(a[2]) else { return "?" }
             var r: NSResponder? = v.hitTest(NSPoint(x: x, y: v.bounds.height - y)), o: [String] = []; while let q = r, o.count < 30 { o.append(q.className.prefix(60) + ((q as? NSScrollView).map { " doc \($0.documentView?.frame.size ?? .zero) at \($0.contentView.bounds.origin)" } ?? "")); r = q.nextResponder }; return o.joined(separator: " > ")
@@ -117,6 +119,9 @@ enum Extra {
         case "top": // how high the toolbar is, and where the window's buttons stand
             guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") ?? false }), let b = w.standardWindowButton(.closeButton), let z = w.standardWindowButton(.zoomButton) else { return "?" }
             let f = b.convert(b.bounds, to: nil), g = z.convert(z.bounds, to: nil); return "bar \(w.frame.height - w.contentLayoutRect.maxY) buttons middle \(w.frame.height - f.midY) from \(f.minX) to \(g.maxX)"
+        case "cards": // what every card of Sundial's list says
+            let app = AppState.shared; guard let d = Book.model(app.acct) else { return "no model" }; let on = app.moment == .open && Live.shared.now?.today ?? false, raw = a.count > 1, N = d.names.map { raw ? $0 : $0.live(on ? Live.shared.now : nil, app.acct) }, at = Shelf.places(N)
+            return N.map { CardD($0, d, at[$0.t]!, today: on && !raw).said }.joined(separator: " ## ")
         case "tree": // what stands in the top strip of the window, and where
             guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") ?? false }), let up = w.contentView?.superview else { return "?" }; var o: [String] = []
             func go(_ v: NSView, _ d: Int) { let f = v.convert(v.bounds, to: nil), y = w.frame.height - f.maxY; if d < 9, y < 80, v !== w.contentView { o.append(String(repeating: ".", count: d) + v.className.prefix(44) + " \(Int(f.minX)),\(Int(y)) \(Int(f.width))x\(Int(f.height))"); v.subviews.forEach { go($0, d + 1) } } }

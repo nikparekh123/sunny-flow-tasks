@@ -1,12 +1,14 @@
 /**
  * sunny-pages: builds the small ready package each page of the new Sunny opens with (table `pages`).
  * {"job":"build"} every minute in market hours · {"job":"outside"} the outside world, a few times a day.
+ * {"job":"look"} why to look at each company of Planner, once a day after the close. The job "outside" starts it.
  * Reads only. It never trades, never sends anything, and writes to nothing but `pages` and `pages_kept`.
  */
 import { ACCTS, hedgeEnds, SD, type Acct, type Src } from './src.ts';
 import { PAGES } from './pages.ts';
 import { targetNow } from './forecast-sums.ts';
 import { trading } from './blend-cal.ts';
+import { look } from './look.ts';
 import { dayLines, facts, FRED, fred, WORLD, yearCloses } from './tape.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!, SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, CRON = Deno.env.get('CRON_SECRET') ?? '';
@@ -20,10 +22,10 @@ async function rest(path: string, init: RequestInit = {}) {
 }
 const keep = (rows: { id: string; data: unknown }[]) => rest('pages_kept?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.map((r) => ({ ...r, at: new Date().toISOString() }))) });
 async function hash(t: string) { const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(t)); return [...new Uint8Array(b)].slice(0, 8).map((x) => x.toString(16).padStart(2, '0')).join(''); }
-/** Sundial's board, asked the way its own page asks. An answer that takes longer than nine seconds is not waited for:
- *  the last good one is used now, and the late one is put on the shelf for the next minute. */
+/** Sundial's board, asked the way its own page asks. An answer that takes longer than `wait` is not waited for: the last good
+ *  one is used now, and the late one is put on the shelf for the next time. */
 const took: Record<string, number> = {};
-async function sundial(id: string, body: unknown): Promise<any> {
+async function sundial(id: string, body: unknown, wait: number): Promise<any> {
   const t = Date.now();
   const ask = (async () => {
     try {
@@ -33,7 +35,7 @@ async function sundial(id: string, body: unknown): Promise<any> {
       return d && !d.error && Object.keys(d).length ? d : null;
     } catch { return null; }
   })();
-  const LATE = Symbol(), first = await Promise.race([ask, new Promise((ok) => setTimeout(() => ok(LATE), 9_000))]);
+  const LATE = Symbol(), first = await Promise.race([ask, new Promise((ok) => setTimeout(() => ok(LATE), wait))]);
   if (first !== LATE) return first;
   // deno-lint-ignore no-explicit-any
   (globalThis as any).EdgeRuntime?.waitUntil(ask.then((d) => (d ? keep([{ id, data: d }]) : null)).catch(() => null));
@@ -47,6 +49,22 @@ const symbols = (s: any): { held: string[]; all: string[] } => {
 /** Rivals for companies whose row names none. */
 const EXTRA = ['WMT', 'TGT', 'BAC', 'WFC', 'RIVN', 'MRK', 'LLY', 'VZ', 'TMUS', 'CVX', 'COP', 'RTX', 'GE', 'WDAY', 'BIIB', 'GM', 'TSLA', 'AMD', 'MU', 'UNH', 'CI', 'META', 'MSFT', 'KO', 'DIS', 'LYFT', 'DASH', 'RKLB', 'JD', 'PDD', 'V', 'CRM'];
 
+/** Planner's facts for the last day that has closed: about 1,770 companies. Nothing is done when that day is there already. */
+async function why(force: boolean, t0: number) {
+  const [now, clock] = new Date().toLocaleString('en-CA', { timeZone: 'America/New_York', hour12: false }).split(', '), d = new Date(`${now}T12:00:00Z`), iso = () => d.toISOString().slice(0, 10);
+  if (clock < '16:10') d.setUTCDate(d.getUTCDate() - 1);
+  while (!trading(iso())) d.setUTCDate(d.getUTCDate() - 1);
+  const day = iso(), had = (await (await rest('pages?select=day:data->>day&page=eq.look&book_id=eq.T')).json())[0]?.day;
+  if (had === day && !force) return { ok: true, job: 'look', day, waits: 'done already' };
+  const T: string[] = [];
+  for (let i = 0; ; i += 1000) { const L = await (await rest(`companies?select=ticker&order=ticker&limit=1000&offset=${i}`)).json(); T.push(...L.map((x: { ticker: string }) => x.ticker)); if (L.length < 1000) break; }
+  const p = await look(T, day), n = Object.keys(p.d).length;
+  if (n < T.length * 0.9) return { ok: false, job: 'look', day, n, error: 'too few answered, the last good ones stay' };
+  const stamp = await hash(JSON.stringify(p)), at = new Date().toISOString();
+  await rest('pages?on_conflict=book_id,page', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(ACCTS.map((a) => ({ book_id: a, page: 'look', data: p, stamp, built_at: at }))) });
+  return { ok: true, job: 'look', day, n, ms: Date.now() - t0 };
+}
+
 Deno.serve(async (req) => {
   if (!ok(req)) return out({ ok: false, error: 'not allowed' }, 401);
   const t0 = Date.now(), body = await req.json().catch(() => ({}));
@@ -54,6 +72,7 @@ Deno.serve(async (req) => {
   // the first minute after the bell: the options have no real prices yet, so the account would show a loss or a gain that is not there
   // (28 Dec: -22%, two readings later -2%). The pages stay as they were until 9:31
   if (job === 'build' && !body.force) { const [d, t] = new Date().toLocaleString('en-CA', { timeZone: 'America/New_York', hour12: false }).split(', '); if (t.startsWith('09:30') && trading(d)) return out({ ok: true, job, waits: 'the first minute' }); }
+  if (job === 'look') return out(await why(!!body.force, t0));
   const s = await (await rest('rpc/pages_src', { method: 'POST', body: '{}' })).json();
   const { held, all } = symbols(s);
   if (job === 'outside') {
@@ -62,12 +81,18 @@ Deno.serve(async (req) => {
     // an empty answer never replaces a good one
     const old = (k: string) => s.kept?.[k]?.d ?? {};
     await keep([{ id: 'world', data: { ...old('world'), ...world } }, { id: 'fred', data: { ...old('fred'), ...fr } }, { id: 'facts', data: { ...old('facts'), ...fa } }]);
+    // deno-lint-ignore no-explicit-any
+    (globalThis as any).EdgeRuntime?.waitUntil(fetch(`${URL_}/functions/v1/sunny-pages`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-key': CRON }, body: '{"job":"look"}' }).then((r) => r.body?.cancel()).catch(() => null));
     return out({ ok: true, job, world: Object.keys(world).length, fred: Object.keys(fr).length, facts: Object.keys(fa).length, ms: Date.now() - t0 });
   }
   const kept = (k: string) => s.kept?.[k]?.d ?? null, age = (k: string) => (s.kept?.[k]?.at ? Date.now() - Date.parse(s.kept[k].at) : Infinity);
+  // Nine seconds, when the last good one is fresh. One of another day, or older than ten minutes, never stands for today: then there are forty
+  // (29 Dec: the first build after a pause showed Moderna's fall of the day before, because Together's board came a second late)
+  const [day, clock] = new Date().toLocaleString('en-CA', { timeZone: 'America/New_York', hour12: false }).split(', ');
+  const wait = (k: string) => (age(k) > 600_000 || (trading(day) && clock >= '09:31' && String(kept(k)?.sess ?? kept(k)?.day ?? '') < day) ? 40_000 : 9_000);
   const [tape, ...boards] = await Promise.all([
     age('tape') > 50_000 ? dayLines(all) : Promise.resolve({}),
-    ...ACCTS.flatMap((a) => [sundial(`collar:${a}`, { mode: 'collar', account: SD[a] }), sundial(`forecast:${a}`, { mode: 'forecast', account: SD[a] })]),
+    ...ACCTS.flatMap((a) => [sundial(`collar:${a}`, { mode: 'collar', account: SD[a] }, wait(`collar:${a}`)), sundial(`forecast:${a}`, { mode: 'forecast', account: SD[a] }, wait(`forecast:${a}`))]),
   ]);
   const save: { id: string; data: unknown }[] = [];
   const last = (id: string, v: any) => { if (v && Object.keys(v).length) { if (age(id) > 240_000 || id === 'tape') save.push({ id, data: v }); return v; } return kept(id); };
