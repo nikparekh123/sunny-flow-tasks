@@ -28,7 +28,9 @@ nonisolated struct StepRow: Sendable, Equatable {
     }
 }
 nonisolated enum StepsRules {
-    static let far: [Int: [Double]] = [2: [20, 40, 60, 80], 1: [40, 60, 80], 0: [60, 80], -1: [80], -2: [90]]
+    /** The five marks on the way to the strike. His view says at which one a company starts (Nik, 29 December 2026). */
+    static let marks: [Double] = [20, 40, 60, 80, 90]
+    static let far: [Int: [Double]] = [2: marks, 1: Array(marks.dropFirst()), 0: Array(marks.dropFirst(2)), -1: Array(marks.dropFirst(3)), -2: Array(marks.dropFirst(4))]
     static let limit = 0.2, drop = 0.15
     static func whole(_ p: Double) -> Double { p >= 100 ? p.rounded() : (p * 10).rounded() / 10 }
     static func dollars(_ p: Double) -> String { "$" + (p >= 100 || p.truncatingRemainder(dividingBy: 1) == 0 ? Fmt.com(p) : Fmt.fix(p, 2)) }

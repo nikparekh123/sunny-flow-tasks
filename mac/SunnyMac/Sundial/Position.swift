@@ -133,16 +133,16 @@ private struct Race: View {
     var body: some View {
         let o = s.o, px = s.i.px, one = o.sets.count == 1, all = (o.done + o.steps).sorted { $0.p < $1.p }, g = o.goal, last = max(o.sets.map(\.k).max() ?? px, g?.p ?? 0), lo = min(px, o.sets.map(\.f).min() ?? px, all.first?.p ?? px), hi = max(px, last), LY: CGFloat = 74
         GeometryReader { z in
-            let W = z.size.width, X = { (p: Double) in hi > lo ? CGFloat((p - lo) / (hi - lo)) * W : 0 }, nx = X(px), S = stops(all, X, W, one), K = strikes(o, g, last, X, nx, W)
+            let W = z.size.width, X = { (p: Double) in hi > lo ? CGFloat((p - lo) / (hi - lo)) * W : 0 }, nx = X(px), S = stops(all, X, W, one), K = strikes(o, g, last, X, nx, W), N = one ? names(S, X, W) : []
             ZStack(alignment: .topLeading) {
                 Capsule().fill(.white.opacity(0.14)).frame(width: W, height: 2).offset(y: LY - 1); Capsule().fill(C.ink).frame(width: max(0, nx), height: 2).offset(y: LY - 1)
                 ForEach(K, id: \.0) { k, name in
                     let L = k == last; Flag(last: L).offset(x: X(k) - (L ? 22 : 16), y: LY - (L ? 28 : 21))
                     if name { Group { if L { HStack(alignment: .firstTextBaseline, spacing: 6) { Text("Goal").f(.text, C.mute); Text(S1.pr(k)).f(.part) } } else { Text(S1.pr(k)).f(.text, C.ink2, .s) } }.oneLine().modifier(At(x: X(k), w: W)).offset(y: L ? 14 : 24) }
                 }
-                ForEach(Array(S.enumerated()), id: \.offset) { _, x in
+                ForEach(Array(S.enumerated()), id: \.offset) { i, x in
                     StepDot(st: x.st, s: 24, n: x.n, lit: w.lit == x.n).background(Circle().fill(C.card).padding(-4)).overlay { if w.card == x.n { Circle().stroke(C.ink, lineWidth: 2).padding(-3) } }.offset(x: X(x.p) - 12, y: LY - 12)
-                    if one { VStack(spacing: 0) { Text(S1.pr(x.p)).f(.text, x.st == .waiting ? C.ink2 : C.ink, .s); Text(S1.shs(x.q)).f(.note, x.st == .waiting ? C.mute : C.ink2); Text(S1.pts(x.u)).f(.note, C.mute) }.oneLine().modifier(At(x: X(x.p), w: W)).offset(y: LY + 20) }
+                    if one { VStack(spacing: 0) { Text(S1.pr(x.p)).f(.text, x.st == .waiting ? C.ink2 : C.ink, .s); Text(S1.shs(x.q)).f(.note, x.st == .waiting ? C.mute : C.ink2); Text(S1.pts(x.u)).f(.note, C.mute) }.oneLine().modifier(At(x: N[i], w: W)).offset(y: LY + 20) }
                 }
                 Circle().fill(C.ink).frame(width: 14, height: 14).background(Circle().fill(C.card).padding(-4)).offset(x: min(W - 14, max(0, nx - 7)), y: LY - 7)
                 VStack(spacing: 0) { Text("Today").f(.note, C.mute); Text(S1.pr(StepsRules.whole(px))).f(.text, nil, .s) }.oneLine().modifier(At(x: nx, w: W)).offset(y: o.sets.contains { abs(X($0.k) - nx) < W * 0.07 } ? 3 : 21)
@@ -151,6 +151,12 @@ private struct Race: View {
             }.frame(width: W, height: z.size.height, alignment: .topLeading).overlay(MouseAt { p in w.on(p.flatMap { p in S.min { abs(X($0.p) - p.x) < abs(X($1.p) - p.x) }.flatMap { max(abs(X($0.p) - p.x), abs(LY - p.y)) <= 12 ? $0.n : nil } }) })
             .onChange(of: z.frame(in: .global).minY) { w.off() }.onDisappear { w.off() }
         }.frame(height: LY + (one ? 82 : 24)).accessibilityElement(children: .ignore).accessibilityLabel(S1.tell([s], s.nm))
+    }
+    /** Where the names under the line stand: under their stop. Two that would touch move apart by just what is missing, half each. */
+    private func names(_ S: [Step], _ X: (Double) -> CGFloat, _ W: CGFloat) -> [CGFloat] {
+        let w = S.map { max(Size.text.width(S1.pr($0.p), .s), Size.note.width(S1.shs($0.q)), Size.note.width(S1.pts($0.u))) }; var c = S.map { X($0.p) }
+        for _ in 0..<4 { for i in c.indices { c[i] = min(W - w[i] / 2, max(w[i] / 2, c[i])); if i > 0 { let d = (w[i - 1] + w[i]) / 2 + 12 - (c[i] - c[i - 1]); if d > 0 { c[i - 1] -= d / 2; c[i] += d / 2 } } } }
+        return c
     }
     /** Two steps very close are one stop. The list below names both. */
     private func stops(_ A: [Step], _ X: (Double) -> CGFloat, _ W: CGFloat, _ one: Bool) -> [Step] { var seen: CGFloat = -99; return A.filter { x in let y = X(x.p); if !one, x.st == .waiting, y - seen < max(26, W * 0.022) { return false }; seen = y; return true } }

@@ -4,8 +4,10 @@
  * No imports, so the server, the website and the tests use this one file.
  */
 export type View = -2 | -1 | 0 | 1 | 2;
-/** How far along the line each step is, by his view. */
-export const FAR: Record<string, number[]> = { '2': [20, 40, 60, 80], '1': [40, 60, 80], '0': [60, 80], '-1': [80], '-2': [90] };
+/** The five marks on the way to the strike, the same for every company, in percent of the way. His view only says at which one it starts:
+ *  extremely bullish at the first, extremely bearish at the last (Nik, 29 December 2026). */
+export const MARKS = [20, 40, 60, 80, 90];
+export const FAR: Record<string, number[]> = Object.fromEntries([2, 1, 0, -1, -2].map((v, i) => [String(v), MARKS.slice(i)]));
 /** All steps of a company together may not risk more than this part of the account's own money. */
 export const LIMIT = 0.2;
 /** The put is this far under the step. */
