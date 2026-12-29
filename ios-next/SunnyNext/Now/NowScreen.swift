@@ -169,7 +169,7 @@ private struct NowList: View {
     @State private var more = false
     @State private var app = AppState.shared
     var body: some View {
-        let open = more, live = r.look.live, others = m.count == 1 ? "1 other" : "\(m.count) others"
+        let open = more, others = m.count == 1 ? "1 other" : "\(m.count) others"
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 0) {
                 ForEach(Array(m.rows.enumerated()), id: \.element.k) { i, x in
@@ -189,7 +189,7 @@ private struct NowList: View {
                 }
                 Hair(color: .white.opacity(0.2))
                 HStack(alignment: .firstTextBaseline, spacing: 14) { Text("\(app.accts.count > 1 ? NowStore.acct.name : "All of it"), \(day)").wraps(); Spacer(minLength: 0); Text(Fmt.usd(m.total, plus: true)).oneLine() }.f(.name, nil, .s).padding(.vertical, 18).accessibilityElement(children: .combine)
-            }.opacity(live ? 1 : 0.35).animation(Move.go(.easeOut(duration: 0.25)), value: live)
+            }
             if !m.also.isEmpty {
                 Text("Also today").f(.text, C.mute).oneLine().padding(.top, 28).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
                 ForEach(m.also, id: \.k) { x in

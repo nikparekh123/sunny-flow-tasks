@@ -58,7 +58,14 @@ nonisolated struct NowModel: PageModel {
         return P[a].v + (P[b].v - P[a].v) * (m - P[a].m) / max(1e-9, P[b].m - P[a].m)
     }
     func market(_ j: Int, _ m: Double) -> Double { Self.on(M[j].p, m + 390) }
-    func made(_ m: Double) -> Double { Self.on(L, m) }
+    /** His account at a minute, on a soft line through every reading, as in the design. Between two readings it never goes over or under them. */
+    func made(_ m: Double) -> Double {
+        let n = L.count - 1; guard n >= 1, m > L[0].m, m < L[n].m else { return Self.on(L, m) }
+        var a = 0, b = n; while b - a > 1 { let c = (a + b) / 2; if L[c].m <= m { a = c } else { b = c } }
+        let w = { (i: Int) in max(1e-9, self.L[i + 1].m - self.L[i].m) }, s = { (i: Int) in (self.L[i + 1].v - self.L[i].v) / w(i) }
+        let steep = { (i: Int) -> Double in if i == 0 { return s(0) }; if i == n { return s(n - 1) }; let p = s(i - 1), q = s(i), h = w(i - 1), k = w(i); return p * q <= 0 ? 0 : 3 * (h + k) / ((2 * k + h) / p + (k + 2 * h) / q) }
+        let h = w(a), t = (m - L[a].m) / h, u = 1 - t, from = L[a].v * u * u * (1 + 2 * t) + steep(a) * h * t * u * u, till = L[b].v * t * t * (3 - 2 * t) - steep(b) * h * t * t * u; return from + till
+    }
     static func clock(_ m: Double) -> String { let k = whole(m.rounded()) + 570, h = k / 60; return "\((h + 11) % 12 + 1):\(k % 60 < 10 ? "0" : "")\(k % 60) \(h > 11 ? "PM" : "AM")" }
     /** "1 h 20 min" */
     static func until(_ m: Double) -> String { let k = max(0, whole(m.rounded())), h = k / 60, r = k % 60; return [h > 0 ? "\(h) h" : "", r > 0 || h == 0 ? "\(r) min" : ""].filter { !$0.isEmpty }.joined(separator: " ") }
@@ -172,11 +179,16 @@ nonisolated struct NowModel: PageModel {
         // what a name may not touch: the line, the dots, the amount at the end, other names
         var taken = dots.map { CGRect(x: $0.x - 7, y: $0.y - 7, width: 14, height: 14) }, way: [CGPoint] = []; let last = Y(d.L.last?.v ?? 0)
         if d.mine { way = stride(from: q0, through: xe, by: 4).map { CGPoint(x: $0, y: Y(d.made(back($0) ?? 0))) }; if tw > 0 { taken.append(CGRect(x: xe - 14, y: last - 14, width: 34 + tw, height: 28)) } }
-        let free = { (b: CGRect) -> Bool in b.minX >= -4 && b.maxX <= W + 4 && b.minY > 2 && b.maxY < H - 34 && !taken.contains { $0.intersects(b) } && !way.contains { $0.x > b.minX - 3 && $0.x < b.maxX + 3 && $0.y > b.minY - 3 && $0.y < b.maxY + 3 } }
+        let free = { (b: CGRect) -> Bool in b.minX >= -4 && b.maxX <= W + 4 && b.minY > 2 && b.maxY < H - 34 && !taken.contains { $0.intersects(b) } && !way.contains { $0.x > b.minX && $0.x < b.maxX && $0.y > b.minY - 4 && $0.y < b.maxY + 4 } }
         if phone { taken.append(CGRect(x: xe - 10, y: last - 10, width: 20, height: 20)) }
         for i in d.E.indices.filter({ phone ? $0 == d.E.count - 1 : !(d.E[$0].small && d.when == .post) }).sorted(by: { d.E[$0].small == d.E[$1].small ? $0 > $1 : !d.E[$0].small }) {
             let p = dots[i], w = F.width(d.E[i].n, .m), mid = min(W - w, max(0, p.x - w / 2))
-            for (x, y) in [(mid, p.y - 17), (mid, p.y + 27), (p.x + 13, p.y + 5), (p.x - 13 - w, p.y + 5), (mid, p.y - 29), (mid, p.y + 39)] { let b = CGRect(x: x - 4, y: y - 12, width: w + 8, height: 16); if free(b) { dots[i].name = CGPoint(x: x, y: y); taken.append(b); break } }
+            // as in the design: over its dot, under it when the dot is a low point of the line. On a slope it stands beside it, away from the line
+            let y0 = p.x - 22 > q0 ? Y(f(back(p.x - 22) ?? 0)) : Y(0), y1 = Y(f(back(min(xe, p.x + 22)) ?? 0)), falls = y1 > y0, low = max(y0, y1) <= p.y + 1 && min(y0, y1) < p.y - 1.5, v: CGFloat = low ? 32 : -18, zero = Y(0)
+            let away = CGPoint(x: min(W - w, max(0, falls == low ? p.x - w : p.x)), y: p.y + v), right = CGPoint(x: p.x + 13, y: p.y + 1), left = CGPoint(x: p.x - 13 - w, y: p.y + 1), box = { (q: CGPoint) in CGRect(x: q.x - 4, y: q.y - 11, width: w + 8, height: 13) }
+            let clear = ([CGPoint(x: mid, y: p.y + v)] + (falls == low ? [away, left, right] : [right, away, left]) + [CGPoint(x: mid, y: p.y + (low ? -18 : 32)), CGPoint(x: mid, y: p.y + (low ? 42 : -30))]).filter { free(box($0)) }
+            // the line of zero does not run through a name, when another place is free
+            if let n = clear.first(where: { zero < $0.y - 11 || zero > $0.y + 2 }) ?? clear.first { dots[i].name = n; taken.append(box(n)) }
         }
     }
     func paint(_ g0: GraphicsContext, _ z: CGSize) {
@@ -200,8 +212,9 @@ nonisolated struct NowModel: PageModel {
         if d.night, !d.mine { yl = Y(d.market(0, -390 + d.om) * pc) }
         let tw = d.when == .post || !d.mine || phone ? 0 : Size.text.width(tag, .m)
         if d.mine {
-            let stop = xO + (xe - xO) * ge; var P: [CGPoint] = []
-            for p in d.L { let q = CGPoint(x: X(p.m), y: Y(p.v)); if q.x > stop { if let l = P.last, stop > l.x { P.append(CGPoint(x: stop, y: l.y + (q.y - l.y) * (stop - l.x) / max(0.01, q.x - l.x))) }; break }; P.append(q) }
+            let stop = xO + (xe - xO) * ge, wide = max(1, xe - xO); var P: [CGPoint] = []
+            func add(_ x: CGFloat) { let m = Double((x - xO) / wide) * d.now, v: Double = d.made(m); P.append(CGPoint(x: x, y: Y(v))) }
+            var x = xO; while x < stop { add(x); x += 1.5 }; add(stop)
             let p = Self.path(P), tone = C.pop(end); yl = Y(end); let ink = across([(0, C.ink.opacity(d.night ? 0.45 : 0.12)), (0.3, C.ink.opacity(0.7)), (1, C.ink)], xO, xe)
             clip(-10, live ? W + 10 : px, 1) { $0.stroke(p, with: ink, style: round(2.25)); if live { $0.stroke(p, with: across([(0.82, tone.opacity(0)), (1, tone.opacity(ge))], xO, xe), style: round(2.25)) } }
             if !live { clip(px, W + 10, 0.22) { $0.stroke(p, with: ink, style: round(2.25)) } }
@@ -213,8 +226,8 @@ nonisolated struct NowModel: PageModel {
             c.stroke(Self.path([CGPoint(x: xs, y: yl), CGPoint(x: x1, y: yl)]), with: .color(C.mute.opacity(0.4)), style: StrokeStyle(lineWidth: 1.25, lineCap: .round, dash: [0.1, 6]))
             let R = d.soon.enumerated().map { i, o -> (NowModel.Soon, CGFloat) in var x = x2 + (x1 - x2) * CGFloat(min(1, max(0, all ? (o.m - from) / max(1, d.len - from) : o.m))); if d.mine, o.m < d.len { x = min(max(x, xs + (phone ? 8 : 20)), x1 - 24 * CGFloat(d.soon.count - 1 - i)) }; return (o, x) }
             for (o, x) in R { let q = Path(ellipseIn: CGRect(x: x - 5.5, y: yl - 5.5, width: 11, height: 11)); c.fill(q, with: .color(C.page)); c.stroke(q, with: .color(o.c), lineWidth: 1.75) }
-            // a name never stands on the line of zero: then it goes under its ring
-            let under = all && abs(Y(0) - (yl - 25)) < 12
+            // the line of zero never runs through a name: then it goes under its ring
+            let under = all && abs(Y(0) - (yl - 25)) < 8
             // the ones that move rates say their name first; a name or a time that would touch another one is left out
             var N: [(CGFloat, CGFloat)] = [], H1: [(CGFloat, CGFloat)] = []
             if !d.mine, d.night { let t = NowModel.clock(-390 + d.om), v = F.width(phone ? short(t) : "Now " + t, .m) / 2 + 2; H1 = [(xe - v, xe + v)] }   // the time of now stands on the same line
