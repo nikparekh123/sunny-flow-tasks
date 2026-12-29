@@ -8,7 +8,7 @@ import SwiftUI
     @State private var ses = Session.shared
     var body: some Scene {
         Window("Sunny", id: "main") { Root() }
-            .windowToolbarStyle(.unified(showsTitle: false)).windowResizability(.contentMinSize).defaultSize(width: 1470, height: 861)
+            .windowStyle(.hiddenTitleBar).windowResizability(.contentMinSize).defaultSize(width: 1470, height: 861)
             .commands { Menus(on: ses.step == .on && !lock.shut, signed: ses.step == .on, locks: Prefs.shared.lock, accts: app.accts, acct: app.acct, hide: app.hide, can: !app.past.isEmpty) }
         Settings { SettingsForm() }
         MenuBarExtra(isInserted: Binding { Prefs.shared.clock && Debug.drive == nil } set: { Prefs.shared.clock = $0 }) { BarPanel() } label: { BarLabel() }.menuBarExtraStyle(.window)

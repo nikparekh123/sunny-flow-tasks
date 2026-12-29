@@ -9,23 +9,24 @@ struct Apart<V: View>: NSViewRepresentable {
     func updateNSView(_ h: NSHostingView<V>, context: Context) { h.rootView = v }
 }
 struct StoryStage: View {
+    let side: CGFloat
     @State private var b = Teller.shared
     @Environment(\.showing) private var showing
     var body: some View {
         let s = Feeds.sig
         ZStack(alignment: .topLeading) {
-            Apart(v: Picture(b: b)).overlay { StoryHands(stir: b.stir, on: showing) }.padding(.bottom, 120)
-            Kind(b: b).padding(.top, 10).padding(.leading, 40)
-            VStack(alignment: .leading, spacing: 4) { Headline(b: b); SmallLine(b: b) }.padding(.top, 30).padding(.horizontal, 40).allowsHitTesting(false)
-            Dots(b: b).padding(.leading, 40).padding(.bottom, 124).frame(maxHeight: .infinity, alignment: .bottomLeading).allowsHitTesting(false)
+            Apart(v: Picture(b: b, side: side)).overlay { StoryHands(stir: b.stir, on: showing, side: side) }.padding(.bottom, 120)
+            Kind(b: b).padding(.top, Dist.first - Dist.bar).padding(.leading, side)
+            VStack(alignment: .leading, spacing: 6) { Headline(b: b); SmallLine(b: b) }.padding(.top, Dist.first - Dist.bar + 24).padding(.horizontal, side).allowsHitTesting(false)
+            Dots(b: b).padding(.leading, side).padding(.bottom, 124).frame(maxHeight: .infinity, alignment: .bottomLeading).allowsHitTesting(false)
         }
         .onChange(of: s, initial: true) { if let f = Feeds.make() { b.feed = f } }
         .accessibilityElement(children: .ignore).accessibilityLabel(b.st.over ? "\(b.who) \(b.wheel)" : Teller.full(Fmt.words(b.st.story.w))).accessibilityHint("The stories go on by themselves. Space stops them")
     }
 }
 private struct Picture: View {
-    let b: Teller
-    var body: some View { let k = b.pic; Canvas(rendersAsynchronously: false) { g, z in _ = k; var c = g; c.translateBy(x: 40, y: 0); b.paint(c, CGSize(width: z.width - 80, height: z.height)) }.accessibilityHidden(true) }
+    let b: Teller, side: CGFloat
+    var body: some View { let k = b.pic; Canvas(rendersAsynchronously: false) { g, z in _ = k; var c = g; c.translateBy(x: side, y: 0); b.paint(c, CGSize(width: z.width - side * 2, height: z.height)) }.accessibilityHidden(true) }
 }
 /** What the story is about, always in the same place: "Earnings · on your list". */
 private struct Kind: View {
@@ -122,11 +123,11 @@ struct Dots: View {
 }
 /** The clock of the stories, the click and the keys. */
 struct StoryHands: NSViewRepresentable {
-    let stir: Int, on: Bool
-    func makeNSView(context: Context) -> V { let v = V(); v.on = on; return v }
-    func updateNSView(_ v: V, context: Context) { let was = v.on; v.on = on; v.wake(); if on, !was { v.focus() } }
+    let stir: Int, on: Bool, side: CGFloat
+    func makeNSView(context: Context) -> V { let v = V(); v.on = on; v.side = side; return v }
+    func updateNSView(_ v: V, context: Context) { let was = v.on; v.on = on; v.side = side; v.wake(); if on, !was { v.focus() } }
     final class V: NSView {
-        var on = false
+        var on = false, side = Dist.wide
         private var link: CADisplayLink?, last = 0.0
         private var b: Teller { .shared }
         override var acceptsFirstResponder: Bool { true }
@@ -151,7 +152,7 @@ struct StoryHands: NSViewRepresentable {
             guard let want = b.tick(dt) else { l.isPaused = true; last = 0; return }
             if l.preferredFrameRateRange.preferred != want { l.preferredFrameRateRange = CAFrameRateRange(minimum: want, maximum: want, preferred: want) }
         }
-        override func mouseDown(with e: NSEvent) { window?.makeFirstResponder(self); let p = convert(e.locationInWindow, from: nil); if p.y < 32, p.x < 200 { if let m = Dots.hit(p.x - 40, b) { b.go(m) } } else { b.next() } }
+        override func mouseDown(with e: NSEvent) { window?.makeFirstResponder(self); let p = convert(e.locationInWindow, from: nil); if p.y < 32, p.x < side + 160 { if let m = Dots.hit(p.x - side, b) { b.go(m) } } else { b.next() } }
         override func scrollWheel(with e: NSEvent) { nextResponder?.scrollWheel(with: e) }
         override func keyDown(with e: NSEvent) {
             switch e.keyCode { case 123: b.prior(); case 124: b.next(); case 49: b.pause(); case 125: HomeModel.shared.pick(0); case 126: HomeModel.shared.pick(2); default: super.keyDown(with: e) }

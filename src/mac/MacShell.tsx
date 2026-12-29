@@ -61,7 +61,7 @@ export default function MacShell() {
   return (
     <Router location={loc} navigator={nav}>
       <div ref={sc} data-scroll className={`app mw ${home ? 'mw-tall' : 'mw-page'}`} data-page={page}>
-        {home ? <div style={{ padding: '40px 40px 60px' }}><Suspense fallback={<div style={{ height: 500 }} />}><Home /></Suspense></div> : <Suspense fallback={null}>
+        {home ? <div style={{ padding: 'var(--part) var(--side)' }}><Suspense fallback={<div style={{ height: 500 }} />}><Home /></Suspense></div> : <Suspense fallback={null}>
           {page === 'sundial' ? <Sundial path={path} box={sc} /> : page === 'performance' ? <Performance /> : page === 'research' ? <Research /> : path === '/research/_' ? null
             : <Routes><Route path="/research/:t" element={<Company key={path} />} /></Routes>}
         </Suspense>}

@@ -1,10 +1,11 @@
 // The two doors between a packed page and Sunny for Mac: the page says what happened, and asks the app for everything it needs from the
 // server. The page never sees a sign-in. This file comes first, so in tests the clock is already the pretend one when anything else starts.
 export type Kind = 'home' | 'sundial' | 'performance' | 'research' | 'company';
-export interface Word { page: Kind; acct: 'S' | 'N' | 'T'; accts: ('S' | 'N' | 'T')[]; hide: boolean; uid: string; online: boolean; less: boolean; now: number }
+export interface Word { page: Kind; acct: 'S' | 'N' | 'T'; accts: ('S' | 'N' | 'T')[]; hide: boolean; uid: string; online: boolean; less: boolean; now: number; room: Record<string, number> }
 interface Hands { sunny?: { postMessage(m: unknown): void }; ask?: { postMessage(m: unknown): Promise<{ status: number; body: string }> } }
 const w = window as unknown as { sunnyMac?: Word; webkit?: { messageHandlers?: Hands }; __sunny?: unknown }, H = w.webkit?.messageHandlers ?? {};
-export const word: Word = w.sunnyMac ?? { page: 'research', acct: 'T', accts: ['S', 'N', 'T'], hide: false, uid: '', online: true, less: false, now: 0 };
+export const word: Word = w.sunnyMac ?? { page: 'research', acct: 'T', accts: ['S', 'N', 'T'], hide: false, uid: '', online: true, less: false, now: 0, room: { wide: 56, small: 40, first: 36, under: 32, part: 72 } };
+Object.entries(word.room).forEach(([k, v]) => document.documentElement.style.setProperty(`--${k}`, `${v}px`));   // all distances come from the app (Dist in Theme.swift)
 export const post = (m: Record<string, unknown>) => { try { H.sunny?.postMessage(m); } catch { /* not inside the app */ } };
 export const log = (t: string) => post({ do: 'log', t });
 export const listen = (o: Record<string, unknown>) => { w.__sunny = o; };

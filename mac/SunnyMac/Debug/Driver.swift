@@ -112,6 +112,13 @@ enum Extra {
             let t0 = CACurrentMediaTime(); AppState.shared.go(Tab.allCases.first { $0.name.lowercased() == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.name.lowercased() == a[2] } : nil); if a.count < 3 { return "?" }
             while CACurrentMediaTime() - t0 < 3 { if await Webs.shared.eval("sundial", "document.querySelector('[data-tab]:not([hidden])')?.offsetHeight>200&&document.querySelector('[data-tab]:not([hidden])').dataset.tab") == "Optional(\(a[2]))" { break } }
             return "\(Int((CACurrentMediaTime() - t0) * 1000)) ms"
+        case "top": // how high the toolbar is, and where the window's buttons stand
+            guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") ?? false }), let b = w.standardWindowButton(.closeButton), let z = w.standardWindowButton(.zoomButton) else { return "?" }
+            let f = b.convert(b.bounds, to: nil), g = z.convert(z.bounds, to: nil); return "bar \(w.frame.height - w.contentLayoutRect.maxY) buttons middle \(w.frame.height - f.midY) from \(f.minX) to \(g.maxX)"
+        case "tree": // what stands in the top strip of the window, and where
+            guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") ?? false }), let up = w.contentView?.superview else { return "?" }; var o: [String] = []
+            func go(_ v: NSView, _ d: Int) { let f = v.convert(v.bounds, to: nil), y = w.frame.height - f.maxY; if d < 9, y < 80, v !== w.contentView { o.append(String(repeating: ".", count: d) + v.className.prefix(44) + " \(Int(f.minX)),\(Int(y)) \(Int(f.width))x\(Int(f.height))"); v.subviews.forEach { go($0, d + 1) } } }
+            go(up, 0); return o.joined(separator: "\n")
         case "tall": return "\(Webs.shared.tall)"
         default: return "unknown"
         }

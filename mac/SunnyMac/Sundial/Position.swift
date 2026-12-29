@@ -14,16 +14,15 @@ struct Position: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Button { app.company(n.t) } label: { HStack(alignment: .firstTextBaseline, spacing: 7) { Text(n.nm).f(.title); Glyph(d: "M6 2.500L11.500 8 6 13.500", box: 16).stroke(C.mute, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 7 } } }.buttonStyle(Press()).help("Open the company page").accessibilityLabel("\(n.nm). Opens its page").accessibilityAddTraits(.isHeader)
                 Text(Fmt.price(n.px)).f(.text, C.mute)
-            }.oneLine().padding(EdgeInsets(top: 26, leading: 40, bottom: 12, trailing: 40))
+            }.oneLine().padding(EdgeInsets(top: 36, leading: Dist.beside, bottom: 16, trailing: Dist.beside))
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if !steps.isEmpty {
                         Text("Steps to cover").f(.text, nil, .s).padding(.top, 8).accessibilityAddTraits(.isHeader)
-                        ForEach(steps, id: \.b) { s in VStack(alignment: .leading, spacing: 0) { if steps.count > 1 { Text(s.who).f(.text, C.ink2, .m).padding(.top, 14) }; StepsWide(s: s, hide: app.hidden) }.padding(.bottom, 30) }
-                        Hair().padding(.bottom, 26)
+                        ForEach(steps, id: \.b) { s in VStack(alignment: .leading, spacing: 0) { if steps.count > 1 { Text(s.who).f(.text, C.ink2, .m).padding(.top, 14) }; StepsWide(s: s, hide: app.hidden) }.padding(.bottom, s.b == steps.last?.b ? Dist.part : 30) }
                     }
                     if n.opens, !n.legs.isEmpty || n.sh != 0 { pay(my) }
-                }.padding(EdgeInsets(top: 0, leading: 40, bottom: 40, trailing: 40)).frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(EdgeInsets(top: 0, leading: Dist.beside, bottom: Dist.part, trailing: Dist.beside)).frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
             }.scrollIndicators(.never)
         }.contextMenu { CoMenuView(t: n.t) }
     }

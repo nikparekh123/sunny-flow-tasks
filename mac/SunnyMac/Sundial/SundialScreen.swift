@@ -11,7 +11,7 @@ struct SundialScreen: View {
                 Place(on: showing && app.at.view == .today) { Today() }
                 Place(on: showing && app.at.view != .today, key: app.at.view.name) { WebBox(p: .sundial) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }.padding(.top, 52)
+        }.padding(.top, Dist.tabs)
         .onChange(of: app.at, initial: true) { _, a in if a.tab == .sundial, a.co == nil, a.view != .today { Webs.shared.go(.sundial, "/sundial/" + a.view.name.lowercased()) } }
     }
 }
@@ -19,6 +19,7 @@ struct SundialScreen: View {
 private struct SubBar: View {
     @State private var app = AppState.shared
     @Namespace private var ns
+    @State private var side = Dist.wide
     var body: some View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
@@ -30,7 +31,7 @@ private struct SubBar: View {
             }.padding(3).background(C.low, in: Capsule()).animation(Move.go(Move.glide), value: app.at.view)
             Spacer(minLength: 20)
             if app.accts.count > 1 { HStack(spacing: 18) { ForEach(app.accts, id: \.self) { a in Who(a: a, on: app.acct == a) { app.acct = a } } } }
-        }.padding(.horizontal, 24).frame(height: 60).overlay(alignment: .bottom) { Hair(color: C.ring) }
+        }.padding(.leading, side - 14).padding(.trailing, side).frame(height: Dist.tabsHigh).onGeometryChange(for: CGFloat.self) { Dist.side($0.size.width) } action: { side = $0 }
     }
     private struct Who: View {
         let a: Acct, on: Bool, go: () -> Void
@@ -80,14 +81,14 @@ struct Today: View {
                     Glyph(d: "M6 10.500a4.500 4.500 0 1 0 0 -9 4.500 4.500 0 0 0 0 9zM9.300 9.300L12.600 12.600", box: 14).stroke(C.mute, style: StrokeStyle(lineWidth: 1.5, lineCap: .round)).frame(width: 14, height: 14)
                     TextField("", text: $q, prompt: Text("Find a company").foregroundStyle(C.mute)).textFieldStyle(.plain).font(Size.text.font()).foregroundStyle(C.ink).focused($focus, equals: .find).accessibilityLabel("Find a company").onSubmit { if let f = (A + B).first { app.pick = f; focus = .list } }
                     if !q.isEmpty { Button { q = "" } label: { LineIcon(d: Ic.cross, size: 9, w: 1.8, color: C.mute, box: 14).frame(width: 20, height: 20).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("Clear") }
-                }.padding(.horizontal, 14).frame(height: 36).background(C.low, in: Capsule()).padding(EdgeInsets(top: 20, leading: 24, bottom: 10, trailing: 16))
+                }.padding(.horizontal, 14).frame(height: 36).background(C.low, in: Capsule()).padding(EdgeInsets(top: 28, leading: 28, bottom: 14, trailing: 20))
                 ScrollViewReader { r in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             if t.isEmpty { Button { pick(nil) } label: { Text("Today, all together").f(.text, nil, .s).padding(.leading, 26).padding(.trailing, 12).frame(maxWidth: .infinity, alignment: .leading).frame(height: 44).over(12, on: app.pick == nil ? C.picked : nil) }.buttonStyle(Press(to: 1)).id("-") }
                             group("Look at these", A, by, d); group(need.isEmpty ? "All companies" : "Everything else", B, by, d)
                             if A.isEmpty, B.isEmpty, d != nil, !t.isEmpty { Text("No company with that name.").f(.text, C.mute).padding(.horizontal, 26).padding(.vertical, 20) }
-                        }.padding(EdgeInsets(top: 0, leading: 16, bottom: 24, trailing: 8))
+                        }.padding(EdgeInsets(top: 0, leading: 20, bottom: 40, trailing: 12))
                     }.scrollIndicators(.never).focusable().focusEffectDisabled().focused($focus, equals: .list)
                         .onChange(of: app.pick) { _, k in if Move.less { r.scrollTo(k ?? "-") } else { withAnimation(Move.menu) { r.scrollTo(k ?? "-") } } }
                 }
@@ -126,7 +127,7 @@ struct Today: View {
                 VStack(alignment: .leading, spacing: 0) { Text(r.nm).f(.text, nil, .s); Text(Fmt.price(r.px) + (r.step ? ", step reached" : "")).f(.note, C.mute) }.oneLine()
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 0) { HStack(spacing: 5) { Triangle(up: up).fill(up ? C.green : C.red).frame(width: 11, height: 9.5); Text(Fmt.fix(abs(r.mv), 1) + "%").f(.text, nil, .m) }; Text(r.go).f(.note, C.mute) }.oneLine()
-            }.padding(.leading, 8).padding(.trailing, 12).frame(height: 56).over(12, on: on ? C.picked : nil)
+            }.padding(.leading, 8).padding(.trailing, Dist.inRow).frame(height: Dist.row).over(14, on: on ? C.picked : nil)
                 .onTapGesture(count: 2) { AppState.shared.company(r.t) }.simultaneousGesture(TapGesture().onEnded { go() })
                 .contextMenu { CoMenuView(t: r.t) }
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(r.nm), \(Fmt.price(r.px)), \(up ? "up" : "down") \(Fmt.fix(abs(r.mv), 1)) percent, \(r.step ? "step reached, " : "")\(r.go)").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityAction { go() }
@@ -163,7 +164,7 @@ private struct DayRead: View {
                         HStack(alignment: .firstTextBaseline, spacing: 10) { Circle().fill(m.2 == "r" ? C.red : m.2 == "y" ? C.yellow : C.dim).frame(width: 6, height: 6).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }; Text(m.0).f(.text, C.mute).oneLine(); Text(m.1).f(.text, nil, .m).wraps() }.accessibilityElement(children: .combine)
                     }
                 }.padding(.top, 30)
-            }.padding(EdgeInsets(top: 26, leading: 40, bottom: 40, trailing: 40)).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(EdgeInsets(top: 40, leading: Dist.beside, bottom: Dist.part, trailing: Dist.beside)).frame(maxWidth: .infinity, alignment: .leading)
         }.scrollIndicators(.never)
     }
     private var today: Bool { d.sess == Days.today() }

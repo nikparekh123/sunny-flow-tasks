@@ -168,7 +168,7 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
 
     // ---- the picture ----
     private struct Tag { var x: CGFloat, y: CGFloat, a: Double, da: Double, n: String, v: String, q = "", old = false, cmp = false, dim = false, pop: Color? = nil, lit = 0.0, lx: CGFloat = 0, l: CGFloat = 0, rows: [String] = []; /** its number and every row under it */ var tall: CGFloat { 28 + 18 * CGFloat(rows.count) } }
-    static let TOP: CGFloat = 128, SIDE: CGFloat = 168
+    static let TOP: CGFloat = 158, SIDE: CGFloat = 168
     func paint(_ g: GraphicsContext, _ size: CGSize) {
         let S = st, N = S.story, q = S.q, W = size.width, H = size.height, io = Ease.io, HI = C.ink; guard W > 100, H > 200 else { return }
         let all = N.l, few = Array(all.prefix(4)), cmp = all.count > 2 || !N.t.isEmpty || all.contains { $0.lev }, unit = all.first?.u ?? "", own = !unit.isEmpty || cmp || N.odd || N.k || N.o != nil

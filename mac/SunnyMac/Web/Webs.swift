@@ -55,7 +55,7 @@ final class Web: WKWebView {
 
     /** What every page has to know: whose numbers, hidden or not, the size of the window, the time. */
     private func word(_ p: WebPage) -> String {
-        let a = AppState.shared, d: [String: Any] = ["page": p.rawValue, "acct": a.acct.rawValue, "accts": a.accts.map(\.rawValue), "hide": a.hidden, "uid": a.uid ?? "", "online": Pages.shared.online, "less": Debug.less, "now": Debug.url == nil ? 0 : Days.now().timeIntervalSince1970 * 1000]
+        let a = AppState.shared, d: [String: Any] = ["page": p.rawValue, "acct": a.acct.rawValue, "accts": a.accts.map(\.rawValue), "hide": a.hidden, "uid": a.uid ?? "", "online": Pages.shared.online, "less": Debug.less, "room": ["wide": Dist.wide, "small": Dist.small, "first": Dist.first - Dist.bar, "under": Dist.under, "part": Dist.part], "now": Debug.url == nil ? 0 : Days.now().timeIntervalSince1970 * 1000]
         return String(decoding: (try? JSONSerialization.data(withJSONObject: d)) ?? Data("{}".utf8), as: UTF8.self)
     }
     private func tell(_ p: WebPage, _ js: String) { if ready.contains(p) { made[p]?.evaluateJavaScript("window.__sunny&&(\(js))") } }

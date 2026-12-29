@@ -17,17 +17,17 @@ const WIDE: Swap = ['maxWidth: 1440, ', ''];
 const SWAPS: Record<string, Swap[]> = {
   'home/Blend.tsx': [WIDE, ['{v.NOW?.C.length > 0 && <Now n={v.NOW} hide={hide} />}', '']],   // "Right now" is the day chart on the Mac
   'performance/Performance.tsx': [
-    [WIDE[0], ''], ["padding: '78px 48px 60px'", "padding: '32px 40px 40px'"], ["height: 'clamp(380px, calc(100vh - 470px), 620px)'", "height: 'var(--chart)'"],
+    [WIDE[0], ''], ["padding: '78px 48px 60px'", "padding: 'var(--first) var(--side) var(--part)'"], ["height: 'clamp(380px, calc(100vh - 470px), 620px)'", "height: 'var(--chart)'"],
     ["touchAction: 'pan-y' }} />", "touchAction: 'pan-y' }} /><MacSpan feed={feed} box={box} />"], ["import { mountPerf", "import MacSpan from '@/mac/Span';\nimport { mountPerf"],
     // the sentence has one size and may take a second line: it is never made smaller to fit
     [/e\.style\.fontSize = `[^`]*`/, 'void w'],
   ],
   'performance/PerfChart.ts': [['c.font = `500 14px ${F}`', 'c.font = `500 13px ${F}`'], ['gw && s.l.big ? 24 :', 'gw && s.l.big ? 20 :'], ['const x1 = W - RT;', 'const x1 = W - RT; box.dataset.x1 = String(x1);']],
-  'research/Research.tsx': [[WIDE[0], ''], ["padding: '78px 48px 112px'", "padding: '32px 40px 60px'"], ['className="rs-tile"', 'data-t={t.t} className="rs-tile"']],
-  'research/Company.tsx': [[WIDE[0], ''], ["padding: '78px 48px 184px'", "padding: '23px 40px 60px'"], ["height: 'clamp(360px,calc(100vh - 320px),820px)'", "height: 'clamp(340px,calc(100vh - 236px),760px)'"]],
+  'research/Research.tsx': [[WIDE[0], ''], ["padding: '78px 48px 112px'", "padding: 'var(--first) var(--side) var(--part)'"], ['className="rs-tile"', 'data-t={t.t} className="rs-tile"']],
+  'research/Company.tsx': [[WIDE[0], ''], ["padding: '78px 48px 184px'", "padding: 'calc(var(--first) - 9px) var(--side) var(--part)'"], ["height: 'clamp(360px,calc(100vh - 320px),820px)'", "height: 'clamp(340px,calc(100vh - 240px),760px)'"]],
   'research/banner.ts': [['B0 = 60, B1 = 44, TOP = 134', 'B0 = 28, B1 = 28, TOP = 104'], ['height:68px;line-height:68px;', 'height:40px;line-height:40px;'], ['height:42px;margin-left:4px', 'height:26px;margin-left:4px'], ['height:24px;line-height:24px;font-size:17px', 'height:22px;line-height:22px;font-size:15px'], ['400 14px', '400 13px', 3], ["'-.025em' : '-.035em'", "'-.02em' : '-.02em'"]],
-  'sundial/Forecast.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '4px 48px 72px'", "padding: '32px 40px 60px'"]],
-  'sundial/Coverage.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '24px 48px 80px'", "padding: '32px 40px 60px'"], ['- 110, behavior', '- 60, behavior'],
+  'sundial/Forecast.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '4px 48px 72px'", "padding: 'var(--under) var(--side) var(--part)'"]],
+  'sundial/Coverage.tsx': [["maxWidth: 1440, margin: '0 auto', padding: '24px 48px 80px'", "padding: 'var(--under) var(--side) var(--part)'"], ['- 110, behavior', '- 60, behavior'],
     ["const h = useMemo(() => board(A, st, known)", "useEffect(() => { const f = (e: Event) => { const t = (e as CustomEvent).detail, o = now.current.find((x) => x.t === t); if (o) { go.current = keyOf(o); setSt((x) => ({ ...x, f: 'all', open: keyOf(o), cov: x.cov || !!o.state && !o.miss })); } }; window.addEventListener('mac-cover', f); return () => window.removeEventListener('mac-cover', f); }, []);\n  const h = useMemo(() => board(A, st, known)"]],
   'sundial/Planner.tsx': [["height: 'min(732px,calc(100vh - 88px))'", "height: 'min(732px,calc(100vh - 56px))'"], ["position: 'sticky', top: 64,", "position: 'sticky', top: 28,"], ["position: 'sticky', top: 48, zIndex: 2", "position: 'sticky', top: 0, zIndex: 2"]],
 };

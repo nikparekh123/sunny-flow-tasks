@@ -7,16 +7,16 @@ struct HomeScreen: View {
     @Environment(\.showing) private var showing
     var body: some View {
         GeometryReader { g in
-            let W = g.size.width, H = g.size.height, small = W < 1300, stage = max(small ? 420 : 520, H - 52 - (small ? 190 : 106))
+            let W = g.size.width, H = g.size.height, small = W < Dist.turn, stage = max(small ? 420 : 520, H - Dist.bar - (small ? 190 : 106))
             ScrollView {
                 VStack(spacing: 0) {
-                    Stage().frame(height: stage)
-                    Six().padding(.horizontal, 40)
+                    Stage(side: Dist.side(W)).frame(height: stage)
+                    Six().padding(.horizontal, Dist.side(W))
                     WebBox(p: .home).frame(height: max(600, webs.tall))
-                }.padding(.top, 52)
+                }.padding(.top, Dist.bar)
             }
-            .scrollIndicators(.automatic).contentMargins(.top, 52, for: .scrollIndicators)
-            .onScrollGeometryChange(for: [Int].self) { [Int($0.contentOffset.y / 20) * 20, Int($0.containerSize.height)] } action: { _, z in let top = CGFloat(z[0]) - stage - 52 - (small ? 190 : 106); Webs.shared.seen(top, CGFloat(z[1])) }
+            .scrollIndicators(.automatic).contentMargins(.top, Dist.bar, for: .scrollIndicators)
+            .onScrollGeometryChange(for: [Int].self) { [Int($0.contentOffset.y / 20) * 20, Int($0.containerSize.height)] } action: { _, z in let top = CGFloat(z[0]) - stage - Dist.bar - (small ? 190 : 106); Webs.shared.seen(top, CGFloat(z[1])) }
         }
         .keeps(app.acct, "timevalue", on: showing)
         .keeps(app.acct, "home", on: showing)
@@ -27,16 +27,19 @@ struct HomeScreen: View {
     }
 }
 private struct Stage: View {
+    let side: CGFloat
+    /** From the top of this part to the sentence: the small word is the first text of the page, the sentence stands under it. */
+    static let say = Dist.first - Dist.bar + 24, pic = say + 80
     @State private var h = HomeModel.shared
     @Environment(\.showing) private var showing
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if h.told { Apart(v: StoryStage().environment(\.showing, showing)).transition(.opacity) } else {
-                ZStack(alignment: .topLeading) { DayChart().padding(.top, 112).padding(.bottom, 120); Head().padding(.top, 30).padding(.horizontal, 40) }.transition(.opacity)
+            if h.told { Apart(v: StoryStage(side: side).environment(\.showing, showing)).transition(.opacity) } else {
+                ZStack(alignment: .topLeading) { DayChart(side: side).padding(.top, Self.pic).padding(.bottom, 120); Head().padding(.top, Self.say).padding(.horizontal, side) }.transition(.opacity)
                     .accessibilityElement(children: .contain).accessibilityLabel("Your day. Use the arrow keys to move through it, space to play it")
             }
-            Stories().padding(.top, 8).padding(.trailing, 40).frame(maxWidth: .infinity, alignment: .trailing)   // in the row of the small word: a long story has the whole width
-            VStack { Spacer(minLength: 0); FootRow() }.padding(.horizontal, 40).padding(.bottom, 22)
+            Stories().padding(.top, Dist.first - Dist.bar - 2).padding(.trailing, side).frame(maxWidth: .infinity, alignment: .trailing)   // in the row of the small word: a long story has the whole width
+            VStack { Spacer(minLength: 0); FootRow() }.padding(.horizontal, side).padding(.bottom, 22)
         }
         .onChange(of: showing, initial: true) { _, s in if s { h.begin() } }
     }
@@ -46,13 +49,13 @@ private struct Head: View {
     @State private var h = HomeModel.shared
     var body: some View {
         let u = h.under, w = h.word
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(h.say).f(.big).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(u.a).f(.text, u.then ? C.ink : C.mute); if !u.v.isEmpty { Text(u.v).f(.text, C.mute).padding(.leading, 9) }
                 if !u.made.isEmpty { Triangle(up: u.up).fill(u.up ? C.green : C.red).frame(width: 13, height: 11).padding(.leading, 9).alignmentGuide(.firstTextBaseline) { $0[.bottom] }; Text(u.made).f(.text, C.mute).padding(.leading, 5) }
             }.oneLine()
-        }.overlay(alignment: .topLeading) { ZStack(alignment: .leading) { Text(w).f(.note, C.mute).oneLine().id(w).transition(.opacity) }.animation(Move.go(.easeInOut(duration: 0.25)), value: w).offset(y: -20) }
+        }.overlay(alignment: .topLeading) { ZStack(alignment: .leading) { Text(w).f(.note, C.mute).oneLine().id(w).transition(.opacity) }.animation(Move.go(.easeInOut(duration: 0.25)), value: w).offset(y: -24) }
     }
 }
 private struct Stories: View {

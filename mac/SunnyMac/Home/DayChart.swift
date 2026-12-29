@@ -3,14 +3,15 @@
 import SwiftUI
 
 struct DayChart: View {
+    let side: CGFloat
     @State private var h = HomeModel.shared
     var body: some View {
-        Canvas { g, z in Self.draw(g, z.width, z.height, h) }
+        Canvas { g, z in Self.draw(g, z.width, z.height, side, h) }
             .overlay { Hands(stir: h.stir).accessibilityHidden(true) }
     }
     /** The left and right end of the line, for the hand. */
-    static func ends(_ W: CGFloat, _ end: Double) -> (CGFloat, CGFloat, CGFloat) { let x0: CGFloat = 40, x1 = W - 40 - (end < 1 ? 0 : 118); return (x0, x0 + (x1 - x0) * end, x1) }
-    private static func draw(_ g: GraphicsContext, _ W: CGFloat, _ H: CGFloat, _ h: HomeModel) {
+    static func ends(_ W: CGFloat, _ end: Double) -> (CGFloat, CGFloat, CGFloat) { let x0 = Dist.side(W), x1 = W - x0 - (end < 1 ? 0 : 118); return (x0, x0 + (x1 - x0) * end, x1) }
+    private static func draw(_ g: GraphicsContext, _ W: CGFloat, _ H: CGFloat, _ side: CGFloat, _ h: HomeModel) {
         let s = h.tale, n = HomeModel.n; guard W > 0, H > 80, !s.L.isEmpty else { return }
         let (x0, xe, x1) = ends(W, s.end), top: CGFloat = 26, bot = H - 46
         var lo = 0.0, hi = 0.0; for l in s.L { for v in l.v { lo = min(lo, v); hi = max(hi, v) } }; let sp = hi - lo == 0 ? 1 : hi - lo; lo -= sp * 0.08; hi += sp * 0.1
@@ -46,7 +47,7 @@ if s.fill, s.L.count > 1 {   // green where the calls are worth less than he sol
             let yl = Y(s.L[0].v[n]), gap: CGFloat = live && h.g >= 0.98 ? s.L.map { max(Size.text.width(h.label($0.v[n]), .m), Size.note.width($0.n)) }.max()! + 12 : 0; g.stroke(Path { p in p.move(to: CGPoint(x: xe + 14 + gap, y: yl)); p.addLine(to: CGPoint(x: x1, y: yl)) }, with: .color(C.mute.opacity(0.35)), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [0.1, 6]))
             var lx: CGFloat = -1e9, tl: CGFloat = X(1) + Size.note.width(s.now, .m) / 2
             for o in s.soon {
-                let x = x0 + (x1 - x0) * o.0, w = Size.note.width(o.2, .m) / 2, tx = min(W - 40 - w, x), tw = Size.note.width(o.1) / 2, hx = min(W - 40 - tw, x); ring(x, yl, o.3, C.page)
+                let x = x0 + (x1 - x0) * o.0, w = Size.note.width(o.2, .m) / 2, tx = min(W - side - w, x), tw = Size.note.width(o.1) / 2, hx = min(W - side - tw, x); ring(x, yl, o.3, C.page)
                 let low = tx - w < lx + 12; text(o.2, .note, .m, C.ink2, tx, low ? yl + 28 : yl - 18, 0.5); if !low { lx = tx + w }
                 if hx - tw > tl + 12 { text(o.1, .note, .r, C.mute, hx, H - 14, 0.5); tl = hx + tw }
             }
@@ -64,7 +65,7 @@ if s.fill, s.L.count > 1 {   // green where the calls are worth less than he sol
         // the mouse over it: a thin line, the value and the time there
         let ov = live && h.g >= 0.98 && !h.playing ? h.over.flatMap { $0 >= 0 && $0 < 0.985 ? $0 : nil } : nil
         // where he is
-        let lb = live ? s.now : h.axis(h.t), lw = Size.note.width(lb, .m) / 2, lx = min(W - 40 - lw, max(x0 + lw, px)), st = Size.note.width(s.start)
+        let lb = live ? s.now : h.axis(h.t), lw = Size.note.width(lb, .m) / 2, lx = min(W - side - lw, max(x0 + lw, px)), st = Size.note.width(s.start)
         let ol = ov.map { h.axis($0) } ?? "", ow = Size.note.width(ol, .m) / 2, ox = ov.map { max(x0 + ow, X($0)) } ?? -999
         if lx - lw > x0 + st + 14, ov == nil || ox - ow > x0 + st + 12 { text(s.start, .note, .r, C.mute, x0, H - 14) }
         if !live { g.fill(Path(CGRect(x: px.rounded(), y: 0, width: 1, height: H - 32)), with: .color(C.ink.opacity(0.35))) }

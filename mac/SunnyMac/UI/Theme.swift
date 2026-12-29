@@ -6,6 +6,24 @@ import AppKit
 nonisolated extension Color {
     init(_ h: UInt32, _ a: Double = 1) { self.init(.sRGB, red: Double((h >> 16) & 255) / 255, green: Double((h >> 8) & 255) / 255, blue: Double(h & 255) / 255, opacity: a) }
 }
+/** All the room of the app, in one place. No page has a number of its own; the web pages get these too (Webs.word). */
+nonisolated enum Dist {
+    /** The toolbar, its middle at 36. */
+    static let bar: CGFloat = 72
+    /** The first text of every page, from the top of the window. */
+    static let first: CGFloat = 108
+    /** Sundial's own tabs start here, and are this high. Under them 32 to the page. */
+    static let tabs: CGFloat = 80, tabsHigh: CGFloat = 56, under: CGFloat = 32
+    /** Between two parts, and under the last one. */
+    static let part: CGFloat = 72
+    /** A row in a list, and the room in it at the left and the right. */
+    static let row: CGFloat = 60, inRow: CGFloat = 14
+    /** The opened company beside Sundial's list. */
+    static let beside: CGFloat = 48
+    /** Left and right of a page. */
+    static let wide: CGFloat = 56, small: CGFloat = 40, turn: CGFloat = 1300
+    static func side(_ w: CGFloat) -> CGFloat { w < turn ? small : wide }
+}
 nonisolated enum C {
     static let page = Color(0x101113), card = Color(0x1A1B1E), low = Color(0x222327), raised = Color(0x25262A), picked = Color(0x2A2B30), press = Color(0x303136)
     static let ink = Color(0xE4E5E8), ink2 = Color(0xAEB1B8), mute = Color(0x8B8E95), dim = Color(0x5E6168), icon = Color(0xC6C8CD)

@@ -12,37 +12,18 @@ struct Root: View {
         ZStack(alignment: .top) {
             Room()
             if ses.step == .on { Pages5().opacity(lock.shut ? 0 : 1).allowsHitTesting(!lock.shut).accessibilityHidden(lock.shut) }
-            if on { Header() }
+            if on { Header(ns: ns) }
             if ses.step == .out { SignIn().transition(.opacity) }
             if ses.step == .on, lock.shut { LockView().transition(.opacity) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).ignoresSafeArea()
-        .frame(minWidth: 1100, minHeight: 648)   // with the toolbar this is the small window, 1100 by 700
+        .frame(minWidth: 1100, minHeight: 668)   // with macOS's own strip of 32 this is the small window, 1100 by 700
         .overlay { if on { Panels() } }
-        .toolbar { if on { bar } else { ToolbarItem(placement: .navigation) { Color.clear.frame(width: 1, height: 32).accessibilityHidden(true) }.sharedBackgroundVisibility(.hidden) } }   // locked: the empty bar keeps the window's buttons where they are
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background(WindowSetup())
         .sheet(item: Binding { app.sheet } set: { app.sheet = $0 }) { SheetView(s: $0) }
         .onChange(of: ses.step, initial: true) { _, s in if s == .on { Heart.shared.on(); Webs.shared.warm() } else if s == .out { Heart.shared.off() } }
         .onAppear { Door.opener = { openWindow(id: "main") } }
         .preferredColorScheme(.dark).tint(C.ink)
-    }
-    @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            Button { app.go(.home) } label: { SunMark(size: 34).frame(width: 38, height: 32).contentShape(Rectangle()) }.buttonStyle(Press()).help("Home").accessibilityLabel("Sunny, Home")
-        }.sharedBackgroundVisibility(.hidden)
-        if !app.past.isEmpty {
-            ToolbarItem(placement: .navigation) { Button { app.back() } label: { Glyph(d: "M8.500 1.500L2 8l6.500 6.500", box: 16).stroke(C.icon, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).offset(x: 2).frame(width: 32, height: 32).contentShape(Rectangle()) }.buttonStyle(.plain).help("Back  \u{2318}[").accessibilityLabel("Back") }
-        }
-        ToolbarItem(placement: .principal) { Tabs(ns: ns) }
-        ToolbarItem(placement: .primaryAction) { Status() }.sharedBackgroundVisibility(.hidden)
-        ToolbarItem(placement: .primaryAction) {
-            HStack(spacing: 0) {
-                Tool(help: "Find  \u{2318}K", say: "Find a company or a page") { app.search() } icon: { Glyph(d: "M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.800 10.800L14.500 14.500", box: 16).stroke(C.icon, style: Tooth.line).frame(width: 16, height: 16) }
-                Tool(help: (app.hide ? "Show" : "Hide") + " amounts  \u{2318}\u{21E7}H", say: app.hide ? "Show amounts" : "Hide amounts") { app.hide.toggle() } icon: { EyeIcon(off: app.hidden) }
-                Tool(help: "Activity", say: "Activity", dot: Notices.shared.unread) { app.bell() } icon: { BellIcon() }
-            }.padding(.horizontal, 2)
-        }
     }
 }
 /** One round button of the group at the right. Lighter under the pointer, it never grows. */
@@ -120,8 +101,34 @@ struct Status: View {
         switch m { case .open: return ("Market Hours", left.isEmpty ? Days.clock(now) : left, C.green); case .pre: return ("Pre-Market", Days.clock(now), C.yellow); case .post: return ("After Hours", Days.clock(now), C.mute); case .weekend: return (Days.odd(.weekend).flatMap { if case .holiday(_, let s, _, _) = $0 { s } else { nil } } ?? "Weekend", Days.clock(now), C.mute) }
     }
 }
-/** The darker strip behind the toolbar, so a page that scrolls under it stays readable. */
-struct Header: View { var body: some View { LinearGradient(colors: [Color(0x101113, 0.97), Color(0x101113, 0.9)], startPoint: .top, endPoint: .bottom).frame(height: 52).allowsHitTesting(false).accessibilityHidden(true) } }
+/** The glass of macOS under a group of buttons. The camera of the tests cannot draw it, there it is the plain color under it. */
+private struct BarGlass<F: Shape>: ViewModifier { let f: F; func body(content: Content) -> some View { if Debug.url != nil { content.background(Color(0x1C1D1F), in: f) } else { content.glassEffect(.regular, in: f) } } }
+/** The toolbar: the sun and the way back, the four pages, how fresh the numbers are, and three tools. It is ours only because macOS keeps its
+    own one 52 high; the glass is macOS's. Anywhere between the buttons it moves the window, as a toolbar does. */
+struct Header: View {
+    let ns: Namespace.ID
+    @State private var app = AppState.shared
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(0x101113, 0.97), Color(0x101113, 0.9)], startPoint: .top, endPoint: .bottom).contentShape(Rectangle()).gesture(WindowDragGesture()).accessibilityHidden(true)
+            Tabs(ns: ns).frame(height: 36).modifier(BarGlass(f: Capsule()))
+            HStack(spacing: 0) {
+                Button { app.go(.home) } label: { SunMark(size: 34).frame(width: 38, height: 36).contentShape(Rectangle()) }.buttonStyle(Press()).help("Home").accessibilityLabel("Sunny, Home")
+                if !app.past.isEmpty {
+                    Button { app.back() } label: { Glyph(d: "M8.500 1.500L2 8l6.500 6.500", box: 16).stroke(C.icon, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).offset(x: 2).frame(width: 36, height: 36).contentShape(Circle()) }
+                        .buttonStyle(.plain).modifier(BarGlass(f: Circle())).padding(.leading, 12).help("Back  \u{2318}[").accessibilityLabel("Back")
+                }
+                Spacer(minLength: 0)
+                Status().padding(.trailing, 8)
+                HStack(spacing: 0) {
+                    Tool(help: "Find  \u{2318}K", say: "Find a company or a page") { app.search() } icon: { Glyph(d: "M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.800 10.800L14.500 14.500", box: 16).stroke(C.icon, style: Tooth.line).frame(width: 16, height: 16) }
+                    Tool(help: (app.hide ? "Show" : "Hide") + " amounts  \u{2318}\u{21E7}H", say: app.hide ? "Show amounts" : "Hide amounts") { app.hide.toggle() } icon: { EyeIcon(off: app.hidden) }
+                    Tool(help: "Activity", say: "Activity", dot: Notices.shared.unread) { app.bell() } icon: { BellIcon() }
+                }.padding(.horizontal, 2).frame(height: 36).modifier(BarGlass(f: Capsule()))
+            }.padding(.leading, 100).padding(.trailing, 20)   // the window's own three buttons stand before the sun
+        }.frame(height: Dist.bar)
+    }
+}
 
 /** The five places. Only one is drawn, the others wait hidden with everything in them. */
 struct Pages5: View {
@@ -131,8 +138,8 @@ struct Pages5: View {
             Place(on: app.at.co == nil && app.at.tab == .home) { HomeScreen() }
             Place(on: app.at.co == nil && app.at.tab == .sundial) { SundialScreen() }
             Place(on: app.at.co == nil && app.at.tab == .performance) { PerformanceScreen() }
-            Place(on: app.at.co == nil && app.at.tab == .research) { WebBox(p: .research).padding(.top, 52) }
-            Place(on: app.at.co != nil, key: app.at.co ?? "") { WebBox(p: .company).padding(.top, 52) }
+            Place(on: app.at.co == nil && app.at.tab == .research) { WebBox(p: .research).padding(.top, Dist.bar) }
+            Place(on: app.at.co != nil, key: app.at.co ?? "") { WebBox(p: .company).padding(.top, Dist.bar) }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -156,7 +163,23 @@ struct Place<V: View>: View {
 }
 /** What SwiftUI does not say about a window: it moves by its toolbar, it is dark behind, and it remembers its place. */
 struct WindowSetup: NSViewRepresentable {
-    final class V: NSView { override func viewDidMoveToWindow() { guard let w = window else { return }; if Debug.drive != nil { w.alphaValue = 0 }; w.titlebarAppearsTransparent = true; w.backgroundColor = NSColor(C.page); w.titlebarSeparatorStyle = .none; w.collectionBehavior.insert(.fullScreenPrimary); w.setFrameAutosaveName("main"); w.tabbingMode = .disallowed } }
+    final class V: NSView {
+        private var eyes: [NSObjectProtocol] = [], busy = false
+        private var three: [NSButton] { [.closeButton, .miniaturizeButton, .zoomButton].compactMap { window?.standardWindowButton($0) } }
+        override func viewDidMoveToWindow() {
+            eyes.forEach(NotificationCenter.default.removeObserver); eyes = []; guard let w = window else { return }; if Debug.drive != nil { w.alphaValue = 0 }
+            w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.backgroundColor = NSColor(C.page); w.titlebarSeparatorStyle = .none; w.collectionBehavior.insert(.fullScreenPrimary); w.setFrameAutosaveName("main"); w.tabbingMode = .disallowed
+            // macOS draws the window's three buttons and puts them back at every change of the window: each time they return to the middle of our toolbar
+            let see = { (n: Notification.Name, o: Any?) in self.eyes.append(NotificationCenter.default.addObserver(forName: n, object: o, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.place() } }) }
+            three.forEach { $0.postsFrameChangedNotifications = true; see(NSView.frameDidChangeNotification, $0) }; if let b = three.first?.superview?.superview { b.postsFrameChangedNotifications = true; see(NSView.frameDidChangeNotification, b) }
+            [NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResizeNotification].forEach { see($0, w) }; place()
+        }
+        private func place() {
+            guard !busy, let w = window, !w.styleMask.contains(.fullScreen), let box = three.first?.superview?.superview, let up = box.superview else { return }; busy = true; defer { busy = false }
+            let f = NSRect(x: 0, y: up.bounds.height - Dist.bar, width: up.bounds.width, height: Dist.bar); if box.frame != f { box.frame = f }
+            for (i, b) in three.enumerated() { guard let s = b.superview else { continue }; let o = NSPoint(x: 24 + CGFloat(i) * 23, y: (s.bounds.height - b.frame.height) / 2); if b.frame.origin != o { b.setFrameOrigin(o) } }
+        }
+    }
     func makeNSView(context: Context) -> V { V() }
     func updateNSView(_ v: V, context: Context) {}
 }

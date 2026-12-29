@@ -87,7 +87,7 @@ struct ActivityPanel: View {
                 }.padding(EdgeInsets(top: 0, leading: 24, bottom: 40, trailing: 24))
             }.scrollIndicators(.never)
         }
-        .padding(.top, 52).frame(width: 440).frame(maxHeight: .infinity, alignment: .top).background(Color(0x17181B)).overlay(alignment: .leading) { Rectangle().fill(C.hair).frame(width: 1) }.contentShape(Rectangle())
+        .padding(.top, 56).frame(width: 440).frame(maxHeight: .infinity, alignment: .top).background(Color(0x17181B)).overlay(alignment: .leading) { Rectangle().fill(C.hair).frame(width: 1) }.contentShape(Rectangle())
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal).task { await seen.pull() }
     }
     private var none: String { switch app.moment { case .weekend: "Markets are closed."; case .open: "Nothing yet today."; case .pre: "The market opens at 9:30."; case .post: "No trades today." } }
@@ -134,4 +134,4 @@ struct SheetView: View {
     }
 }
 /** Performance is the web's page. The drag between two dates is added to its chart. */
-struct PerformanceScreen: View { var body: some View { WebBox(p: .performance).padding(.top, 52) } }
+struct PerformanceScreen: View { var body: some View { WebBox(p: .performance).padding(.top, Dist.bar) } }
