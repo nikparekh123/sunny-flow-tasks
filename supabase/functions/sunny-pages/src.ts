@@ -37,12 +37,18 @@ export type Build = (src: Src, acct: Acct) => unknown;
 
 // ---- shared sums, so two pages never disagree ----
 export const booksOf = (a: Acct): ('S' | 'N')[] => (a === 'T' ? ['S', 'N'] : [a]);
-export const nyDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+/** New York's clock, the slow way: only asked once for every hour, because a day's record asks it hundreds of times. */
+const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }), HOUR = 3600_000, AHEAD = new Map<number, number>();
+function inNY(iso: string): Date {
+  const at = +new Date(iso), h = Math.floor(at / HOUR); if (!Number.isFinite(at)) return new Date(NaN);
+  let off = AHEAD.get(h); if (off == null) { const f = CLOCK.formatToParts(h * HOUR), g = (t: string) => Number(f.find((x) => x.type === t)!.value); off = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour') % 24, g('minute')) - h * HOUR; AHEAD.set(h, off); }
+  return new Date(at + off);
+}
+export const nyDate = (iso: string) => { const d = inNY(iso); return Number.isNaN(+d) ? 'Invalid Date' : d.toISOString().slice(0, 10); };
 /** New York wall clock of an instant: its date, minutes after midnight and weekday. */
 export function nyParts(iso: string) {
-  const f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false }).formatToParts(new Date(iso));
-  const g = (t: string) => f.find((x) => x.type === t)!.value;
-  return { day: `${g('year')}-${g('month')}-${g('day')}`, min: (Number(g('hour')) % 24) * 60 + Number(g('minute')), wd: g('weekday') };
+  const d = inNY(iso);
+  return { day: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()] };
 }
 export const sum = <T,>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 export const r2 = (x: number) => Math.round(x * 100) / 100;

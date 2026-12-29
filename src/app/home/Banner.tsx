@@ -1,7 +1,7 @@
 // The first screen of Home: the big chart and the headline, standing still while the page slides over it and it fades.
 import { useEffect, useMemo, useRef } from 'react';
 import { MINUS, full, usd } from '../lib/fmt';
-import { dayStory, isoOf, left, ny, type Moment } from '../lib/days';
+import { dayStory, isoOf, left, ny, phase, type Moment } from '../lib/days';
 import { ACCT_NAME, type Acct } from '../lib/state';
 import { NONE, type Heaps } from './deck';
 import { mountBanner, UP, type Banner as B, type Feed, type Line, type Story, type Turn } from './BannerChart';
@@ -40,8 +40,9 @@ export default function Banner({ d, now, all, acct, m, at, hide }: { d: any; now
   const el = useRef<HTMLDivElement>(null), feed = useRef<Feed | null>(null), mb = useRef<B | null>(null);
   // `at` is here so a holiday, an early close or the last ten minutes are looked up again as the clock runs
   const day = useMemo(() => odd(d, m), [d, m, at]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const who = turns(d, acct, part(d, m), key(m), hide), heaps: Heaps = d ? { odd: day, home: (d.rounds?.[m] as Story[]) ?? [], now: now?.S ?? [], all: all?.S ?? [] } : NONE;
-  feed.current = { key: `${m}${acct}${hide ? 'h' : ''}${d ? '' : '-'}`, moment: m, turns: who, cd: m === 'open' ? left() : '', heaps };
+  const who = turns(d, acct, part(d, m), key(m), hide), heaps: Heaps = d ? { odd: day, home: ((d.rounds?.[m] as Story[]) ?? []).filter((s) => !s.old), now: now?.S ?? [], all: all?.S ?? [], clock: d.clock ?? {}, big: (d.big as Story[]) ?? [], at: d.at } : NONE;
+  // a new part of the day starts with his account again
+  feed.current = { key: `${m}${phase()}${acct}${hide ? 'h' : ''}${d ? '' : '-'}`, moment: m, turns: who, cd: m === 'open' ? left() : '', heaps };
   useEffect(() => { const b = (mb.current = mountBanner(el.current!, () => feed.current!)); return () => { mb.current = null; b.stop(); }; }, []);
   useEffect(() => { mb.current?.redraw(); });
   // the last ten minutes count down by the second
@@ -62,7 +63,7 @@ export default function Banner({ d, now, all, acct, m, at, hide }: { d: any; now
     return () => { sc.removeEventListener('scroll', paint); window.removeEventListener('resize', rs); };
   }, []);
 
-  const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${[...heaps.home.slice(0, 5), ...heaps.now.slice(0, 5)].filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}`;
+  const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${[...(heaps.clock[phase()] ?? []).slice(0, 5), ...heaps.home.slice(0, 5), ...heaps.now.slice(0, 5)].filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}`;
   // a click anywhere brings the next story; the dots under the chart are buttons of their own, so this is a group, not a button
   return <div ref={el} role="group" aria-label={say} title="Click for the next one" onClick={() => mb.current?.next()} style={{ position: 'relative', width: '100%', height: `calc(100% + ${UP}px)`, marginTop: -UP, cursor: 'pointer', fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />;
 }

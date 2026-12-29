@@ -31,7 +31,8 @@ Deno.serve(async (req) => {
   if (!ok(req)) return out({ ok: false, error: 'not allowed' }, 401);
   const t0 = Date.now(), body = await req.json().catch(() => ({})), job = body.job ?? 'market', n = ny();
   // the cron clock knows no summer time: outside the session there is nothing new to say
-  if (job === 'now' && !body.force && (n.min < 580 || n.min > 975)) return out({ ok: true, job, closed: true });
+  // from 9:35: the first run after the bell is at 9:37 (it was 9:52 until 29 Dec 2026, so Home opened with the stories of the day before)
+  if (job === 'now' && !body.force && (n.min < 575 || n.min > 975)) return out({ ok: true, job, closed: true });
   try {
     const kept = { ...NONE, ...((await (await rest(`pages?select=data&book_id=eq.S&page=eq.${encodeURIComponent(MEMORY)}`)).json())[0]?.data ?? {}) } as Kept, keep = async (k: Kept) => { await write([{ id: 'S', data: k }], MEMORY); };
     if (job === 'keep') { const k = { ...kept, ...(Array.isArray(body.list) ? { list: body.list } : {}), ...(body.ind ? { ind: { ...kept.ind, ...body.ind } } : {}), ...(body.open ? { open: { ...kept.open, ...body.open } } : {}) }; await keep(k); return out({ ok: true, job, list: k.list.length, ind: Object.keys(k.ind).length, open: Object.keys(k.open).length }); }

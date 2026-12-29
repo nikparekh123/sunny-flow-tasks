@@ -31,14 +31,15 @@ nonisolated extension S1 {
 
 struct StepDot: View {
     /** From 20 up it carries its number in the race. */
-    let st: Step.St, s: CGFloat; var n = 0, bg = C.card
+    let st: Step.St, s: CGFloat; var n = 0, bg = C.card, /** the mouse is on it, here or in the other place */ lit = false
     var body: some View {
         ZStack {
             switch st {
             case .done:
-                Circle().fill(C.ink)
+                Circle().fill(lit ? C.yellow : C.ink)
                 Path { p in p.move(to: CGPoint(x: s * 0.3, y: s * 0.52)); p.addLine(to: CGPoint(x: s * 0.44, y: s * 0.66)); p.addLine(to: CGPoint(x: s * 0.71, y: s * 0.37)) }.stroke(C.page, style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
             case .reached: Circle().fill(C.yellow); num(Color(0x161616))
+            case _ where lit: Circle().fill(C.yellow); num(Color(0x161616))
             default: Circle().fill(bg); Circle().strokeBorder(st == .next ? C.ink : C.dim, lineWidth: n > 0 ? 1.5 : 2); num(st == .next ? C.ink : C.mute)
             }
         }.frame(width: s, height: s).accessibilityHidden(true)

@@ -6,6 +6,9 @@ import { early, md, monday, prevDay, type Mo } from './blend-cal.ts';
 import { stories } from './stories.ts';
 import { paths } from './stories-who.ts';
 import { short } from './stories-phone.ts';
+import { byClock } from './stories-clock.ts';
+/** Before the open the clock tells these itself (the futures, Asia and Europe, oil and gold, the day's numbers): only the older apps still take them from the rounds. */
+const PRE = new Set(['24', '25', '27', '28', '29']);
 
 /** What the account is worth, the same figure as today's app: live while the market is open, the after-hours estimate when
  *  it is closed (Nik, 27 December). Without it: IBKR's last record, plus the day it has not reported yet. */
@@ -32,7 +35,10 @@ export const home: Build = (s, a) => {
   const B = books.map(of), cell = (f: (r: ReturnType<typeof of>) => number | null, all?: (r: ReturnType<typeof of>) => number) => ({ v: Math.round(sum(B, f as any)), ...(two ? { S: Math.round(f(B[0]) ?? 0), N: Math.round(f(B[1]) ?? 0) } : all ? { all: Math.round(all(B[0])) } : {}) });
   const stats = { since: md(B[0].start), realized: cell((r) => r.realized[0], (r) => r.realized[1]), open: cell((r) => r.open), tv: cell((r) => r.tv), margin: cell((r) => r.margin), interest: cell((r) => r.interest[0], (r) => r.interest[1]), fees: cell((r) => r.fees[0], (r) => r.fees[1]) };
 
-  return { at: s.now, mo: x.mo, sess, accts, line, rest, ...(who ? { who } : {}), stats, ix: row(s, sess, x.today, x.mo), rounds: Object.fromEntries(Object.entries(rounds).map(([m, R]) => [m, (R as { w: string }[]).map((q) => { const pw = short(q.w); return pw ? { ...q, pw } : q; })])) };
+  // the phone's short words go beside the long ones
+  const each = (R: Record<string, { id: string; w: string }[]>, old?: Set<string>) => Object.fromEntries(Object.entries(R).map(([m, L]) => [m, L.map((q) => { const pw = short(q.w); return { ...q, ...(pw ? { pw } : {}), ...(old?.has(q.id) ? { old: 1 } : {}) }; })])), told = byClock(s, a, x), goal = rounds[x.mo]?.[0];
+  if (goal?.id === 'goal') told.big.unshift({ ...goal, k: 'goal', day: x.day });   // a goal reached today comes before what moved
+  return { at: s.now, mo: x.mo, sess, accts, line, rest, ...(who ? { who } : {}), stats, ix: row(s, sess, x.today, x.mo), rounds: each(rounds, x.mo === 'pre' && told.clock.pre ? PRE : undefined), clock: each(told.clock), big: each({ big: told.big }).big };
 };
 
 /** Six prices for the part of the day: [name, price, change, kind of change]. The change is a percent, in points for the 10-year rate. */

@@ -32,16 +32,16 @@ struct HomeScreen: View, Equatable {
         }
         .ignoresSafeArea()
         .keeps(a, "home", HomeModel.self, on: on).keeps(a, "phone", PhoneModel.self, on: on).keeps(a, "timevalue", TimeModel.self, on: on).keeps(a, "marketnow", StoriesModel.self, on: on).keeps(a, "market", StoriesModel.self, on: on)
-        .onChange(of: key(home, now, all, a, m), initial: true) { if let h = home.m { banner.feed = h.feed(m, a, app.hide, now: now.m?.S ?? [], all: all.m?.S ?? []) } }
+        .onChange(of: key(home, now, all, a, m), initial: true) { if let h = home.m { banner.feed = h.feed(m, a, app.hide, now: HomeModel.late(now.at) ? [] : now.m?.S ?? [], all: all.m?.S ?? []) } }
         .onChange(of: on, initial: true) { hold() }.onChange(of: nav.pile.isEmpty) { hold() }.onChange(of: phase) { hold() }
         .onChange(of: app.top) { withAnimation(Move.go(Move.page)) { pos.scrollTo(edge: .top) } }
         .task(id: "\(m.rawValue)\(on)") { while m == .open, on, !Task.isCancelled { banner.seconds(Days.left()); try? await Task.sleep(for: .seconds(1)) }; banner.seconds("") }   // the last ten minutes count down by the second
     }
-    private func key(_ s: Slot<HomeModel>, _ n: Slot<StoriesModel>, _ l: Slot<StoriesModel>, _ a: Acct, _ m: Moment) -> String { "\([s.at, n.at, l.at].map { $0?.timeIntervalSince1970 ?? 0 })\(a.rawValue)\(m.rawValue)\(app.hide)" }
+    private func key(_ s: Slot<HomeModel>, _ n: Slot<StoriesModel>, _ l: Slot<StoriesModel>, _ a: Acct, _ m: Moment) -> String { "\([s.at, n.at, l.at].map { $0?.timeIntervalSince1970 ?? 0 })\(a.rawValue)\(m.rawValue)\(app.phase.rawValue)\(app.hide)" }
     private func hold() { banner.hold(!on || sc.y > 330 || !nav.pile.isEmpty || phase == .background) }
     private func says(_ h: HomeModel?, _ m: Moment) -> String {
         guard let h else { return "Home" }; let f = h.feed(m, app.every, app.hide, now: Pages.shared.slot(app.every, "marketnow", StoriesModel.self).m?.S ?? [])
-        return (f.turns.map { t in [t.name, app.hide ? "amounts hidden" : Fmt.full(t.value), t.today.replacingOccurrences(of: "▲ ", with: "up ").replacingOccurrences(of: "▼ ", with: "down ")].filter { !$0.isEmpty }.joined(separator: ", ") } + ([f.heaps.odd].compactMap { $0 } + f.heaps.home.prefix(5) + f.heaps.now.prefix(5)).filter { !app.hide || !$0.usd }.map { Fmt.words($0.w) }).joined(separator: ". ")
+        return (f.turns.map { t in [t.name, app.hide ? "amounts hidden" : Fmt.full(t.value), t.today.replacingOccurrences(of: "▲ ", with: "up ").replacingOccurrences(of: "▼ ", with: "down ")].filter { !$0.isEmpty }.joined(separator: ", ") } + ([f.heaps.odd].compactMap { $0 } + (f.heaps.clock[app.phase.rawValue] ?? []).prefix(5) + f.heaps.home.prefix(5) + f.heaps.now.prefix(5)).filter { !app.hide || !$0.usd }.map { Fmt.words($0.w) }).joined(separator: ". ")
     }
 }
 /** As the page moves up the chart fades, blurs, and is gone where the rows are. */

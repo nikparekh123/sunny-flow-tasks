@@ -11,7 +11,7 @@ const FUND: Record<string, [string, string]> = {
   SMH: ['SMH, chips', 'other chip stocks'], IGV: ['IGV, software', 'other software stocks'], XRT: ['XRT, retail', 'other retail stocks'], KWEB: ['KWEB, China', 'other China stocks'], ITA: ['ITA, defense', 'other defense stocks'],
   IPAY: ['IPAY, payments', 'other payment stocks'], XLV: ['XLV, health', 'other health stocks'], XLC: ['XLC, media', 'other media stocks'], XLP: ['XLP, staples', 'other everyday brands'], XLE: ['XLE, energy', 'other oil stocks'],
   URA: ['URA, uranium', 'other uranium stocks'], IYT: ['IYT, transport', 'other transport stocks'], CARZ: ['CARZ, cars', 'other car stocks'], IYZ: ['IYZ, telecom', 'other phone stocks'], XBI: ['XBI, biotech', 'other biotech stocks'],
-  XLF: ['XLF, finance', 'other bank stocks'], QQQ: ['QQQ', 'the Nasdaq'], IEF: ['IEF, 7 to 10 years', 'shorter bonds'], SPY: ['SPY', 'the S&P 500'], IWM: ['IWM', 'small companies'],
+  XLF: ['XLF, finance', 'other bank stocks'], XLY: ['XLY, consumer', 'other consumer stocks'], QQQ: ['QQQ', 'the Nasdaq'], IEF: ['IEF, 7 to 10 years', 'shorter bonds'], SPY: ['SPY', 'the S&P 500'], IWM: ['IWM', 'small companies'],
 };
 const LABEL: Record<string, string> = { GM: 'GM', TGT: 'Target', RIVN: 'Rivian', WDAY: 'Workday', BIIB: 'Biogen', KDP: 'Dr Pepper' };
 export const label = (s: Src, t: string) => (t === 'TLT' ? 'TLT' : FUND[t]?.[0] ?? LABEL[t] ?? nameOf(s, t));
@@ -42,5 +42,5 @@ const SHOPS: FieldNumber = { id: 'RSAFS', name: 'US shop sales', say: rose('US s
 const LOANS: FieldNumber = { id: 'TOTBKCR', name: 'US bank lending', say: rose('US bank lending') };
 export const FIELD: Record<string, FieldNumber> = {
   AVGO: COMPUTERS, NVDA: COMPUTERS, SNDK: COMPUTERS, ANT: COMPUTERS, AMD: COMPUTERS, MU: COMPUTERS, STX: COMPUTERS, ADBE: SOFTWARE, INTU: SOFTWARE, NOW: SOFTWARE, CRM: SOFTWARE, MSFT: SOFTWARE, WDAY: SOFTWARE,
-  LULU: CLOTHES, NKE: CLOTHES, GAP: CLOTHES, PYPL: ONLINE, AMZN: ONLINE, UBER: EATING, DASH: EATING, F: CARS, LCID: CARS, GM: CARS, TSLA: CARS, RIVN: CARS, COST: SHOPS, WMT: SHOPS, TGT: SHOPS, JPM: LOANS, BAC: LOANS, WFC: LOANS,
+  LULU: CLOTHES, NKE: CLOTHES, GAP: CLOTHES, PYPL: ONLINE, AMZN: ONLINE, UBER: EATING, DASH: EATING, SBUX: EATING, F: CARS, LCID: CARS, GM: CARS, TSLA: CARS, RIVN: CARS, COST: SHOPS, WMT: SHOPS, TGT: SHOPS, JPM: LOANS, BAC: LOANS, WFC: LOANS,
 };

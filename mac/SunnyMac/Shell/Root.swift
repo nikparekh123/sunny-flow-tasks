@@ -33,7 +33,7 @@ struct Tool<I: View>: View {
     @State private var over = false
     var body: some View {
         Button(action: go) { icon().frame(width: 34, height: 30).background(Capsule().fill(.white.opacity(over ? 0.1 : 0))).overlay(alignment: .topTrailing) { if dot { Circle().fill(C.yellow).frame(width: 6, height: 6).offset(x: -8, y: 7) } }.contentShape(Capsule()) }
-            .buttonStyle(Press()).onHover { over = $0 }.animation(.easeOut(duration: 0.12), value: over).help(help).accessibilityLabel(say)
+            .buttonStyle(Press()).onHover { over = $0 }.animation(.easeOut(duration: 0.12), value: over).accessibilityLabel(say).accessibilityHint(help)
     }
 }
 struct EyeIcon: View {
@@ -77,7 +77,7 @@ struct Tabs: View {
         @State private var over = false
         var body: some View {
             Button { AppState.shared.go(t) } label: { Text(t.name).f(.note, on ? .white : over ? C.ink : C.mute, .m).oneLine().padding(.horizontal, 15).frame(height: 28).background { if on { Capsule().fill(C.light).matchedGeometryEffect(id: "light", in: ns) } }.contentShape(Capsule()) }
-                .buttonStyle(Press(to: 1)).onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over).help("\(t.name)  \u{2318}\(t.rawValue + 1)").accessibilityAddTraits(on ? .isSelected : [])
+                .buttonStyle(Press(to: 1)).onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over).accessibilityAddTraits(on ? .isSelected : [])
         }
     }
 }
@@ -91,7 +91,7 @@ struct Status: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let s = said
             HStack(spacing: 8) { Circle().fill(s.dot).frame(width: 7, height: 7); Text(s.a).f(.note, s.loud ? C.ink : C.mute, .m); if !s.b.isEmpty { Text(s.b).f(.note, C.mute) } }.oneLine().frame(height: 28)
-                .accessibilityElement(children: .combine).help(s.why).modifier(StepsBack(stays: !pg.online))
+                .accessibilityElement(children: .combine).accessibilityHint(s.why).modifier(StepsBack(stays: !pg.online))
         }
     }
     private var said: Say {
@@ -123,7 +123,7 @@ struct Header: View {
             Tabs(ns: ns).modifier(BarGlass(f: Capsule())).modifier(StepsBack())
             HStack(spacing: 0) {
                 HStack(spacing: 18) {
-                    Button { app.go(.home) } label: { SunMark(size: 34).frame(width: 34, height: 34).contentShape(Rectangle()) }.buttonStyle(Press()).help("Home").accessibilityLabel("Sunny, Home")
+                    Button { app.go(.home) } label: { SunMark(size: 34).frame(width: 34, height: 34).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("Sunny, Home")
                     if !app.past.isEmpty {
                         Tool(help: "Back  \u{2318}[", say: "Back") { app.back() } icon: { Glyph(d: "M8.500 1.500L2 8l6.500 6.500", box: 16).stroke(C.ink, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).offset(x: 2) }.modifier(BarGlass(f: Capsule()))
                     }

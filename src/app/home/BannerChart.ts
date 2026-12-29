@@ -11,7 +11,7 @@ import { next as pick, told, type Heaps } from './deck';
 import { NEON as LIT, stroke, under, type Frame } from '../ui/stroke';
 
 export interface Line { n: string; p: number[]; /** the text beside its end, when it is not the line's own number */ v?: string; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
-export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; /** the finder's: kind, subject, rounded number, session, company */ k?: string; g?: string; n?: number; day?: string; co?: string; /** the small word above it (Earnings), and why it matters to him (you own it) */ a?: string; y?: string; xd?: { en?: [string, string]; band?: [number, string]; stop?: number } }
+export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; /** the finder's: kind, subject, rounded number, session, company */ k?: string; g?: string; n?: number; day?: string; co?: string; /** told by the clock's own story now */ old?: 1; /** the small word above it (Earnings), and why it matters to him (you own it) */ a?: string; y?: string; xd?: { en?: [string, string]; band?: [number, string]; stop?: number } }
 /** One account's turn at the top: its name, value, small line and own line. `num` rolls like wheels; null while amounts are hidden. */
 export interface Turn { name: string; value: string; num: number | null; today: string; you: Line | null; youName: string }
 /** What the chart asks for on every frame. `key` starts the round again when it changes. The first turn is the whole of what he sees. */
@@ -177,7 +177,7 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
   }
   function frame(ts: number) {
     raf = 0; if (dead) return; if (held) { last = 0; return; } size(); const S = get();
-    if (S.key !== was) { was = S.key; u = 0; still = 0; shown = true; list = []; heard = -1; } else if (!list.length) u = Math.min(u, 2);   // nothing to tell yet: the first story starts when it comes
+    if (S.key !== was) { was = S.key; u = 0; still = 0; shown = true; list = []; heard = -1; } else if (list.length && u < 2.9) list = []; /* picked anew until it starts: the numbers of now may just have come in */ else if (!list.length) u = Math.min(u, 2);   // nothing to tell yet: the first story starts when it comes
     dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; u += dt; last = ts; const done = W && H ? draw(S) : false; if (vis && !rm && !done) raf = requestAnimationFrame(frame); else last = 0;
   }
   const wake = () => { if (!raf && !dead) raf = requestAnimationFrame(frame); };

@@ -78,7 +78,7 @@ private struct FootRow: View {
         HStack(alignment: .center, spacing: 20) {
             Button { if h.told { b.pause() } else { h.play() } } label: {
                 ZStack { Circle().fill(over ? C.press : C.low); if runs { HStack(spacing: 3.4) { Capsule().frame(width: 2.6, height: 11); Capsule().frame(width: 2.6, height: 11) }.foregroundStyle(C.ink) } else { Glyph(d: "M3.500 1.800v10.400L12 7z", box: 14).fill(C.ink).overlay(Glyph(d: "M3.500 1.800v10.400L12 7z", box: 14).stroke(C.ink, style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))).frame(width: 14, height: 14) } }.frame(width: 44, height: 44).contentShape(Circle())
-            }.buttonStyle(Press(to: 0.8)).onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over).help(say).accessibilityLabel(say)
+            }.buttonStyle(Press(to: 0.8)).onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over).accessibilityLabel(say)
             ForEach(Array(h.foot.enumerated()), id: \.offset) { _, f in
                 HStack(spacing: 0) {
                     Rectangle().fill(C.hair).frame(width: 1, height: 45)

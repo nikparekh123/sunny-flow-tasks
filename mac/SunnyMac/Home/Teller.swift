@@ -71,7 +71,8 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
     /** Goes up when the picture has to be drawn again. */
     private(set) var pic = 0
 
-    @ObservationIgnored var feed = Feed() { didSet { if feed.key != was { start() } else if list.isEmpty { u = min(u, 2); wake() } else if resting || Move.less { wake() } } }
+    @ObservationIgnored var feed = Feed() { didSet { if feed.key != was { start(); return }; if u < 2.9 { list = [] }   // the first story is picked anew until it starts: the numbers of now may just have come in
+        if list.isEmpty { u = min(u, 2); wake() } else if resting || Move.less { wake() } } }
     @ObservationIgnored private var was = "-"
     @ObservationIgnored private var list: [Story] = []
     @ObservationIgnored private var heard = -1

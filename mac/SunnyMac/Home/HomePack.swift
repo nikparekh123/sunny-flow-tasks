@@ -4,12 +4,12 @@ import Foundation
 nonisolated struct HomePack: PageModel {
     struct Line: Sendable { var v: Double, p: Double? }
     struct Who: Sendable { var line: [String: Line], rest: [String: [Double]] }
-    let sess: String, accts: [String: Double], of: [String: Who], rounds: [String: [Story]]
+    let sess: String, accts: [String: Double], of: [String: Who], rounds: [String: [Story]], clock: [String: [Story]], big: [Story], at: Date?
     init(_ j: J) {
         sess = j["sess"].s; accts = j["accts"].o.compactMapValues { $0.n }
         func who(_ x: J) -> Who { Who(line: x["line"].o.compactMapValues { l in l["v"].n.map { Line(v: $0, p: l["p"].n) } }, rest: x["rest"].o.mapValues { $0.nums }) }
         var w = ["": who(j)]; for (k, v) in j["who"].o { w[k] = who(v) }; of = w
-        rounds = j["rounds"].o.mapValues { $0.a.compactMap(Self.story) }
+        rounds = j["rounds"].o.mapValues { $0.a.filter { !$0["old"].yes }.compactMap(Self.story) }; clock = j["clock"].o.mapValues { $0.a.compactMap(Self.story) }; big = j["big"].a.compactMap(Self.story); at = j["at"].str.flatMap { Days.date($0) }
     }
     static func story(_ s: J) -> Story? {
         let l = s["l"].a.map { Series(n: $0["n"].s, p: $0["p"].nums, v: $0["v"].str, x: $0["x"].some ? $0["x"].nums : nil, u: $0["u"].str ?? $0["u"].n.map { "\(whole($0))" } ?? "", lev: $0["lev"].yes) }.filter { !$0.p.isEmpty }
@@ -50,11 +50,13 @@ nonisolated struct HomePack: PageModel {
 }
 /** Everything the stories need at this moment. While the market is open his value and his line come from the live prices. */
 enum Feeds {
-    struct Sig: Equatable { let m: Moment, a: Acct, hide: Bool, beat: Int, at: [Date?], left: Bool }
+    struct Sig: Equatable { let m: Moment, p: Phase, a: Acct, hide: Bool, beat: Int, at: [Date?], left: Bool }
     private static func pack(_ p: String) -> Slot<StoriesModel> { Pages.shared.slot(AppState.shared.acct, p, StoriesModel.self) }
     static var home: Slot<HomePack> { Pages.shared.slot(AppState.shared.acct, "home", HomePack.self) }
     /** Changes when there is something new to show, and only then. */
-    static var sig: Sig { let a = AppState.shared; return Sig(m: a.moment, a: a.acct, hide: a.hidden, beat: a.moment == .open ? Live.shared.beat : 0, at: [home.at, pack("market").at, pack("marketnow").at], left: home.m != nil) }
+    static var sig: Sig { let a = AppState.shared; return Sig(m: a.moment, p: a.phase, a: a.acct, hide: a.hidden, beat: a.moment == .open ? Live.shared.beat : 0, at: [home.at, pack("market").at, pack("marketnow").at], left: home.m != nil) }
+    /** Kept from earlier in the day: this session's stories come every fifteen minutes, so an older copy waits for the new one. */
+    private static func late(_ t: Date?) -> Bool { ![.pre, .rest].contains(AppState.shared.phase) && (t.map { Days.now().timeIntervalSince($0) > 2700 } ?? false) }
     static func make() -> Feed? {
         let app = AppState.shared, m = app.moment, hide = app.hidden, me = app.acct; guard let h = home.m else { return nil }
         let who: [Acct] = me == .T ? app.accts : [me], shot = Live.shared.now.flatMap { $0.today && m == .open ? $0 : nil }
@@ -66,6 +68,6 @@ enum Feeds {
             return r
         }.filter { $0.you != nil || $0.value != nil }
         guard !turns.isEmpty else { return nil }
-        return Feed(key: "\(m.rawValue)\(me.rawValue)\(hide)", moment: m, turns: turns, heaps: Heaps(odd: h.odd(m), home: h.rounds[m.rawValue] ?? [], now: pack("marketnow").m?.S ?? [], all: pack("market").m?.S ?? []), hide: hide)
+        return Feed(key: "\(m.rawValue)\(app.phase.rawValue)\(me.rawValue)\(hide)", moment: m, turns: turns, heaps: Heaps(odd: h.odd(m), home: h.rounds[m.rawValue] ?? [], now: late(pack("marketnow").at) ? [] : pack("marketnow").m?.S ?? [], all: pack("market").m?.S ?? [], clock: h.clock, big: h.big, at: h.at), hide: hide)
     }
 }

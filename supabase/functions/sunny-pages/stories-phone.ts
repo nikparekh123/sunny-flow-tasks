@@ -4,6 +4,8 @@
 type Rule = [RegExp, string | ((...m: string[]) => string)];
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const A = '(\\{[^}]*\\}|[−-]?\\$[\\d.,]+[KMB]?)', P = '([\\d.]+%)';
+/** "The calls you sold" is calls sold, "your shares" is shares: the words of the lines themselves. */
+const own = (s: string) => s.replace(/^the (calls|puts) you (sold|bought)$/i, '$1 $2').replace(/^your shares$/i, 'shares').replace(/^the hedge$/i, 'hedge');
 const re = (s: string) => new RegExp(`^${s.replace(/~A/g, A).replace(/~P/g, P)}$`);
 /** "up 1.9%" is +1.9%, "down 2.7%" is −2.7%, "flat" is flat. */
 const sg = (s: string) => s === 'flat' ? 'flat' : s.replace(/^(up|rose|gained) /, '+').replace(/^(down|fell|lost) /, '−');
@@ -61,6 +63,13 @@ const RULES: Rule[] = [
   [re('(Sunny|Nicolay) ended (up|down) ~P, (Sunny|Nicolay) ended (up|down) ~P'), (_, a, b, c, d, e, f) => `${a} ${b === 'up' ? '+' : '−'}${c}, ${d} ${e === 'up' ? '+' : '−'}${f}`],
   [re('(.+) ended the week (up|down) ~P, .+'), (_, a, b, c) => `${a} ${b === 'up' ? '+' : '−'}${c} this week`],
   [re('(.+) costs (\\d+(?:\\.\\d)?)% more than a year ago, (.+) (\\d+(?:\\.\\d)?)% more'), (_, a, b, c, d) => `${a} +${b}%, ${c} +${d}% in a year`],
+  // the stories of the clock (stories-clock.ts)
+  [re('Of your companies (.+) (?:is up|rose) most, (.+) (?:down|fell) most'), (_, a, b) => `${a} best, ${b} worst`],
+  [re('All your companies (?:are (up|down)|(rose|fell)), (.+) most'), (_, a, b, c) => `All yours ${a ?? b}, ${c} most`],
+  [re('(.+), (.+) and (.+) (?:are|were) your (strongest|weakest)'), (_, a, b, c, d) => `${cap(d)}: ${a}, ${b}, ${c}`],
+  [re('(.+) made the most(?: money)?, (.+) lost the most'), (_, a, b) => `${cap(own(a))} made most, ${own(b)} lost most`],
+  [re('Nothing (made money|lost money), (.+) (lost|made) the most'), (_, a, b, c) => `Nothing ${a}, ${own(b)} ${c} most`],
+  [re('The market points (.+) this morning'), (_, a) => `The market points ${a}`],
   [re('Markets close early today, at 1:00 PM'), 'Closes early, at 1:00 PM'],
   [re('Markets are closed today, (.+)'), (_, a) => `Closed today, ${a}`],
   [re('Markets are closed (.+), (.+)'), (_, a, b) => `Closed ${a.replace(/^on /, '')}, ${b}`],

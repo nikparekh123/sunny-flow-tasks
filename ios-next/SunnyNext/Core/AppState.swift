@@ -32,6 +32,8 @@ nonisolated enum PerfTab: Int, Sendable, CaseIterable { case book, shares, calls
     var uid: String?
     /** The part of the day. Changes at the open, the close and at midnight, so a page that reads it is redrawn only then. */
     var moment: Moment = Days.moment()
+    /** What Home's big chart is about by the clock. */
+    var phase: Phase = Days.phase()
 
     var every: Acct { accts.contains(.T) ? .T : accts.first ?? .T }
     func setBooks(_ b: [String], uid: String?) {
@@ -42,5 +44,5 @@ nonisolated enum PerfTab: Int, Sendable, CaseIterable { case book, shares, calls
         accts = a; self.uid = uid
         if !a.contains(acct), let f = a.first { acct = f }
     }
-    func tick() { let m = Days.moment(); if m != moment { moment = m } }
+    func tick() { let m = Days.moment(), p = Days.phase(); if m != moment { moment = m }; if p != phase { phase = p } }
 }

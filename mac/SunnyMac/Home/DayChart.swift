@@ -116,7 +116,7 @@ struct Hands: NSViewRepresentable {
         #endif
         @objc private func step(_ l: CADisplayLink) { let dt = last == 0 ? 1.0 / 60 : min(0.05, l.targetTimestamp - last); last = l.targetTimestamp; if !h.frame(dt), !h.down { l.isPaused = true } }
         private func t(_ e: NSEvent) -> Double { let (a, b, _) = DayChart.ends(bounds.width, h.tale.end); return Double((convert(e.locationInWindow, from: nil).x - a) / (b - a)) }
-        override func mouseDown(with e: NSEvent) { h.over = nil; window?.makeFirstResponder(self); h.down = true; h.set(t(e)); wake() }
+        override func mouseDown(with e: NSEvent) { gone(); window?.makeFirstResponder(self); h.down = true; h.set(t(e)); wake() }
         override func mouseDragged(with e: NSEvent) { h.set(t(e)); wake() }
         override func mouseUp(with e: NSEvent) { h.down = false; wake() }
         override func scrollWheel(with e: NSEvent) { if abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) { h.down = true; h.slide(-Double(e.scrollingDeltaX) * (e.hasPreciseScrollingDeltas ? 1 : 12)); wake(); if e.phase == .ended || e.phase == .cancelled || !e.momentumPhase.isEmpty { h.down = false } } else { nextResponder?.scrollWheel(with: e) } }
@@ -126,8 +126,12 @@ struct Hands: NSViewRepresentable {
         /** The moment under the pointer. */
         private func moment(_ e: NSEvent) -> Tale.Ev? { let (a, b, _) = DayChart.ends(bounds.width, h.tale.end), x = convert(e.locationInWindow, from: nil).x; return h.tale.ev.filter { abs(a + (b - a) * $0.t - x) < 12 }.min { abs(a + (b - a) * $0.t - x) < abs(a + (b - a) * $1.t - x) } }
         override func updateTrackingAreas() { trackingAreas.forEach(removeTrackingArea); addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)) }
-        override func mouseMoved(with e: NSEvent) { let m = moment(e); (m == nil ? NSCursor.arrow : .pointingHand).set(); h.over = m?.t ?? t(e) }
-        override func mouseExited(with e: NSEvent) { h.over = nil; NSCursor.arrow.set() }
+        override func mouseMoved(with e: NSEvent) { let m = moment(e); (m == nil ? NSCursor.arrow : .pointingHand).set(); rest(m?.t ?? t(e)) }
+        // the numbers under the mouse wait until it has been there for a moment, then they follow it (Nik, 29 December 2026)
+        private var want = 0.0, soon: Task<Void, Never>?
+        private func rest(_ x: Double) { want = x; if h.over != nil { h.over = x } else if soon == nil { soon = Task { [weak self] in try? await Task.sleep(for: .seconds(0.7)); guard !Task.isCancelled, let self else { return }; soon = nil; h.over = want } } }
+        private func gone() { soon?.cancel(); soon = nil; h.over = nil }
+        override func mouseExited(with e: NSEvent) { gone(); NSCursor.arrow.set() }
         override func menu(for e: NSEvent) -> NSMenu? { let m = NSMenu(); if let v = moment(e) { CoMenu.fill(m, v.tk) } else { m.addItem(Act("Copy the Numbers", "c") { Copy.page() }) }; return m }
         override func isAccessibilityElement() -> Bool { false }
     }

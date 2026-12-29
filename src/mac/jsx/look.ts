@@ -11,6 +11,8 @@ const tight = (v: unknown) => typeof v === 'string' && /^-0?\.0/.test(v), size =
 const LIGHT = /^(#E4E5E8|#F2F3F5|#FFF|#FFFFFF|rgb\(228, ?229, ?232\))$/i, SOFT = 'rgba(255,255,255,.11)';
 /** An element of a page on its way to the screen. */
 export function look(tag: string, p: Record<string, unknown>): Record<string, unknown> {
+  // no little words under the mouse: the only pop-up of the Mac is on a dot of a timeline (dots.ts). A screen reader still hears them
+  if (p.title != null && tag !== 'iframe') { const { title, ...rest } = p; p = tag === 'button' && !rest['aria-label'] ? { ...rest, 'aria-label': title } : rest; }
   const s = p.style as Css | undefined, h = p.dangerouslySetInnerHTML as { __html: string } | undefined; if (!s && !h) return p;
   const o = { ...p }; if (h) o.dangerouslySetInnerHTML = { __html: html(h.__html) }; if (!s) return o;
   const n = INSVG.has(tag) ? null : size(s.fontSize), t = n == null ? null : turn(n), c: Css = { ...s };
@@ -26,7 +28,7 @@ export function look(tag: string, p: Record<string, unknown>): Record<string, un
 }
 /** The same for a part that comes as ready text. What is drawn in a picture keeps its size. */
 export function html(x: string): string {
-  return x.split(/(<svg[\s\S]*?<\/svg>)/).map((part, i) => (i % 2 ? part : part.replace(/style="([^"]*)"/g, (all, s: string) => {
+  return x.replace(/ title="[^"]*"/g, '').split(/(<svg[\s\S]*?<\/svg>)/).map((part, i) => (i % 2 ? part : part.replace(/style="([^"]*)"/g, (all, s: string) => {
     if (!/font-size|letter-spacing|font-weight:700/.test(s)) return all;
     const n = parseFloat(/font-size:\s*([\d.]+)px/.exec(s)?.[1] ?? ''), t = Number.isNaN(n) ? null : turn(n); let r = s.replace(/letter-spacing:\s*-0?\.0[^;"]*/g, 'letter-spacing:-.015em').replace(/font-weight:\s*700/g, 'font-weight:600');
     if (t) { r = r.replace(/font-size:[^;"]*;?|line-height:[^;"]*;?/g, ''); if (t[2]) r = r.replace(/font-weight:[^;"]*;?/g, ''); r = `${r}${r && !r.endsWith(';') ? ';' : ''}font-size:${t[0]}px;line-height:${t[1]}px${t[2] ? `;font-weight:${t[2]}` : ''}`; }

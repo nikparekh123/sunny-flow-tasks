@@ -6,6 +6,7 @@
 import { ACCTS, hedgeEnds, SD, type Acct, type Src } from './src.ts';
 import { PAGES } from './pages.ts';
 import { targetNow } from './forecast-sums.ts';
+import { trading } from './blend-cal.ts';
 import { dayLines, facts, FRED, fred, WORLD, yearCloses } from './tape.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!, SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, CRON = Deno.env.get('CRON_SECRET') ?? '';
@@ -50,6 +51,9 @@ Deno.serve(async (req) => {
   if (!ok(req)) return out({ ok: false, error: 'not allowed' }, 401);
   const t0 = Date.now(), body = await req.json().catch(() => ({}));
   const job = body.job ?? 'build';
+  // the first minute after the bell: the options have no real prices yet, so the account would show a loss or a gain that is not there
+  // (28 Dec: -22%, two readings later -2%). The pages stay as they were until 9:31
+  if (job === 'build' && !body.force) { const [d, t] = new Date().toLocaleString('en-CA', { timeZone: 'America/New_York', hour12: false }).split(', '); if (t.startsWith('09:30') && trading(d)) return out({ ok: true, job, waits: 'the first minute' }); }
   const s = await (await rest('rpc/pages_src', { method: 'POST', body: '{}' })).json();
   const { held, all } = symbols(s);
   if (job === 'outside') {

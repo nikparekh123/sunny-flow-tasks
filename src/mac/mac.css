@@ -16,6 +16,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
 /* a picked box has a thin light edge, never a white one */
 .mw [data-f][aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)!important}.mw .cq-c[aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(255,255,255,.42)!important}
 .mw .mac-flt button{transition:color .15s}.mw .mac-flt button[aria-pressed=false]:hover{color:#E4E5E8!important}
+/* the one pop-up: a dot of a timeline (dots.ts). A step that the mouse is on is yellow on the line and in the list */
+.stp-c{position:fixed;z-index:60;left:0;top:0;box-sizing:border-box;width:max-content;padding:13px 16px 14px;border-radius:16px;pointer-events:none;opacity:0;background:rgba(38,40,45,.72);-webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%);box-shadow:0 10px 34px rgba(0,0,0,.42),inset 0 .5px 0 rgba(255,255,255,.2),inset 0 0 0 .5px rgba(255,255,255,.1);font:400 13px/18px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#AEB1B8;transition:opacity .55s ease}.stp-c.on{opacity:1;transition:opacity .4s ease}
+.stp-c div{display:flex;align-items:baseline;justify-content:space-between;gap:24px;white-space:nowrap}.stp-c b{font-weight:600;color:#E4E5E8}.stp-c p{margin:8px 0 0;white-space:nowrap}
+.mw span.stp-o{outline:2px solid #E4E5E8;outline-offset:2px;border-radius:50%}
+.mw .stp-l>svg circle{fill:#FFF000!important;stroke:#FFF000!important}.mw .stp-l>svg text{fill:#161616!important}.mw span.stp-l:not(:has(svg)){background:#FFF000!important;border-color:#FFF000!important}.mw div.stp-l>:nth-child(2){color:#FFF000!important}
+.mw div[data-stp]:hover{background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.045) 12%,rgba(255,255,255,.045) 88%,rgba(255,255,255,0))}
 /* the parts of the web that the window has itself */
 .mw [aria-label^="Back"]{display:none!important}
 .mw[data-page=company] [data-top-line]>span:first-of-type,.mw[data-page=company] h1{margin-left:0!important}

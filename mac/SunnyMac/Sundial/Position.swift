@@ -12,7 +12,7 @@ struct Position: View {
         let my = mine.set[n.t] ?? d.views[n.t] ?? .none, steps = Book.steps(d, n.t, n.nm, px: app.moment == .open ? n.px : nil).filter { $0.o.miss > 0 && !$0.o.steps.isEmpty }
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Button { app.company(n.t) } label: { HStack(alignment: .firstTextBaseline, spacing: 7) { Text(n.nm).f(.title); Glyph(d: "M6 2.500L11.500 8 6 13.500", box: 16).stroke(C.mute, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 7 } } }.buttonStyle(Press()).help("Open the company page").accessibilityLabel("\(n.nm). Opens its page").accessibilityAddTraits(.isHeader)
+                Button { app.company(n.t) } label: { HStack(alignment: .firstTextBaseline, spacing: 7) { Text(n.nm).f(.title); Glyph(d: "M6 2.500L11.500 8 6 13.500", box: 16).stroke(C.mute, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 7 } } }.buttonStyle(Press()).accessibilityLabel("\(n.nm). Opens its page").accessibilityAddTraits(.isHeader)
                 Text(Fmt.price(n.px)).f(.text, C.mute)
             }.oneLine().padding(EdgeInsets(top: 36, leading: Dist.beside, bottom: 16, trailing: Dist.beside))
             ScrollView {
@@ -69,6 +69,7 @@ struct Position: View {
 /** The steps of one account, wide: what was reached, the race, the table, and what it adds up to. */
 struct StepsWide: View, Equatable {
     let s: S1, hide: Bool
+    @State private var w = DotWait()
     nonisolated static func == (a: Self, b: Self) -> Bool { a.s == b.s && a.hide == b.hide }
     var body: some View {
         let o = s.o, past = o.state == "past"
@@ -77,7 +78,7 @@ struct StepsWide: View, Equatable {
             ViewThatFits(in: .horizontal) { HStack(alignment: .bottom, spacing: 24) { lead; Spacer(minLength: 0); held }; VStack(alignment: .leading, spacing: 16) { lead; held } }.padding(.top, 16)
             if !o.steps.isEmpty {
                 if !o.say.isEmpty, !past { HStack(alignment: .firstTextBaseline, spacing: 8) { Circle().fill(o.tone == "r" ? C.red : o.tone == "y" ? C.yellow : C.mute).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }; Text(note).f(.text, o.tone.isEmpty ? C.ink2 : C.ink, o.tone.isEmpty ? .r : .m).wraps() }.padding(.top, 16) }
-                Race(s: s).padding(.top, 26).padding(.horizontal, 8)
+                Race(s: s, w: w).padding(.top, 26).padding(.horizontal, 8)
                 if o.sets.count > 1 { table.padding(.top, 18) }
                 Hair().padding(.top, 18)
                 sums.padding(.top, 16)
@@ -110,13 +111,13 @@ struct StepsWide: View, Equatable {
     private var table: some View {
         VStack(spacing: 0) {
             ForEach(Array((s.o.steps + s.o.done).enumerated()), id: \.offset) { _, x in
-                let on = x.st == .reached || x.st == .next, c = on ? C.ink : x.st == .done ? C.mute : C.ink2
+                let on = x.st == .reached || x.st == .next, lit = w.lit == x.n, c = lit ? C.yellow : on ? C.ink : x.st == .done ? C.mute : C.ink2
                 Hair(color: C.ring)
                 HStack(spacing: 0) {
-                    StepDot(st: x.st, s: 24, n: x.n).frame(width: 44, alignment: .leading)
+                    StepDot(st: x.st, s: 24, n: x.n, lit: lit).frame(width: 44, alignment: .leading)
                     cell(S1.pr(x.p), c, .s); cell(S1.shs(x.q), on ? C.ink : C.ink2, .r); cell(S1.pts(x.u), C.mute, .r); cell(x.st == .done ? "" : x.st == .reached ? s.over(x.p) : S1.away((x.p / s.i.px - 1) * 100), C.mute, .r)
                     Text(x.st == .done ? "Done" : x.st == .reached ? "Reached" : x.st == .next ? "Next" : "Waiting").f(.text, x.st == .reached ? C.yellow : on ? C.ink : C.mute, on ? .s : .r).oneLine().frame(width: 80, alignment: .trailing)
-                }.frame(height: 43).accessibilityElement(children: .combine)
+                }.frame(height: 43).background(RowLight(on: lit)).overlay(MouseAt { w.row(x.n, $0 != nil) }).accessibilityElement(children: .combine)
             }
         }
     }
@@ -124,7 +125,7 @@ struct StepsWide: View, Equatable {
 }
 /** A race: today is where the runner is, a numbered stop for each step, a flag at each strike, the profit under the last flag. */
 private struct Race: View {
-    let s: S1
+    let s: S1, w: DotWait
     var body: some View {
         let o = s.o, px = s.i.px, one = o.sets.count == 1, all = (o.done + o.steps).sorted { $0.p < $1.p }, g = o.goal, last = max(o.sets.map(\.k).max() ?? px, g?.p ?? 0), lo = min(px, o.sets.map(\.f).min() ?? px, all.first?.p ?? px), hi = max(px, last), LY: CGFloat = 74
         GeometryReader { z in
@@ -136,13 +137,16 @@ private struct Race: View {
                     if name { Group { if L { HStack(alignment: .firstTextBaseline, spacing: 6) { Text("Goal").f(.text, C.mute); Text(S1.pr(k)).f(.part) } } else { Text(S1.pr(k)).f(.text, C.ink2, .s) } }.oneLine().modifier(At(x: X(k), w: W)).offset(y: L ? 14 : 24) }
                 }
                 ForEach(Array(S.enumerated()), id: \.offset) { _, x in
-                    StepDot(st: x.st, s: 24, n: x.n).background(Circle().fill(C.card).padding(-4)).offset(x: X(x.p) - 12, y: LY - 12)
+                    StepDot(st: x.st, s: 24, n: x.n, lit: w.lit == x.n).background(Circle().fill(C.card).padding(-4)).overlay { if w.card == x.n { Circle().stroke(C.ink, lineWidth: 2).padding(-3) } }.offset(x: X(x.p) - 12, y: LY - 12)
                     if one { VStack(spacing: 0) { Text(S1.pr(x.p)).f(.text, x.st == .waiting ? C.ink2 : C.ink, .s); Text(S1.shs(x.q)).f(.note, x.st == .waiting ? C.mute : C.ink2); Text(S1.pts(x.u)).f(.note, C.mute) }.oneLine().modifier(At(x: X(x.p), w: W)).offset(y: LY + 20) }
                 }
                 Circle().fill(C.ink).frame(width: 14, height: 14).background(Circle().fill(C.card).padding(-4)).offset(x: min(W - 14, max(0, nx - 7)), y: LY - 7)
                 VStack(spacing: 0) { Text("Today").f(.note, C.mute); Text(S1.pr(StepsRules.whole(px))).f(.text, nil, .s) }.oneLine().modifier(At(x: nx, w: W)).offset(y: o.sets.contains { abs(X($0.k) - nx) < W * 0.07 } ? 3 : 21)
                 if let g { VStack(alignment: .trailing, spacing: 0) { Text(Fmt.usd(g.all, plus: true)).f(.title, g.all < 0 ? C.loss : C.gain); Text("at the goal").f(.note, C.mute) }.oneLine().frame(width: W, alignment: .trailing).offset(y: LY + 18) }
-            }
+                // the card stands over its dot, whatever is there
+                if let x = S.first(where: { $0.n == w.card }) { DotCard(x: x).modifier(At(x: X(x.p) + 40, w: W + 80)).offset(x: -40).frame(height: 0, alignment: .bottom).offset(y: LY - 26).transition(.opacity).id(x.n) }
+            }.frame(width: W, height: z.size.height, alignment: .topLeading).overlay(MouseAt { p in w.on(p.flatMap { p in S.min { abs(X($0.p) - p.x) < abs(X($1.p) - p.x) }.flatMap { max(abs(X($0.p) - p.x), abs(LY - p.y)) <= 12 ? $0.n : nil } }) })
+            .onChange(of: z.frame(in: .global).minY) { w.off() }.onDisappear { w.off() }
         }.frame(height: LY + (one ? 82 : 66)).accessibilityElement(children: .ignore).accessibilityLabel(S1.tell([s], s.nm))
     }
     /** Two steps very close are one stop. The list below names both. */
@@ -153,6 +157,8 @@ private struct Race: View {
         return F.sorted(by: >).map { k in let w = (k == last ? Size.text.width("Goal") + 6 + Size.part.width(S1.pr(k)) : Size.text.width(S1.pr(k), .s)) / 2, x = min(W - w, max(w, X(k))), ok = taken.allSatisfy { abs($0.0 - x) > $0.1 + w + 8 }; if ok { taken.append((x, w)) }; return (k, ok) }
     }
 }
+/** The light on a row under the mouse, soft at both ends. */
+private struct RowLight: View { let on: Bool; var body: some View { LinearGradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white.opacity(0.045), location: 0.12), .init(color: .white.opacity(0.045), location: 0.88), .init(color: .white.opacity(0), location: 1)], startPoint: .leading, endPoint: .trailing).opacity(on ? 1 : 0).animation(.easeOut(duration: 0.15), value: on) } }
 /** Centred on a point of the line, and inside its ends. */
 private struct At: ViewModifier { let x: CGFloat, w: CGFloat; @State private var me: CGFloat = 60; func body(content: Content) -> some View { content.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { me = $0 }.offset(x: max(0, min(w - me, x - me / 2))) } }
 

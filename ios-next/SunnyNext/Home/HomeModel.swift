@@ -4,12 +4,12 @@ import Foundation
 nonisolated struct HomeModel: PageModel {
     struct Line: Sendable { var v: Double, p: Double? }
     struct Who: Sendable { var line: [String: Line], rest: [String: [Double]] }
-    let sess: String, accts: [String: Double], of: [String: Who], rounds: [String: [Story]]
+    let sess: String, accts: [String: Double], of: [String: Who], rounds: [String: [Story]], clock: [String: [Story]], big: [Story], at: Date?
     init(_ j: J) {
         sess = j["sess"].s; accts = j["accts"].o.compactMapValues { $0.n }
         func who(_ x: J) -> Who { Who(line: x["line"].o.compactMapValues { l in l["v"].n.map { Line(v: $0, p: l["p"].n) } }, rest: x["rest"].o.mapValues { $0.nums }) }
         var w = ["": who(j)]; for (k, v) in j["who"].o { w[k] = who(v) }; of = w
-        rounds = j["rounds"].o.mapValues { $0.a.compactMap(Self.story) }
+        rounds = j["rounds"].o.mapValues { $0.a.filter { !$0["old"].yes }.compactMap(Self.story) }; clock = j["clock"].o.mapValues { $0.a.compactMap(Self.story) }; big = j["big"].a.compactMap(Self.story); at = j["at"].str.flatMap { Days.date($0) }
     }
     static func story(_ s: J) -> Story? {
         let l = s["l"].a.map { Series(n: $0["n"].s, p: $0["p"].nums, v: $0["v"].str, x: $0["x"].some ? $0["x"].nums : nil, u: $0["u"].str ?? $0["u"].n.map { "\(Int($0))" } ?? "", lev: $0["lev"].yes) }.filter { !$0.p.isEmpty }
@@ -56,7 +56,9 @@ nonisolated struct HomeModel: PageModel {
         case .tomorrow(_, let n, let w, let op): return Story(id: "day", w: "Closed \(w), \(n)", l: [l], sp: sp, mk: m == .post ? "close" : "now", a: "Market hours", en: (op, "opens again"), band: (0.5, "Closed"))
         }
     }
-    func feed(_ m: Moment, _ acct: Acct, _ hide: Bool, now: [Story] = [], all: [Story] = []) -> Feed { Feed(key: "\(m.rawValue)\(acct.rawValue)\(hide)", moment: m, turns: turns(m, acct, hide), heaps: Heaps(odd: odd(m), home: rounds[m.rawValue] ?? [], now: now, all: all), hide: hide) }
+    /** Kept from earlier in the day: this session's stories come every fifteen minutes, so an older copy waits for the new one. */
+    static func late(_ t: Date?) -> Bool { ![.pre, .rest].contains(Days.phase()) && (t.map { Days.now().timeIntervalSince($0) > 2700 } ?? false) }
+    func feed(_ m: Moment, _ acct: Acct, _ hide: Bool, now: [Story] = [], all: [Story] = []) -> Feed { Feed(key: "\(m.rawValue)\(Days.phase().rawValue)\(acct.rawValue)\(hide)", moment: m, turns: turns(m, acct, hide), heaps: Heaps(odd: odd(m), home: rounds[m.rawValue] ?? [], now: now, all: all, clock: clock, big: big, at: at), hide: hide) }
 }
 
 /** The eight rows and the pages behind them. */

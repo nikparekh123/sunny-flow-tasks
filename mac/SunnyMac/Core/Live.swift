@@ -107,7 +107,8 @@ nonisolated struct Shot: Sendable {
     }
     private func push() {
         guard !legs.isEmpty else { return }
-        let d = Days.D(Days.now()), t = !Days.shut(d) && Days.mins(Days.now()) >= 570 && since >= Days.prev(d).iso && since < d.iso
+        // from 9:31: in the first minute the options have no real prices yet, and the account would show a loss or a gain that is not there
+        let d = Days.D(Days.now()), t = !Days.shut(d) && Days.mins(Days.now()) >= 571 && since >= Days.prev(d).iso && since < d.iso
         now = Shot(at: last == .distantPast ? Days.now() : last, legs: legs, px: px, base: base, today: t); beat += 1
         if t, Days.moment() == .open { DayStore.shared.live(now!) }
     }

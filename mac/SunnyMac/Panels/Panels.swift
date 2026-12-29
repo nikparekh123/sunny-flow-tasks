@@ -69,7 +69,7 @@ struct ActivityPanel: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) { Text("Activity").f(.big).accessibilityAddTraits(.isHeader); Text("Trades picked up from IBKR \u{00B7} \(Days.wdays[q.w]) \(q.md)").f(.note, C.mute) }.oneLine()
                 Spacer()
-                Button { app.shut() } label: { LineIcon(d: Ic.cross, size: 12, w: 1.6, color: C.ink, box: 14).frame(width: 32, height: 32).background(Circle().fill(.white.opacity(0.1))).contentShape(Circle()) }.buttonStyle(Press()).help("Close  esc").accessibilityLabel("Close").keyboardShortcut(.cancelAction)
+                Button { app.shut() } label: { LineIcon(d: Ic.cross, size: 12, w: 1.6, color: C.ink, box: 14).frame(width: 32, height: 32).background(Circle().fill(.white.opacity(0.1))).contentShape(Circle()) }.buttonStyle(Press()).accessibilityLabel("Close").keyboardShortcut(.cancelAction)
             }.padding(EdgeInsets(top: 20, leading: 24, bottom: 16, trailing: 20))
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {

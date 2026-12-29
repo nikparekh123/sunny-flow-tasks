@@ -21,7 +21,7 @@ export interface Line { n: string; p: number[]; /** the number beside its end, w
 /** Two or three lines, never one: a number says little without another one beside it (Nik, 27 December). A flat level is not a second line.
     w = the words, c = the colour of the first line's end, o = the small label under its name, t = the tint between the first two lines,
     sp = where today is when the line goes on (dotted), mk = the word there, usd = cannot be told without his money, till = true only until then, n = its number rounded: only when that changes is it a new story, co = the company. */
-export interface Story { id: string; w: string; n?: number; co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string }
+export interface Story { id: string; w: string; n?: number; co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; /** the kind of the clock's own stories, and the session it is about: on another day it says which, and the open tells only today's */ k?: string; day?: string }
 export type Q = Story & { co2?: string; big?: number };
 /** The small word above a story: what it is about (Nik, 29 Dec 2026). The finder's stories get theirs in sunny-stories/above.ts, with the same words. These are about companies he owns, which is not said. */
 const KIND: Record<string, string> = Object.fromEntries(([['Fair value', '10 11 fair'], ['Earnings', '13 14 33 goal est sales'], ['Calls sold', '36 37'], ['Sectors', '17 30'], ['Volatility', '19'], ['Oil and gold', '27'], ['Overseas', '29'], ['Markets', '15 16 18 20 28 average dollar high'], ['Prices', '21 22 38 prices'], ['Interest rates', '23 25 26 mortgage'], ['Economy', '24 hired jobless late mood shops']] as const).flatMap(([a, L]) => L.split(' ').map((id) => [id, a])));
@@ -54,14 +54,14 @@ export const rivals = (s: Src, t: string) => (NEAR[t] ?? s.companies[t]?.rivals 
 
 // ---- the lines: always the real series ----
 /** The day of the last session, in percent from the close before. */
-function dayPts(s: Src, sess: string, t: string): number[] | null {
-  const q = s.tape[t], end = q?.dayT?.[1] ?? q?.at; if (!q?.prev || (q.day?.length ?? 0) < 6 || !end || nyDate(new Date(end * 1000).toISOString()) !== sess) return null;
+export function dayPts(s: Src, sess: string, t: string, least = 6): number[] | null {
+  const q = s.tape[t], end = q?.dayT?.[1] ?? q?.at; if (!q?.prev || (q.day?.length ?? 0) < least || !end || nyDate(new Date(end * 1000).toISOString()) !== sess) return null;
   const p = q.day.map((v) => (v / q.prev! - 1) * 100), d = quote(s, t);
   if (d.on === sess && d.d != null) p[p.length - 1] = d.d;
   return thin([0, ...p]);
 }
 /** The outside world this morning (Asia, Europe, futures): only a line that belongs to `day`. */
-function morning(s: Src, day: string, t: string): number[] | null {
+export function morning(s: Src, day: string, t: string): number[] | null {
   const q = s.tape[t], end = q?.dayT?.[1] ?? q?.at; if (!q?.prev || (q.day?.length ?? 0) < 6 || !end || nyDate(new Date(end * 1000).toISOString()) !== day) return null;
   return thin([0, ...q.day.map((v) => (v / q.prev! - 1) * 100)]);
 }
@@ -124,13 +124,28 @@ export function dayPath(s: Src, a: Acct): Record<'all' | 'sh' | 'cs' | 'he', num
     const g = (f: (k: any) => number) => T.map((k) => sum(at.get(k)!, f)); return { all: fix(g((k) => k.made), end.all), sh: fix(g((k) => k.shares), end.sh), cs: fix(g((k) => k.calls_sold), end.cs), he: fix(g((k) => k.hedge), end.he) }; }
   const N = 40, z = () => new Array(N + 1).fill(0), out = { all: z(), sh: z(), cs: z(), he: z() };
   const on = (t: string) => { const q = s.tape[t], e = q?.dayT?.[1] ?? q?.at; return q?.prev && q.day?.length > 5 && e && nyDate(new Date(e * 1000).toISOString()) === d.day ? [q.prev, ...q.day].map((v) => v - q.prev!) : null; };
-  if (!on('QQQ')) return null;
+  // the first ten minutes: from nothing to what it is now, until there are two readings (Nik, 29 December: the open is about his account)
+  if (!on('QQQ')) return !d.closed && d.day === nyDate(s.now) ? { all: [0, end.all], sh: [0, end.sh], cs: [0, end.cs], he: [0, end.he] } : null;
   const add = (t: string, real: number, delta: number, into: 'sh' | 'cs' | 'he' | null) => { const f = on(t), e = f ? last(f) : 0; for (let i = 0; i <= N; i++) { const x = i / N, v = f ? delta * f[Math.round(x * (f.length - 1))] + (real - delta * e) * x : real * x; out.all[i] += v; if (into) out[into][i] += v; } };
   const del = (t: string, leg: Leg) => sum(s.holdings.filter((h) => h.ticker === t && h.leg === leg && books.includes(h.book_id)), (h) => h.delta_shares);
   for (const n of d.names) { add(n.t, n.sh, del(n.t, 'shares'), 'sh'); add(n.t, n.cs, del(n.t, 'calls_sold'), 'cs'); add(n.t, n.cb, del(n.t, 'calls_bought'), null); add(n.t, n.pb + n.ps, del(n.t, 'puts_bought') + del(n.t, 'puts_sold'), null); }
   if (d.hedge) add('QQQ', d.hedge, del('QQQ', 'hedge'), 'he');
   for (const k of ['all', 'sh', 'cs', 'he'] as const) out[k][N] = end[k];
   return out;
+}
+const LEGS = { sh: 'shares', cb: 'calls_bought', cs: 'calls_sold', pb: 'puts_bought', ps: 'puts_sold', he: 'hedge' } as const;
+/** The six parts of his day in dollars, from the account's own record, each ending on its real sum. */
+export function legPaths(s: Src, a: Acct): Record<'all' | keyof typeof LEGS, number[]> | null {
+  const d = dayOf(s, a), books = booksOf(a) as string[], at = new Map<string, any[]>(); for (const k of s.ticks ?? []) if (books.includes(k.book_id) && nyDate(k.at) === d.day && nyParts(k.at).min >= 575) at.set(k.at, [...(at.get(k.at) ?? []), k]);
+  const T = [...at.keys()].sort().filter((k) => at.get(k)!.length === books.length); if (T.length < 2 && (d.closed || d.day !== nyDate(s.now))) return null;
+  const to = (f: string, e: number) => { const p = [0, ...T.map((k) => sum(at.get(k)!, (r) => Number(r[f]) || 0))]; if (p.length < 2) p.push(e); p[p.length - 1] = e; return p; };
+  return { all: to('made', d.usd), ...Object.fromEntries((Object.keys(LEGS) as (keyof typeof LEGS)[]).map((k) => [k, to(LEGS[k], d.parts[k])])) } as Record<'all' | keyof typeof LEGS, number[]>;
+}
+/** One company's day in dollars: its own price line times what he holds of it (options by their delta), ending on the real sum. */
+export function namePath(s: Src, a: Acct, n: { t: string; sh: number; cb: number; cs: number; pb: number; ps: number }): number[] | null {
+  const q = s.tape[n.t], p = dayPts(s, s.sd[a].collar.sess, n.t, 1); if (!p || !q?.prev) return null;
+  const real = n.sh + n.cb + n.cs + n.pb + n.ps, delta = sum(s.holdings.filter((h) => h.ticker === n.t && h.leg !== 'hedge' && (booksOf(a) as string[]).includes(h.book_id)), (h) => h.delta_shares), f = p.map((v) => (v / 100) * q.prev! * delta), e = last(f);
+  return f.map((v, i) => v + (real - e) * (i / (f.length - 1)));
 }
 
 // ---- calls sold: what the calls open on each day were sold for, and what they were worth that day ----
@@ -184,6 +199,8 @@ export function betsAgo(s: Src, a: Acct, day: string): { v: number; n: number } 
 // ---- the rounds ----
 const low = (t: string) => { const n = G[t][2]; return n.charAt(0).toLowerCase() + n.slice(1); };
 const sg = (v: number) => (v < -0.05 ? -1 : v > 0.05 ? 1 : 0), end = (l: Line) => last(l.p);
+/** These speak of this one session. Until 10:00 only such stories are told, and on another day each says which day it was. */
+const TODAY = new Set(['14', '15', '16', '17', '18', '20', '27', '30', '37']);
 type Told = { rounds: Record<Mo, Story[]>; x: Ctx } | null;
 /** Home and the phone's rows ask for the same stories: they are worked out once per build. */
 const TOLD = new WeakMap<Src, Partial<Record<Acct, Told>>>();
@@ -268,6 +285,7 @@ function tell(s: Src, a: Acct): Told {
 
   // his companies, the market, the economy; the biggest move first; one company once a round
   comp.sort((p, r) => (r.big ?? 50) - (p.big ?? 50));
+  if (on) for (const z of [...comp, ...mkt, ...tv]) if (TODAY.has(z.id)) z.day = sess;
   eco.sort((p, r) => (r.big ?? 0) - (p.big ?? 0));
   const seen = new Set<string>(), mine = comp.filter((z) => two(z) && !(z.co && seen.has(z.co)) && (z.co ? seen.add(z.co) : true)).slice(0, 5), rounds = {} as Record<Mo, Story[]>;
   for (const k of ['pre', 'open', 'post', 'weekend'] as Mo[]) {

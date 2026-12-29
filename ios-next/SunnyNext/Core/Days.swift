@@ -2,6 +2,7 @@
 import Foundation
 
 nonisolated enum Moment: String, Sendable { case pre, open, post, weekend }
+nonisolated enum Phase: String, Sendable { case pre, first, open, day, mid, close, rest }
 
 nonisolated enum Days {
     static let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/New_York")!; c.locale = Locale(identifier: "en_US_POSIX"); return c }()
@@ -59,6 +60,14 @@ nonisolated enum Days {
         if m < 240 { if shut(q) { return .weekend }; return shut(q.plus(-1)) ? .weekend : .post }
         if shut(q) { return .weekend }
         return m < 570 ? .pre : m < (early(q) ? 780 : 960) ? .open : .post
+    }
+    /** What Home's big chart is about at this minute (Nik, 29 December 2026), the same rule as the web (src/app/lib/days.ts `phase`): before the
+     *  open · the first five minutes, only his account · until 10:00, only this morning · today's stories · half the day, 12:30 to 12:45
+     *  (11:00 to 11:15 on a short day) · twenty minutes after the bell, how the day went · the evening, the night, weekends and holidays. */
+    static func phase(_ t: Date = now()) -> Phase {
+        let m = moment(t), n = mins(t), end = early(D(t)) ? 780 : 960, half = (570 + end) / 2
+        switch m { case .pre: return .pre; case .weekend: return .rest; case .post: return n >= end && n < end + 20 ? .close : .rest
+        case .open: return n < 575 ? .first : n < 600 ? .open : n >= half - 15 && n < half ? .mid : .day }
     }
     /** "closes in 9:42" in the last ten minutes, else nothing. */
     static func left(_ t: Date = now()) -> String {
