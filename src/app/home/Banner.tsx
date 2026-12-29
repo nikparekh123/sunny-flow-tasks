@@ -4,7 +4,7 @@ import { MINUS, full, usd } from '../lib/fmt';
 import { dayStory, isoOf, left, ny, type Moment } from '../lib/days';
 import { ACCT_NAME, type Acct } from '../lib/state';
 import { NONE, type Heaps } from './deck';
-import { mountBanner, type Banner as B, type Feed, type Line, type Story, type Turn } from './BannerChart';
+import { mountBanner, UP, type Banner as B, type Feed, type Line, type Story, type Turn } from './BannerChart';
 
 const key = (m: Moment) => (m === 'pre' || m === 'weekend' ? m : 'day') as 'pre' | 'day' | 'weekend';
 const LAB = { pre: 'this month', day: 'today', weekend: 'this week' };
@@ -53,7 +53,7 @@ export default function Banner({ d, now, all, acct, m, at, hide }: { d: any; now
     let held = false, y0 = 0; const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
     const top = () => { h.style.position = 'relative'; h.style.top = '0'; y0 = h.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop; h.style.position = 'sticky'; h.style.top = `${y0}px`; };
     const paint = () => {
-      const y = Math.max(0, sc.scrollTop), H = h.offsetHeight || 1, t = cl(y / (H * 0.86)), e = t * t * (3 - 2 * t), sh = y * 0.1, ed = H + 26 - y + sh, bl = Math.round(e * 10) / 2, s = bx.style;
+      const y = Math.max(0, sc.scrollTop), H = h.offsetHeight || 1, t = cl(y / (H * 0.86)), e = t * t * (3 - 2 * t), sh = y * 0.1, ed = H + 26 + UP - y + sh, bl = Math.round(e * 10) / 2, s = bx.style;
       s.opacity = (1 - e).toFixed(3); s.filter = bl ? `blur(${bl}px)` : 'none'; s.transform = `translateY(${(-sh).toFixed(1)}px)`;
       const g = y > 1 ? `linear-gradient(#000 ${(ed - 150).toFixed(0)}px,transparent ${(ed - 8).toFixed(0)}px)` : 'none'; s.webkitMaskImage = s.maskImage = g; s.pointerEvents = e > 0.7 ? 'none' : 'auto';
       const on = e > 0.97; if (on !== held) { held = on; mb.current?.hold(on); }
@@ -64,5 +64,5 @@ export default function Banner({ d, now, all, acct, m, at, hide }: { d: any; now
 
   const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${[...heaps.home.slice(0, 5), ...heaps.now.slice(0, 5)].filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}`;
   // a click anywhere brings the next story; the dots under the chart are buttons of their own, so this is a group, not a button
-  return <div ref={el} role="group" aria-label={say} title="Click for the next one" onClick={() => mb.current?.next()} style={{ position: 'relative', width: '100%', height: '100%', cursor: 'pointer', fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />;
+  return <div ref={el} role="group" aria-label={say} title="Click for the next one" onClick={() => mb.current?.next()} style={{ position: 'relative', width: '100%', height: `calc(100% + ${UP}px)`, marginTop: -UP, cursor: 'pointer', fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />;
 }

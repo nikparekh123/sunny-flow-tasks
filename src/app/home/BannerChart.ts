@@ -11,13 +11,15 @@ import { next as pick, told, type Heaps } from './deck';
 import { NEON as LIT, stroke, under, type Frame } from '../ui/stroke';
 
 export interface Line { n: string; p: number[]; /** the text beside its end, when it is not the line's own number */ v?: string; x?: number[]; u?: 1 | 2 | 'p' | '$' | 'K' | 'M' | 'B' | 'm' | 'n' | 'c'; lev?: 1 }
-export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; /** the finder's: kind, subject, rounded number, session, company */ k?: string; g?: string; n?: number; day?: string; co?: string; xd?: { en?: [string, string]; band?: [number, string]; stop?: number } }
+export interface Story { id: string; w: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; /** the finder's: kind, subject, rounded number, session, company */ k?: string; g?: string; n?: number; day?: string; co?: string; /** the small word above it (Earnings), and why it matters to him (you own it) */ a?: string; y?: string; xd?: { en?: [string, string]; band?: [number, string]; stop?: number } }
 /** One account's turn at the top: its name, value, small line and own line. `num` rolls like wheels; null while amounts are hidden. */
 export interface Turn { name: string; value: string; num: number | null; today: string; you: Line | null; youName: string }
 /** What the chart asks for on every frame. `key` starts the round again when it changes. The first turn is the whole of what he sees. */
 export interface Feed { key: string; moment: Moment; turns: Turn[]; heaps: Heaps; cd: string }
 export interface Banner { next(): void; redraw(): void; hold(on: boolean): void; stop(): void; go(t: number, n?: number): void }
 
+/** Room over the headline for the small word that says what kind of story it is. The chart keeps its own place under it. */
+export const UP = 24;
 const HI = '#E4E5E8', LO = '#8B8E95', MID = '#C6C8CD', CY = 17, F = "'Inter', system-ui, sans-serif", GR = 10, S0 = 3.7, S1 = 15.1, B0 = 60, B1 = 44, HB = 68, TOP = 134, SIDE = 150, STEP = 15, LONG = 28;
 const NEON = { g: '0,236,160', r: '255,61,82', y: '255,240,0' } as Record<string, string>, OVER: Record<Moment, string> = { open: 'today', post: 'today', pre: 'overnight', weekend: 'this week' };
 const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x), mix = (a: number, z: number, t: number) => a + (z - a) * t, io = (x: number) => { x = cl(x); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -45,8 +47,8 @@ function swap(o: string, nw: string, z: string, q: number, A: number[]): [string
 
 export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
   box.textContent = '';
-  const cv = el('canvas', 'position:absolute;inset:0;width:100%;height:100%', box) as unknown as HTMLCanvasElement, c = cv.getContext('2d')!, w = el('div', 'position:absolute;left:0;right:0;top:0', box), sheet = document.createElement('canvas');
-  cv.setAttribute('aria-hidden', 'true'); w.setAttribute('aria-hidden', 'true');
+  const cv = el('canvas', `position:absolute;left:0;top:${UP}px;width:100%;height:calc(100% - ${UP}px)`, box) as unknown as HTMLCanvasElement, c = cv.getContext('2d')!, w = el('div', `position:absolute;left:0;right:0;top:${UP}px`, box), kind = el('div', `position:absolute;left:0;top:2px;height:24px;line-height:24px;font-size:15px;font-weight:500;white-space:pre;color:${HI};opacity:0`, box), kindA = el('span', '', kind), kindY = el('span', `margin-left:8px;font-weight:400;color:${LO}`, kind), sheet = document.createElement('canvas');
+  cv.setAttribute('aria-hidden', 'true'); kind.setAttribute('aria-hidden', 'true'); w.setAttribute('aria-hidden', 'true');
   const CAR = `display:inline-block;width:1.5px;border-radius:1px;flex:none;background:${LO}`, r1 = el('div', `position:relative;display:flex;align-items:center;height:${HB}px;line-height:${HB}px;font-variant-numeric:tabular-nums;color:${HI};white-space:pre`, w), big = el('span', '', r1), c1 = el('span', `${CAR};height:42px;margin-left:4px`, r1);
   const r2 = el('div', `display:flex;align-items:center;height:24px;line-height:24px;font-size:17px;font-variant-numeric:tabular-nums;color:${LO};white-space:pre`, w), whom = el('span', `flex:none;color:${MID};transition:opacity .25s ease`, r2), sm = el('span', 'flex:none', r2), ar = el('span', 'flex:none', r2), s2 = el('span', 'overflow:hidden;text-overflow:ellipsis', r2), cd = el('span', `flex:none;color:${HI}`, r2);
   const od = el('div', `position:absolute;left:0;top:0;height:${HB}px;display:flex;font-size:${B0}px;line-height:${HB}px;font-weight:500;letter-spacing:-.03em;-webkit-mask-image:linear-gradient(transparent 0,#000 22%,#000 78%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 22%,#000 78%,transparent 100%)`, r1);
@@ -81,7 +83,7 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
   const fits: Record<string, number> = {}, fit = (t: string) => { if (!W) return B1; const k = t + W; if (!fits[k]) { c.save(); c.font = `500 ${B1}px ${F}`; fits[k] = Math.max(16, Math.min(B1, Math.floor(((B1 * (W - 8)) / (c.measureText(t).width || 1)) * 1.02))); c.restore(); } return fits[k]; };
   /* a long name goes on in the next line, it is never cut */
   const folds: Record<string, string[]> = {}, fold = (t: string, room: number) => { const k = `${Math.round(room)}|${t}`; if (folds[k]) return folds[k]; c.font = `400 14px ${F}`; const R: string[] = []; let cur = ''; for (const w of t.split(' ')) { const n = cur ? `${cur} ${w}` : w; if (!cur || c.measureText(n).width <= room) cur = n; else { R.push(cur); cur = w; } } if (cur) R.push(cur); return (folds[k] = R); };
-  function size() { const d = Math.min(3, Math.max(2, window.devicePixelRatio || 1)), a = box.clientWidth, b = box.clientHeight; if (a === W && b === H && d === z) return; W = a; H = b; z = d; cv.width = Math.round(W * z); cv.height = Math.round(H * z); }
+  function size() { const d = Math.min(3, Math.max(2, window.devicePixelRatio || 1)), a = box.clientWidth, b = box.clientHeight - UP; if (a === W && b === H && d === z) return; W = a; H = b; z = d; cv.width = Math.round(W * z); cv.height = Math.round(H * z); }
   let x1 = 0;
   function line(f: (x: number) => number, to: number, X: (x: number) => number, Y: (v: number) => number, al: number, wd: number, fill: number, pop: string, pa: number, dash?: boolean, from?: number): [number, number] {
     const N = 220, p = new Path2D(), x0 = 0; let xe = 0, ye = 0, n = 0;
@@ -103,6 +105,8 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
     const worth = (t: Turn) => (t.num != null ? cash(t.num) : t.value), e = worth(VH), bz = !over && ((q > 3 && q < 6.4) || (q > 14 && q < 15.8)), ca = over || rm || q < 2.6 || q > 16.3 ? 0 : bz || q % 1.1 < 0.6 ? 1 : 0;
     const T = swap(worth(VG), says, F2 ? e : '', q, [3, 3.7, 14, 15.1, 14, 19]), tx = T[1] || (!F2 && q > 14) ? 1 : 0; put(big, !tx && num != null ? '' : T[0]);
     const on = !tx && num != null && (q < 3.35 || q > 14.9); od.style.transition = 'opacity .35s ease'; op(od, on ? 1 : 0); let roll = false; if (num != null) roll = wheels(q < 9 ? worth(VG) : e, on && !shown) && on; shown = on;
+    /* the kind of story comes with its first words and is gone before the next one starts. It never moves */
+    if (q > 3.7 || rm) { put(kindA, N.a ?? ''); put(kindY, N.y ?? ''); } op(kind, over || !N.a ? 0 : rm ? (tx ? 1 : 0) : Math.round(io((q - 3.7) / 0.6) * (1 - io((q - 14.1) / 0.7)) * 100) / 100);
     r1.style.fontSize = `${tx ? fit(says) : B0}px`; r1.style.fontWeight = '500'; r1.style.letterSpacing = tx ? '-.025em' : '-.035em'; op(c1, !tx && num != null ? 0 : ca);
     /* the name stands first in the small line and is not typed again: it only fades when the person changes */
     if (T0.name || whom._t) { const wn = F1 && q < 3.35 ? VG.name : F2 && q > 14.6 ? VH.name : T0.name; if (whom._t !== wn) { if (!whom._t || !wn || rm) { put(whom, wn); whom.style.marginRight = wn ? '8px' : '0'; op(whom, 1); turn = 0; } else if (!turn) { turn = 1; op(whom, 0); } else if ((turn += dt * 4) > 2) { put(whom, wn); op(whom, 1); turn = 0; } } else if (turn) { turn = 0; op(whom, 1); } }

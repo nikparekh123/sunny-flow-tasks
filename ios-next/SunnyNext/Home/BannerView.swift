@@ -7,6 +7,7 @@ struct BannerView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Picture(b: b)
+            Kind(b: b).padding(.leading, 20).offset(y: -20)
             VStack(alignment: .leading, spacing: 0) { Headline(b: b); SmallLine(b: b) }.padding(.horizontal, 20)
             Dots(b: b).padding(.leading, 20).frame(maxHeight: .infinity, alignment: .bottomLeading)
         }
@@ -15,6 +16,14 @@ struct BannerView: View {
 private struct Picture: View {
     let b: Banner
     var body: some View { let k = b.pic; Canvas(rendersAsynchronously: false) { g, z in _ = k; var c = g; c.translateBy(x: 20, y: 0); b.paint(c, CGSize(width: z.width - 40, height: z.height)) }.accessibilityHidden(true) }
+}
+/** What kind of story it is, over the headline: "Earnings  you own it". Always in the same place. */
+private struct Kind: View {
+    let b: Banner
+    var body: some View {
+        HStack(spacing: 8) { Text(b.kind).font(Type.font(15, .m)).foregroundStyle(C.ink); if !b.why.isEmpty { Text(b.why).font(Type.font(15, .r)).foregroundStyle(C.mute) } }
+            .oneLine().frame(height: 22).opacity(b.kindOn ? 1 : 0).animation(Move.go(.easeOut(duration: 0.35)), value: b.kindOn).accessibilityHidden(true)
+    }
 }
 /** The account value on its wheels, or the story as it is typed. Long words get smaller, then go on in a second line. */
 private struct Headline: View {

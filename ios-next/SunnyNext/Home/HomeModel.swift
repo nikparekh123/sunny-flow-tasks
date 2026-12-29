@@ -18,7 +18,7 @@ nonisolated struct HomeModel: PageModel {
         // the finder's count as new when their words or their rounded number change; Home's own with a number only when the number does
         let k = s["k"].some, n = s["n"].n.map { "\($0)" }, sig = k ? "\(n == nil ? w : w.filter { !$0.isNumber })|\(n ?? "")|\(s["day"].s)" : n ?? w
         return Story(id: s["id"].s, w: w, c: s["c"].str ?? "w", l: l, o: s["o"].str, t: t, sp: s["sp"].d, mk: s["mk"].str, usd: s["usd"].yes, till: s["till"].str.flatMap { Days.date($0) },
-                     k: k, g: s["g"].str, co: s["co"].str, day: s["day"].str.flatMap { Days.D(iso: $0) }, sig: sig)
+                     k: k, g: s["g"].str, co: s["co"].str, day: s["day"].str.flatMap { Days.D(iso: $0) }, sig: sig, a: s["a"].s, y: s["y"].s)
     }
 
     // ---- the top of Home ----

@@ -5,7 +5,7 @@ import { NAMES } from './names.ts';
 export interface Quote { px: number; /** change since the close before, percent */ d: number; hi: number; lo: number; cap: number; /** change over 52 weeks, percent */ y: number | null; rep?: string; est?: boolean }
 export type Closes = Record<string, [string, number][]>;
 /** `o`: the words beside the first line's end. `k` kind, `g` subject (two stories of one subject never follow each other), `n` its number rounded: when it changes the story counts as new. */
-export interface Story { id: string; w: string; c: 'g' | 'r' | 'w'; l: { n: string; p: number[]; u?: '$' | 'n' | 1 | 2 }[]; o?: string; t?: 'g' | 'r'; k: string; g: string; n: number; till?: string; /** the session a one-day story is about */ day?: string; /** the company it is about */ co?: string }
+export interface Story { id: string; w: string; c: 'g' | 'r' | 'w'; l: { n: string; p: number[]; u?: '$' | 'n' | 1 | 2 }[]; o?: string; t?: 'g' | 'r'; k: string; g: string; n: number; till?: string; /** the session a one-day story is about */ day?: string; /** the company it is about */ co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string }
 /** Midnight in New York before the next Monday: "this week" is over then. */
 export const weekEnd = (day: string) => `${plus(day, ((8 - new Date(day).getUTCDay()) % 7) || 7)}T05:00:00Z`;
 export type Span = 'd' | 'w' | 'm' | 'y';

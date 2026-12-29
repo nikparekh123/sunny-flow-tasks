@@ -47,9 +47,11 @@ struct HomeScreen: View, Equatable {
 /** As the page moves up the chart fades, blurs, and is gone where the rows are. */
 private struct FadeUnder: ViewModifier {
     let sc: Scrolled, st: CGFloat
+    /** The kind of story stands above the picture and fades with it. */
+    private static let up: CGFloat = 24
     func body(content: Content) -> some View {
         let y = sc.y, t = min(1, max(0, y / 340)), e = t * t * (3 - 2 * t), sh = y * 0.1, edge = st + 8 - y + sh
-        content.mask(alignment: .top) { if y > 1 { VStack(spacing: 0) { Color.black.frame(height: max(0, edge - 130)); LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: max(0, min(124, edge - 6))); Color.clear } } else { Color.black.padding(-60) } }
+        content.mask(alignment: .top) { if y > 1 { VStack(spacing: 0) { Color.black.frame(height: max(0, edge - 130 + Self.up)); LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: max(0, min(124, edge - 6))); Color.clear }.offset(y: -Self.up) } else { Color.black.padding(-60) } }
             .opacity(1 - 0.94 * e).blur(radius: (e * 10).rounded() / 2).offset(y: -sh)
     }
 }

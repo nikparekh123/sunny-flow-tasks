@@ -34,7 +34,7 @@ export async function market(db: Db) {
 }
 /** Every quarter of an hour while the market is open. */
 export async function now(db: Db) {
-  const V = views(db), w = await world(db, V), P = V.map((v) => pickNow(w, v)), D = await days([...new Set(P.flat().flatMap((s) => s.syms))], w.day), R = V.map((v, i) => ({ id: v.id, data: { day: w.day, S: nowPage(w, P[i], D) as Story[] } }));
+  const V = views(db), w = await world(db, V), P = V.map((v) => pickNow(w, v)), D = await days([...new Set(P.flat().flatMap((s) => s.syms))], w.day), R = V.map((v, i) => ({ id: v.id, data: { day: w.day, S: nowPage(w, v, P[i], D) as Story[] } }));
   return { day: w.day, wrote: await db.save('marketnow', R), stories: R.map((r) => r.data.S.length) };
 }
 /** Once a week: what business the new companies are in, and the coming numbers of the next two months. */

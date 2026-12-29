@@ -21,8 +21,14 @@ export interface Line { n: string; p: number[]; /** the number beside its end, w
 /** Two or three lines, never one: a number says little without another one beside it (Nik, 27 December). A flat level is not a second line.
     w = the words, c = the colour of the first line's end, o = the small label under its name, t = the tint between the first two lines,
     sp = where today is when the line goes on (dotted), mk = the word there, usd = cannot be told without his money, till = true only until then, n = its number rounded: only when that changes is it a new story, co = the company. */
-export interface Story { id: string; w: string; n?: number; co?: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string }
+export interface Story { id: string; w: string; n?: number; co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string }
 export type Q = Story & { co2?: string; big?: number };
+/** The small word above a story: its kind, and that he owns the company (Nik, 28 Dec 2026). The finder's stories get theirs in sunny-stories/above.ts, with the same words. */
+const KIND: Record<string, string> = Object.fromEntries(([['Fair value', '10 11 fair'], ['Earnings', '13 14 33 goal est sales'], ['Your calls', '36 37'], ['Markets', '15 16 17 18 19 20 27 28 29 30 average dollar high'], ['Economy', '21 22 23 24 25 26 38 hired jobless late mood mortgage prices shops']] as const).flatMap(([a, L]) => L.split(' ').map((k) => [k, a])));
+export function above(z: Q, held: Set<string>): { a?: string; y?: string } {
+  const a = KIND[z.id.split(':')[0]]; if (!a) return {};
+  return { a, ...(z.co && held.has(z.co) && (!z.co2 || held.has(z.co2)) ? { y: z.co2 ? 'you own both' : 'you own it' } : {}) };
+}
 
 /** Four decimals, so the page rounds once, when it writes the number. */
 export const rd = (v: number) => (Math.abs(v) >= 100 ? Math.round(v * 1000) / 1000 : Math.round(v * 1e4) / 1e4);
@@ -266,12 +272,13 @@ function tell(s: Src, a: Acct): Told {
   // his companies, the market, the economy; the biggest move first; one company once a round
   comp.sort((p, r) => (r.big ?? 50) - (p.big ?? 50));
   eco.sort((p, r) => (r.big ?? 0) - (p.big ?? 0));
+  const held = new Set(s.holdings.filter((h) => h.leg !== 'hedge' && x.books.includes(h.book_id)).map((h) => h.ticker as string));
   const seen = new Set<string>(), mine = comp.filter((z) => two(z) && !(z.co && seen.has(z.co)) && (z.co ? seen.add(z.co) : true)).slice(0, 5), rounds = {} as Record<Mo, Story[]>;
   for (const k of ['pre', 'open', 'post', 'weekend'] as Mo[]) {
     // now: everything. The other parts of the day: only what is still true when they come (nothing about "today")
     const A = k === mo ? [mine, mkt, eco] : [eco.filter((z) => !z.till)], R = moreStories(s, x, k, new Set(k === mo ? seen : [])).slice(0, k === mo ? 99 : 8), t = k === mo ? tv : tv.filter((z) => z.id === '36'), out: Q[] = [];
     for (let i = 0; i < Math.max(R.length, ...A.map((l) => l.length)); i++) { for (const l of A) if (l[i]) out.push(l[i]); if (R[i]) out.push(R[i]); }
-    rounds[k] = [...t, ...out].filter(two).map(({ co2: _d, big: _b, ...z }) => z);
+    rounds[k] = [...t, ...out].filter(two).map(({ big: _b, ...z }) => { const { co2: _d, ...r } = z; return { ...r, ...above(z, held) }; });
   }
   // 33 of the list of odd days: a goal reached today comes before everything
   const goal = (s.goals ?? []).find((g: any) => x.books.includes(g.book_id) && g.kind === 'value' && g.reached_at && nyDate(g.reached_at) === day);
