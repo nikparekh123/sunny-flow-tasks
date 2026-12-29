@@ -16,7 +16,7 @@ extension Need {
     /** The last moment of the day and its time, a step that is ready, and the next thing on today's list: the words of Right now. */
     static func all() -> [Need] {
         guard Session.shared.step == .on, let d = NowStore.it else { return [] }; var L: [Need] = []; let now = Days.since(Days.now())
-        if d.when == .open || d.when == .quiet || d.when == .post, let e = d.E.last { let v = e.v ?? e.p ?? 0; L.append(Need(k: v < 0 ? .down : .up, a: e.t, b: e.at, t: e.k == "hedge" ? nil : e.k)) }
+        if d.when == .open || d.when == .quiet || d.when == .post, let e = d.E.last { L.append(Need(k: e.good ? .up : .down, a: e.t, b: e.at, t: e.k == "hedge" ? nil : e.k)) }
         for s in d.step.prefix(3) { L.append(Need(k: .step, a: "\(s.n), step ready", b: "\(Fmt.num(s.q)) \(s.q == 1 ? "share" : "shares")", t: s.k)) }
         if d.when != .post, d.when != .weekend, let x = d.soon.first(where: { $0.first && $0.m > now }) { L.append(Need(k: .soon, a: x.n, b: x.t, t: nil)) }
         return L

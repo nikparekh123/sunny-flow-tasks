@@ -54,7 +54,6 @@ final class Driver {
         case "right": let p = pt(n[0], n[1]); mouse(.rightMouseDown, p); mouse(.rightMouseUp, p); return "ok"
         case "move": let q = pt(n[0], n[1]); mouse(.mouseMoved, q); if let w = win, let v = w.contentView?.superview?.hitTest(q), let e = NSEvent.mouseEvent(with: .mouseMoved, location: q, modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) { if let o = under, o !== v { o.mouseExited(with: e) }; under = v; v.mouseMoved(with: e); return "\(type(of: v))" }; return "ok"
         case "real": return await shot(a[1], real: true) + " \(NSApp.isActive)"
-        case "near": Quiet.shared.near = n.first == 1; return "\(Quiet.shared.a) " + (win?.contentView?.superview.map { v in v.trackingAreas.filter { $0.owner is NSView && $0.options.contains(.activeInActiveApp) }.map { "\($0.rect) flipped \(v.isFlipped)" }.joined(separator: ", ") } ?? "")
         case "down": mouse(.leftMouseDown, pt(n[0], n[1])); return "ok"
         case "drag": mouse(.leftMouseDragged, pt(n[0], n[1])); return "ok"
         case "up": mouse(.leftMouseUp, pt(n[0], n[1])); return "ok"
@@ -67,7 +66,7 @@ final class Driver {
         case "key": return key(a.dropFirst().joined(separator: " "))
         case "type": for ch in l.dropFirst(5) { stroke(String(ch), 0, []) ; await rest(0.02) }; return "ok"
         case "js": let p = a[1], code = l.dropFirst(4 + p.count); return await Webs.shared.eval(p, String(code))
-        case "page": AppState.shared.go(Tab.allCases.first { $0.word == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.name.lowercased() == a[2] } : nil); return "ok"
+        case "page": AppState.shared.go(Tab.allCases.first { $0.word == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.word == a[2] } : nil); return "ok"
         case "co": AppState.shared.company(a[1]); return "ok"
         case "at": let q = AppState.shared; return "\(q.acct.rawValue) \(q.sheet.map { "\($0)" } ?? "-") \(q.tab) \(q.pick ?? "summary") \(q.at)"
         case "pick": AppState.shared.pick = a.count > 1 ? a[1] : nil; return "ok"
@@ -128,7 +127,7 @@ enum Extra {
             for i in NSApp.mainMenu?.items ?? [] { guard let m = i.submenu else { continue }; let d = m.delegate; let b = m.items.filter(\.isEnabled).count; d?.menuNeedsUpdate?(m); d?.menuWillOpen?(m); m.update(); try? await Task.sleep(for: .milliseconds(80)); o.append("\(i.title): \(d.map { String(describing: type(of: $0)) } ?? "none") \(b)->\(m.items.filter(\.isEnabled).count)"); d?.menuDidClose?(m) }
             return o.joined(separator: " | ")
         case "time": // time sundial planner: from the press until the page itself shows that tab
-            let t0 = CACurrentMediaTime(); AppState.shared.go(Tab.allCases.first { $0.word == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.name.lowercased() == a[2] } : nil); if a.count < 3 { return "?" }
+            let t0 = CACurrentMediaTime(); AppState.shared.go(Tab.allCases.first { $0.word == a[1] } ?? .home, a.count > 2 ? SundialTab.allCases.first { $0.word == a[2] } : nil); if a.count < 3 { return "?" }
             while CACurrentMediaTime() - t0 < 3 { if await Webs.shared.eval("sundial", "document.querySelector('[data-tab]:not([hidden])')?.offsetHeight>200&&document.querySelector('[data-tab]:not([hidden])').dataset.tab") == "Optional(\(a[2]))" { break } }
             return "\(Int((CACurrentMediaTime() - t0) * 1000)) ms"
         case "top": // how high the toolbar is, and where the window's buttons stand

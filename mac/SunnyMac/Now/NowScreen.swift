@@ -15,14 +15,31 @@ enum NowStore {
         guard var d = slot.m else { return nil }; let a = AppState.shared
         guard a.moment == .open, d.when == .open || d.when == .quiet, d.day == Days.today(), d.mine, let s = Live.shared.now, s.today, s.base(acct) > 0 else { return d }
         let b = s.base(acct), v = s.made(acct), m = max(1, Days.since(s.at)); guard m >= (d.L.last?.m ?? 0) - 1 else { return d }
-        d.now = m; d.value = s.value(acct); d.usd = v; d.pct = v / b * 100; d.own = b; while let l = d.L.last, d.L.count > 1, l.m >= m - 0.5 { d.L.removeLast() }; d.L.append((m, v)); return d
+        d.now = m; d.value = s.value(acct); d.usd = v; d.pct = v / b * 100; d.own = b; while let l = d.L.last, d.L.count > 1, l.m >= m - 0.5 { d.L.removeLast() }; d.L.append((m, v)); live(&d, s, v); return d
+    }
+    /** The list with the live prices: the same rows in the same places, and all together still exactly the number on top. What rounding leaves goes to the others. */
+    private static func live(_ d: inout NowModel, _ s: Shot, _ v: Double) {
+        var by: [String: (sh: Double, op: Double)] = [:], he = 0.0
+        for l in s.of(acct) { if l.part == .hedge { he += l.made } else if l.part == .shares { by[l.t, default: (0, 0)].sh += l.made } else { by[l.t, default: (0, 0)].op += l.made } }
+        let whole = { (k: String) in by[k].map { ($0.sh + $0.op).rounded() } }; for i in d.E.indices { if let w = whole(d.E[i].k), w != 0 { d.E[i].good = w > 0 } }
+        guard var m = d.made else { return }
+        for i in m.rows.indices { let k = m.rows[i].k; guard let o = by[k], let w = whole(k) else { continue }; m.rows[i].sh = o.sh.rounded(); m.rows[i].v = w; m.rows[i].op = w - o.sh.rounded(); m.rows[i].p = s.px[k]?.mv ?? m.rows[i].p; if w != 0 { m.rows[i].ev?.good = w > 0 } }
+        if m.hedge != nil { m.hedge!.v = he.rounded() }; for i in m.L.indices { m.L[i].v = whole(m.L[i].k) ?? m.L[i].v }; for i in m.also.indices { m.also[i].p = s.px[m.also[i].k]?.mv ?? m.also[i].p }
+        m.rest = v.rounded() - m.rows.reduce(0) { $0 + $1.v } - (m.hedge?.v ?? 0); if m.count == 0, !m.rows.isEmpty { m.rows[0].v += m.rest; if m.rows[0].op != 0 { m.rows[0].op += m.rest } else { m.rows[0].sh += m.rest }; m.rest = 0 }
+        m.fv = m.rest - m.L.reduce(0) { $0 + $1.v }; if m.few == 0, !m.L.isEmpty { m.L[0].v += m.fv; m.fv = 0 }; d.made = m
     }
     /** At the end of the line. */
     static func tag(_ d: NowModel) -> String { let v = (d.L.last?.v ?? 0).rounded(), p = d.pct ?? 0; return AppState.shared.hidden ? (Fmt.pct1(p).isEmpty ? "0.0%" : Fmt.pct1(p)) : v == 0 ? "$0" : Fmt.usd(v, plus: true) }
     /** The hedge check leads to Sundial, everything else to the company's own page. */
     static func open(_ k: String) { if k == "hedge" { AppState.shared.go(.sundial, .today) } else { AppState.shared.company(k) } }
     /** What "Copy the numbers" takes. */
-    static func lines() -> [[String]] { guard let d = it else { return [] }; return [[Fmt.full(d.value), d.usd.map { Fmt.usd($0, plus: true) } ?? "", d.pct.map { Fmt.pct1($0) } ?? ""]] + d.E.reversed().map { [$0.at, $0.t, Fmt.words($0.s), $0.v.map { Fmt.usd($0, plus: true) } ?? "", $0.p.map { Fmt.pct1($0) } ?? ""] } }
+    static func lines() -> [[String]] {
+        guard let d = it else { return [] }; var L = [[Fmt.full(d.value), d.usd.map { Fmt.usd($0, plus: true) } ?? "", d.pct.map { Fmt.pct1($0) } ?? ""]]
+        if let m = d.list { L += m.rows.map { [$0.n, Fmt.usd($0.v, plus: true), $0.p.map { Fmt.pct1($0) } ?? ""] }; if let h = m.hedge { L.append(["The hedge", Fmt.usd(h.v, plus: true), ""]) }; if m.count > 0 { L.append([others(m.count), Fmt.usd(m.rest, plus: true), ""]) } }
+        else { L += d.E.reversed().map { [$0.at, $0.t, Fmt.words($0.s), $0.v.map { Fmt.usd($0, plus: true) } ?? "", $0.p.map { Fmt.pct1($0) } ?? ""] } }
+        return L
+    }
+    static func others(_ n: Int) -> String { n == 1 ? "1 other" : "\(n) others" }
 }
 
 struct NowScreen: View {
@@ -102,24 +119,22 @@ private struct Others: View {
     private func cell<A: View, B: View>(@ViewBuilder _ a: () -> A, @ViewBuilder b: () -> B) -> some View { VStack(alignment: .leading, spacing: 4) { a(); b() }.oneLine().frame(maxWidth: .infinity, alignment: .leading) }
 }
 
-/** What happened: a step that is ready first, then the moments, the newest on top. */
+/** A step that is ready, and the list that adds up. Before the open: what already moved, the newest on top. */
 private struct NowFeed: View {
     let d: NowModel, r: NowRun
-    /** The rows he has seen. The newest one opens on top once the line is drawn, and again each time a new one comes. */
-    @State private var seen: Set<String>?
     var body: some View {
-        let n = d.E.count, all = seen ?? Set((d.when == .open && !Move.less ? Array(d.E.dropLast()) : d.E).map(\.id))
         VStack(alignment: .leading, spacing: 0) {
-            Text(d.h).f(.title).oneLine().accessibilityAddTraits(.isHeader)
-            if !d.step.isEmpty { VStack(spacing: 8) { ForEach(d.step, id: \.k) { Ready(s: $0) } }.padding(.top, 20).padding(.bottom, 8) }
-            if n == 0 { Text(d.none).f(.text, C.ink2).wraps().padding(.top, 16) } else {
-                VStack(spacing: 0) { ForEach(Array(d.E.enumerated().reversed()), id: \.element.id) { i, e in NowRow(e: e, new: i == n - 1, first: i == n - 1, lit: r.look.on == i, open: all.contains(e.id)) { r.hot = $0 ? i : -1 } } }.padding(.top, 12)
+            if let m = d.list {
+                if !d.step.isEmpty { steps.padding(.bottom, 36) }
+                head(d.when == .post ? "What made the day" : "Today so far"); NowList(m: m, day: d.dl, r: r).padding(.top, 8)
+            } else {
+                head(d.h); if !d.step.isEmpty { steps.padding(.top, 20).padding(.bottom, 8) }
+                if d.E.isEmpty { Text(d.none).f(.text, C.ink2).wraps().padding(.top, 16) } else { VStack(spacing: 0) { ForEach(Array(d.E.enumerated().reversed()), id: \.element.id) { i, e in NowRow(e: e, new: i == d.E.count - 1, lit: r.look.on == i) { r.hot = $0 ? i : -1 } } }.padding(.top, 12) }
             }
         }
-        .onChange(of: r.look.ready, initial: true) { _, y in if seen == nil { seen = all }; if y { show() } }
-        .onChange(of: d.E.map(\.id)) { if r.look.ready { show() } }
     }
-    private func show() { let N = Set(d.E.map(\.id)); if seen != N { withAnimation(Move.go(Move.ease(0.6))) { seen = N } } }
+    private func head(_ t: String) -> some View { Text(t).f(.title).oneLine().accessibilityAddTraits(.isHeader) }
+    private var steps: some View { VStack(spacing: 8) { ForEach(d.step, id: \.k) { Ready(s: $0) } } }
     private struct Ready: View {
         let s: NowModel.Step1
         var body: some View {
@@ -128,14 +143,78 @@ private struct NowFeed: View {
         }
     }
 }
+/** What made the day. All rows together are exactly the number on top. The mouse on a row lights its dot on the line, a press opens the company. */
+private struct NowList: View {
+    let m: NowModel.Made, day: String, r: NowRun
+    @State private var more = false
+    @State private var app = AppState.shared
+    var body: some View {
+        let open = more, live = r.look.live, on = r.look.on, lit = r.d.flatMap { on >= 0 && $0.E.indices.contains(on) ? $0.E[on].k : nil }
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(m.rows.enumerated()), id: \.element.k) { i, x in
+                    Row(k: x.k, first: i == 0, hot: hot) { over in name(x.n, over); note(x.only.isEmpty ? "Shares \(Fmt.usd(x.sh, plus: true)), options \(Fmt.usd(x.op, plus: true))" : x.only) } mid: { What(e: x.ev, on: lit == x.k) } end: { amount(x.v); if let p = x.p { note(Fmt.pct1(p)) } }
+                }
+                if let h = m.hedge { Row(k: nil, first: m.rows.isEmpty, hot: hot) { _ in name("The hedge", false); note("QQQ sold, and its calls") } mid: { What(e: h.ev, on: lit == "hedge") } end: { amount(h.v) } }
+                if m.count > 0 {
+                    if m.L.isEmpty { Row(k: nil, hot: hot) { _ in name(NowStore.others(m.count), false) } mid: { EmptyView() } end: { amount(m.rest) } }
+                    else {
+                        Row(k: nil, press: { withAnimation(Move.go(Move.ease(0.6))) { more.toggle() } }, hot: hot) { over in name(NowStore.others(m.count), over); note(open ? "Click to close" : "Click to see more") } mid: { EmptyView() } end: { amount(m.rest) }
+                        VStack(spacing: 0) {
+                            ForEach(m.L, id: \.k) { x in Little(k: x.k, n: x.n, v: x.v, hot: hot) }
+                            if m.few > 0 { Little(k: nil, n: "\(m.few) smaller \(m.few == 1 ? "one" : "ones")", v: m.fv, hot: hot) }
+                        }.padding(.bottom, 12).fixedSize(horizontal: false, vertical: true).frame(height: open ? nil : 0, alignment: .top).clipped().opacity(open ? 1 : 0).allowsHitTesting(open).accessibilityHidden(!open)
+                    }
+                }
+                Hair(color: .white.opacity(0.2)); HStack { Text("\(app.accts.count > 1 ? NowStore.acct.name : "All of it"), \(day)"); Spacer(minLength: 16); Text(Fmt.usd(m.total, plus: true)).rolls(Fmt.usd(m.total, plus: true), by: m.total) }.f(.text, nil, .s).oneRow().padding(.vertical, 12).accessibilityElement(children: .combine)
+            }.opacity(live ? 1 : 0.35).animation(Move.go(.easeOut(duration: 0.25)), value: live)
+            if !m.also.isEmpty {
+                Text("Also today").f(.note, C.mute).oneLine().padding(.top, 28).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                ForEach(m.also, id: \.k) { x in Row(k: x.k, first: true, pad: 7, hot: hot) { over in name(x.n, over) } mid: { What(e: x.ev, on: lit == x.k) } end: { if let p = x.p { note(Fmt.pct1(p)) } } }
+            }
+        }
+    }
+    private func hot(_ k: String, _ on: Bool) { r.hot = on ? r.d?.E.firstIndex { $0.k == k } ?? -1 : -1 }
+    private func name(_ t: String, _ over: Bool) -> some View { Text(t).f(.text, over ? .white : nil, .m) }
+    private func note(_ t: String) -> some View { Text(t).f(.note, C.mute) }
+    private func amount(_ v: Double) -> some View { let t = Fmt.usd(v, plus: true); return Text(t).f(.text, v.rounded() == 0 ? C.mute : C.pop(v), .m).rolls(t, by: v) }
+    /** The dot and the few gray words. */
+    private struct What: View {
+        let e: NowModel.Ev?, on: Bool
+        var body: some View { if let e { HStack(spacing: 9) { Circle().fill(e.good ? C.green : C.red).frame(width: 7, height: 7); Text(e.t).f(.note, on ? C.ink : C.ink2) }.animation(.easeOut(duration: 0.2), value: on) } }
+    }
+    private struct Row<A: View, B: View, E: View>: View {
+        let k: String?; var first = false, pad: CGFloat = 12, press: (() -> Void)?; let hot: (String, Bool) -> Void
+        @ViewBuilder let a: (Bool) -> A; @ViewBuilder let mid: () -> B; @ViewBuilder let end: () -> E
+        @State private var over = false
+        var body: some View {
+            VStack(spacing: 0) {
+                if !first { Hair() }
+                if k != nil || press != nil { Button { if let press { press() } else if let k { NowStore.open(k) } } label: { line }.buttonStyle(Press()).onHover { over = $0; if let k { hot(k, $0) } }.animation(.easeOut(duration: 0.16), value: over).contextMenu { if let k { CoMenuView(t: k) } } } else { line }
+            }
+        }
+        private var line: some View {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) { a(over) }.oneLine().frame(maxWidth: .infinity, alignment: .leading)
+                mid().oneLine().frame(width: 190, alignment: .leading); VStack(alignment: .trailing, spacing: 2) { end() }.oneLine().frame(width: 72, alignment: .trailing)
+            }.padding(.vertical, pad).contentShape(Rectangle()).accessibilityElement(children: .combine)
+        }
+    }
+    private struct Little: View {
+        let k: String?, n: String, v: Double, hot: (String, Bool) -> Void
+        @State private var over = false
+        var body: some View { if let k { Button { NowStore.open(k) } label: { line }.buttonStyle(Press()).onHover { over = $0; hot(k, $0) }.contextMenu { CoMenuView(t: k) } } else { line } }
+        private var line: some View { HStack { Text(n); Spacer(minLength: 16); Text(Fmt.usd(v, plus: true)) }.f(.note, k == nil ? C.mute : over ? C.ink : C.ink2).oneRow().padding(.vertical, 7).contentShape(Rectangle()).accessibilityElement(children: .combine) }
+    }
+}
 private struct NowRow: View {
-    let e: NowModel.Moment1, new: Bool, first: Bool, lit: Bool, open: Bool, hot: (Bool) -> Void
+    let e: NowModel.Moment1, new: Bool, lit: Bool, hot: (Bool) -> Void
     @State private var over = false
     var body: some View {
         let v = e.v.flatMap { $0.rounded() == 0 ? nil : $0 }, on = over || lit
         Button { NowStore.open(e.k) } label: {
             VStack(spacing: 0) {
-                if !first { Hair() }
+                if !new { Hair() }
                 HStack(spacing: 20) {
                     Text(e.at).f(.note, new ? C.ink : C.mute).oneLine().frame(width: 84, alignment: .leading)
                     Circle().fill(lit ? C.yellow : new ? C.ink : .clear).overlay { if !lit, !new { Circle().strokeBorder(C.mute, lineWidth: 1.75) } }.frame(width: 10, height: 10)
@@ -145,22 +224,17 @@ private struct NowRow: View {
                 }.frame(height: 72)
             }.background { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white.opacity(0.04), location: 0.1), .init(color: .white.opacity(0.04), location: 0.9), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing).opacity(on ? 1 : 0) }.contentShape(Rectangle())
         }
-        .buttonStyle(Press(to: 1)).onHover { over = $0; hot($0) }.animation(.easeOut(duration: 0.2), value: on).contextMenu { if e.k != "hedge" { CoMenuView(t: e.k) } }
-        .frame(height: open ? (first ? 72 : 73) : 0, alignment: .bottom).clipped().opacity(open ? 1 : 0).accessibilityElement(children: .combine).accessibilityHint("Opens \(e.n)")
+        .buttonStyle(Press(to: 1)).onHover { over = $0; hot($0) }.animation(.easeOut(duration: 0.2), value: on).contextMenu { if e.k != "hedge" { CoMenuView(t: e.k) } }.accessibilityElement(children: .combine).accessibilityHint("Opens \(e.n)")
     }
 }
 
-/** Beside the list: what comes, what stands close to a line, what drives the day, and he against the market. */
+/** Beside the list: what comes, what stands close to a line, and he against the market. */
 private struct NowCards: View {
     let d: NowModel
     var body: some View {
         VStack(spacing: 16) {
             if !d.next.isEmpty { Card(l: "Coming up") { TimelineView(.periodic(from: .now, by: 5)) { _ in VStack(alignment: .leading, spacing: 18) { ForEach(Array(d.next.enumerated()), id: \.offset) { _, x in coming(x) } } }.padding(.top, 18) } }
             if !d.near.isEmpty { Card(l: "Close to") { VStack(alignment: .leading, spacing: 18) { ForEach(d.near, id: \.k) { Close(x: $0) } }.padding(.top, 18) } }
-            if let x = d.drive { Card(l: "Driving today") {
-                Bars(b: x.b, c: x.z < 0 ? C.red : C.green).frame(height: 8).padding(.top, 20).accessibilityHidden(true)
-                Text(x.t).f(.title).oneLine().padding(.top, 16); Text(Fmt.words(x.s)).f(.note, C.mute).wraps().padding(.top, 2)
-            } }
             if let x = d.vs { Card(l: "Against the market") {
                 let top = max(1e-9, x.b.max() ?? 1)
                 VStack(spacing: 0) { ForEach(0..<2, id: \.self) { i in HStack(spacing: 10) { Text(i == 0 ? "You" : "QQQ").f(.note, C.mute).frame(width: 44, alignment: .leading); GeometryReader { g in Capsule().fill(i == 0 ? C.ink : Color(0x4A4B50)).frame(width: max(2, g.size.width * 0.7 * x.b[i] / top)) }.frame(height: 8) }.frame(height: 24) } }.padding(.top, 14).accessibilityHidden(true)
@@ -183,11 +257,6 @@ private struct NowCards: View {
     private struct Card<V: View>: View {
         let l: String; @ViewBuilder let v: () -> V
         var body: some View { VStack(alignment: .leading, spacing: 0) { Text(l).f(.note, C.mute).oneLine(); v() }.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: 24, leading: 26, bottom: 26, trailing: 26)).background(C.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(C.ring, lineWidth: 1)) }
-    }
-    /** The biggest part first in color, the others gray and lighter each time. */
-    private struct Bars: View {
-        let b: [Double], c: Color
-        var body: some View { GeometryReader { g in let W = g.size.width - CGFloat(max(0, b.count - 1)) * 3, s = max(1e-9, b.reduce(0, +)); HStack(spacing: 3) { ForEach(b.indices, id: \.self) { i in UnevenRoundedRectangle(topLeadingRadius: i == 0 ? 4 : 2, bottomLeadingRadius: i == 0 ? 4 : 2, bottomTrailingRadius: i == b.count - 1 ? 4 : 2, topTrailingRadius: i == b.count - 1 ? 4 : 2).fill(i == 0 ? c : Color(0x4A4B50).opacity(1 - Double(i) * 0.22)).frame(width: max(1, W * b[i] / s)) } } } }
     }
 }
 

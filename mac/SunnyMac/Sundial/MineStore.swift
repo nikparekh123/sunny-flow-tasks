@@ -1,5 +1,5 @@
-// What he set himself: his view and fair value for a company, how much delta each view keeps, and his notes. The Mac shows the
-// views (they are set on the web and on the phone). A note shows at once and is saved behind it. If the save fails the
+// What he set himself: his view and fair value for a company, how much delta each view keeps, and his notes. The views
+// are set in My views, the web's page, which saves them and tells them here. A note shows at once and is saved behind it. If the save fails the
 // old state comes back and the page says so. Notes are only notes: nothing here can place an order.
 import SwiftUI
 
@@ -17,6 +17,8 @@ import SwiftUI
 
     @ObservationIgnored private var got = false
     @ObservationIgnored private var busy = 0
+    @ObservationIgnored private var fresh: [String: Date] = [:]
+    @ObservationIgnored private var asked = Date.distantPast
     @ObservationIgnored private var undoT: Task<Void, Never>?
     @ObservationIgnored private var badT: Task<Void, Never>?
     @ObservationIgnored private var line: [String: Task<Void, Never>] = [:]
@@ -28,18 +30,26 @@ import SwiftUI
         if set != d.views { set = d.views }; if rg != d.rg { rg = d.rg }
         for n in d.notes where !notes.contains(where: { $0.id == n.id }) { notes.append(n) }
     }
+    /** He changed a view, a fair value or how much delta to keep in My views: the cards have it at once. The page saves it, and says so here again if it had to go back. */
+    func took(_ j: J) {
+        if let r = j["r"].n.map(Int.init) { rg[r] = Keep(lo: j["lo"].d, hi: j["hi"].d); fresh["r\(r)"] = Date() } else if let t = j["t"].str { set[t] = Mine(v: j["v"].n.map(Int.init), lo: j["lo"].n, hi: j["hi"].n); fresh[t] = Date() }
+    }
+    /** Changed a moment ago: the server may not have it yet, so what he sees stays. */
+    private func young(_ k: String) -> Bool { fresh[k].map { Date().timeIntervalSince($0) < 8 } ?? false }
+    /** He may have changed something on the web or the phone: asked again when he comes back to the app or to Today, at most every ten seconds. */
+    func again() { let n = Date(); guard n.timeIntervalSince(asked) > 10 else { return }; asked = n; Task { await pull() } }
     func pull() async {
         guard let uid = AppState.shared.uid, busy == 0 else { return }
         async let v = API.shared.get("views?select=ticker,view,fair_low,fair_high"), r = API.shared.get("view_ranges?select=view,keep_low,keep_high"), n = API.shared.get("notes?select=id,book_id,ticker,text&done_at=is.null&removed_at=is.null&order=created_at&limit=500"), u = API.shared.get("user_settings?select=cards_show&user_id=eq.\(uid)"), m = API.shared.get("book_members?select=book_id,role&user_id=eq.\(uid)")
         let V = (try? await v).flatMap { J(data: $0) }, R = (try? await r).flatMap { J(data: $0) }, N = (try? await n).flatMap { J(data: $0) }, U = (try? await u).flatMap { J(data: $0) }, M = (try? await m).flatMap { J(data: $0) }
         if busy > 0 { return }   // he changed something while this was on its way
-        if let V { got = true; let s = Dictionary(V.a.map { ($0["ticker"].s, Mine(v: Self.names[$0["view"].s], lo: $0["fair_low"].n, hi: $0["fair_high"].n)) }, uniquingKeysWith: { a, _ in a }); if s != set { set = s } }
-        if let R, !R.a.isEmpty { let g = Dictionary(R.a.compactMap { x in Self.names[x["view"].s].map { ($0, Keep(lo: x["keep_low"].d, hi: x["keep_high"].d)) } }, uniquingKeysWith: { a, _ in a }); if g != rg { rg = g } }
+        if let V { got = true; var s = Dictionary(V.a.map { ($0["ticker"].s, Mine(v: Self.names[$0["view"].s], lo: $0["fair_low"].n, hi: $0["fair_high"].n)) }, uniquingKeysWith: { a, _ in a }); for (t, m) in set where young(t) { s[t] = m }; if s != set { set = s } }
+        if let R, !R.a.isEmpty { var g = Dictionary(R.a.compactMap { x in Self.names[x["view"].s].map { ($0, Keep(lo: x["keep_low"].d, hi: x["keep_high"].d)) } }, uniquingKeysWith: { a, _ in a }); for (k, m) in rg where young("r\(k)") { g[k] = m }; if g != rg { rg = g } }
         if let N { let L = N.a.map { Note(id: $0["id"].s, b: $0["book_id"].s, t: $0["ticker"].s, x: $0["text"].s) }; if L != notes { notes = L } }
         if let U, U.a.count == 1 { let f: BigBy = U[0]["cards_show"].s == "delta" ? .delta : .fair; if f != first { first = f } }
         if let M { own = M.a.filter { $0["role"].s == "owner" }.map { $0["book_id"].s } }
     }
-    func drop() { set = [:]; rg = [:]; notes = []; un = nil; bad = ""; own = []; got = false }
+    func drop() { set = [:]; rg = [:]; notes = []; un = nil; bad = ""; own = []; got = false; fresh = [:] }
 
     // ---- notes ----
     /** One save after the other for a note. `back` puts the old state back when it fails. */

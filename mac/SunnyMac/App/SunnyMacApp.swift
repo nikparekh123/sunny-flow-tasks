@@ -49,6 +49,7 @@ final class Heart {
         let c = NSWorkspace.shared.notificationCenter
         c.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Lock.shared.back(); Pages.shared.again(); Live.shared.again(); Webs.shared.state() } }
         c.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Lock.shared.away() } }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { if Heart.shared.going { MineStore.shared.again(); Webs.shared.back() } } }
         Task { while true { AppState.shared.tick(); Lock.shared.tick(); DockIcon.shared.tick(); try? await Task.sleep(for: .seconds(1), tolerance: .milliseconds(200)) } }
     }
     /** After signing in: the pages every part of the app needs, asked for as long as it runs. */
@@ -68,7 +69,7 @@ enum Door {
     }
     static func open(_ u: URL) {
         front(); let p = [u.host() ?? ""] + u.pathComponents.filter { $0 != "/" }
-        if p[0] == "company", p.count > 1 { AppState.shared.company(p[1].uppercased()) } else if let t = Tab.allCases.first(where: { $0.word == p[0] }) { AppState.shared.go(t, p.count > 1 ? SundialTab.allCases.first { $0.name.lowercased() == p[1] } : nil) }
+        if p[0] == "company", p.count > 1 { AppState.shared.company(p[1].uppercased()) } else if let t = Tab.allCases.first(where: { $0.word == p[0] }) { AppState.shared.go(t, p.count > 1 ? SundialTab.allCases.first { $0.word == p[1] } : nil) }
     }
     /** A company in Sundial, with its position open. */
     static func position(_ t: String) { front(); AppState.shared.pick = t; AppState.shared.go(.sundial, .today) }

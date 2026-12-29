@@ -22,7 +22,7 @@ const SWAPS: Record<string, Swap[]> = {
     // the sentence has one size and may take a second line: it is never made smaller to fit
     [/e\.style\.fontSize = `[^`]*`/, 'void w'],
   ],
-  'performance/PerfChart.ts': [['c.font = `500 14px ${F}`', 'c.font = `500 13px ${F}`'], ['gw && s.l.big ? 24 :', 'gw && s.l.big ? 20 :'], ['const x1 = W - RT;', 'const x1 = W - RT; box.dataset.x1 = String(x1);']],
+  'performance/PerfChart.ts': [['c.font = `500 14px ${F}`', 'c.font = `500 13px ${F}`', 3]],
   'research/Research.tsx': [[WIDE[0], ''], ["padding: '78px 48px 112px'", "padding: 'calc(var(--first) + 3px) var(--side) var(--part)'"], ['className="rs-tile"', 'data-t={t.t} className="rs-tile"'], ['{(big || tall) && <span style', '{(big || tall) && <span className="rs-ft" style'], ['<div role="group" aria-label="Show" style', '<div role="group" aria-label="Show" className="mac-flt" style'], ['background: on ? INK : TINT, color: on ? CARD : INK', "background: on ? 'rgba(255,255,255,.11)' : 'transparent', color: on ? '#fff' : MU"]],
   'research/Company.tsx': [[WIDE[0], ''], ["padding: '78px 48px 184px'", "padding: 'calc(var(--first) - 9px) var(--side) var(--part)'"], ["height: 'clamp(360px,calc(100vh - 320px),820px)'", "height: 'clamp(340px,calc(100vh - 312px),760px)'"]],
   'research/banner.ts': [['B0 = 60, B1 = 44, TOP = 134', 'B0 = 28, B1 = 28, TOP = 104'], ['height:68px;line-height:68px;', 'height:40px;line-height:40px;'], ['height:42px;margin-left:4px', 'height:26px;margin-left:4px'], ['height:24px;line-height:24px;font-size:17px', 'height:22px;line-height:22px;font-size:15px'], ['400 14px', '400 13px', 3], ["'-.025em' : '-.035em'", "'-.02em' : '-.02em'"]],
@@ -38,6 +38,11 @@ const SWAPS: Record<string, Swap[]> = {
     // while nothing is picked the right side is Allocation, and the score stands in it (package of 29 December, part 7)
     ['{!n && now ? <PanelAllocation small data={now} /> : <>', '{!n && now ? <Allocation /> : <>'],
     ["import { price, strike, usd }", "import Allocation from '@/mac/Allocation';\nimport { price, strike, usd }"]],
+  // a tab of its own: no way back, no title and nothing about the web's cards. The columns are in mac.css, and what he sets is told to the window
+  'sundial/MyViews.tsx': [["from './ViewsStore';", "from '@/mac/views';"], ['else if (el && sc) sc', 'else if (h0 && el && sc) sc'], ['The cards follow.', 'The cards in Today follow.'],
+    [/<button type="button" onClick=\{v\.back\}[\s\S]*?<\/h2>/, ''], [/<span style=\{\{[^}]*\}\}>Cards open with[\s\S]*?<\/span><\/span>/, ''],
+    ['<div ref={v.setRef} style={{', '<div ref={v.setRef} style={{ padding: "var(--top) var(--side) var(--part)",'], ['fontSize: "14px", lineHeight: "36px"', 'fontSize: "15px", lineHeight: "36px"', 2], ['gridTemplateColumns: v.gt', 'gridTemplateColumns: "var(--views)"', 2], ['gap: "20px", alignItems: "center", height', 'gap: "var(--viewgap)", alignItems: "center", height', 2],
+    ['<span style={{ whiteSpace: "nowrap" }}>Analysts, average</span>', '<span className="mv-an" style={{ whiteSpace: "nowrap" }}>Analysts, average</span>'], ["<span aria-label={`Analysts' average", "<span className=\"mv-an\" aria-label={`Analysts' average"]],
   // the check's clock is the app's: the button beside the tabs and the card here always show the same step
   'sundial/FcCheck.tsx': [["const tell = () => S.subs.forEach((f) => f());", "const tell = () => S.subs.forEach((f) => f());\nconst M = { id: '', k: -1 }; window.addEventListener('mac-check', (e) => { const [id, k] = (e as CustomEvent<[string, number]>).detail; M.id = id; M.k = k; if (S.c?.id === id && S.k !== k) { S.k = k; tell(); } });"],
     ["if (k >= A.rest || !S.subs.size) return;", "if (k < A.ans || k >= A.rest || !S.subs.size || (M.id === c.id && M.k === k)) return;"],

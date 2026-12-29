@@ -19,8 +19,6 @@ nonisolated enum Dist {
     static let stays: CGFloat = 88
     /** Today starts this far below the name. The other three start here from the top of the window, and their first text this far into them. */
     static let today: CGFloat = 124, web: CGFloat = 136, under: CGFloat = 124, underLow: CGFloat = 104
-    /** The mouse brings the top back from here up. */
-    static let near: CGFloat = 228
     /** Between two parts, and under the last one. */
     static let part: CGFloat = 72
     /** A row in a list, and the room in it at the left and the right. */

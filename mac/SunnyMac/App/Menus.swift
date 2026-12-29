@@ -27,7 +27,7 @@ struct Menus: Commands {
         }
         CommandMenu("Go") {
             ForEach(Tab.allCases, id: \.self) { t in Button(t.name) { app.go(t) }.keyboardShortcut(KeyEquivalent(Character("\(t.rawValue + 1)"))).disabled(off) }
-            Divider(); ForEach([SundialTab.forecast, .planner, .coverage], id: \.self) { v in Button(v.name) { app.go(.sundial, v) }.disabled(off) }
+            Divider(); ForEach([SundialTab.forecast, .planner, .coverage, .views], id: \.self) { v in Button(v == .views ? "My Views" : v.name) { app.go(.sundial, v) }.disabled(off) }
             Divider(); Button("Back") { app.back() }.keyboardShortcut("[").disabled(!can || off)
         }
         CommandGroup(replacing: .help) {

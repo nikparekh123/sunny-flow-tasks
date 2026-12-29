@@ -4,7 +4,8 @@ html,body,#root{background:transparent!important;height:auto}
 html{-webkit-user-select:none;user-select:none;cursor:default;overscroll-behavior:none}
 body{overflow:hidden;font-feature-settings:normal}
 input,textarea{-webkit-user-select:text;user-select:text}
-.mw{color:#E4E5E8;font-variant-numeric:tabular-nums;--chart:max(372px,calc(100vh - 503px));--side:var(--wide);--top:var(--under)}
+.mw input::placeholder{color:#75777D;opacity:1}
+.mw{color:#E4E5E8;font-variant-numeric:tabular-nums;--chart:max(372px,calc(100vh - 503px));--side:var(--wide);--top:var(--under);--views:180px 230px 120px 120px 120px minmax(0,1fr) 100px 130px;--viewgap:20px}
 .mw-page{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;isolation:isolate}
 .mw-tall{position:relative;overflow:hidden}
 /* a Mac shows the arrow on its buttons, never the hand of a web page */
@@ -35,7 +36,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .mw .mac-span{animation:macSpan .2s cubic-bezier(.32,.72,0,1)}@keyframes macSpan{from{opacity:0}to{opacity:1}}
 /* ---- the small window ---- */
 @media (max-width:1299px){
-.mw{--side:var(--small)}
+.mw{--side:var(--small);--views:112px 184px 116px 118px minmax(0,1fr) 92px 122px}
+.mw .mv-an{display:none}
 .mw .cq-pp>div{padding:20px 14px!important}
 .mw .mw-two{white-space:normal!important;height:36px;align-items:flex-end!important}
 .mw .co-g:has(>.co-2){grid-template-columns:1.02fr .82fr 1.32fr .84fr}

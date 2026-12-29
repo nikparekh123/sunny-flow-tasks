@@ -84,6 +84,8 @@ final class Web: WKWebView {
     func cover(_ t: String) { _ = view(.sundial); tell(.sundial, "__sunny.cover('\(t)')") }
     /** At which step the hedge check is: Forecast's card follows the button. */
     func check(_ id: String, _ k: Int) { step = (id, k); if let q = try? JSONEncoder().encode(id) { tell(.sundial, "__sunny.check&&__sunny.check(\(String(decoding: q, as: UTF8.self)),\(k))") } }
+    /** He is back in the app: Sundial's page looks whether he changed a view somewhere else. */
+    func back() { if shown.contains(.sundial) { tell(.sundial, "window.dispatchEvent(new Event('mac-back'))") } }
     /** Is it the page on screen? What waits behind stands still. */
     func view(_ p: WebPage, on: Bool) { guard shown.contains(p) != on else { return }; if on { shown.insert(p) } else { shown.remove(p) }; tell(p, "__sunny.on(\(on))") }
     func drop() { made.values.forEach { $0.stopLoading(); $0.removeFromSuperview() }; made = [:]; ready = []; tall = 0; co = ""; WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {} }
@@ -94,17 +96,18 @@ final class Web: WKWebView {
     fileprivate func heard(_ j: J, _ w: WKWebView?) {
         let p = made.first { $0.value === w }?.key
         switch j["do"].s {
-        case "ready": if let p { ready.insert(p); state(); if p == .home { seen(part.0, part.1) }; if p == .company, !co.isEmpty { tell(p, "__sunny.go('/research/\(co)')") }; if p == .sundial { tell(p, "__sunny.go('/sundial/\(max(1, AppState.shared.at.view.rawValue) == 1 ? "forecast" : AppState.shared.at.view.name.lowercased())')") }; tell(p, "__sunny.on(\(shown.contains(p)))"); if p == .sundial, let s = step { check(s.0, s.1) } }
+        case "ready": if let p { ready.insert(p); state(); if p == .home { seen(part.0, part.1) }; if p == .company, !co.isEmpty { tell(p, "__sunny.go('/research/\(co)')") }; if p == .sundial { tell(p, "__sunny.go('/sundial/\(AppState.shared.at.view == .today ? "forecast" : AppState.shared.at.view.word)')") }; tell(p, "__sunny.on(\(shown.contains(p)))"); if p == .sundial, let s = step { check(s.0, s.1) } }
         case "tall": let h = CGFloat(j["h"].d); if h > 100, abs(h - tall) > 0.5 { tall = h }
         case "use": Pages.shared.use(j["a"].s, j["p"].s)
         case "done": Pages.shared.done(j["a"].s, j["p"].s)
         case "warm": Pages.shared.warm(j["a"].s, j["p"].s)
         case "company": AppState.shared.company(j["t"].s)
         case "under": (w as? Web)?.under = j["t"].str
-        case "sundial": let a = AppState.shared; if let t = j["t"].str { a.pick = t }; a.go(.sundial, SundialTab.allCases.first { $0.name.lowercased() == j["v"].s } ?? .today)
+        case "sundial": let a = AppState.shared; if let t = j["t"].str { a.pick = t }; a.go(.sundial, SundialTab.allCases.first { $0.word == j["v"].s } ?? .today)
         case "acct": if let a = Acct(rawValue: j["a"].s) { AppState.shared.acct = a }
         case "tick": Haptic.tick()
-        case "down": if let p { Quiet.shared.scrolled(p.rawValue, j["y"].d == 1) }
+        case "mine": MineStore.shared.took(j)
+        case "down": if let p { Edge.shared.scrolled(p.rawValue, j["y"].d == 1) }
         case "ride": if AppState.shared.at.view != .today { Ride.shared.to(j["y"].d) }
         case "copy": Copy.text(j["t"].s)
         case "log": #if DEBUG

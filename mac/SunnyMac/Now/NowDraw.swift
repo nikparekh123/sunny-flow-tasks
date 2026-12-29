@@ -5,31 +5,50 @@ import SwiftUI
 
 nonisolated struct NowModel: PageModel {
     typealias P = (m: Double, v: Double)
-    struct Moment1: Sendable { let m: Double, k: String, n: String, t: String, s: String, v: Double?, p: Double?, small: Bool, w: String?; var id: String { "\(k)|\(t)" }; var at: String { w ?? NowModel.clock(m) } }
+    struct Moment1: Sendable { let m: Double, k: String, n: String, t: String, s: String, v: Double?, p: Double?, small: Bool, w: String?; /** Good for him: his whole position is up. */ var good: Bool; var id: String { "\(k)|\(t)" }; var at: String { w ?? NowModel.clock(m) } }
     struct Line: Sendable { let n: String, c: Color, p: [P], ends: Bool }
     struct Soon: Sendable { let m: Double, t: String, n: String, s: String, c: Color, first: Bool }
     struct Step1: Sendable { let k: String, n: String, q: Double }
     struct Next1: Sendable { let w: String, t: String, s: String, y: Bool, m: Double? }
     struct Near1: Sendable { let k: String, n: String, s: String, p: Double }
+    /** The few gray words of what happened to a company, with a dot: green when it was good for him. */
+    struct Ev: Sendable { let t: String; var good: Bool }
+    struct Row1: Sendable { let k: String, n: String, only: String; var sh: Double, op: Double, v: Double, p: Double?, ev: Ev? }
+    struct Small1: Sendable { let k: String, n: String; var v: Double }
+    struct Also1: Sendable { let k: String, n: String, ev: Ev; var p: Double? }
+    /** The list that adds up: every row is the whole position, and all rows together are exactly the change at the top. */
+    struct Made: Sendable {
+        let by: String, count: Int, few: Int; var rows: [Row1], hedge: (v: Double, ev: Ev?)?, rest: Double, L: [Small1], fv: Double, also: [Also1]
+        var total: Double { rows.reduce(0) { $0 + $1.v } + (hedge?.v ?? 0) + (count > 0 ? rest : 0) }
+        init?(_ j: J) {
+            guard j.some else { return nil }; let r = j["rest"], ev = { (x: J) -> Ev? in x["ev"].some ? Ev(t: NowModel.oneWord(x["ev"]["t"].s), good: x["ev"]["g"].d > 0) : nil }
+            by = j["by"].s; count = whole(r["c"].d); few = whole(r["few"].d); rest = r["v"].d; fv = r["fv"].d; hedge = j["hedge"].some ? (j["hedge"]["v"].d, ev(j["hedge"])) : nil
+            rows = j["rows"].a.map { Row1(k: $0["k"].s, n: $0["n"].s, only: $0["only"].s, sh: $0["sh"].d, op: $0["op"].d, v: $0["v"].d, p: $0["p"].n, ev: ev($0)) }
+            L = r["L"].a.map { Small1(k: $0["k"].s, n: $0["n"].s, v: $0["v"].d) }; also = j["also"].a.map { Also1(k: $0["k"].s, n: $0["n"].s, ev: Ev(t: NowModel.oneWord($0["t"].s), good: $0["g"].d > 0), p: $0["p"].n) }
+        }
+    }
     enum When: String, Sendable { case open, quiet, pre, post, weekend }
     let when: When, day: String, dl: String, om: Double, len: Double, say: String, h: String, none: String
     /** Now in minutes after 9:30, the account, and what it made. The Mac moves these with its live prices. */
     var now: Double, value: Double, usd: Double?, pct: Double?, own: Double?, L: [P]
-    let M: [Line], E: [Moment1], soon: [Soon], step: [Step1], next: [Next1], near: [Near1]
-    let drive: (t: String, s: String, b: [Double], z: Double)?, vs: (t: String, s: String, b: [Double])?, held: [String: String]
+    var E: [Moment1], made: Made?
+    let M: [Line], soon: [Soon], step: [Step1], next: [Next1], near: [Near1]
+    let vs: (t: String, s: String, b: [Double])?, held: [String: String]
     init(_ j: J) {
         when = When(rawValue: j["when"].s) ?? .weekend; day = j["day"].s; dl = j["dl"].s; om = max(1, j["om"].d); len = max(1, j["len"].d); say = Self.oneWord(j["say"].s); h = j["h"].s; none = j["none"].s
         now = max(1, j["now"].d); value = j["value"].d; usd = j["usd"].n; pct = j["pct"].n; own = j["own"].n
         let pts = { (x: J) in x.a.map { P($0[0].d, $0[1].d) } }; L = pts(j["L"])
         M = j["M"].a.map { Line(n: $0["n"].s, c: Self.hex($0["c"].s), p: pts($0["p"]), ends: $0["e"].yes) }.filter { !$0.p.isEmpty }
-        E = j["E"].a.map { Moment1(m: $0["m"].d, k: $0["k"].s, n: $0["n"].s, t: Self.oneWord($0["t"].s), s: Self.oneWord($0["s"].s), v: $0["v"].n, p: $0["p"].n, small: $0["tc"].yes, w: $0["w"].str) }
+        E = j["E"].a.map { Moment1(m: $0["m"].d, k: $0["k"].s, n: $0["n"].s, t: Self.oneWord($0["t"].s), s: Self.oneWord($0["s"].s), v: $0["v"].n, p: $0["p"].n, small: $0["tc"].yes, w: $0["w"].str, good: ($0["g"].n ?? $0["v"].n ?? $0["p"].d) > 0) }; made = Made(j["made"])
         soon = j["soon"].a.map { Soon(m: $0["m"].d, t: $0["t"].s, n: Self.oneWord($0["n"].s), s: $0["s"].s, c: $0["c"].s == "y" ? C.yellow : $0["c"].s == "i" ? C.ink : C.dim, first: $0["c"].s == "y") }
         step = j["step"].a.map { Step1(k: $0["k"].s, n: $0["n"].s, q: $0["q"].d) }; next = j["next"].a.map { Next1(w: $0["w"].s, t: Self.oneWord($0["t"].s), s: Self.oneWord($0["s"].s), y: $0["y"].yes, m: $0["m"].n) }; near = j["near"].a.map { Near1(k: $0["k"].s, n: $0["n"].s, s: Self.oneWord($0["s"].s), p: $0["p"].d) }
-        let a = j["drive"], b = j["vs"]; drive = a.some ? (a["t"].s, a["s"].s, a["b"].nums, a["z"].d) : nil; vs = b.some ? (b["t"].s, b["s"].s, b["b"].nums) : nil; held = j["in"].o.mapValues(\.s)
+        let b = j["vs"]; vs = b.some ? (b["t"].s, b["s"].s, b["b"].nums) : nil; held = j["in"].o.mapValues(\.s)
     }
     /** "50-day" and "52-week" stay on one line. */
-    private static func oneWord(_ s: String) -> String { s.replacingOccurrences(of: "-day", with: "\u{2011}day").replacingOccurrences(of: "-week", with: "\u{2011}week").replacingOccurrences(of: "-year", with: "\u{2011}year") }
+    static func oneWord(_ s: String) -> String { s.replacingOccurrences(of: "-day", with: "\u{2011}day").replacingOccurrences(of: "-week", with: "\u{2011}week").replacingOccurrences(of: "-year", with: "\u{2011}year") }
     private static func hex(_ s: String) -> Color { Color(UInt32(s.dropFirst(), radix: 16) ?? 0x8B8E95) }
+    /** The list stands on a day with something to tell, while the market is open and after it. */
+    var list: Made? { when == .open || when == .post ? made : nil }
     var mine: Bool { L.count > 1 }
     var night: Bool { !M.isEmpty }
     /** A value on a measured line, between its two readings. Outside of them: its first or its last one. */
@@ -117,38 +136,45 @@ nonisolated struct NowModel: PageModel {
     }
 
     // ---- the words ----
+    /** So long a new moment is the sentence on top, in minutes. */
+    private static let FRESH = 30.0
     /** The sentence on top. `mins` = the minute after 9:30 it is now. */
     func title(_ mins: Double) -> String {
         guard let d else { return " " }
         if look.live {
-            if d.when == .open, let e = d.E.last, look.ready { return e.t + "." }
+            if d.when == .open, let e = d.E.last, look.ready, max(mins, d.now) - e.m <= Self.FRESH { return e.t + "." }
             if d.when == .pre { return mins < 0 ? "The market opens in \(NowModel.until(-mins.rounded(.down)))." : "The market is open." }
-            return !d.say.isEmpty ? d.say : d.when == .open ? "Today so far." : ""
+            guard d.when == .open || d.when == .post, let p = d.pct else { return !d.say.isEmpty ? d.say : d.when == .open ? "Today so far." : "" }
+            let flat = abs(p) < 0.05, by = d.made?.by ?? ""; return "\(d.when == .post ? "You ended" : "You are") \(flat ? "flat" : "\(p > 0 ? "up" : "down") \(Fmt.fix(abs(p), 1))%")\(flat || by.isEmpty ? "" : ", mostly \(by)")."
         }
         if look.on >= 0, d.E.indices.contains(look.on), abs(d.E[look.on].m - look.m) < 1.5 { return d.E[look.on].t + "." }
         if early { let v = d.market(0, look.m); return "Futures were \(v > 0.049 ? "higher" : v < -0.049 ? "lower" : "flat")." }
-        return d.E.last { $0.m >= 0 && look.m >= $0.m - 0.4 }.map { $0.t + "." } ?? "Nothing had happened yet."
+        if let e = d.E.last(where: { $0.m >= 0 && look.m >= $0.m - 0.4 }) { return e.t + "." }
+        let p = d.made(look.m) / max(1, d.own ?? 0) * 100; return "The market opened and you were \(abs(p) < 0.05 || d.own == nil ? "flat" : "\(p > 0 ? "up" : "down") \(Fmt.fix(abs(p), 1))%")."
     }
     /** He looks at the time before 9:30. */
     var early: Bool { !look.live && look.m < 0 && d?.night ?? false }
 
     // ---- the picture ----
+    /** A big dot for a big move, a smaller one for an average. */
+    private func radius(_ e: NowModel.Moment1) -> CGFloat { (e.small ? 3 : 4.5) + (phone ? 0 : 0.5) }
     private var F: Size { .now }
     private func put(_ g: GraphicsContext, _ t: String, _ z: Size, _ w: Type.W, _ c: Color, _ x: CGFloat, _ y: CGFloat) { let r = g.resolve(Text(t).font(Type.font(z.s, w)).foregroundStyle(c)), b = r.firstBaseline(in: CGSize(width: 900, height: 60)); g.draw(r, at: CGPoint(x: x, y: y - b), anchor: .topLeading) }
     private static func path(_ P: [CGPoint]) -> Path { Path { $0.addLines(P) } }
     /** Where every dot and every name stands. Dots of the same minute stand side by side. A name takes the first free place beside its dot, or shows only when it is picked. */
     private func lay(_ d: NowModel, _ W: CGFloat, _ H: CGFloat, _ X: (Double) -> CGFloat, _ Y: (Double) -> CGFloat, _ xe: CGFloat, _ tw: CGFloat) {
         let q0 = X(0), back = { (x: CGFloat) -> Double? in x <= q0 || !d.mine ? nil : Double((x - q0) / (xe - q0)) * d.now }, f = { (m: Double) -> Double in m < 0 ? (d.night ? d.market(0, m) * (d.own ?? 0) / 100 : 0) : d.mine ? d.made(m) : 0 }
-        var xs = d.E.map { X($0.m) }; let r = { (i: Int) -> CGFloat in d.E[i].small ? 4 : 5.5 }, end = d.when == .post ? xe : xe - 13
+        var xs = d.E.map { X($0.m) }; let r = { (i: Int) -> CGFloat in self.radius(d.E[i]) + 0.5 }, end = d.when == .post ? xe : xe - 13
         for i in xs.indices.dropFirst() { xs[i] = max(xs[i], xs[i - 1] + r(i) + r(i - 1) + 3) }
         if let l = xs.last, l > end { xs[xs.count - 1] = end; for i in stride(from: xs.count - 1, to: 0, by: -1) { xs[i - 1] = min(xs[i - 1], xs[i] - r(i) - r(i - 1) - 3) } }
         dots = d.E.indices.map { i in let e = d.E[i], m = abs(xs[i] - X(e.m)) < 0.5 ? e.m : back(xs[i]) ?? e.m; return Dot(x: xs[i], y: Y(f(m)), name: nil) }
-        guard !phone else { return }
+        if phone, d.when != .open { return }   // on the phone only the newest one has its name
         // what a name may not touch: the line, the dots, the amount at the end, other names
         var taken = dots.map { CGRect(x: $0.x - 7, y: $0.y - 7, width: 14, height: 14) }, way: [CGPoint] = []; let last = Y(d.L.last?.v ?? 0)
         if d.mine { way = stride(from: q0, through: xe, by: 4).map { CGPoint(x: $0, y: Y(d.made(back($0) ?? 0))) }; if tw > 0 { taken.append(CGRect(x: xe - 14, y: last - 14, width: 34 + tw, height: 28)) } }
         let free = { (b: CGRect) -> Bool in b.minX >= -4 && b.maxX <= W + 4 && b.minY > 2 && b.maxY < H - 34 && !taken.contains { $0.intersects(b) } && !way.contains { $0.x > b.minX - 3 && $0.x < b.maxX + 3 && $0.y > b.minY - 3 && $0.y < b.maxY + 3 } }
-        for i in d.E.indices.filter({ !(d.E[$0].small && d.when == .post) }).sorted(by: { d.E[$0].small == d.E[$1].small ? $0 > $1 : !d.E[$0].small }) {
+        if phone { taken.append(CGRect(x: xe - 10, y: last - 10, width: 20, height: 20)) }
+        for i in d.E.indices.filter({ phone ? $0 == d.E.count - 1 : !(d.E[$0].small && d.when == .post) }).sorted(by: { d.E[$0].small == d.E[$1].small ? $0 > $1 : !d.E[$0].small }) {
             let p = dots[i], w = F.width(d.E[i].n, .m), mid = min(W - w, max(0, p.x - w / 2))
             for (x, y) in [(mid, p.y - 17), (mid, p.y + 27), (p.x + 13, p.y + 5), (p.x - 13 - w, p.y + 5), (mid, p.y - 29), (mid, p.y + 39)] { let b = CGRect(x: x - 4, y: y - 12, width: w + 8, height: 16); if free(b) { dots[i].name = CGPoint(x: x, y: y); taken.append(b); break } }
         }
@@ -199,9 +225,9 @@ nonisolated struct NowModel: PageModel {
         var front: (() -> Void)?
         for (i, p) in dots.enumerated() where i < d.E.count {
             let e = d.E[i], new = i == d.E.count - 1 && d.when == .open; if d.mine, e.m >= 0, p.x > xO + (xe - xO) * ge + 1 { continue }
-            let me = lit == i, r: CGFloat = me ? 6 : e.small ? 4 : 5.5, q = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)); var c = g0; c.opacity = (live || here >= e.m - 1 ? 1 : 0.35) * (new ? nw : 1)
-            c.fill(q, with: .color(me ? C.yellow : C.page)); c.stroke(q, with: .color(me ? C.yellow : e.small ? C.ink2 : C.ink), lineWidth: e.small ? 1.5 : 1.75)
-            guard p.name != nil || me else { continue }
+            let me = lit == i, r: CGFloat = me ? 6 : radius(e), q = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)); var c = g0; c.opacity = (live || here >= e.m - 1 ? 1 : 0.35) * (new ? nw : 1)
+            let ink = me ? C.yellow : e.good ? C.green : C.red; c.fill(q, with: .color(ink)); c.stroke(q, with: .color(ink), lineWidth: e.small ? 1.5 : 1.75)
+            guard me || p.name != nil && (live || !phone) else { continue }
             let w = F.width(e.n, e.small && !me ? .r : .m), at = p.name ?? CGPoint(x: min(W - w, max(0, p.x - w / 2)), y: p.y > 46 ? p.y - 18 : p.y + 30)
             // the picked name stands before the time line
             if me, p.name == nil || !live { front = { g0.fill(Path(roundedRect: CGRect(x: at.x - 7, y: at.y - 16, width: w + 14, height: 23), cornerRadius: 8), with: .color(C.page)); self.put(g0, e.n, self.F, .m, C.ink, at.x, at.y) } } else { put(c, e.n, F, e.small && !me ? .r : .m, me || (live && !e.small) ? C.ink : C.ink2, at.x, at.y) }

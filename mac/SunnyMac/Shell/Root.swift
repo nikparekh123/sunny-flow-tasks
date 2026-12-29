@@ -12,14 +12,14 @@ struct Root: View {
         ZStack(alignment: .top) {
             Room()
             if ses.step == .on { Pages5().opacity(lock.shut ? 0 : 1).allowsHitTesting(!lock.shut).accessibilityHidden(lock.shut) }
-            if on { if app.at.co != nil || app.at.tab != .sundial { Veil(a: 44, b: 96) }; Header(ns: ns) }
+            if on { if app.at.co != nil || app.at.tab != .sundial { Ground() }; TopLine(); Header(ns: ns) }
             if ses.step == .out { SignIn().transition(.opacity) }
             if ses.step == .on, lock.shut { LockView().transition(.opacity) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).ignoresSafeArea()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).onGeometryChange(for: Bool.self) { $0.size.height < Dist.low } action: { Edge.shared.low = $0 }.ignoresSafeArea()
         .frame(minWidth: 1100, minHeight: 668)   // with macOS's own strip of 32 this is the small window, 1100 by 700
         .overlay { if on { Panels() } }
-        .background(WindowSetup(at: app.at))
+        .background(WindowSetup())
         .sheet(item: Binding { app.sheet } set: { app.sheet = $0 }) { if $0 == .hedge { HedgeWindow() } else { SheetView(s: $0) } }
         .onChange(of: ses.step, initial: true) { _, s in if s == .on { Heart.shared.on(); Webs.shared.warm() } else if s == .out { Heart.shared.off() } }
         .onAppear { Door.opener = { openWindow(id: "main") } }
@@ -92,7 +92,7 @@ struct Status: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let s = said
             HStack(spacing: 8) { Circle().fill(s.dot).frame(width: 7, height: 7); Text(s.a).f(.note, s.loud ? C.ink : C.mute, .m); if !s.b.isEmpty { Text(s.b).f(.note, C.mute) } }.oneLine().frame(height: 28)
-                .accessibilityElement(children: .combine).accessibilityHint(s.why).modifier(StepsBack(stays: !pg.online))
+                .accessibilityElement(children: .combine).accessibilityHint(s.why)
         }
     }
     private var said: Say {
@@ -117,27 +117,27 @@ private struct BarGlass<F: InsettableShape>: ViewModifier { let f: F; func body(
 struct Header: View {
     let ns: Namespace.ID
     @State private var app = AppState.shared
-    @State private var quiet = Quiet.shared
+    @State private var edge = Edge.shared
     @State private var small = false
     var body: some View {
         ZStack {
             Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture()).accessibilityHidden(true)
-            Tabs(ns: ns).modifier(BarGlass(f: Capsule())).modifier(StepsBack())
+            Tabs(ns: ns).modifier(BarGlass(f: Capsule()))
             HStack(spacing: 0) {
                 HStack(spacing: 18) {
                     Button { app.go(.home) } label: { SunMark(size: 34).frame(width: 34, height: 34).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("Sunny, Home")
                     if !app.past.isEmpty {
                         Tool(help: "Back  \u{2318}[", say: "Back") { app.back() } icon: { Glyph(d: "M8.500 1.500L2 8l6.500 6.500", box: 16).stroke(C.ink, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).offset(x: 2) }.modifier(BarGlass(f: Capsule()))
                     }
-                }.modifier(StepsBack())
+                }
                 Spacer(minLength: 0)
                 Status(small: small).padding(.trailing, 16)
                 HStack(spacing: 0) {
                     Tool(help: "Find  \u{2318}K", say: "Find a company or a page") { app.search() } icon: { Glyph(d: "M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.800 10.800L14.500 14.500", box: 16).stroke(C.icon, style: Tooth.line).frame(width: 16, height: 16) }
                     Tool(help: (app.hide ? "Show" : "Hide") + " amounts  \u{2318}\u{21E7}H", say: app.hide ? "Show amounts" : "Hide amounts") { app.hide.toggle() } icon: { EyeIcon(off: app.hidden) }
                     Tool(help: "Activity", say: "Activity", dot: Notices.shared.unread) { app.bell() } icon: { BellIcon() }
-                }.padding(2).modifier(BarGlass(f: Capsule())).modifier(StepsBack())
-            }.padding(.leading, quiet.full ? 24 : 102).padding(.trailing, 20)   // the window's own three buttons stand before the sun
+                }.padding(2).modifier(BarGlass(f: Capsule()))
+            }.padding(.leading, edge.full ? 24 : 102).padding(.trailing, 20)   // the window's own three buttons stand before the sun
         }.frame(height: Dist.bar).onGeometryChange(for: Bool.self) { $0.size.width < Dist.turn } action: { small = $0 }
     }
 }
@@ -161,10 +161,8 @@ private struct Showing: EnvironmentKey { static let defaultValue = true }
 extension EnvironmentValues { /** Is this page the one on screen? */ var showing: Bool { get { self[Showing.self] } set { self[Showing.self] = newValue } } }
 /** What SwiftUI does not say about a window: it moves by its toolbar, it is dark behind, and it remembers its place. */
 struct WindowSetup: NSViewRepresentable {
-    /** Sundial's tabs belong to the strip too, so it is looked at again when he goes there. */
-    let at: Spot
     final class V: NSView {
-        private var eyes: [NSObjectProtocol] = [], busy = false, up: NSTrackingArea?
+        private var eyes: [NSObjectProtocol] = [], busy = false
         private var three: [NSButton] { [.closeButton, .miniaturizeButton, .zoomButton].compactMap { window?.standardWindowButton($0) } }
         override func viewDidMoveToWindow() {
             eyes.forEach(NotificationCenter.default.removeObserver); eyes = []; guard let w = window else { return }; if Debug.drive != nil { w.alphaValue = 0; w.ignoresMouseEvents = true; w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1) }   // a test never catches his mouse
@@ -172,18 +170,9 @@ struct WindowSetup: NSViewRepresentable {
             // macOS draws the window's three buttons and puts them back at every change of the window: each time they return to the middle of our toolbar
             let see = { (n: Notification.Name, o: Any?) in self.eyes.append(NotificationCenter.default.addObserver(forName: n, object: o, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.place() } }) }
             three.forEach { $0.postsFrameChangedNotifications = true; see(NSView.frameDidChangeNotification, $0) }; if let b = three.first?.superview?.superview { b.postsFrameChangedNotifications = true; see(NSView.frameDidChangeNotification, b) }
-            [NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResizeNotification].forEach { see($0, w) }; place(); zone()
-            [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.willExitFullScreenNotification, false)].forEach { n, b in eyes.append(NotificationCenter.default.addObserver(forName: n, object: w, queue: nil) { _ in MainActor.assumeIsolated { Quiet.shared.full = b } }) }; Quiet.shared.full = w.styleMask.contains(.fullScreen)
+            [NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResizeNotification].forEach { see($0, w) }; place()
+            [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.willExitFullScreenNotification, false)].forEach { n, b in eyes.append(NotificationCenter.default.addObserver(forName: n, object: w, queue: nil) { _ in MainActor.assumeIsolated { Edge.shared.full = b } }) }; Edge.shared.full = w.styleMask.contains(.fullScreen)
         }
-        /** The strip at the top where the mouse brings the toolbar back. */
-        func zone() {
-            guard let v = window?.contentView?.superview else { return }; let r = NSRect(x: 0, y: v.isFlipped ? 0 : v.bounds.height - Quiet.zone, width: v.bounds.width, height: Quiet.zone); if up?.rect == r { return }
-            if let up { v.removeTrackingArea(up) }; let a = NSTrackingArea(rect: r, options: [.mouseEnteredAndExited, .activeInActiveApp], owner: self); v.addTrackingArea(a); up = a
-            if Debug.drive == nil, let w = window { let p = v.convert(w.mouseLocationOutsideOfEventStream, from: nil); Quiet.shared.near = r.contains(p) }
-        }
-        override func layout() { super.layout(); zone() }
-        override func mouseEntered(with e: NSEvent) { if e.trackingArea === up { Quiet.shared.near = true } }
-        override func mouseExited(with e: NSEvent) { if e.trackingArea === up { Quiet.shared.near = false } }
         private func place() {
             guard !busy, let w = window, !w.styleMask.contains(.fullScreen), let box = three.first?.superview?.superview, let up = box.superview else { return }; busy = true; defer { busy = false }
             let f = NSRect(x: 0, y: up.bounds.height - Dist.bar, width: up.bounds.width, height: Dist.bar); if box.frame != f { box.frame = f }
@@ -191,5 +180,5 @@ struct WindowSetup: NSViewRepresentable {
         }
     }
     func makeNSView(context: Context) -> V { V() }
-    func updateNSView(_ v: V, context: Context) { _ = at; v.zone() }
+    func updateNSView(_ v: V, context: Context) {}
 }

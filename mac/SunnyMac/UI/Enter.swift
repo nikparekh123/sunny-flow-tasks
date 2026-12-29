@@ -1,5 +1,5 @@
 // How things come in (Nik's package of 29 December 2026, part 8). Another page: the old one fades out, the new one is built while nothing shows, then it
-// fades in and rises a little. What comes into view for the first time draws itself once: a line from the left, a bar from its middle, a box rises.
+// fades in and rises a little. A line or a bar that comes into view for the first time draws itself once. Nothing fades in because he scrolls.
 // Nothing is hidden while it waits, so nothing can stay invisible. With Reduce Motion everything is simply there.
 import SwiftUI
 
@@ -67,14 +67,6 @@ struct OneByOne: ViewModifier {
     let i: Int, on: Bool
     func body(content: Content) -> some View { content.opacity(on ? 1 : 0).animation(on ? Move.ease(0.26).delay(0.26 + Double(i) * 0.034) : nil, value: on) }
 }
-/** A box that comes up from below while he scrolls. The ones he sees at once come with their page. */
-struct Rises: ViewModifier {
-    @State private var p = 1.0
-    @State private var born = Date()
-    func body(content: Content) -> some View {
-        content.opacity(p).offset(y: 14 * (1 - p)).seen { guard Date().timeIntervalSince(born) > 0.5 else { return }; var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { p = 0.001 }; withAnimation(Move.ease(0.52)) { p = 1 } }
-    }
-}
 /** A number that changes by itself: only the digits that are new roll. Never while his hand goes back in time, nor when amounts are hidden or shown. */
 struct Rolls: ViewModifier {
     let v: String; var by = 0.0, on = true
@@ -86,6 +78,5 @@ struct Rolls: ViewModifier {
 extension View {
     func draws() -> some View { modifier(Draws()) }
     func grows(_ from: UnitPoint = .center, wait: Double = 0) -> some View { modifier(Grows(from: from, wait: wait)) }
-    func rises() -> some View { modifier(Rises()) }
     func rolls(_ v: String, by: Double = 0, on: Bool = true) -> some View { modifier(Rolls(v: v, by: by, on: on)) }
 }

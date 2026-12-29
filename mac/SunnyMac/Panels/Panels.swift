@@ -49,7 +49,7 @@ struct FindPanel: View {
     private func open(_ L: [Hit]) { guard L.indices.contains(i) else { return }; AppState.shared.shut(); L[i].go() }
     private var hits: [Hit] {
         let app = AppState.shared, t = q.trimmingCharacters(in: .whitespaces).lowercased()
-        let P = Tab.allCases.map { v in Hit(id: "p\(v)", n: v.name, r: "\u{2318}\(v.rawValue + 1)") { app.go(v) } } + [SundialTab.forecast, .planner, .coverage].map { v in Hit(id: "s\(v)", n: v.name, r: "Page") { app.go(.sundial, v) } }
+        let P = Tab.allCases.map { v in Hit(id: "p\(v)", n: v.name, r: "\u{2318}\(v.rawValue + 1)") { app.go(v) } } + [SundialTab.forecast, .planner, .coverage, .views].map { v in Hit(id: "s\(v)", n: v.name, r: "Page") { app.go(.sundial, v) } }
         let A = Found.all(), C = A.map { x in (x, Hit(id: x.t, n: x.n, r: Fmt.price(x.px)) { app.company(x.t) }) }
         if t.isEmpty { return C.prefix(3).map(\.1) + P.prefix(5) }
         // where the letters stand: the start of the name, the ticker itself, the start of a word, then anywhere

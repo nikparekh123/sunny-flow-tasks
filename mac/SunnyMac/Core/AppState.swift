@@ -10,8 +10,10 @@ nonisolated enum Tab: Int, Sendable, CaseIterable { case now, home, sundial, per
     var word: String { ["now", "home", "sundial", "performance", "research"][rawValue] }
 }
 nonisolated enum Sheet: String, Identifiable, Sendable { case news, keys, hedge; var id: String { rawValue } }
-nonisolated enum SundialTab: Int, Sendable, CaseIterable { case today, forecast, planner, coverage
-    var name: String { ["Today", "Forecast", "Planner", "Coverage"][rawValue] }
+nonisolated enum SundialTab: Int, Sendable, CaseIterable { case today, forecast, planner, coverage, views
+    var name: String { ["Today", "Forecast", "Planner", "Coverage", "My views"][rawValue] }
+    /** The word a page, a link or a test uses. */
+    var word: String { ["today", "forecast", "planner", "coverage", "views"][rawValue] }
 }
 /** One place in the window. A company and Calls sold stand on top of the page he came from. */
 nonisolated struct Spot: Equatable, Sendable { var tab: Tab, view: SundialTab = .today, co: String? = nil, calls = false; var top: Bool { co == nil && !calls } }
@@ -22,7 +24,7 @@ nonisolated struct Spot: Equatable, Sendable { var tab: Tab, view: SundialTab = 
     /** Where he came from, the last one at the end. Only a company page and Calls sold have a way back. */
     private(set) var past: [Spot] = []
     /** The company opened in Sundial's list. Nothing is the whole day. */
-    var pick: String? { didSet { if pick != oldValue { Quiet.shared.scrolled("today", false) } } }
+    var pick: String? { didSet { if pick != oldValue { Edge.shared.scrolled("today", false) } } }
     var activity = false
     var find = false
     /** A small window over the page: what changed, or the keys. */

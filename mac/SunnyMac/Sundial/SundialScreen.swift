@@ -1,4 +1,4 @@
-// Sundial: its four pages and whose numbers. Today is the Mac's own: every company at the left, the opened one beside it. The other three are the web's.
+// Sundial: its five pages and whose numbers. Today is the Mac's own: every company at the left, the opened one beside it. The other four are the web's.
 import SwiftUI
 
 struct SundialScreen: View {
@@ -10,12 +10,12 @@ struct SundialScreen: View {
         let v = app.at.tab == .sundial && app.at.top ? app.at.view : last   // the page he left keeps its place while it fades
         ZStack(alignment: .top) {
             Place(on: v == .today) { Today() }.padding(.top, Dist.top(low) + Dist.today)
-            Place(on: v != .today, key: v == .today ? "" : v.name, web: .sundial) { WebBox(p: .sundial).overlay(alignment: .top) { Veil(top: Dist.web, a: 0, b: 28) } }.padding(.top, Dist.web)
+            Place(on: v != .today, key: v == .today ? "" : v.name, web: .sundial) { WebBox(p: .sundial) }.padding(.top, Dist.web)
             Top(low: low)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: Bool.self) { $0.size.height < Dist.low } action: { low = $0 }
         .onChange(of: app.at, initial: true) { _, a in
-            guard a.tab == .sundial, a.co == nil else { return }; if a.view != .today { Webs.shared.go(.sundial, "/sundial/" + a.view.name.lowercased()) }
+            guard a.tab == .sundial, a.co == nil else { return }; if a.view == .today { MineStore.shared.again() } else { Webs.shared.go(.sundial, "/sundial/" + a.view.word) }
             if a.view != last { last = a.view; if a.view != .today { Webs.shared.top(.sundial) }; Ride.shared.back() }   // another tab starts at its top, and the name and whose numbers are back
         }
     }
@@ -31,19 +31,26 @@ private struct Top: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Sundial").f(.title).oneLine().frame(height: 26).accessibilityAddTraits(.isHeader)
                 if app.accts.count > 1 { HStack(spacing: 18) { ForEach(app.accts, id: \.self) { a in Who(a: a, on: app.acct == a) { app.acct = a } } }.fixedSize() }
-            }.frame(height: Dist.head, alignment: .top).geometryGroup().modifier(StepsBack()).modifier(Rides(gone: true))
+            }.frame(height: Dist.head, alignment: .top).geometryGroup().modifier(Goes(from: Dist.top(low)))
             HStack(spacing: 32) {
                 HStack(spacing: 0) { ForEach(SundialTab.allCases, id: \.self) { v in One(v: v, on: app.at.view == v, ns: ns) } }.padding(4).background(Color(0x2A2B2E), in: Capsule()).animation(Move.go(Move.glide), value: app.at.view)
                 HedgeButton()
-            }.frame(height: 40).geometryGroup().compositingGroup().modifier(StepsBack())   /* faded as one piece, so the dark word in the light tab stays a dark word */
+            }.frame(height: 40).geometryGroup()
         }.padding(.horizontal, side).padding(.top, Dist.top(low)).modifier(Rides(room: Dist.top(low) + Dist.head - Dist.stays)).onGeometryChange(for: CGFloat.self) { Dist.side($0.size.width) } action: { side = $0 }
     }
-    /** It goes up as far as the page is scrolled, never further than its room. What does not stay fades out in the first 36. */
+    /** It goes up as far as the page is scrolled, never further than its room. */
     private struct Rides: ViewModifier {
-        var room: CGFloat = 0, gone = false
+        let room: CGFloat
         @State private var ride = Ride.shared
-        func body(content: Content) -> some View { let y = ride.y; content.opacity(gone ? max(0, 1 - y / 36) : 1).allowsHitTesting(!gone || y < 36).accessibilityHidden(gone && y >= 36).offset(y: gone ? 0 : -min(room, y)) }
+        func body(content: Content) -> some View { content.offset(y: -min(room, ride.y)) }
     }
+    /** The name and whose numbers go up under the line of the toolbar, cut there. */
+    private struct Goes: ViewModifier {
+        let from: CGFloat
+        @State private var ride = Ride.shared
+        func body(content: Content) -> some View { let y = ride.y, gone = y >= 60; content.clipShape(Under(cut: y > 0 ? Dist.bar - from + y : -400)).opacity(gone ? 0 : 1).allowsHitTesting(!gone).accessibilityHidden(gone) }
+    }
+    private struct Under: Shape { var cut: CGFloat; var animatableData: CGFloat { get { cut } set { cut = newValue } }; func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX - 60, y: r.minY + cut, width: r.width + 1200, height: max(0, r.height - cut) + 60)) } }
     private struct One: View {
         let v: SundialTab, on: Bool, ns: Namespace.ID
         @State private var over = false
@@ -110,7 +117,7 @@ struct Today: View {
                             } }
                             if S.isEmpty, d != nil, !t.isEmpty { Text("No company with that name.").f(.text, C.mute).padding(.horizontal, look.rows ? 26 : 20).padding(.vertical, 20) }
                         }.padding(EdgeInsets(top: 0, leading: 20, bottom: 40, trailing: 12))
-                    }
+                    }.tells("list")
                         .onChange(of: app.pick) { _, k in if Move.less { r.scrollTo(k ?? "-") } else { withAnimation(Move.menu) { r.scrollTo(k ?? "-") } } }
                         .onChange(of: "\(look.key)\(look.rows)") { r.scrollTo("-", anchor: .top) }
                 }

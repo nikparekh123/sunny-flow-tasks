@@ -1,5 +1,5 @@
 // The web's quiet movement (src/app/lib/motion.ts) for a page that is as tall as its content: the window around it says which part he sees,
-// so a block still rises once, exactly when it comes into view.
+// so what he sees when it opens rises once, and what he scrolls to is simply there.
 import { useEffect, type RefObject } from 'react';
 import { less } from '@/app/lib/motion';
 const E = 'cubic-bezier(.32,.72,0,1)', Q = 'section>div,.hp-row>div,svg[preserveAspectRatio="none"]';
@@ -24,7 +24,7 @@ export function useRise(root: RefObject<HTMLElement>, on: boolean) {
         if (!e.isConnected) { wait.delete(e); return; } const b = e.getBoundingClientRect(); if (!b.height || b.top > end) return; wait.delete(e);
         if (b.bottom < view[0]) return;   // already above what he sees
         if (e.tagName.toLowerCase() === 'svg') { e.animate([{ clipPath: 'inset(-12px 100% -12px -12px)' }, { clipPath: 'inset(-12px -12px -12px -12px)' }], { duration: 1300, delay: 160, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' }); return; }
-        const p = e.parentElement; if (!p) return; const row = p.classList.contains('hp-row'), i = row ? Math.min(6, [...p.children].indexOf(e)) : 0; if (row) { if (rows.has(p)) return; came.add(p); }
+        const p = e.parentElement; if (!p || view[0] > 0) return; const row = p.classList.contains('hp-row'), i = row ? Math.min(6, [...p.children].indexOf(e)) : 0; if (row) { if (rows.has(p)) return; came.add(p); }
         e.animate([{ opacity: 0, transform: `translateY(${row ? 14 : 20}px)` }, { opacity: 1, transform: 'none' }], { duration: row ? 520 : 640, delay: i * 70, easing: E, fill: 'backwards' });
       });
       came.forEach((p) => rows.add(p));

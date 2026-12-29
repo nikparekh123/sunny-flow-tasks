@@ -8,7 +8,7 @@ struct Box<V: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { if !h.isEmpty { Text(h).f(.part).wraps().padding(.bottom, 18).accessibilityAddTraits(.isHeader) }; v() }
             .padding(tight ? EdgeInsets(top: 22, leading: 22, bottom: 24, trailing: 22) : EdgeInsets(top: 26, leading: 28, bottom: 28, trailing: 28)).frame(maxWidth: .infinity, alignment: .leading)
-            .background(C.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.085)).allowsHitTesting(false)).rises()
+            .background(C.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.085)).allowsHitTesting(false))
     }
 }
 /** One sentence on why it moved, a short paragraph, and his numbers. A sentence that is not known is not there. */
