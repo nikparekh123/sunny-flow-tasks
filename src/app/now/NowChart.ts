@@ -30,6 +30,18 @@ export function on(P: [number, number][], m: number) {
   let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (P[c][0] <= m) a = c; else b = c; }
   return P[a][1] + ((P[b][1] - P[a][1]) * (m - P[a][0])) / (P[b][0] - P[a][0] || 1);
 }
+/** How steep his line is at each reading, so it bends softly through all of them, as in the design. Between two readings it never goes over or under them. */
+const steep = new WeakMap<[number, number][], number[]>();
+function slopes(P: [number, number][]) {
+  const old = steep.get(P); if (old) return old; const n = P.length, h = P.slice(1).map((q, i) => q[0] - P[i][0] || 1), s = P.slice(1).map((q, i) => (q[1] - P[i][1]) / h[i]);
+  const K = P.map((_, i) => (i === 0 ? s[0] : i === n - 1 ? s[n - 2] : s[i - 1] * s[i] <= 0 ? 0 : (3 * (h[i - 1] + h[i])) / ((2 * h[i] + h[i - 1]) / s[i - 1] + (h[i] + 2 * h[i - 1]) / s[i]))); steep.set(P, K); return K;
+}
+/** His account at a minute, on that soft line. */
+export function mineAt(P: [number, number][], m: number) {
+  const n = P.length - 1; if (n < 1 || m <= P[0][0] || m >= P[n][0]) return on(P, m);
+  let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (P[c][0] <= m) a = c; else b = c; }
+  const K = slopes(P), h = P[b][0] - P[a][0] || 1, t = (m - P[a][0]) / h, u = 1 - t; return P[a][1] * u * u * (1 + 2 * t) + K[a] * h * t * u * u + P[b][1] * t * t * (3 - 2 * t) - K[b] * h * t * t * u;
+}
 /** Has the page a line of the account, and one of the markets? */
 export const parts = (d: Now) => ({ mine: d.L.length > 1, night: d.M.length > 0 });
 
@@ -52,21 +64,25 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
   }
   /** Where every dot and every name stands. Dots of the same minute stand side by side; a name takes the first free place beside its dot, or shows only when it is picked. */
   function lay(d: Now, W: number, H: number, YY: (v: number) => number, X: (m: number) => number, xe: number, tagW: number, font: string) {
-    const f = (m: number) => (m < 0 ? (d.M[0] ? on(d.M[0].p, m + NIGHT) * ((d.own ?? 0) / 100) : 0) : parts(d).mine ? on(d.L, m) : 0), end = d.when === 'post' ? xe : xe - 13, back = (x: number) => (x <= X(0) ? null : ((x - X(0)) / (xe - X(0))) * d.now);
+    const f = (m: number) => (m < 0 ? (d.M[0] ? on(d.M[0].p, m + NIGHT) * ((d.own ?? 0) / 100) : 0) : parts(d).mine ? mineAt(d.L, m) : 0), end = d.when === 'post' ? xe : xe - 13, back = (x: number) => (x <= X(0) ? null : ((x - X(0)) / (xe - X(0))) * d.now);
     const xs = d.E.map((e) => X(e.m)), gap = (i: number) => (d.E[i].tc ? 3.5 : 5) + (d.E[i - 1].tc ? 3.5 : 5) + 4;
     for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + gap(i));
     if (xs.length && xs[xs.length - 1] > end) { xs[xs.length - 1] = end; for (let i = xs.length - 1; i > 0; i--) xs[i - 1] = Math.min(xs[i - 1], xs[i] - gap(i)); }
     const D: Dot[] = d.E.map((e, i) => { const m = Math.abs(xs[i] - X(e.m)) < 0.5 ? e.m : back(xs[i]) ?? e.m; return { x: xs[i], y: YY(f(m)), m: e.m, name: null }; });
     // what a name may not touch: the line, the dots, the amount at the end, other names
     type Box = [number, number, number, number]; const way: [number, number][] = [], taken: Box[] = [];
-    if (parts(d).mine) for (let x = X(0); x <= xe; x += 4) way.push([x, YY(on(d.L, back(x) ?? 0))]);
+    if (parts(d).mine) for (let x = X(0); x <= xe; x += 4) way.push([x, YY(mineAt(d.L, back(x) ?? 0))]);
     if (d.when !== 'post' && parts(d).mine) taken.push([xe - 14, YY(d.L[d.L.length - 1][1]) - 14, xe + 20 + tagW, YY(d.L[d.L.length - 1][1]) + 14]);
     D.forEach((q) => taken.push([q.x - 7, q.y - 7, q.x + 7, q.y + 7]));
-    const hits = (b: Box) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]) || way.some(([x, y]) => x > b[0] - 3 && x < b[2] + 3 && y > b[1] - 3 && y < b[3] + 3);
+    const hits = (b: Box) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]) || way.some(([x, y]) => x > b[0] && x < b[2] && y > b[1] - 4 && y < b[3] + 4);
     c.font = font;
     [...d.E.keys()].filter((i) => !(d.E[i].tc && d.when === 'post')).sort((a, b) => (d.E[a].tc ?? 0) - (d.E[b].tc ?? 0) || b - a).forEach((i) => {
-      const q = D[i], w = c.measureText(d.E[i].n).width, mid = cl(q.x - w / 2, 0, W - w), at = (x: number, y: number): [number, number, Box] => [x, y, [x - 4, y - 12, x + w + 4, y + 4]];
-      for (const [x, y, b] of [at(mid, q.y - 18), at(mid, q.y + 28), at(q.x + 13, q.y + 5), at(q.x - 13 - w, q.y + 5), at(mid, q.y - 30), at(mid, q.y + 40)]) if (b[0] >= -4 && b[2] <= W + 4 && b[1] > 2 && b[3] < H - 34 && !hits(b)) { q.name = { x, y }; taken.push(b); break; }
+      const q = D[i], w = c.measureText(d.E[i].n).width, mid = cl(q.x - w / 2, 0, W - w), at = (x: number, y: number): [number, number, Box] => [x, y, [x - 4, y - 11, x + w + 4, y + 2]];
+      // as in the design: over its dot, under it when the dot is a low point of the line. On a slope it stands beside it, away from the line
+      const y0 = q.x - 22 > X(0) ? YY(f(back(q.x - 22) ?? 0)) : YY(0), y1 = YY(f(back(Math.min(xe, q.x + 22)) ?? 0)), falls = y1 > y0, low = Math.max(y0, y1) <= q.y + 1 && Math.min(y0, y1) < q.y - 1.5, v = low ? 32 : -18, away = at(cl(falls === low ? q.x - w : q.x, 0, W - w), q.y + v), right = at(q.x + 13, q.y + 1), left = at(q.x - 13 - w, q.y + 1), zero = YY(0);
+      const P = [at(mid, q.y + v), ...(falls === low ? [away, left, right] : [right, away, left]), at(mid, q.y + (low ? -18 : 32)), at(mid, q.y + (low ? 42 : -30))], clear = P.filter(([, , b]) => b[0] >= -4 && b[2] <= W + 4 && b[1] > 2 && b[3] < H - 34 && !hits(b));
+      // the line of zero does not run through a name, when another place is free
+      const best = clear.find(([, y]) => zero < y - 11 || zero > y + 2) ?? clear[0]; if (best) { q.name = { x: best[0], y: best[1] }; taken.push(best[2]); }
     });
     return D;
   }
@@ -101,8 +117,8 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
     }
     c.font = big; const tagW = d.when === 'post' || !p.mine ? 0 : c.measureText(tag).width;
     if (p.mine) {
-      const path = new Path2D(), stop = xO + (xe - xO) * ge; let px0 = xO, py0 = YY(d.L[0][1]); path.moveTo(px0, py0);
-      for (const [m, v] of d.L.slice(1)) { const x = X(m), y = YY(v); if (x > stop) { if (stop > px0) path.lineTo(stop, py0 + ((y - py0) * (stop - px0)) / (x - px0 || 1)); break; } path.lineTo(x, y); px0 = x; py0 = y; }
+      const path = new Path2D(), stop = xO + (xe - xO) * ge, my = (x: number) => YY(mineAt(d.L, ((x - xO) / (xe - xO)) * d.now)); path.moveTo(xO, my(xO));
+      for (let x = xO + 1.5; x < stop; x += 1.5) path.lineTo(x, my(x)); path.lineTo(stop, my(stop));
       yl = YY(end); const tone = end < 0 ? '255,61,82' : '0,236,160';
       const draw = (a: number, b: number) => {
         c.save(); c.beginPath(); c.rect(a, -10, b - a, H + 20); c.clip(); let q = c.createLinearGradient(xO, 0, xe, 0); q.addColorStop(0, `rgba(228,229,232,${p.night ? 0.45 : 0.12})`); q.addColorStop(0.3, 'rgba(228,229,232,.7)'); q.addColorStop(1, 'rgba(228,229,232,1)'); c.strokeStyle = q; c.lineWidth = 2.25; c.stroke(path);
@@ -117,8 +133,8 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
       const L = d.soon.map((o, i) => { const f = p.night || p.mine ? (o.m - from) / (all || 1) : o.m; let x = x2 + (x1 - x2) * cl(f, 0, 1); if (p.mine && o.m < d.len) x = Math.min(Math.max(x, xs + 20), x1 - 24 * (d.soon.length - 1 - i)); return { o, x }; }), names: [number, number][] = [], times: [number, number][] = [];
       if (!p.mine && p.night) { c.font = bold; const w = c.measureText(`Now ${clock(-NIGHT + d.om)}`).width / 2 + 2; times.push([xe - w, xe + w]); }   // the time of now stands on the same line
       L.forEach(({ o, x }) => { c.fillStyle = PAGE; c.strokeStyle = RING[o.c]; c.lineWidth = 1.75; c.beginPath(); c.arc(x, yl, 5.5, 0, 7); c.fill(); c.stroke(); });
-      // a name never stands on the line of zero: then it goes under its ring
-      const under = (p.mine || p.night) && Math.abs(YY(0) - (yl - 25)) < 12;
+      // the line of zero never runs through a name: then it goes under its ring
+      const under = (p.mine || p.night) && Math.abs(YY(0) - (yl - 25)) < 8;
       // the ones that move rates say their name first; a name or a time that would touch another one is left out
       for (const { o, x } of [...L].sort((a, b) => +(b.o.c === 'y') - +(a.o.c === 'y'))) {
         const put = (t: string, y: number, font: string, col: string, B2: [number, number][]) => { c.font = font; const w = c.measureText(t).width, a = x > x1 - 60 ? W - w : x < x0 + 40 ? 0 : x - w / 2; if (B2.some(([q, r]) => a < r + 12 && a + w > q - 12)) return; B2.push([a, a + w]); c.textAlign = 'left'; c.fillStyle = col; c.fillText(t, a, y); };
@@ -143,7 +159,7 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
       if (S.g > 0.9) { c.font = bold; c.textAlign = 'center'; c.fillStyle = INK; const near = !live && d.when !== 'post' && lx + lw > xe - 40; c.fillStyle = PAGE; if (near) c.fillRect(lx - lw - 8, H - 30, lw * 2 + 16, 24); c.fillStyle = INK; c.fillText(lb, lx, H - 14); }
       if (S.g > 0.96 && (!p.mine || here < 0)) { if (d.M[0]) { c.fillStyle = INK; c.beginPath(); c.arc(px, YY(on(d.M[0].p, here + NIGHT) * PC), 4.5, 0, 7); c.fill(); } }
       else if (S.g > 0.96) {
-        const v = live ? end : on(d.L, here), y = YY(v), rgb = v < 0 ? '255,61,82' : '0,236,160', col = v < 0 ? R : G;
+        const v = live ? end : mineAt(d.L, here), y = YY(v), rgb = v < 0 ? '255,61,82' : '0,236,160', col = v < 0 ? R : G;
         if (lit < 0 || live) { const q = c.createRadialGradient(px, y, 0, px, y, 22); q.addColorStop(0, `rgba(${rgb},.36)`); q.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = q; c.fillRect(px - 22, y - 22, 44, 44); c.fillStyle = col; c.beginPath(); c.arc(px, y, 4.5, 0, 7); c.fill(); }
         if (live && d.when !== 'post') { c.textAlign = 'left'; c.font = big; c.fillStyle = col; c.fillText(tag, px + 16, y + 6); }
       }
