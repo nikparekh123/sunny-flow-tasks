@@ -1,4 +1,4 @@
-// Home on the phone: the chart fills most of the screen and stands still. The rows slide over it and it fades away behind them.
+// Home on the phone: the chart fills most of the screen, then the rows. All of it goes up under one thin line (Nik, 29 December).
 import SwiftUI
 
 struct HomeScreen: View, Equatable {
@@ -16,10 +16,10 @@ struct HomeScreen: View, Equatable {
         GeometryReader { g in
             let H = g.size.height, st = max(360, min(680, H - 326))
             ZStack(alignment: .top) {
-                BannerView(b: banner).frame(height: st).background(alignment: .bottom) { Fun(on: on).frame(height: st + 60) }.modifier(FadeUnder(sc: sc, st: st)).padding(.top, 104).silent(true)   // a picture; its words are on the button over it
                 ScrollView {
                     VStack(spacing: 0) {
-                        Color.clear.frame(height: 104 + st + 8).contentShape(Rectangle())
+                        BannerView(b: banner).frame(height: st).background(alignment: .bottom) { Fun(on: on).frame(height: st + 60) }.padding(.top, 104).silent(true)   // a picture; its words are on the button over it
+                            .frame(height: 104 + st + 8, alignment: .top).contentShape(Rectangle())
                             .onTapGesture { p in if p.y > 104 + st - 36, p.x < 170, let d = Dots.hit(p.x - 20, banner) { banner.go(d) } else { banner.next() } }
                             .accessibilityElement().accessibilityLabel(says(home.m, m)).accessibilityAddTraits(.isButton).accessibilityHint("Shows the next story")
                         Rows(p: rows.m, sold: time.m?.line(app.hide) ?? "Time value", m: m, hide: app.hide, w: g.size.width).equatable()
@@ -27,7 +27,7 @@ struct HomeScreen: View, Equatable {
                 }
                 .scrollIndicators(.hidden).scrollPosition($pos)
                 .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in sc.y = max(0, y); hold() }
-                HomeHead(sc: sc, st: st, home: home, a: a, m: m, menu: $menu)
+                HomeHead(sc: sc, home: home, a: a, m: m, menu: $menu).onChange(of: st, initial: true) { sc.gone = st }
             }
         }
         .ignoresSafeArea()
@@ -38,31 +38,20 @@ struct HomeScreen: View, Equatable {
         .task(id: "\(m.rawValue)\(on)") { while m == .open, on, !Task.isCancelled { banner.seconds(Days.left()); try? await Task.sleep(for: .seconds(1)) }; banner.seconds("") }   // the last ten minutes count down by the second
     }
     private func key(_ s: Slot<HomeModel>, _ n: Slot<StoriesModel>, _ l: Slot<StoriesModel>, _ a: Acct, _ m: Moment) -> String { "\([s.at, n.at, l.at].map { $0?.timeIntervalSince1970 ?? 0 })\(a.rawValue)\(m.rawValue)\(app.phase.rawValue)\(app.hide)" }
-    private func hold() { banner.hold(!on || sc.y > 330 || !nav.pile.isEmpty || phase == .background) }
+    private func hold() { banner.hold(!on || sc.y > sc.gone || !nav.pile.isEmpty || phase == .background) }
     private func says(_ h: HomeModel?, _ m: Moment) -> String {
         guard let h else { return "Home" }; let f = h.feed(m, app.every, app.hide, now: Pages.shared.slot(app.every, "marketnow", StoriesModel.self).m?.S ?? [])
         return (f.turns.map { t in [t.name, app.hide ? "amounts hidden" : Fmt.full(t.value), t.today.replacingOccurrences(of: "▲ ", with: "up ").replacingOccurrences(of: "▼ ", with: "down ")].filter { !$0.isEmpty }.joined(separator: ", ") } + ([f.heaps.odd].compactMap { $0 } + (f.heaps.clock[app.phase.rawValue] ?? []).prefix(5) + f.heaps.home.prefix(5) + f.heaps.now.prefix(5)).filter { !app.hide || !$0.usd }.map { Fmt.words($0.w) }).joined(separator: ". ")
     }
 }
-/** As the page moves up the chart fades, blurs, and is gone where the rows are. */
-private struct FadeUnder: ViewModifier {
-    let sc: Scrolled, st: CGFloat
-    /** The kind of story stands above the picture and fades with it. */
-    private static let up: CGFloat = 24
-    func body(content: Content) -> some View {
-        let y = sc.y, t = min(1, max(0, y / 340)), e = t * t * (3 - 2 * t), sh = y * 0.1, edge = st + 8 - y + sh
-        content.mask(alignment: .top) { if y > 1 { VStack(spacing: 0) { Color.black.frame(height: max(0, edge - 130 + Self.up)); LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: max(0, min(124, edge - 6))); Color.clear }.offset(y: -Self.up) } else { Color.black.padding(-60) } }
-            .opacity(1 - 0.94 * e).blur(radius: (e * 10).rounded() / 2).offset(y: -sh)
-    }
-}
 private struct HomeHead: View {
-    let sc: Scrolled, st: CGFloat, home: Slot<HomeModel>, a: Acct, m: Moment
+    let sc: Scrolled, home: Slot<HomeModel>, a: Acct, m: Moment
     @Binding var menu: Bool
     @State private var app = AppState.shared
     var body: some View {
         let h = home.m, k = HomeModel.part(m)
         ZStack(alignment: .top) {
-            HeadBack(sc: sc, st: st)
+            HeadBack(sc: sc)
             if menu { Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture { shut() }.accessibilityHidden(true) }
             HStack(spacing: 0) {
                 HeadValue(sc: sc, value: h?.accts[a.rawValue].map { app.hide ? Fmt.dots : Banner.cash($0) } ?? "", small: h.map { $0.small($0.of[""], $0.of[""]?.line[k] != nil ? k : "pre", app.hide) } ?? "")
@@ -76,13 +65,13 @@ private struct HomeHead: View {
     private func shut() { withAnimation(Move.go(Move.fade)) { menu = false } }
 }
 private struct HeadBack: View {
-    let sc: Scrolled, st: CGFloat
-    /** The bar and its line come in as the rows reach it. */
-    var body: some View { let p = min(1, max(0, (sc.y - (st - 44)) / 40)); TopBack(line: true).opacity(p).allowsHitTesting(p > 0.9) }
+    let sc: Scrolled
+    /** The bar and its line are there as soon as something is under them. */
+    var body: some View { TopBack(line: true).opacity(sc.moved ? 1 : 0).allowsHitTesting(sc.moved) }
 }
 private struct HeadValue: View {
     let sc: Scrolled, value: String, small: String
-    var body: some View { HeadLine(value: value, small: small).opacity(min(1, max(0, (sc.y - 300) / 120))).allowsHitTesting(false).accessibilityHidden(true) }
+    var body: some View { HeadLine(value: value, small: small).opacity(sc.past ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true) }
 }
 /** The value and the day, next to the three buttons: when it is too long the percent goes first, then "this month". */
 private struct HeadLine: View {

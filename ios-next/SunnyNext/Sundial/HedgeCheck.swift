@@ -1,4 +1,4 @@
-// The hedge check: a small circle at the top of Sundial, a quiet line on the hedge card, and the run laid over that card. All
+// The hedge check: a small circle on Sundial's line "IBKR checked", a quiet line on the hedge card, and the run laid over that card. All
 // three follow one clock, so they always show the same step. It plays once for each new reason it woke up.
 import SwiftUI
 
@@ -103,7 +103,7 @@ private struct Dial: UIViewRepresentable {
 nonisolated enum Glow { static let colors = [Color(0x0B3BD9), Color(0x3D5BFF), Color(0x6A35D9), Color(0xB4276E), Color(0xC92A3A)]
     static let line = LinearGradient(stops: [.init(color: colors[0], location: 0), .init(color: colors[1], location: 0.26), .init(color: colors[2], location: 0.52), .init(color: colors[3], location: 0.76), .init(color: colors[4], location: 1)], startPoint: UnitPoint(x: 0, y: 0.4), endPoint: UnitPoint(x: 1, y: 0.6))
 }
-/** The circle at the top. While it works it opens into a strip as wide as the page. */
+/** The circle at the right end of its line. While it works it opens into a strip as wide as the page. */
 struct CheckStrip: View {
     let c: Check?, on: Bool, go: () -> Void
     @State private var ck = Checker.shared

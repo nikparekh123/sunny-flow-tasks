@@ -1,4 +1,4 @@
-// A company's page on the phone: the chart stands still and fades while the page slides over it, then his position, the last
+// A company's page on the phone: the chart, then his position, the last
 // report, the business, its health, the price, for and against, and news. A part without its numbers is left out.
 import SwiftUI
 
@@ -16,10 +16,10 @@ struct CompanyPage: View, Equatable {
     var body: some View {
         let a = app.acct, slot = Pages.shared.slot(a, "company:\(t)", CompanyModel.self), d = slot.m ?? (slot.missing ? nil : kept)
         ZStack(alignment: .top) {
-            CompanyChartView(b: chart).frame(height: Self.STAGE).modifier(Sinks(sc: sc)).padding(.top, TopBack.START)
             ScrollView {
                 VStack(spacing: 0) {
-                    Color.clear.frame(height: TopBack.START + Self.STAGE + 22).contentShape(Rectangle()).onTapGesture { chart.next() }
+                    CompanyChartView(b: chart).frame(height: Self.STAGE).padding(.horizontal, -20).padding(.top, TopBack.START).accessibilityHidden(true)
+                        .frame(height: TopBack.START + Self.STAGE + 22, alignment: .top).contentShape(Rectangle()).onTapGesture { chart.next() }
                         .accessibilityElement().accessibilityLabel(says(d)).accessibilityAddTraits(.isButton).accessibilityHint("Shows the next story")
                     if let d { CompanyParts(d: d, hide: app.hide).equatable() }
                     else if slot.missing { Text("We couldn’t find \(t).").f(.text, C.mute).frame(maxWidth: .infinity, alignment: .leading) }
@@ -35,7 +35,7 @@ struct CompanyPage: View, Equatable {
         .onChange(of: "\(slot.at?.timeIntervalSince1970 ?? 0)\(a.rawValue)\(app.hide)", initial: true) { if let m = slot.m { kept = m; chart.feed = .init(key: "\(a)/\(m.t)/\(m.st.map(\.id).joined())", value: Fmt.price(m.price), today: m.day, you: m.you, st: m.st, hide: app.hide) } }
         .onChange(of: nav.pile.last?.route, initial: true) { hold() }.onChange(of: phase) { hold() }.onDisappear { chart.hold(true) }
     }
-    private func hold() { chart.hold(sc.y > Self.STAGE * 0.8 || nav.pile.last?.route != .company(t) || phase == .background) }
+    private func hold() { chart.hold(sc.y > Self.STAGE + 8 || nav.pile.last?.route != .company(t) || phase == .background) }
     private func says(_ d: CompanyModel?) -> String { guard let d else { return t }; return ([d.n, Fmt.price(d.price), d.day.replacingOccurrences(of: "▲ ", with: "up ").replacingOccurrences(of: "▼ ", with: "down ")].joined(separator: ", ")) + ". " + d.st.map { Fmt.words($0.w) }.joined(separator: ". ") }
     private func head(_ d: CompanyModel?) -> some View {
         HStack(spacing: 0) {
@@ -50,16 +50,6 @@ struct CompanyPage: View, Equatable {
         }.frame(height: 44).padding(.top, 60).padding(.horizontal, 12)
     }
 }
-/** As the page moves up the chart fades, blurs, and is gone where the page is. */
-private struct Sinks: ViewModifier {
-    let sc: Scrolled
-    func body(content: Content) -> some View {
-        let H = CompanyPage.STAGE, y = sc.y, t = min(1, max(0, y / (H * 0.86))), e = t * t * (3 - 2 * t), sh = y * 0.1, edge = H + 22 - y + sh
-        content.mask(alignment: .top) { if y > 1 { VStack(spacing: 0) { Color.black.frame(height: max(0, edge - 150)); LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: max(0, min(142, edge - 8))); Color.clear } } else { Color.black.padding(-60) } }
-            .opacity(1 - e).blur(radius: (e * 10).rounded() / 2).offset(y: -sh)
-    }
-}
-
 #if DEBUG
 extension CompanyPage { static func parts(_ d: CompanyModel) -> some View { CompanyParts(d: d, hide: false) } }
 #endif

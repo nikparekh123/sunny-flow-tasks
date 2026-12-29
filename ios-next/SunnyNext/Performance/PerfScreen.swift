@@ -1,6 +1,7 @@
-// Performance on the phone: what the book made since a day he picks, told as lines the way Home's story is drawn. One sentence
-// with three blanks decides everything, and the tabs at the bottom fill in a fourth: the part of the book. The sums are in
-// PerfModel, the drawing in PerfChart, the panels in PerfSheets and the Hedge tab in PerfHedge.
+// Performance on the phone: what the book made since a day he picks, one line, and under it where it came from. One sentence with
+// three blanks decides everything, and the tabs at the bottom fill in a fourth: the part of the book. The rows always add up to the
+// last one, and a tap on one draws it beside the total. The sums are in PerfModel, the drawing in PerfChart, the panels in
+// PerfSheets and the Hedge tab in PerfHedge.
 import SwiftUI
 
 /** What he picked and what follows from it. The page's small views each read only the piece they show. */
@@ -11,6 +12,10 @@ import SwiftUI
     /** The headline for every switch under it, so the page can keep room for the longest one. */
     private(set) var says: [String] = []
     private(set) var b: PerfBook?
+    /** Where it came from. The rows keep their places while he looks: only another question puts them in a new order. */
+    private(set) var rows: [PerfPart] = []
+    /** The row that stands beside the total. */
+    private(set) var kept: String?
     var panel: Panel?
     var pick = PerfPick() { didSet { if pick != oldValue { work() } } }
     /** The Hedge tab: how long, and in percent or dollars. */
@@ -18,15 +23,23 @@ import SwiftUI
     var hp = false
     @ObservationIgnored let chart = PerfChart()
     @ObservationIgnored private var paint: [String: UInt32] = [:]
+    @ObservationIgnored private var order: (ask: String, ids: [String]) = ("", [])
+    /** The one he has picked, when the list has it. */
+    var lit: PerfPart? { rows.count > 1 ? rows.first { $0.id == kept } : nil }
+    func keep(_ id: String) { kept = lit?.id == id ? nil : id; draw() }
     @ObservationIgnored private var who = Acct.T
     @ObservationIgnored private var many = true
 
     /** Both packages of one person. Until the other person's are here, the last picture stays. */
     func feed(_ a: Acct, _ d: PerfDays?, _ w: PerfNow?, many m: Bool) { guard let d, let w, d.ok, w.ok else { return }; let k = PerfBook(d, w); guard k.n > 0 else { return }; b = k; who = a; many = m; work() }
     private func work() {
-        guard let b else { return }; let ps = many && who != .T ? who.name : nil, x = PerfView(b, pick, who: ps, was: paint); paint = x.paint; v = x
-        says = [false, true].flatMap { one in PerfPick.RU.allCases.map { ru in var q = pick; q.one = one; q.ru = ru; return PerfView(b, q, who: ps, was: paint).say } }
-        chart.show(x, key: "\(who)|\(x.of)|\(pick.since)|\(x.sel)|\(pick.ru)|\(pick.bar?.rawValue ?? "")")
+        guard let b else { return }; let ps = many && who != .T ? who.name : nil, x = PerfView(b, pick, who: ps, many: many, was: paint); paint = x.paint; v = x
+        let ask = "\(who)|\(x.of)|\(pick.since)|\(x.sel)|\(pick.ru)", ids = x.parts.map(\.id); if order.ask != ask || Set(order.ids) != Set(ids) { order = (ask, ids) }; rows = x.rows(order.ids)
+        says = PerfPick.RU.allCases.map { ru in var q = pick; q.ru = ru; return PerfView(b, q, who: ps, many: many, was: paint).say }; draw()
+    }
+    private func draw() {
+        guard let v else { return }; let one = lit.map { [PerfLine(id: "r:\($0.id)", n: $0.n, v: $0.v, c: $0.c)] } ?? []
+        chart.show(v, one + v.L, key: "\(order.ask)|\(pick.bar?.rawValue ?? "")")
     }
     static func part(_ t: PerfTab) -> [Int]? { switch t { case .shares: [0, 1]; case .calls: [2]; case .puts: [3]; default: nil } }
 }
@@ -37,6 +50,8 @@ import SwiftUI
     @ObservationIgnored fileprivate var chart: CGFloat = 0
     /** While a panel is open: a longer or shorter sentence above it does not move the chart. */
     @ObservationIgnored fileprivate var moved: (() -> Void)?
+    /** He picked a row: the chart comes into view. */
+    @ObservationIgnored fileprivate var show: (() -> Void)?
     fileprivate func at(_ n: CGFloat) { full = n; if (n > 2) != line { line.toggle() } }
 }
 
@@ -73,6 +88,7 @@ struct PerfScreen: View, Equatable {
         .onChange(of: on && !hedge, initial: true) { _, y in perf.chart.shown(y) }
         .onChange(of: app.perf, initial: true) { was, t in if t != .hedge { perf.pick.st = Perf.part(t) }; if was != t { pos.scrollTo(edge: .top) } }
         .onChange(of: perf.panel != nil) { _, open in open ? up() : down() }
+        .onAppear { roll.show = { let y = max(0, roll.chart - TopBack.HIGH); if roll.full > y { withAnimation(Move.go(.timingCurve(0.22, 0.61, 0.36, 1, duration: 0.42))) { pos.scrollTo(y: y) } } } }
         #if DEBUG
         .task(id: on) { if on { await PerfTry.run() } }.task { await Gallery.run() }
         #endif
@@ -94,9 +110,9 @@ private struct PerfBookPage: View {
             PerfSentence().padding(.top, 6)
             PerfHeadline().padding(.top, 16)
             PerfSplit().padding(.top, 14)
-            PerfChartBox(lost: lost).frame(height: 430).padding(.top, 18).onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("perf")).minY + 18 } action: { roll.chart = $0; roll.moved?() }
-            PerfWays().padding(.top, 17)
-            PerfSticks().padding(.top, 10)
+            PerfChartBox(lost: lost).frame(height: 340).padding(.top, 18).onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("perf")).minY + 18 } action: { roll.chart = $0; roll.moved?() }
+            PerfFrom(roll: roll).padding(.top, 28)
+            PerfSticks().padding(.top, 14)
             PerfNote().padding(.top, 11)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -185,21 +201,49 @@ private struct PerfChartBox: View {
         let v = perf.v
         PerfPicture(chart: perf.chart)
             .overlay(alignment: .topLeading) { if v == nil, lost { Text("Performance could not load. Check your connection, then try again.").f(.text, C.mute).wraps() } }
-            .accessibilityElement(children: .ignore).accessibilityLabel("The lines behind the words above").accessibilityValue(v.map { Fmt.words($0.told(perf.chart.at)) } ?? "")
+            .accessibilityElement(children: .ignore).accessibilityLabel("The line behind the words above").accessibilityValue(v.map { Fmt.words($0.told(perf.chart.at)) } ?? "")
             .accessibilityHint("Swipe up or down to go through the days").accessibilityAdjustableAction { d in perf.chart.step(by: d == .increment ? 1 : -1) }
     }
 }
 
-/** Each part, or all together. */
-private struct PerfWays: View {
+/** Where it came from: the parts, the biggest first, up or down. The last row is the total, and the rows add up to it on every day. */
+private struct PerfFrom: View {
+    let roll: PerfRoll
     @State private var perf = Perf.shared
+    @State private var app = AppState.shared
     var body: some View {
-        HStack(spacing: 0) { ForEach([false, true], id: \.self) { o in
-            let on = perf.pick.one == o
-            Button { perf.pick.one = o } label: { Text(o ? "All together" : "Each part").f(.text, on ? C.page : C.ink2, .m).oneLine().frame(maxWidth: .infinity).frame(height: 32).background(on ? C.ink : .clear, in: Capsule()).padding(.vertical, 6) }.buttonStyle(Press(to: 0.8)).accessibilityAddTraits(on ? .isSelected : [])
-        } }.padding(.horizontal, 3).background { Capsule().fill(Color(0x1F2024)).padding(.vertical, 3) }.accessibilityElement(children: .contain).accessibilityLabel("How to draw it")
+        if let v = perf.v, perf.rows.count > 1, let all = v.L.last(where: \.main) {
+            let d = perf.chart.day.map { min($0, v.days) }, i = d ?? v.days, hide = app.hide, lit = perf.lit?.id, R = perf.rows, lo = min(0, R.map { $0.v.min() ?? 0 }.min() ?? 0), hi = max(0, R.map { $0.v.max() ?? 0 }.max() ?? 0)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) { Text("Where it came from").f(.say, nil, .s).wraps().accessibilityAddTraits(.isHeader); Spacer(minLength: 0); Text(d.map { v.D[$0] } ?? " ").f(.text, C.mute).oneLine() }.padding(.bottom, 8)
+                ForEach(Array(R.enumerated()), id: \.element.id) { k, q in
+                    let on = lit == q.id, x = q.v[i], t = cash(x, hide)
+                    if k > 0 { Hair() }
+                    Button { perf.keep(q.id); if perf.lit != nil { roll.show?() } } label: {
+                        HStack(spacing: 14) {
+                            HStack(spacing: 0) { Circle().fill(Color(q.c)).frame(width: on ? 8 : 0, height: 8).padding(.trailing, on ? 10 : 0); Text(q.n).f(.name).wraps().multilineTextAlignment(.leading) }.padding(.trailing, on ? 0 : 18).frame(maxWidth: .infinity, alignment: .leading)
+                            PerfSmall(v: q.v, lo: lo, hi: hi).stroke(on ? Color(q.c) : C.mute, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)).frame(width: 72, height: 28)
+                            Text(t).f(.name, abs(x) < 0.5 ? C.ink : x < 0 ? C.red : C.green).oneLine().frame(minWidth: 84, alignment: .trailing)
+                        }.padding(.vertical, 8).frame(minHeight: 60).animation(Move.go(.easeOut(duration: 0.2)), value: on)
+                    }.buttonStyle(RowPress(radius: 0)).accessibilityElement(children: .ignore).accessibilityLabel("\(q.n), \(Fmt.words(t))").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityHint(on ? "Takes its line away" : "Draws its line beside the total")
+                }
+                Hair(color: .white.opacity(0.2))
+                HStack(spacing: 14) { Text(v.sum).wraps(); Spacer(minLength: 0); Text(cash(all.v[i], hide)).oneLine() }.f(.name, nil, .s).frame(minHeight: 60).accessibilityElement(children: .combine)
+            }
+        }
+    }
+    private func cash(_ v: Double, _ hide: Bool) -> String { Fmt.sign(v.rounded(), true) + (hide ? Fmt.dots : Fmt.short(abs(v))) }
+}
+/** The small gray line of a row. All of them share one scale, so a small part looks small. */
+private struct PerfSmall: Shape {
+    let v: [Double], lo: Double, hi: Double
+    nonisolated func path(in r: CGRect) -> Path {
+        var p = Path(); let n = min(v.count - 1, 30), sp = hi - lo == 0 ? 1 : hi - lo; guard n > 0 else { return p }
+        for k in 0...n { let j = Int((Double(k) / Double(n) * Double(v.count - 1)).rounded()), q = CGPoint(x: r.minX + r.width * Double(k) / Double(n), y: r.minY + 26 - (v[j] - lo) / sp * 24); if k == 0 { p.move(to: q) } else { p.addLine(to: q) } }
+        return p
     }
 }
+
 /** The little sticks under the lines: one for every week, month or year. The same one again takes them away. */
 private struct PerfSticks: View {
     @State private var perf = Perf.shared
@@ -226,16 +270,17 @@ private struct PerfNote: View {
 }
 
 #if DEBUG
-/** Only for pictures in the simulator: -pick of=k:NVDA,since=2026-11,vs=QQQ+SPY,ru=r,one=1,bar=week  -panel show  -point 0.6  -hk year  -hp 1 */
+/** Only for pictures in the simulator: -pick of=k:NVDA,since=2026-11,vs=QQQ+SPY,ru=r,bar=week  -keep p0  -panel show  -point 0.6  -hk year  -hp 1 */
 enum PerfTry {
     private static var done = false
     static func run() async {
         guard !done else { return }; done = true; let A = ProcessInfo.processInfo.arguments, p = Perf.shared
         func arg(_ k: String) -> String? { guard let i = A.firstIndex(of: k), i + 1 < A.count else { return nil }; return A[i + 1] }
-        if let q = arg("-pick") { var n = p.pick; for kv in q.split(separator: ",") { let s = kv.split(separator: "=", maxSplits: 1).map(String.init); guard s.count == 2 else { continue }; switch s[0] { case "of": n.of = s[1]; case "since": n.since = s[1]; case "vs": n.vs = s[1].split(separator: "+").map(String.init); case "ru": n.ru = .init(rawValue: s[1]) ?? .b; case "one": n.one = s[1] == "1"; case "bar": n.bar = .init(rawValue: s[1]); default: break } }; p.pick = n }
+        if let q = arg("-pick") { var n = p.pick; for kv in q.split(separator: ",") { let s = kv.split(separator: "=", maxSplits: 1).map(String.init); guard s.count == 2 else { continue }; switch s[0] { case "of": n.of = s[1]; case "since": n.since = s[1]; case "vs": n.vs = s[1].split(separator: "+").map(String.init); case "ru": n.ru = .init(rawValue: s[1]) ?? .b; case "bar": n.bar = .init(rawValue: s[1]); default: break } }; p.pick = n }
         if let k = arg("-hk") { p.hk = k }; if arg("-hp") == "1" { p.hp = true }
         if let k = arg("-panel") { try? await Task.sleep(for: .seconds(1.2)); PerfPanel.open(["show": .show, "stock": .stock, "since": .since, "date": .date, "vs": .vs][k] ?? .show) }
         if arg("-hsheet") == "1" { try? await Task.sleep(for: .seconds(1)); PerfHedgePage.filter() }
+        if let k = arg("-keep") { try? await Task.sleep(for: .seconds(4)); p.keep(k) }
         if let x = arg("-point").flatMap(Double.init) { try? await Task.sleep(for: .seconds(6)); p.chart.point(CGPoint(x: 274 * x, y: Double(arg("-pointy") ?? "") ?? 120)) }
     }
 }

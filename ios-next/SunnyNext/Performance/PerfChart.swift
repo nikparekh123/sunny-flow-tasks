@@ -1,6 +1,6 @@
-// The chart of Performance, drawn with Home's own line (UI/Lines). Lines that stay change shape, new ones draw in from the
-// left, and the numbers at their ends never overlap. All together is one line whose color is the money, over one single
-// gradient. A finger that goes sideways, or one that rests on it, turns every number at the right into that day's.
+// The chart of Performance, drawn with Home's own line (UI/Lines): the total, a row he picked beside it, and what he compares it
+// with as dots. No numbers here, they are in the list under it. Lines that stay change shape, new ones draw in from the left. A
+// finger that goes sideways, or one that rests on it, goes back in time, and the list shows that day.
 import SwiftUI
 
 @Observable final class PerfChart {
@@ -8,18 +8,18 @@ import SwiftUI
     private(set) var pic = 0
     /** The day VoiceOver stands on. */
     private(set) var at: Int?
+    /** The day he points at. The list reads it, so it changes only when the day does. */
+    private(set) var day: Int?
     @ObservationIgnored private(set) var v: PerfView?
     @ObservationIgnored private var L: [PerfLine] = []
     @ObservationIgnored private var key = ""
     @ObservationIgnored private var dates: [(Double, String)] = []
     @ObservationIgnored private var hide = false
-    @ObservationIgnored private var near: String?
     @ObservationIgnored private var finger: CGFloat?
     @ObservationIgnored private var mem: [Strand] = []
     @ObservationIgnored private var R: (Double, Double)?
     @ObservationIgnored private var bars: Double?
     @ObservationIgnored private var side = 0.0
-    @ObservationIgnored private var wide = 102.0
     @ObservationIgnored private var grown = 0.0
     @ObservationIgnored private var grownKey = ""
     @ObservationIgnored private var born = false
@@ -27,38 +27,29 @@ import SwiftUI
     @ObservationIgnored private var size = CGSize.zero
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var last: CFTimeInterval = 0
-    @ObservationIgnored private var names: [String: [String]] = [:]
 
     private static let N = 181, TOP = 34.0, STRIP = 58.0, FOOT = 34.0
     private struct Strand {
-        var l: PerfLine, v: [Double], to: [Double], a = 0.0, g: Double, w: Double, dur: Double, q: Double, y: Double? = nil, r = 0.0, still = false
+        var l: PerfLine, v: [Double], to: [Double], a = 0.0, g: Double, w: Double, dur: Double, r = 0.0, still = false
         /** How far it is drawn: slow, quick, slow. */
         var e: Double { g < 0.5 ? 2 * g * g : 1 - 2 * (1 - g) * (1 - g) }
     }
 
     // ---- what it shows
-    func show(_ v: PerfView, key k: String) {
-        self.v = v; key = k; near = nil; dates = v.X.count > 4 ? v.X.enumerated().filter { $0.offset % 2 == 0 }.map(\.element) : v.X; if let a = at, a >= v.days { at = nil }; L = v.lines(nil)
-        // a word or a number that does not fit beside the lines makes them a little shorter: nothing is ever cut or made smaller
-        let most = max(L.map { Self.most(Self.halves($0.n, 82)) }.max() ?? 0, L.filter(\.lab).flatMap { [$0.v.min() ?? 0, $0.v.max() ?? 0] }.map { Double(Size.line.width(cash($0))) }.max() ?? 0); wide = max(97, 16 + most.rounded(.up)); names = [:]; wake()
+    func show(_ v: PerfView, _ lines: [PerfLine], key k: String) {
+        self.v = v; key = k; L = lines; dates = v.X.count > 4 ? v.X.enumerated().filter { $0.offset % 2 == 0 }.map(\.element) : v.X; if let a = at, a >= v.days { at = nil }; wake()
     }
     func hides(_ h: Bool) { if hide != h { hide = h; wake() } }
-    func sized(_ z: CGSize) { if size != z { size = z; names = [:]; wake() } }
+    func sized(_ z: CGSize) { if size != z { size = z; wake() } }
     func shown(_ o: Bool) { on = o; if o { wake() } else { leave(); stop() } }
 
     // ---- the finger, and VoiceOver
     func point(_ p: CGPoint) {
-        guard let v, let R, size.width > 0 else { return }; let x1 = size.width - side; at = nil; finger = p.x > x1 + 6 ? nil : max(0, p.x)
-        if v.every {
-            var best: String?, bd = 40.0
-            if let x = finger { let J = day(x, x1, v.days), bot = size.height - Self.FOOT - Self.STRIP * (bars ?? 0); for l in L where l.id != "all" && !l.dot { let q = abs(bot - (l.v[J] - R.0) / (R.1 - R.0) * (bot - Self.TOP) - p.y); if q < bd { bd = q; best = l.id } } }
-            if best != near { near = best; L = v.lines(best) }
-        }
-        wake()
+        guard v != nil, size.width > 0 else { return }; let x1 = size.width - side; at = nil; finger = p.x > x1 + 6 ? nil : max(0, p.x); wake()
     }
-    func leave() { guard finger != nil || at != nil || near != nil else { return }; finger = nil; at = nil; if near != nil, let v { near = nil; L = v.lines(nil) }; wake() }
+    func leave() { guard finger != nil || at != nil else { return }; finger = nil; at = nil; wake() }
     func step(by k: Int) { guard let v else { return }; let j = max(0, min(v.days, (at ?? v.days) + k)); finger = nil; at = j == v.days ? nil : j; wake() }
-    private func day(_ x: Double, _ x1: Double, _ m: Int) -> Int { whole((Ease.cl(x / max(1, x1)) * Double(m)).rounded()) }
+    private func nearest(_ x: Double, _ x1: Double, _ m: Int) -> Int { whole((Ease.cl(x / max(1, x1)) * Double(m)).rounded()) }
 
     // ---- the clock: only while something moves
     private final class Weak: NSObject { weak var b: PerfChart?; init(_ b: PerfChart) { self.b = b }; @objc func tick(_ l: CADisplayLink) { if let b { b.tick(l) } else { l.invalidate() } } }
@@ -71,57 +62,34 @@ import SwiftUI
         guard let G = v else { return false }
         let N = Self.N, rm = Move.less, k = rm ? 1 : 1 - exp(-dt * 6.5), H = size.height; var mv = false
         func to(_ a: Double, _ b: Double, _ e: Double) -> Double { let n = a + (b - a) * k; if abs(b - n) < e { return b }; mv = true; return n }
-        let some = G.sticks.isEmpty ? 0.0 : 1; bars = bars.map { to($0, some, 0.004) } ?? some; side = side > 0 ? to(side, wide, 0.5) : wide
+        let some = G.sticks.isEmpty ? 0.0 : 1; bars = bars.map { to($0, some, 0.004) } ?? some
+        // the room at the right is only for the light of the last dot. Two or more funds say their names there
+        let F = L.filter(\.dot), wide = F.count > 1 ? 15 + (F.map { Double(Size.text.width($0.n, .m)) }.max() ?? 0).rounded(.up) : 22; side = side > 0 ? to(side, wide, 0.5) : wide
+        let d = finger == nil && at == nil ? nil : now(G); if d != day { day = d }
         let bot = H - Self.FOOT - Self.STRIP * bars!
         var lo = 0.0, hi = 0.0; for l in L { for x in l.v { if x < lo { lo = x }; if x > hi { hi = x } } }; let sp = hi - lo == 0 ? 1 : hi - lo; lo -= sp * 0.04; hi += sp * 0.05
         R = R.map { (to($0.0, lo, sp * 0.001), to($0.1, hi, sp * 0.001)) } ?? (lo, hi)
         for l in L {
-            if let i = mem.firstIndex(where: { $0.l.id == l.id }) { if mem[i].l.v != l.v { mem[i].to = Self.sample(l.v); mem[i].still = false }; mem[i].l = l } else { let s = Self.sample(l.v); mem.append(Strand(l: l, v: s, to: s, g: rm ? 1 : 0, w: l.w, dur: born ? 1.8 : 4.2, q: l.glow ? 1 : 0)) }
+            if let i = mem.firstIndex(where: { $0.l.id == l.id }) { if mem[i].l.v != l.v { mem[i].to = Self.sample(l.v); mem[i].still = false }; mem[i].l = l } else { let s = Self.sample(l.v); mem.append(Strand(l: l, v: s, to: s, g: rm ? 1 : 0, w: l.w, dur: born ? 1.8 : 4.2)) }
         }
         born = true; let ids = Set(L.map(\.id))
         for i in mem.indices {
             let here = ids.contains(mem[i].l.id)
             if here { if mem[i].g < 1 { mem[i].g = min(1, mem[i].g + dt / mem[i].dur); mv = true }; if !mem[i].still { let was = mv; mv = false; for j in 0..<N { mem[i].v[j] = to(mem[i].v[j], mem[i].to[j], sp * 0.0006) }; mem[i].still = !mv; mv = mv || was } }
-            mem[i].a = to(mem[i].a, here ? mem[i].l.a : 0, 0.004); mem[i].w = to(mem[i].w, mem[i].l.w, 0.02); mem[i].q = to(mem[i].q, here && mem[i].l.glow ? 1 : 0, 0.004)
+            mem[i].a = to(mem[i].a, here ? mem[i].l.a : 0, 0.004); mem[i].w = to(mem[i].w, mem[i].l.w, 0.02)
         }
         mem.removeAll { !ids.contains($0.l.id) && $0.a <= 0.004 }
         if key != grownKey { grownKey = key; grown = rm ? 1 : 0 }; if grown < 1 { grown = min(1, grown + dt / 0.7); mv = true }
 
-        // the numbers at the right: beside their line, and pushed apart where they would touch
-        let J = now(G), R = self.R!, Y = { (x: Double) in bot - (x - R.0) / (R.1 - R.0) * (bot - Self.TOP) }
-        for i in mem.indices { let n = mem[i].l.v.count; mem[i].r = n > 0 ? mem[i].l.v[min(J, n - 1)] : 0 }
-        let T = mem.indices.filter { mem[$0].l.lab && ids.contains(mem[$0].l.id) }.sorted { mem[$0].r != mem[$1].r ? mem[$0].r > mem[$1].r : mem[$0].l.id < mem[$1].l.id }
-        if !T.isEmpty {
-            var h = T.map { name(mem[$0].l.n).count > 1 ? 51.0 : 36 }, foot = T.map { name(mem[$0].l.n).count > 1 ? 34.0 : 19 }
-            let all = h.dropLast().reduce(0, +) + foot[T.count - 1], end = 18 + all > bot + 18 ? H - 22 : bot + 18, f = min(1, (end - 18) / max(1, all)); if f < 1 { h = h.map { $0 * f }; foot = foot.map { $0 * f } }
-            var P = T.map { Y(mem[$0].r) }
-            for _ in 0..<60 { for j in 1..<max(1, P.count) { let o = h[j - 1] - (P[j] - P[j - 1]); if o > 0 { P[j] += o / 2; P[j - 1] -= o / 2 } } }
-            let over = P[P.count - 1] + foot[P.count - 1] - end; if over > 0 { P = P.map { $0 - over } }
-            var least = 18.0; for j in P.indices { P[j] = max(P[j], least); least = P[j] + h[j] }
-            for (j, i) in T.enumerated() { mem[i].y = mem[i].y.map { to($0, P[j], 0.3) } ?? P[j] }
-        }
+        let J = now(G); for i in mem.indices { let n = mem[i].l.v.count; mem[i].r = n > 0 ? mem[i].l.v[min(J, n - 1)] : 0 }
         return mv
     }
     private static func sample(_ v: [Double]) -> [Double] { let s = Series(n: "", p: v); var o = (0..<N).map { s.at(Double($0) / Double(N - 1)) }; o[N - 1] = v.last ?? 0; return o }
-    private func now(_ G: PerfView) -> Int { at ?? finger.map { day($0, size.width - side, G.days) } ?? G.days }
-    /** A name in one line, or in two when it is longer than the room beside the lines. */
-    private func name(_ n: String) -> [String] {
-        if let a = names[n] { return a }; let o = Self.halves(n, wide - 15); names[n] = o; return o
-    }
-    private static func most(_ a: [String]) -> Double { a.map { Double(Size.chart.width($0)) }.max() ?? 0 }
-    /** Two lines at most, broken where the longer one is shortest. */
-    private static func halves(_ n: String, _ room: Double) -> [String] {
-        let W = n.split(separator: " ").map(String.init); if W.count < 2 || most([n]) <= room { return [n] }
-        return (1..<W.count).map { [W[..<$0].joined(separator: " "), W[$0...].joined(separator: " ")] }.min { most($0) < most($1) } ?? [n]
-    }
+    private func now(_ G: PerfView) -> Int { at ?? finger.map { nearest($0, size.width - side, G.days) } ?? G.days }
 
     // ---- the picture
-    /** All together: coral when lost, warm white around zero, blue to violet when made. */
-    private static let TONES: [(Double, [Double])] = [(-1, [226, 92, 92]), (-0.4, [245, 146, 124]), (0, [255, 232, 220]), (0.28, [172, 206, 255]), (0.62, [104, 142, 255]), (1, [104, 88, 240])]
-    private static func tone(_ x: Double) -> [Double] { let t = max(-1, min(1, x)); var i = 0; while i < TONES.count - 2, t > TONES[i + 1].0 { i += 1 }; let p = TONES[i], q = TONES[i + 1], k = (t - p.0) / (q.0 - p.0); return [0, 1, 2].map { p.1[$0] + (q.1[$0] - p.1[$0]) * k } }
-    private static func ink(_ a: [Double], _ al: Double) -> Color { Color(.sRGB, red: a[0] / 255, green: a[1] / 255, blue: a[2] / 255, opacity: al) }
-    /** Green when made, red when lost, and neither at zero. Only the lines the page is about. */
-    private static func lit(_ l: PerfLine, _ v: Double) -> Color? { !(l.pop || l.tail) || abs(v) < 0.5 ? nil : v < 0 ? C.red : C.green }
+    /** Green when made, red when lost, and neither at zero. Only the total. */
+    private static func lit(_ l: PerfLine, _ v: Double) -> Color? { !l.main || abs(v) < 0.5 ? nil : v < 0 ? C.red : C.green }
     private func cash(_ v: Double) -> String { Fmt.sign(v.rounded(), true) + (hide ? Fmt.dots : Fmt.short(abs(v))) }
 
     func draw(_ g: GraphicsContext, _ z: CGSize) {
@@ -140,8 +108,7 @@ import SwiftUI
             var p = Path(), q = CGPoint(x: X(0), y: Y(sm(0))); p.move(to: q)
             if n > 0 { for i in 1...n { let e = CGPoint(x: X(Double(i)), y: Y(sm(i))); p.addQuadCurve(to: CGPoint(x: (q.x + e.x) / 2, y: (q.y + e.y) / 2), control: q); q = e } }; p.addLine(to: q)
             if E > Double(n) { q = CGPoint(x: X(E), y: Y(sm(n) + (sm(n + 1) - sm(n)) * (E - Double(n)))); p.addLine(to: q) }
-            if s.q > 0 { money(g, s, p, x1, Y, top, bot, q.x) }
-            let al = s.a * (1 - s.q); if al > 0.004 { if s.l.fill { Ink.under(g, f, p, q.x, C.ink, 0.1 * al) }; Ink.stroke(g, f, p, Color(s.l.c), al: al, w: s.w, dots: s.l.dot, neon: Self.lit(s.l, s.l.v.last ?? 0), tail: ptr ? 0 : Ease.cl((s.e - 0.8) / 0.2)) }
+            let al = s.a; if al > 0.004 { if s.l.main { Ink.under(g, f, p, q.x, C.ink, 0.1 * al) }; Ink.stroke(g, f, p, Color(s.l.c), al: al, w: s.w, dots: s.l.dot, neon: Self.lit(s.l, s.l.v.last ?? 0), tail: ptr ? 0 : Ease.cl((s.e - 0.8) / 0.2)) }
             let j = min(N - 2, whole(jx)); ends.append(ptr ? (px, Y(sm(j) + (sm(j + 1) - sm(j)) * (jx - Double(j)))) : (q.x, q.y))
         }
 
@@ -157,35 +124,11 @@ import SwiftUI
         }
         if ptr { let x = px.rounded() + 0.5; rule(x, 22, x, bot + 6, C.ink.opacity(0.28)); let t = G.D[min(J, G.D.count - 1)], w = Size.text.width(t, .m) / 2; Ink.text(g, t, .text, .m, C.ink, x: max(w, min(x1 - w, x)), y: 14, align: 0.5) }
 
-        // the dots and the numbers at the right
-        for (s, e) in zip(order, ends) where s.l.lab && s.a >= 0.05 {
-            if s.q > 0.5 { star(g, e.0, e.1, s.r, min(1, s.a * (s.q * 2 - 1))) } else { Ink.dot(g, e.0, e.1, Color(s.l.c), al: s.a, r: 3.5, ring: 8, neon: Self.lit(s.l, s.r), lit: ptr ? 1 : Ease.cl((s.g - 0.7) / 0.25)) }
-        }
-        let lx = x1 + 14
-        for s in order where s.l.lab {
-            guard let y = s.y, L.contains(where: { $0.id == s.l.id }) else { continue }; let a = min(1, s.a * 1.3) * (ptr ? 1 : Ease.cl((s.g - 0.55) * 4)); if a < 0.01 { continue }
-            let gw = s.q > 0.5, t = cash(s.r), c = gw ? (s.r < 0 ? Color(0xF5927C) : Color(PerfNames.white)) : Self.lit(s.l, s.r) ?? (s.l.pop || s.l.tail ? Color(PerfNames.white) : C.ink2)
-            Ink.text(g, t, gw && s.l.big ? .line : .text, .m, c.opacity(a), x: lx, y: y + 1); for (i, n) in name(s.l.n).enumerated() { Ink.text(g, n, .chart, .r, C.mute.opacity(a), x: lx, y: y + 17 + Double(i) * 15) }
-        }
-    }
-    /** One gradient for the whole area, never strips: the color goes softly from left to right, and one fade from the top down into the black. */
-    private func money(_ g: GraphicsContext, _ s: Strand, _ p: Path, _ x1: Double, _ Y: (Double) -> Double, _ top: Double, _ bot: Double, _ ex: Double) {
-        let N = Self.N, mx = max(0, s.v.max() ?? 0), mn = -min(0, s.v.min() ?? 0), up = max(mx, mn * 0.4, 1e-6), dn = max(mn, mx * 0.4, 1e-6), al = s.a * s.q
-        if ex > 2 {
-            let end = bot + 16; var q = p; q.addLine(to: CGPoint(x: ex, y: end)); q.addLine(to: CGPoint(x: 0, y: end)); q.closeSubpath()
-            let st: [Gradient.Stop] = (0...24).map { i in var a = 0.0, b = 0.0; for k in -24...24 { let w = exp(Double(-k * k) / 200), v = s.v[max(0, min(N - 1, i * (N - 1) / 24 + k))]; a += (v < 0 ? v / dn : v / up) * w; b += w }; return .init(color: Self.ink(Self.tone(a / b * 1.15), min(1, 0.55 + Double(i) * 0.12)), location: Double(i) / 24) }
-            let fade: [Gradient.Stop] = (0...12).map { i in let q = 1 - Double(i) / 12; return .init(color: .black.opacity(al * 0.66 * (q * q * (3 - 2 * q) * 0.5 + q * 0.5)), location: Double(i) / 12) }
-            g.drawLayer { l in
-                l.fill(q, with: .linearGradient(Gradient(stops: st), startPoint: .zero, endPoint: CGPoint(x: x1, y: 0))); l.blendMode = .destinationIn
-                l.fill(Path(CGRect(x: -4, y: -100, width: x1 + 8, height: end + 200)), with: .linearGradient(Gradient(stops: fade), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: end)))
-            }
-        }
-        let yT = Y(up), yB = Y(-dn), st: [Gradient.Stop] = Self.TONES.reversed().map { .init(color: Self.ink($0.1, al), location: Ease.cl((Y($0.0 < 0 ? $0.0 * dn : $0.0 * up) - yT) / (yB - yT))) }
-        g.stroke(p, with: .linearGradient(Gradient(stops: st), startPoint: CGPoint(x: 0, y: yT), endPoint: CGPoint(x: 0, y: yB)), style: StrokeStyle(lineWidth: s.w, lineCap: .round, lineJoin: .round))
-    }
-    private func star(_ g: GraphicsContext, _ x: Double, _ y: Double, _ v: Double, _ a: Double) {
-        let h: [Double] = v < 0 ? [255, 150, 130] : [168, 140, 255], st: [Gradient.Stop] = [.init(color: .white.opacity(a), location: 0), .init(color: Self.ink([255, 250, 255], 0.92 * a), location: 0.15), .init(color: Self.ink(h, 0.42 * a), location: 0.3), .init(color: Self.ink(h, 0.12 * a), location: 0.6), .init(color: Self.ink(h, 0), location: 1)]
-        g.fill(Ink.disc(x, y, 22), with: .radialGradient(Gradient(stops: st), center: CGPoint(x: x, y: y), startRadius: 0, endRadius: 22))
+        // the dots, and the names of the funds right of their ends when there are two or more
+        for (s, e) in zip(order, ends) where s.a >= 0.05 { Ink.dot(g, e.0, e.1, Color(s.l.c), al: s.a, r: 3.5, ring: 8, neon: Self.lit(s.l, s.r), lit: ptr ? 1 : Ease.cl((s.g - 0.7) / 0.25)) }
+        var P = order.filter { s in s.l.dot && L.contains { $0.id == s.l.id } }.map { (s: $0, y: Y($0.v[N - 1]) + 5) }.sorted { $0.y < $1.y }; guard P.count > 1 else { return }; let gap = Double(Size.text.made.lh) - 1
+        for _ in 0..<40 { for i in 1..<P.count { let o = gap - (P[i].y - P[i - 1].y); if o > 0 { P[i].y += o / 2; P[i - 1].y -= o / 2 } } }
+        for q in P { Ink.text(g, q.s.l.n, .text, .m, C.ink2.opacity(min(1, q.s.a / q.s.l.a) * Ease.cl((q.s.g - 0.8) * 5)), x: x1 + 14, y: q.y) }
     }
 }
 

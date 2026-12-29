@@ -1,6 +1,6 @@
 // The sums behind Performance, the same as on the web. Everything is dollars made since a day he picks: each line starts at
-// zero, Both is Realized plus Unrealized on every day, and the parts, the bets, the sectors or the companies always add up to
-// the whole. No drawing and no screen here, so it can be tested on its own. His own amounts stand in { }, so they can be hidden.
+// zero, Both is Realized plus Unrealized on every day, and the rows of "Where it came from" always add up to the total.
+// No drawing and no screen here, so it can be tested on its own. His own amounts stand in { }, so they can be hidden.
 import Foundation
 
 /** The days the broker has reported (`perfdays`). Amounts in ten cents. */
@@ -29,12 +29,15 @@ nonisolated struct PerfNow: PageModel {
 nonisolated struct PerfPick: Equatable, Sendable {
     enum RU: String, CaseIterable, Sendable { case b, r, u }
     enum Bar: String, CaseIterable, Sendable { case week, month, year }
-    var st: [Int]? = nil, of = "book", since = "start", vs: [String] = [], ru = RU.b, one = false, bar: Bar? = .month
+    var st: [Int]? = nil, of = "book", since = "start", vs: [String] = [], ru = RU.b, bar: Bar? = .month
 }
 /** One line of the chart. `v` has one number for the chosen day (always 0) and one for the end of every day since. */
 nonisolated struct PerfLine: Sendable {
-    var id: String, n: String, v: [Double], c: UInt32, w = 1.75, a = 0.9, lab = true, z = 1, dot = false, tail = false, pop = false, big = false, fill = false, glow = false
+    /** `dot` is something to compare with, `main` the total: green or red at its end, with a soft light under it. */
+    var id: String, n: String, v: [Double], c: UInt32, w = 1.75, a = 1.0, z = 2, dot = false, main = false
 }
+/** One row of the list: a part of the total, day by day. */
+nonisolated struct PerfPart: Sendable, Identifiable { var id: String, n: String, v: [Double], c: UInt32 = PerfNames.gray }
 nonisolated struct PerfStick: Sendable, Equatable { var a: Double, b: Double, v: Double, l: String }
 
 nonisolated enum PerfNames {
@@ -108,7 +111,7 @@ nonisolated struct PerfBook: Sendable {
 nonisolated struct PerfView: Sendable {
     struct Words: Sendable, Equatable { var of = "The whole book", since = "the start", vs = "nothing" }
     var of = "book", has: [Int] = [], sel: [Int] = [], whole = true, top = false, bets = false, secs = false, stocks: [String] = [], i0 = 0
-    var L: [PerfLine] = [], say = "", both = [0.0, 0, 0], sticks: [PerfStick] = [], X: [(Double, String)] = [], D: [String] = [], every = false, lit: Set<String> = [], note = "", days = 0, words = Words(), paint: [String: UInt32] = [:]
+    var L: [PerfLine] = [], say = "", both = [0.0, 0, 0], sticks: [PerfStick] = [], X: [(Double, String)] = [], D: [String] = [], parts: [PerfPart] = [], sum = "Together", note = "", days = 0, words = Words(), paint: [String: UInt32] = [:]
 
     private typealias RU = PerfPick.RU
     private static func end(_ v: [Double]) -> Double { v.last ?? 0 }
@@ -118,7 +121,7 @@ nonisolated struct PerfView: Sendable {
 
     init() {}
     /** `who` is the person's name, or nil when it is both, or the only account this sign-in has: then he is spoken to as you. */
-    init(_ b: PerfBook, _ p: PerfPick, who PS: String?, was: [String: UInt32]) {
+    init(_ b: PerfBook, _ p: PerfPick, who PS: String?, many: Bool = true, was: [String: UInt32]) {
         typealias N = PerfNames; let NIL = Self.NIL, end = Self.end, cash = Self.cash, did = Self.did, list = N.list
         let i0 = b.from(p.since), m = b.n - i0, YR = PS.map { "\($0)\u{2019}s " } ?? "Your "
         func nm(_ t: String) -> String { b.nm[t] ?? t }
@@ -153,25 +156,22 @@ nonisolated struct PerfView: Sendable {
 
         // ---- the lines
         let vs = funds.compactMap { k in b.same(k, i0, wide ? nil : T).map { (k: k, v: $0) } }
-        struct Q { var id: String, n: String, v: [Double], c: UInt32 = 0, r = false }
+        typealias Q = PerfPart
         var S: [Q] = [], every = false, paint = was
-        func colour(_ ids: [String]) -> [String: UInt32] { var got: [String: UInt32] = [:], free = N.set; for q in ids { if let c = paint[q], let i = free.firstIndex(of: c) { got[q] = c; free.remove(at: i) } }; for q in ids where got[q] == nil { got[q] = free.isEmpty ? N.gray : free.removeFirst() }; for (q, c) in got { paint[q] = c }; return got }
+        func colour(_ ids: [String]) -> [String: UInt32] { var got: [String: UInt32] = [:], free = N.set; for q in ids { if let c = paint[q], let i = free.firstIndex(of: c) { got[q] = c; free.remove(at: i) } }; for q in ids where got[q] == nil { got[q] = free.isEmpty ? N.set[got.count % N.set.count] : free.removeFirst() }; for (q, c) in got { paint[q] = c }; return got }
         if of == "book" || co != nil { S = sel.map { Q(id: "p\($0)", n: part($0), v: raw($0, ru), c: N.parts[$0]) } } else if of == "bets" {
-            let inB = Set(BT.flatMap(\.t)); var rest = T.filter { !inB.contains($0) }, G = BT.map { Q(id: $0.id, n: $0.n, v: sumOf($0.t, ru)) }
-            // six colors: with more bets than fit, the smallest movers go with the companies on their own
-            if G.count > 5 { G.sort { abs(end($0.v)) > abs(end($1.v)) }; for g in G[5...] { rest += BT.first { $0.id == g.id }!.t }; G = Array(G.prefix(5)) }
-            if !rest.isEmpty { G.append(Q(id: "own", n: BT.count > 5 ? "All the rest" : "On their own", v: sumOf(rest, ru))) }
-            let C = colour(G.map(\.id)); S = G.map { var g = $0; g.c = C[g.id]!; return g }; if sel.contains(4) { S.append(Q(id: "p4", n: "Hedge", v: hedge(ru), c: N.parts[4], r: true)) }
+            let inB = Set(BT.flatMap(\.t)); let rest = T.filter { !inB.contains($0) }; var G = BT.map { Q(id: $0.id, n: $0.n, v: sumOf($0.t, ru)) }
+            if !rest.isEmpty { G.append(Q(id: "own", n: "On their own", v: sumOf(rest, ru))) }
+            let C = colour(G.map(\.id)); S = G.map { var g = $0; g.c = C[g.id]!; return g }; if sel.contains(4) { S.append(Q(id: "p4", n: "Hedge", v: hedge(ru), c: N.parts[4])) }
         } else if of == "secs" {
-            let A = S0.map { Q(id: "s:\($0.0)", n: $0.0, v: sumOf($0.1, ru)) }.sorted { abs(end($0.v)) > abs(end($1.v)) }, C = colour(A.prefix(5).map(\.id))
-            S = A.prefix(5).map { var g = $0; g.c = C[g.id]!; return g }; let rv = add(A.dropFirst(5).map(\.v) + (sel.contains(4) ? [hedge(ru)] : [])); if rv.contains(where: { abs($0) > NIL }) { S.append(Q(id: "rest", n: A.count > 5 ? "All the rest" : "Hedge", v: rv, c: N.gray, r: true)) }
+            let A = S0.map { Q(id: "s:\($0.0)", n: $0.0, v: sumOf($0.1, ru)) }.sorted { abs(end($0.v)) > abs(end($1.v)) }, C = colour(A.map(\.id))
+            S = A.map { var g = $0; g.c = C[g.id]!; return g }; if sel.contains(4) { S.append(Q(id: "p4", n: "Hedge", v: hedge(ru), c: N.parts[4])) }
         } else if of == "top" { let C = colour(T); S = T.map { Q(id: $0, n: nm($0), v: coLine($0, ru), c: C[$0]!) } } else { every = true }
-        let R = (every ? T.map { Q(id: $0, n: nm($0), v: coLine($0, ru)) } : S.filter { !$0.r }).sorted { end($0.v) > end($1.v) }, U = Array(R.filter { end($0.v) > NIL }.prefix(2)), Dn = R.last { end($0.v) < -NIL }
-        let fold = p.one; var LL: [PerfLine] = []
-        if !fold, every { lit = Set(U.map(\.id) + (Dn.map { [$0.id] } ?? [])); LL = R.map { PerfLine(id: $0.id, n: $0.n, v: $0.v, c: N.ink) } } else if !fold, S.count > 1 { LL = S.map { PerfLine(id: $0.id, n: $0.n, v: $0.v, c: $0.c, a: $0.r ? 0.6 : 0.9) } }
-        for q in vs { LL.append(PerfLine(id: "v\(q.k)", n: "In \(q.k)", v: q.v, c: N.ink, a: 0.7, z: 0, dot: true)) }
-        let lone = S.count == 1 && !every && !fold ? S[0] : nil
-        LL.append(PerfLine(id: "all", n: lone?.n ?? (of == "top" ? "Together" : co.map(nm) ?? (whole ? "Everything" : "Together")), v: tot, c: lone?.c ?? (fold ? N.white : N.ink), w: 2.25, a: 1, z: 3, pop: true, big: true, fill: !every || fold, glow: fold))
+        let R = (every ? T.enumerated().map { Q(id: $1, n: nm($1), v: coLine($1, ru), c: N.set[$0 % N.set.count]) } : S.filter { $0.id != "p4" || of == "book" || co != nil }).sorted { end($0.v) > end($1.v) }, U = Array(R.filter { end($0.v) > NIL }.prefix(2)), Dn = R.last { end($0.v) < -NIL }
+        // only the total is drawn, with what it is compared with. The parts are the rows of the list, and one of them can stand beside it
+        parts = (every ? R + (sel.contains(4) ? [Q(id: "p4", n: "Hedge", v: hedge(ru), c: N.parts[4])] : []) : S).filter { $0.v.contains { abs($0) > NIL } }.sorted { abs(end($0.v)) > abs(end($1.v)) }
+        sum = PS ?? (many ? "Together" : "Total"); let lone = S.count == 1 && !every ? S[0] : nil; var LL = vs.map { PerfLine(id: "v\($0.k)", n: $0.k, v: $0.v, c: N.ink, a: 0.7, z: 0, dot: true) }
+        LL.append(PerfLine(id: "all", n: lone?.n ?? (of == "top" ? "Together" : co.map(nm) ?? (whole ? "Everything" : "Together")), v: tot, c: lone?.c ?? N.ink, w: 2.25, z: 3, main: true))
 
         // ---- the little sticks: each covers its trading days, and together they are the main line's number
         func cut(_ key: (String) -> String, _ l: (String) -> String) -> [PerfStick] { var o: [PerfStick] = [], k = "", a = 0; for i in 0..<m { let d = b.D[i0 + i], q = key(d); if q != k { k = q; a = i; o.append(PerfStick(a: Double(i) / Double(m), b: 0, v: 0, l: l(d))) }; o[o.count - 1].b = Double(i + 1) / Double(m); o[o.count - 1].v = tot[i + 1] - tot[a] }; return o }
@@ -185,15 +185,12 @@ nonisolated struct PerfView: Sendable {
         if !vs.isEmpty {
             let x = vs.filter { end($0.v) > e }
             say = "\(did(who, e)). " + (vs.count == 1 ? "\(did("The same money in \(vs[0].k)", end(vs[0].v)))." : "The same money did better in \(x.isEmpty ? "none of them" : x.count == vs.count ? (vs.count == 2 ? "both of them" : "all of them") : list(x.map(\.k))).")
-        } else if fold {
-            let B = ms.max { $0.v < $1.v }
-            if let B, B.v > NIL, ms.count > 1 { say = did(who, e) + ". The best month was \(Days.mlong[(Days.months.firstIndex(of: String(B.l.prefix(3))) ?? 0)])\(years ? " \(B.l.dropFirst(4))" : "")." } else { say = "\(did(who, e)) \(since)." }
         } else if of == "book" || co != nil, whole, S.count > 1 { say = Self.strategy(co.map { "\(nm($0)) " } ?? YR, (0..<5).map(pv), sold, "\(did(who, e)) \(since).") } else if of == "book" || co != nil { say = "\(did(who, e)) \(since)." } else if every {
             let us = U.reduce(0) { $0 + end($1.v) }, dv = Dn.map { end($0.v) } ?? 0, rest = e - us - dv, left = R.count - U.count - (Dn == nil ? 0 : 1) + (sel.contains(4) ? 1 : 0)
             say = (U.isEmpty ? "" : "\(did(list(U.map(\.n)), us)). ") + (Dn.map { "\($0.n) \(us > -dv && !U.isEmpty ? "gave back" : "lost") \(cash(dv)). " } ?? "") + (left > 0 && abs(rest) > NIL ? "All the rest came to \(Fmt.sign(rest.rounded(), false))\(cash(rest))." : "")
         } else {
             // the hedge is one of the lines, so it can be what carried it or what lost the most
-            let A = (sel.contains(4) && of == "bets" ? R + [S[S.count - 1]] : R).sorted { end($0.v) > end($1.v) }, a = A.first, z = A.count > 1 ? A.last : nil, up = a.map { end($0.v) > NIL } ?? false, dn = z.map { end($0.v) < -NIL } ?? false
+            let A = (sel.contains(4) && (of == "bets" || of == "secs") ? R + [S[S.count - 1]] : R).sorted { end($0.v) > end($1.v) }, a = A.first, z = A.count > 1 ? A.last : nil, up = a.map { end($0.v) > NIL } ?? false, dn = z.map { end($0.v) < -NIL } ?? false
             let best = S.allSatisfy { end($0.v) <= a.map { end($0.v) } ?? 0 }, worst = S.allSatisfy { end($0.v) >= z.map { end($0.v) } ?? 0 }
             say = e > NIL ? (up ? (best ? "\(gu(a!)) carried it. " : "\(did(gu(a!), end(a!.v))). ") : "") + (dn ? (worst ? "\(gu(z!)) held it back." : "\(did(gu(z!), end(z!.v))).") : "") : (dn ? (worst ? "\(gu(z!)) lost the most. " : "\(did(gu(z!), end(z!.v))). ") : "") + (up ? "\(did(gu(a!), end(a!.v)))." : "")
         }
@@ -211,21 +208,19 @@ nonisolated struct PerfView: Sendable {
         var dv = 0.0, it = 0.0, fe = 0.0; for i in stride(from: 0, to: b.inc.count - 3, by: 4) where Int(b.inc[i]) >= i0 { dv += b.inc[i + 1]; it += b.inc[i + 2]; fe += b.inc[i + 3] }
         let paid = [it <= -1 ? "\(cash(it)) in interest" : "", fe <= -1 ? "\(cash(fe)) in fees" : "", dv <= -1 ? "\(cash(dv)) in dividends" : ""].filter { !$0.isEmpty }, got = [dv >= 1 ? "\(cash(dv)) in dividends" : "", it >= 1 ? "\(cash(it)) in interest" : ""].filter { !$0.isEmpty }
         note = wide && whole && !(paid.isEmpty && got.isEmpty) ? "Apart from this, the account\(b.books > 1 ? "s" : "") \([paid.isEmpty ? "" : "paid \(list(paid))", got.isEmpty ? "" : "got \(list(got))"].filter { !$0.isEmpty }.joined(separator: " and ")) \(since)." : ""
-        self.of = of; self.has = has; self.sel = sel; self.whole = whole; top = held.count > 5; bets = BT.count > 1; secs = S0.count > 1; stocks = b.T; self.i0 = i0; L = LL; self.say = say; self.X = X; self.every = every && !fold; days = m; self.paint = paint
+        self.of = of; self.has = has; self.sel = sel; self.whole = whole; top = held.count > 5; bets = BT.count > 1; secs = S0.count > 1; stocks = b.T; self.i0 = i0; L = LL; self.say = say; self.X = X; days = m; self.paint = paint
     }
 
-    /** The lines as they stand while his finger is on one of them (only with every company on the chart). */
-    func lines(_ near: String?) -> [PerfLine] {
-        guard every else { return L }
-        return L.map { l in
-            var q = l; if l.id == "all" { q.a = near != nil ? 0.4 : 1; return q }; if l.dot { return q }
-            let h = near == l.id, i = lit.contains(l.id); q.tail = h || (i && near == nil); q.w = h ? 2.25 : i ? 1.75 : 1; q.a = h ? 1 : near != nil ? (i ? 0.4 : 0.2) : i ? 0.85 : 0.26; q.lab = h || (near == nil && i); q.z = h ? 4 : i ? 2 : 1; return q
-        }
+    /** The rows of the list, ten and one for the rest. `order` is the one he already sees: a new number never moves a row while he looks at it. */
+    func rows(_ order: [String]) -> [PerfPart] {
+        let at = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a }), P = order.count == parts.count && parts.allSatisfy { at[$0.id] != nil } ? parts.sorted { at[$0.id]! < at[$1.id]! } : parts
+        guard P.count > 11 else { return P }; var o = [Double](repeating: 0, count: days + 1); for q in P[10...] { for i in 0...days { o[i] += q.v[i] } }
+        return P.prefix(10) + [PerfPart(id: "less", n: "\(P.count - 10) smaller ones", v: o)]
     }
-    /** What the chart says out loud: the day and the main number, then the parts. */
+    /** What the chart says out loud: the day and the total, then what it is compared with. The rows say themselves. */
     func told(_ at: Int?) -> String {
-        let i = min(at ?? days, days), A = lines(nil).filter(\.lab); guard i < D.count else { return "" }
-        return "\(D[i]): " + (A.filter(\.big) + A.filter { !$0.big }).map { "\($0.n) \(Fmt.sign($0.v[i].rounded(), true))\(Self.cash($0.v[i]))" }.joined(separator: ", ")
+        let i = min(at ?? days, days); guard i < D.count else { return "" }
+        return "\(D[i]): " + (L.filter(\.main) + L.filter(\.dot)).map { "\($0.dot ? "the same money in " : "")\($0.n) \(Fmt.sign($0.v[i].rounded(), true))\(Self.cash($0.v[i]))" }.joined(separator: ", ")
     }
 
     /** The whole strategy in two short sentences: the shares, then what matters most of the rest. Each one only when it is true. */

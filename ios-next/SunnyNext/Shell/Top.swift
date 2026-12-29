@@ -4,8 +4,13 @@ import SwiftUI
 
 /** How far a page is scrolled. Only the few small views that move with it read this, and the top bar reads only `line`. */
 @Observable final class Scrolled {
-    var y: CGFloat = 0 { didSet { let l = y > 2; if l != line { line = l } } }
+    var y: CGFloat = 0 { didSet { let l = y > 2, m = y > 6, p = y > 76; if l != line { line = l }; if m != moved { moved = m }; if p != past { past = p } } }
     private(set) var line = false
+    /** Home: the bar is there, and a little later the value stands in it. */
+    private(set) var moved = false
+    private(set) var past = false
+    /** From here on the big chart is out of sight. */
+    @ObservationIgnored var gone: CGFloat = 548
 }
 struct TopBack: View {
     static let HIGH: CGFloat = 112

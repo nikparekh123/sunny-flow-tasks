@@ -38,6 +38,7 @@ struct NowScreen: View, Equatable {
                     if let d {
                         NowPicture(r: r).frame(height: d.mine || d.night ? 250 : 150).contentShape(Rectangle()).gesture(Hold(move: hand)).gesture(Scrub { p, down in hand(p.x, down) }).padding(.top, 20)
                             .accessibilityElement().accessibilityLabel("The day as one line, with a dot for each moment. " + d.E.map { "\($0.at), \($0.t)" }.joined(separator: ". "))
+                        if d.list != nil, !d.step.isEmpty { Steps(d: d).padding(.top, 20) }
                         if d.night { Others(d: d, r: r).padding(.top, 24) }
                         NowFeed(d: d, r: r).padding(.top, 40)
                         NowCards(d: d).padding(.top, 36)
@@ -133,24 +134,10 @@ private struct Others: View {
     }
 }
 
-/** What happened: a step that is ready first, then the moments, the newest on top. */
-private struct NowFeed: View {
-    let d: NowModel, r: NowRun
-    /** The rows he has seen. The newest one opens on top once the line is drawn, and again each time a new one comes. */
-    @State private var seen: Set<String>?
-    var body: some View {
-        let n = d.E.count, all = seen ?? Set((d.when == .open && !Move.less ? Array(d.E.dropLast()) : d.E).map(\.id))
-        VStack(alignment: .leading, spacing: 0) {
-            Text(d.h).f(.say, nil, .s).wraps().accessibilityAddTraits(.isHeader)
-            if !d.step.isEmpty { VStack(spacing: 8) { ForEach(d.step, id: \.k) { Ready(s: $0) } }.padding(.top, 20).padding(.bottom, 8) }
-            if n == 0 { Text(d.none).f(.name, C.ink2, .r).wraps().padding(.top, 16) } else {
-                VStack(spacing: 0) { ForEach(Array(d.E.enumerated().reversed()), id: \.element.id) { i, e in NowRow(e: e, new: i == n - 1, first: i == n - 1, open: all.contains(e.id)) } }.padding(.top, 2)
-            }
-        }
-        .onChange(of: r.look.ready, initial: true) { _, y in if seen == nil { seen = all }; if y { show() } }
-        .onChange(of: d.E.map(\.id)) { if r.look.ready { show() } }
-    }
-    private func show() { let N = Set(d.E.map(\.id)); if seen != N { withAnimation(Move.go(.timingCurve(0.32, 0.72, 0, 1, duration: 0.6))) { seen = N } } }
+/** The steps to cover that are ready, in yellow. */
+private struct Steps: View {
+    let d: NowModel
+    var body: some View { VStack(spacing: 8) { ForEach(d.step, id: \.k) { Ready(s: $0) } } }
     private struct Ready: View {
         let s: NowModel.Step1
         var body: some View {
@@ -163,13 +150,72 @@ private struct NowFeed: View {
         private var buy: some View { Text("Buy \(Fmt.num(s.q)) \(s.q == 1 ? "share" : "shares")").f(.name, Color(0x161616), .s).oneLine() }
     }
 }
+/** The list that adds up. Before the open: what already moved, the newest on top. */
+private struct NowFeed: View {
+    let d: NowModel, r: NowRun
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(d.list == nil ? d.h : d.when == .post ? "What made the day" : "Today so far").f(.say, nil, .s).wraps().accessibilityAddTraits(.isHeader)
+            if let m = d.list { NowList(m: m, day: d.dl, r: r).padding(.top, 8) } else {
+                if !d.step.isEmpty { Steps(d: d).padding(.top, 20).padding(.bottom, 8) }
+                if d.E.isEmpty { Text(d.none).f(.name, C.ink2, .r).wraps().padding(.top, 16) } else { VStack(spacing: 0) { ForEach(Array(d.E.enumerated().reversed()), id: \.element.id) { i, e in NowRow(e: e, new: i == d.E.count - 1) } }.padding(.top, 2) }
+            }
+        }
+    }
+}
+/** What made the day. All rows together are exactly the number on top. A tap on a row opens the company. */
+private struct NowList: View {
+    let m: NowModel.Made, day: String, r: NowRun
+    @State private var more = false
+    @State private var app = AppState.shared
+    var body: some View {
+        let open = more, live = r.look.live, others = m.count == 1 ? "1 other" : "\(m.count) others"
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(m.rows.enumerated()), id: \.element.k) { i, x in
+                    if i > 0 { Hair() }
+                    Button { NowStore.open(x.k) } label: { row(x.n, x.only.isEmpty ? "Shares \(Fmt.usd(x.sh, plus: true)), options \(Fmt.usd(x.op, plus: true))" : x.only, x.ev, x.v, x.p) }.buttonStyle(RowPress(radius: 0)).accessibilityHint("Opens \(x.n)")
+                }
+                if let h = m.hedge { if !m.rows.isEmpty { Hair() }; row("The hedge", "QQQ sold, and its calls", h.ev, h.v, nil) }
+                if m.count > 0 {
+                    Hair()
+                    if m.L.isEmpty { row(others, nil, nil, m.rest, nil) } else {
+                        Button { withAnimation(Move.go(.timingCurve(0.32, 0.72, 0, 1, duration: 0.6))) { more.toggle() } } label: { row(others, open ? "Tap to close" : "Tap to see more", nil, m.rest, nil) }.buttonStyle(RowPress(radius: 0))
+                        VStack(spacing: 0) {
+                            ForEach(m.L, id: \.k) { x in Button { NowStore.open(x.k) } label: { little(x.n, x.v, C.ink2) }.buttonStyle(RowPress(radius: 0)) }
+                            if m.few > 0 { little("\(m.few) smaller \(m.few == 1 ? "one" : "ones")", m.fv, C.mute) }
+                        }.padding(.bottom, 12).fixedSize(horizontal: false, vertical: true).frame(height: open ? nil : 0, alignment: .top).clipped().opacity(open ? 1 : 0).allowsHitTesting(open).accessibilityHidden(!open)
+                    }
+                }
+                Hair(color: .white.opacity(0.2))
+                HStack(alignment: .firstTextBaseline, spacing: 14) { Text("\(app.accts.count > 1 ? NowStore.acct.name : "All of it"), \(day)").wraps(); Spacer(minLength: 0); Text(Fmt.usd(m.total, plus: true)).oneLine() }.f(.name, nil, .s).padding(.vertical, 18).accessibilityElement(children: .combine)
+            }.opacity(live ? 1 : 0.35).animation(Move.go(.easeOut(duration: 0.25)), value: live)
+            if !m.also.isEmpty {
+                Text("Also today").f(.text, C.mute).oneLine().padding(.top, 28).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                ForEach(m.also, id: \.k) { x in
+                    Button { NowStore.open(x.k) } label: { HStack(alignment: .top, spacing: 14) { VStack(alignment: .leading, spacing: 5) { Text(x.n).f(.name).wraps(); What(e: x.ev) }.frame(maxWidth: .infinity, alignment: .leading); if let p = x.p { Text(Fmt.pct1(p)).f(.text, C.mute).oneLine() } }.multilineTextAlignment(.leading).padding(.vertical, 12).accessibilityElement(children: .combine) }.buttonStyle(RowPress(radius: 0)).accessibilityHint("Opens \(x.n)")
+                }
+            }
+        }
+    }
+    /** The name, how its shares and its options did, what happened; on the right the amount and the move of the stock. */
+    private func row(_ n: String, _ s: String?, _ e: NowModel.Ev?, _ v: Double, _ p: Double?) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) { Text(n).f(.name); if let s { Text(s).f(.text, C.mute).padding(.top, 2) }; if let e { What(e: e).padding(.top, 5) } }.wraps().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 2) { Text(Fmt.usd(v, plus: true)).f(.name, v.rounded() == 0 ? C.mute : C.pop(v)); if let p { Text(Fmt.pct1(p)).f(.text, C.mute) } }.oneLine()
+        }.padding(.vertical, 18).accessibilityElement(children: .combine)
+    }
+    private func little(_ n: String, _ v: Double, _ c: Color) -> some View { HStack(alignment: .firstTextBaseline, spacing: 14) { Text(n).wraps(); Spacer(minLength: 0); Text(Fmt.usd(v, plus: true)).oneLine() }.f(.text, c).padding(.vertical, 9).accessibilityElement(children: .combine) }
+    /** The dot and the few gray words. */
+    private struct What: View { let e: NowModel.Ev; var body: some View { HStack(alignment: .firstTextBaseline, spacing: 9) { Circle().fill(e.good ? C.green : C.red).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 2 }; Text(e.t).f(.text, C.ink2).wraps() } } }
+}
 private struct NowRow: View {
-    let e: NowModel.Moment1, new: Bool, first: Bool, open: Bool
+    let e: NowModel.Moment1, new: Bool
     var body: some View {
         let v = e.v.flatMap { $0.rounded() == 0 ? nil : $0 }
         Button { NowStore.open(e.k) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                if !first { Hair() }
+                if !new { Hair() }
                 Text(e.at).f(.text, new ? C.ink : C.mute).oneLine().padding(.top, 18)
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) { Text(e.t).f(.name); if !e.s.isEmpty { Text(Fmt.words(e.s)).f(.text, C.mute) } }.wraps().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -177,11 +223,11 @@ private struct NowRow: View {
                 }.padding(.top, 4).padding(.bottom, 18)
             }
         }
-        .buttonStyle(RowPress(radius: 0)).frame(height: open ? nil : 0, alignment: .bottom).clipped().opacity(open ? 1 : 0).accessibilityElement(children: .combine).accessibilityHint("Opens \(e.n)")
+        .buttonStyle(RowPress(radius: 0)).accessibilityElement(children: .combine).accessibilityHint("Opens \(e.n)")
     }
 }
 
-/** Under the list: what comes, what stands close to a line, what drives the day, and he against the market. */
+/** Under the list: what comes, what stands close to a line, and he against the market. */
 private struct NowCards: View {
     let d: NowModel
     var body: some View {
@@ -190,10 +236,6 @@ private struct NowCards: View {
             if !d.near.isEmpty { Card(l: "Close to") { VStack(alignment: .leading, spacing: 18) { ForEach(d.near, id: \.k) { x in
                 Button { NowStore.open(x.k) } label: { HStack(alignment: .top, spacing: 14) { VStack(alignment: .leading, spacing: 2) { Text(x.n).f(.name); Text(x.s).f(.text, C.mute) }.wraps().multilineTextAlignment(.leading); Spacer(minLength: 0); Text(NowModel.away(x.p)).f(.name, C.ink2, .r).oneLine() } }.buttonStyle(Press()).accessibilityElement(children: .combine).accessibilityHint("Opens \(x.n)")
             } }.padding(.top, 18) } }
-            if let x = d.drive { Card(l: "Driving today") {
-                Bars(b: x.b, c: x.z < 0 ? C.red : C.green).frame(height: 8).padding(.top, 20).accessibilityHidden(true)
-                Text(x.t).f(.say, nil, .s).wraps().padding(.top, 16); Text(Fmt.words(x.s)).f(.text, C.mute).wraps().padding(.top, 2)
-            } }
             if let x = d.vs { Card(l: "Against the market") {
                 let top = max(1e-9, x.b.max() ?? 1)
                 VStack(spacing: 0) { ForEach(0..<2, id: \.self) { i in HStack(spacing: 10) { Text(i == 0 ? "You" : "QQQ").f(.text, C.mute).oneLine().frame(minWidth: 44, alignment: .leading); GeometryReader { g in Capsule().fill(i == 0 ? C.ink : Color(0x4A4B50)).frame(width: max(2, g.size.width * 0.7 * x.b[i] / top)) }.frame(height: 8) }.frame(minHeight: 26) } }.padding(.top, 14).accessibilityHidden(true)
@@ -208,10 +250,5 @@ private struct NowCards: View {
     private struct Card<V: View>: View {
         let l: String; @ViewBuilder let v: () -> V
         var body: some View { VStack(alignment: .leading, spacing: 0) { Text(l).f(.text, C.mute).oneLine(); v() }.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: 20, leading: 20, bottom: 22, trailing: 20)).background(C.card, in: RoundedRectangle(cornerRadius: 24)).overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(C.ring, lineWidth: 1)) }
-    }
-    /** The biggest part first in color, the others gray and lighter each time. */
-    private struct Bars: View {
-        let b: [Double], c: Color
-        var body: some View { GeometryReader { g in let W = g.size.width - CGFloat(max(0, b.count - 1)) * 3, s = max(1e-9, b.reduce(0, +)); HStack(spacing: 3) { ForEach(b.indices, id: \.self) { i in UnevenRoundedRectangle(topLeadingRadius: i == 0 ? 4 : 2, bottomLeadingRadius: i == 0 ? 4 : 2, bottomTrailingRadius: i == b.count - 1 ? 4 : 2, topTrailingRadius: i == b.count - 1 ? 4 : 2).fill(i == 0 ? c : Color(0x4A4B50).opacity(1 - Double(i) * 0.22)).frame(width: max(1, W * b[i] / s)) } } } }
     }
 }

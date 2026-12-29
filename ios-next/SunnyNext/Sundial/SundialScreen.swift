@@ -37,10 +37,16 @@ struct Comes: View {
     @State private var app = AppState.shared
     var body: some View { Color.clear.onChange(of: app.at(t), initial: true) { was, n in go(was, n) }.accessibilityHidden(true) }
 }
+/** "IBKR checked", and at the right end of that line the hedge check's circle. While the check runs it opens over the line, as wide as the card. */
 private struct TodayCheck: View {
-    let c: Check?, go: () -> Void
+    let text: String, live: Bool, c: Check?, go: () -> Void
     @State private var app = AppState.shared
-    var body: some View { CheckStrip(c: c, on: app.at(.today), go: go) }
+    @State private var ck = Checker.shared
+    var body: some View {
+        let runs = c.map { ck.c?.id == $0.id && ck.k > 0 && ck.k < $0.rest } ?? false
+        HStack(spacing: 8) { Circle().fill(live ? C.gain : C.mute).frame(width: 8, height: 8); Text(text).f(.text, C.icon).wraps() }.opacity(text.isEmpty || runs ? 0 : 1).animation(Move.go(.easeOut(duration: 0.25)), value: runs)
+            .padding(.trailing, 44).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).overlay { CheckStrip(c: c, on: app.at(.today), go: go) }
+    }
 }
 /** Only this small view asks whether the page is scrolled. */
 private struct SundialTop: View { let sc: Scrolled; var body: some View { PhoneTop(line: sc.line) } }
@@ -81,7 +87,7 @@ struct TodayTab: View, Equatable {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 44) {
                     VStack(alignment: .leading, spacing: 28) {
-                        head(s.m, sync).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .topTrailing) { TodayCheck(c: chk) { app.sundial = .forecast }.padding(.leading, 92).padding(.top, 1) }
+                        head(s.m, sync, chk).frame(maxWidth: .infinity, alignment: .leading)
                         if let d = s.m { ReadCard(d: d, set: mine.set, rg: mine.rg, hide: app.hide, key: "\(a.rawValue)\(s.at?.timeIntervalSince1970 ?? 0)").equatable() }
                     }.padding(.horizontal, 20)
                     if let d = s.m { every(d).onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("sun")).minY.rounded() } action: { cards = $0 } }
@@ -99,15 +105,15 @@ struct TodayTab: View, Equatable {
     /** Another filter or search starts at the first card. Without one, the row goes back to where it was. */
     private func back() { if all, let id = p.at[a] { row.scrollTo(id: id, anchor: .leading) } else { row.scrollTo(edge: .leading) } }
 
-    private func head(_ d: SundialModel?, _ sync: SyncModel?) -> some View {
+    private func head(_ d: SundialModel?, _ sync: SyncModel?, _ chk: Check?) -> some View {
         let m = app.moment, t = Days.now(), q = Days.D(t), at = sync?.at.min()
         let when = m == .open ? Days.clock(t) : m == .pre ? "before the open" : m == .post ? "at the close" : d.map { "\(Days.weekday($0.sess))’s close" } ?? "", day = at.map { Days.D($0) == q ? "" : Days.wdays[Days.D($0).w] + " " } ?? ""
-        return VStack(alignment: .leading, spacing: 11) {
+        return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Sundial").f(.title).accessibilityAddTraits(.isHeader)
                 Text([q.wmd.replacingOccurrences(of: ",", with: ""), when, d.map { Fmt.many($0.names.count, "company", "companies") } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).f(.text, C.mute).wraps()
             }
-            HStack(spacing: 8) { Circle().fill(m == .open ? C.gain : C.mute).frame(width: 8, height: 8); Text((m == .open ? "" : "Closed · ") + (at.map { "IBKR checked \(day)\(Days.clock($0))" } ?? "")).f(.text, C.icon).wraps() }.opacity(at == nil ? 0 : 1)
+            TodayCheck(text: at.map { "\(m == .open ? "" : "Closed · ")IBKR checked \(day)\(Days.clock($0))" } ?? "", live: m == .open, c: chk) { app.sundial = .forecast }
         }
     }
 
