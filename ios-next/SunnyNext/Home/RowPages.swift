@@ -59,8 +59,19 @@ private struct NowPage: View {
 /** Every bet as a box: as big as its share, colored by how it moved. */
 private struct BookPage: View {
     let b: PhoneModel.Book
-    /** In a small box two names become the first one and how many more, never cut with dots. */
-    @ViewBuilder private func name(_ t: String, _ sm: Bool) -> some View { let p = t.components(separatedBy: " and "); if sm, p.count == 2 { ViewThatFits(in: .horizontal) { Text(t).lineLimit(1); Text("\(p[0].components(separatedBy: ", ")[0]) +\(p[0].components(separatedBy: ", ").count)").lineLimit(1) } } else { Text(t) } }
+    @Environment(\.dynamicTypeSize) private var dyn
+    /** In a small box a name goes over two lines when it can. If it still does not fit, its first word stands for it: "Energy +1". Never cut with dots. */
+    @ViewBuilder private func name(_ t: String, _ sm: Bool, _ h: CGFloat) -> some View {
+        let p = t.components(separatedBy: " and ")
+        if !sm { Text(t) } else {
+            ViewThatFits(in: .horizontal) {
+                Text(t).lineLimit(1)
+                if h >= 84 * Type.grow(dyn), let r = t.range(of: p.count == 2 ? " and " : " ") { Text(t[..<r.lowerBound] + (p.count == 2 ? " and\n" : "\n") + t[r.upperBound...]).lineLimit(2) }
+                if p.count == 2 { Text(p[0] + " +1").lineLimit(1) }
+                Text(p[0]).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+    }
     @State private var at = 0
     var body: some View {
         Lead(h: "\(b.h) bets", l: b.l)
@@ -70,11 +81,11 @@ private struct BookPage: View {
                 let w = x.r[2], h = x.r[3], sm = w < 108 || h < 73, lg = x.id < 2 && !sm && w >= 134, on = x.id == at, m = x.m ?? 0
                 Button { withAnimation(Move.go(.easeOut(duration: 0.25))) { at = x.id } } label: {
                     VStack(alignment: .leading, spacing: 0) {
-                        name(x.n, sm).f(lg ? 18 : 15, .m).lineLimit(h > 90 ? 3 : sm ? 1 : 2).multilineTextAlignment(.leading)
+                        name(x.n, sm, h).f(lg ? 18 : 15, .m).lineLimit(h > 90 ? 3 : 2).multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                         HStack(spacing: 4) { Text(Fmt.pct1(x.m)).f(lg ? 16 : 15, .m, nil, m < 0 ? .drop : .lift); Spacer(minLength: 0); if w >= 90 { Text(Fmt.fix(x.w, 0) + "%").f(lg ? 16 : 15, .r, nil, C.ink2) } }.lineLimit(1)
                     }
-                    .padding(.horizontal, sm ? 11 : 15).padding(.vertical, sm ? 9 : 13).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.horizontal, sm ? 11 : 15).padding(.vertical, sm ? min(9, max(1, (h - 4 - 42 * Type.grow(dyn)) / 2)) : 13).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background((m < 0 ? C.red : C.green).opacity(0.05 + min(1, abs(m) / top) * 0.2)).background(C.card).clipShape(RoundedRectangle(cornerRadius: 14))
                     .overlay { if on { RoundedRectangle(cornerRadius: 14).strokeBorder(C.ink, lineWidth: 2) } }.padding(2)
                 }.buttonStyle(Press(to: 0.8)).frame(width: w, height: h).offset(x: x.r[0], y: x.r[1])

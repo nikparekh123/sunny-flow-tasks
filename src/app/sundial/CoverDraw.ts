@@ -2,7 +2,7 @@
 // design's cover-board.js). Who belongs where and the sums come from coverage-rules.ts. It only shows. Nothing here can place an order.
 import { cost, filters, hits, sorted, TIMES, type Line } from '../../../supabase/functions/sunny-pages/coverage-rules';
 import { price, usd } from '../lib/fmt';
-import { cm, DIM, far, html, I2, INK, MU, pr, pts, sp, Y, type S1 } from './StepsDraw';
+import { cm, DIM, far, html, I2, INK, MU, over, pr, pts, sp, Y, type S1 } from './StepsDraw';
 
 export type Show = 'all' | 'now' | 'close' | 'weeks';
 /** What he picked: the filter, how far ahead, the open row, and whether the covered ones show one by one. */
@@ -38,7 +38,7 @@ const FOC = 'all:unset;box-sizing:border-box;';
 function row(z: Z, st: Pick, i: number) {
   const o = z.o, id = keyOf(o), on = st.open === id, weeks = st.f === 'weeks' && z.amt > 0, can = o.miss > 0, hot = z.g === 'now', soon = z.g === 'close', w = can ? what(z) : (['Covered', '', MU] as const);
   // the time filter adds up every step inside it, so the rows add up to the sentence
-  const amt = weeks ? usd(z.amt) : can && o.steps.length ? usd(cost(o.hit.length ? o.hit : o.next ? [o.next] : [])) : '', under = weeks && z.soon.length > 1 ? `${cm(z.sh)} shares, ${z.soon.length} steps` : w[1], off = hot || !can ? '' : far(o.away);
+  const amt = weeks ? usd(z.amt) : can && o.steps.length ? usd(cost(o.hit.length ? o.hit : o.next ? [o.next] : [])) : '', under = weeks && z.soon.length > 1 ? `${cm(z.sh)} shares, ${z.soon.length} steps` : w[1], off = !can || o.state === 'noview' ? '' : o.state === 'past' ? over(o, o.sets[0].k) : o.hit.length ? over(o, o.hit[o.hit.length - 1].p) : far(o.away);
   const held = `${cm(o.cs)}${o.cs === 1 ? ' call, ' : ' calls, '}${o.in.sh ? `${cm(o.in.sh)} shares` : `${cm(o.in.cb)} ${o.in.cb === 1 ? 'call' : 'calls'} bought`}`;
   const chev = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${MU}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;display:block;visibility:${can ? 'visible' : 'hidden'};transform:rotate(${on ? 180 : 0}deg)"><path d="M5 9l7 7 7-7"></path></svg>`;
   const mark = `<span aria-hidden="true" style="flex:none;width:9px;height:9px;border-radius:50%;box-sizing:border-box;${hot ? `background:${Y}` : soon ? `border:2px solid ${Y}` : can ? `border:1.5px solid ${MU}` : `background:${DIM}`}"></span>`;

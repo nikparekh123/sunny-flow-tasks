@@ -6,8 +6,8 @@ nonisolated struct Opt: Sendable, Equatable { let K: Double, d: Double, q: Doubl
 nonisolated struct Co: Sendable, Equatable { let t: String, n: String, S: Double, sh: Double, legs: [Opt], b: [String: Double], bet: String?, w: Double; init(_ j: J) { t = j["t"].s; n = j["n"].s; S = j["S"].d; sh = j["sh"].d; legs = j["legs"].a.map { Opt($0) }; b = j["b"].o.mapValues(\.d); bet = j["bet"].str; w = j["w"].d } }
 nonisolated struct Driver: Sendable, Equatable, Identifiable {
     enum Kind: String, Sendable { case bet, all, index, factor }
-    let id: String, k: Kind, own: Bool, tk: [String], w: Double?, at: Double, pts: Bool, mx: Double, step: Double, sig: Double, ix: [Double], link: Double?, mkt: Double?
-    init(_ j: J) { id = j["id"].s; k = Kind(rawValue: j["k"].s) ?? .factor; own = j["own"].yes; tk = j["tk"].strs; w = j["w"].n; at = j["at"].d; pts = j["pts"].yes; mx = max(0.01, j["mx"].d); step = max(0.01, j["step"].d); sig = j["sig"].d; ix = ["QQQ", "SPY", "IWM"].map { j["ix"][$0].d }; link = j["link"].n; mkt = j["mkt"].n }
+    let id: String, k: Kind, own: Bool, /** what the bet is called */ n: String?, /** "fall", not "falls" */ many: Bool, tk: [String], w: Double?, at: Double, pts: Bool, mx: Double, step: Double, sig: Double, ix: [Double], link: Double?, mkt: Double?
+    init(_ j: J) { id = j["id"].s; k = Kind(rawValue: j["k"].s) ?? .factor; own = j["own"].yes; n = j["n"].str; many = j["many"].some ? j["many"].yes : true; tk = j["tk"].strs; w = j["w"].n; at = j["at"].d; pts = j["pts"].yes; mx = max(0.01, j["mx"].d); step = max(0.01, j["step"].d); sig = j["sig"].d; ix = ["QQQ", "SPY", "IWM"].map { j["ix"][$0].d }; link = j["link"].n; mkt = j["mkt"].n }
 }
 nonisolated struct Hedge: Sendable, Equatable {
     enum State: String, Sendable { case none, start, run, close }

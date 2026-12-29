@@ -12,7 +12,8 @@ const BEGAN = '2026-12-29', RATE = 0.053;
 const VIEW: Record<string, View> = { extremely_bullish: 2, bullish: 1, neutral: 0, bearish: -1, extremely_bearish: -2 };
 const vOf = (x: string | null | undefined): View | null => (x == null ? null : VIEW[x] ?? null);
 /** `iv` = how much the stock usually moves in a year, in percent, from the option prices of the next month. */
-export type Row = Out & { b: 'S' | 'N'; in: In; iv: number };
+/** `was` = the close before the last one, only while the last close is today's: a step above it closed above for the first time today. */
+export type Row = Out & { b: 'S' | 'N'; in: In; iv: number; was: number | null };
 type Ev = { at: string; day: string } & ({ e: 'trade'; t: Trade } | { e: 'view'; was: View | null; now: View | null });
 
 /** The day in New York and whether it is after the close, so a change at night counts from that evening's close. */
@@ -80,7 +81,7 @@ function one(s: Src, b: 'S' | 'N', t: string, px: number, iv: number | null, rat
     const Z = setsOf(input(st, x.at, c, c)); for (const a of added) { const z = Z.find((w) => w.k === a.k) ?? [...Z].reverse().find((w) => w.k <= a.k) ?? null; if (z && a.k <= z.k * 1.1 + 1e-9) { if (base[String(a.k)] != null && base[String(z.k)] == null) base[String(z.k)] = base[String(a.k)]; a.k = z.k; } }
   }
   look = view; const i = input(st, null, last[1], px);
-  return { b, in: i, ...plan(i) };
+  return { b, in: i, ...plan(i), was: last[0] === parts(s.now).day ? C[C.length - 2]?.[1] ?? null : null };
 }
 
 /** Every position's steps, by ticker: one row for each account that holds it, Sunny first. */

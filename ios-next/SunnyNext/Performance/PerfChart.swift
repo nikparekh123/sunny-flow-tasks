@@ -20,6 +20,8 @@ import SwiftUI
     @ObservationIgnored private var bars: Double?
     @ObservationIgnored private var side = 0.0
     @ObservationIgnored private var wide = 102.0
+    /** the size of the names beside the lines, the same for all of them */
+    @ObservationIgnored private var small = 15.0
     @ObservationIgnored private var grown = 0.0
     @ObservationIgnored private var grownKey = ""
     @ObservationIgnored private var born = false
@@ -40,7 +42,7 @@ import SwiftUI
     func show(_ v: PerfView, key k: String) {
         self.v = v; key = k; near = nil; dates = v.X.count > 4 ? v.X.enumerated().filter { $0.offset % 2 == 0 }.map(\.element) : v.X; if let a = at, a >= v.days { at = nil }; L = v.lines(nil)
         // a word that does not fit beside the lines makes them a little shorter; nothing is ever cut
-        wide = min(126, max(102, 15 + (L.map { l in l.n.split(separator: " ").map { Double(Type.width(String($0), 15, .r)) }.max() ?? 0 }.max() ?? 0))); names = [:]; wake()
+        let most = L.map { Self.most(Self.halves($0.n, 87)) }.max() ?? 0; wide = min(126, max(102, 15 + most.rounded(.up))); names = [:]; small = most > 111 ? (15 * 111 / most * 2).rounded(.down) / 2 : 15; wake()
     }
     func hides(_ h: Bool) { if hide != h { hide = h; wake() } }
     func sized(_ z: CGSize) { if size != z { size = z; names = [:]; wake() } }
@@ -106,9 +108,13 @@ import SwiftUI
     private func now(_ G: PerfView) -> Int { at ?? finger.map { day($0, size.width - side, G.days) } ?? G.days }
     /** A name in one line, or in two when it is longer than the room beside the lines. */
     private func name(_ n: String) -> [String] {
-        if let a = names[n] { return a }; let room = wide - 15; var o = [String]()
-        for w in n.split(separator: " ").map(String.init) { if let l = o.last, o.count > 1 || Type.width("\(l) \(w)", 15, .r) <= room { o[o.count - 1] = "\(l) \(w)" } else { o.append(w) } }
-        names[n] = o; return o
+        if let a = names[n] { return a }; let o = Self.halves(n, wide - 15); names[n] = o; return o
+    }
+    private static func most(_ a: [String]) -> Double { a.map { Double(Type.width($0, 15, .r)) }.max() ?? 0 }
+    /** Two lines at most, broken where the longer one is shortest. */
+    private static func halves(_ n: String, _ room: Double) -> [String] {
+        let W = n.split(separator: " ").map(String.init); if W.count < 2 || most([n]) <= room { return [n] }
+        return (1..<W.count).map { [W[..<$0].joined(separator: " "), W[$0...].joined(separator: " ")] }.min { most($0) < most($1) } ?? [n]
     }
 
     // ---- the picture
@@ -162,7 +168,7 @@ import SwiftUI
             guard let y = s.y, L.contains(where: { $0.id == s.l.id }) else { continue }; let a = min(1, s.a * 1.3) * (ptr ? 1 : Ease.cl((s.g - 0.55) * 4)); if a < 0.01 { continue }
             let gw = s.q > 0.5, w: Type.W = gw ? .s : .m, t = cash(s.r), c = gw ? (s.r < 0 ? Color(0xF5927C) : Color(PerfNames.white)) : Self.lit(s.l, s.r) ?? (s.l.pop || s.l.tail ? Color(PerfNames.white) : C.ink2)
             var fz = gw && s.l.big ? 19.0 : 15; let tw = Type.width(t, fz, w); if tw > room { fz = (fz * room / tw * 2).rounded(.down) / 2 }   // a long number gets smaller, never cut
-            Ink.text(g, t, fz, w, c.opacity(a), x: lx, y: y + 1); for (i, n) in name(s.l.n).enumerated() { Ink.text(g, n, 15, .r, C.mute.opacity(a), x: lx, y: y + 18 + Double(i) * 17) }
+            Ink.text(g, t, fz, w, c.opacity(a), x: lx, y: y + 1); for (i, n) in name(s.l.n).enumerated() { Ink.text(g, n, small, .r, C.mute.opacity(a), x: lx, y: y + 18 + Double(i) * 17) }
         }
     }
     /** One gradient for the whole area, never strips: the color goes softly from left to right, and one fade from the top down into the black. */

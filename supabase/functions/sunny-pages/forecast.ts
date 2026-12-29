@@ -4,6 +4,7 @@ import { booksOf, nameOf, nyDate, r2, spanOf, type Acct, type Src } from './src.
 import { companies, cover, hedge, hedgeMove, hundred, mostYouCanLose, ownMoney, positions } from './forecast-sums.ts';
 import { check } from './forecast-check.ts';
 import { planner } from './forecast-planner.ts';
+import { betsOf } from './bets.ts';
 
 const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
 export const forecast = (src: Src, acct: Acct) => {
@@ -19,12 +20,13 @@ export const forecast = (src: Src, acct: Acct) => {
   // the strip shows about two months, the hedge can be on for longer: its whole result comes from every day it was on
   const all = on && h.since ? spanOf(src, acct, h.since, sess) : null;
   const cs = companies(src, acct), cv = cover(src, h, acct), past = (f.past ?? []) as any[], size = f.hedge.size || 0, k = size > 0 ? h.asked / size : 0;
+  const nb = new Map(betsOf(src, acct).map((b) => [b.id, b]));
   const part = (f.drivers as any[]).filter((d) => d.kind === 'bet'), pct = hundred(part.map((d) => Number(d.money) || 0));
   return {
     at: f.at, day: today, sess, live, own: Math.round(ownMoney(src, acct)), n: positions(src, acct), holder: acct === 'T' && h.state !== 'none' ? (h.who === 'N' ? 'Nicolay' : 'Sunny') : null,
     max: mostYouCanLose(src, acct), q10: Math.round(hedgeMove(h, -0.1)), cover: cv,
     hedge: { ...h, bars, tr: q.trI, now, endI: q.endI, days, sum: all && { b: all.usd - all.hedge, h: all.hedge } },
-    drivers: (f.drivers as any[]).map((d) => ({ id: d.id, k: d.kind, own: !!d.own, tk: d.kind === 'bet' ? d.tk : [], w: d.kind === 'bet' ? pct[part.indexOf(d)] : null, at: d.at, pts: !!d.pts, mx: d.mx, step: d.step, sig: d.sig, ix: d.ix, link: d.link ?? null, mkt: d.mkt ?? null })),
+    drivers: (f.drivers as any[]).map((d) => ({ id: d.id, k: d.kind, own: !!d.own, ...(d.kind === 'bet' && !d.own && nb.get(d.id) ? { n: nb.get(d.id)!.n, many: nb.get(d.id)!.many } : {}), tk: d.kind === 'bet' ? d.tk : [], w: d.kind === 'bet' ? pct[part.indexOf(d)] : null, at: d.at, pts: !!d.pts, mx: d.mx, step: d.step, sig: d.sig, ix: d.ix, link: d.link ?? null, mkt: d.mkt ?? null })),
     cs: cs.map((x) => ({ ...x, S: r2(x.S), n: nameOf(src, x.t), w: Math.round(x.w), b: Object.fromEntries(Object.entries(x.b).map(([i, v]) => [i, r4(v)])) })),
     // a replayed period with the hedge on by its own rule, at the size asked for (the server replays its own size)
     past: past.map((p) => ({ t: p.t, from: p.from, to: p.to, q: p.q, a: p.a, b: h.state === 'none' ? null : Math.round(p.a + (p.b - p.a) * k) })),

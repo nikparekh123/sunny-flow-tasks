@@ -4,7 +4,8 @@
  * itself, so its cover is the hedge's cover. It looks at the book on screen: in Together both accounts, whoever holds the hedge.
  */
 import { booksOf, money, nameOf, sum, type Acct, type Src } from './src.ts';
-import { betName, companies, cover, hedgeMove, hundred, mostYouCanLose, positions, type Hedge } from './forecast-sums.ts';
+import { companies, cover, hedgeMove, hundred, mostYouCanLose, positions, type Hedge } from './forecast-sums.ts';
+import { betsOf } from './bets.ts';
 
 const MAIN = ['QQQ', 'SPY', 'IWM'], SECT = ['XLK', 'XLC', 'XLY', 'XLP', 'XLV', 'XLF', 'XLI', 'XLE', 'XLB', 'XLU', 'XLRE'];
 const n0 = (v: number) => Math.round(v).toLocaleString('en-US'), pc = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`;
@@ -68,7 +69,8 @@ export function check(src: Src, h: Hedge, acct: Acct) {
   const M = mostYouCanLose(src, acct), hs = src.holdings.filter((x) => (booksOf(acct) as string[]).includes(x.book_id) && x.leg !== 'hedge');
   const px = new Map(companies(src, acct).map((x) => [x.t, x.S])), sh = sum(hs.filter((x) => x.kind === 'share'), (x) => x.qty * (px.get(x.ticker) ?? x.price)), dl = sum(hs, (x) => x.delta_shares * (px.get(x.ticker) ?? 0));
   const all = (f.bets as any[]).filter((b) => b.names?.length), whole = hundred(all.map((b) => Number(b.money) || 0)), bets = all.map((b, i) => ({ ...b, money: whole[i] })), real = bets.filter((b) => b.id !== 'own').sort((x, y) => y.money - x.money), own = bets.find((b) => b.id === 'own'), rest = real.slice(2);
-  const said = [...real.slice(0, 2).map((b) => `${betName(src, b.names)} ${b.money}%`), ...(rest.length === 1 ? [`${betName(src, rest[0].names)} ${rest[0].money}%`] : rest.length ? [`${rest.length} smaller bets ${sum(rest, (b) => b.money)}%`] : []), ...(own ? [`on their own ${own.money}%`] : [])];
+  const nb = new Map(betsOf(src, acct).map((b) => [b.id, b.n])), called = (b: any) => nb.get(b.id) ?? b.names.slice(0, 2).map((t: string) => nameOf(src, t)).join(' and ');
+  const said = [...real.slice(0, 2).map((b) => `${called(b)} ${b.money}%`), ...(rest.length === 1 ? [`${called(rest[0])} ${rest[0].money}%`] : rest.length ? [`${rest.length} smaller bets ${sum(rest, (b) => b.money)}%`] : []), ...(own ? [`on their own ${own.money}%`] : [])];
   const parts = [h.short ? `short ${n0(h.short)}` : '', h.calls ? `${n0(h.calls)} calls` : '', h.puts ? `${n0(h.puts)} puts` : ''].filter(Boolean);
   return {
     // the page plays the run once for each new reason

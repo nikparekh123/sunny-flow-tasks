@@ -11,7 +11,7 @@ const p1 = (x: number) => pct1(x, false), H0 = 396, MOST = 7, GRAY = '74,77,83';
 const HUE = ['61,60,66', '58,49,45', '47,55,51', '45,53,63', '60,56,44', '56,48,58', '50,58,58'];
 interface Bucket { k: string; t: string; now: number; /** its share when bought: only a bet has one */ was?: number; hue: string; ms: [string, number][]; /** the small ones, drawn as one block */ rest?: true }
 function buckets(data: Data): Bucket[] {
-  const all = data.bets.flatMap((b): Bucket[] => (b.id === 'own' ? b.ms.map((m) => ({ k: `own:${m[0]}`, t: m[0], now: m[1], hue: GRAY, ms: [m] })) : [{ k: b.id, t: b.ms.length > 1 ? `Moves with ${b.ms[0][0]}` : b.ms[0][0], now: b.now, was: b.was, hue: HUE[(+b.id.slice(1) - 1) % HUE.length], ms: b.ms }])).sort((a, b) => b.now - a.now);
+  const all = data.bets.flatMap((b): Bucket[] => (b.id === 'own' ? b.ms.map((m) => ({ k: `own:${m[0]}`, t: m[0], now: m[1], hue: GRAY, ms: [m] })) : [{ k: b.id, t: b.ms.length > 1 ? b.n ?? `Moves with ${b.ms[0][0]}` : b.ms[0][0], now: b.now, was: b.was, hue: HUE[(+b.id.slice(1) - 1) % HUE.length], ms: b.ms }])).sort((a, b) => b.now - a.now);
   const small = all.slice(MOST); if (small.length < 2) return all;
   const ms = small.flatMap((b) => b.ms).sort((a, b) => b[1] - a[1]);
   // the last one takes what rounding leaves over, so what stands on the card adds up to 100.0%
@@ -54,7 +54,7 @@ export function PanelAllocation({ data }: { data: Data }) {
                         <span style={{ alignSelf: "end", display: "flex", flexDirection: "column", gap: "2px", minWidth: "0", containerType: "inline-size" }}>
                           {c.B.map((b, i) => (
                             <span key={i} title={b.tip} className={b.wrap === 'wrap' ? 'al-b' : 'al-b al-1'} style={{ flex: "none", boxSizing: "border-box", height: b.h, borderRadius: b.r, background: c.bg, color: v.T.ink, padding: b.p, display: "flex", flexWrap: b.wrap, justifyContent: "space-between", alignItems: b.ai, alignContent: b.ac, gap: "0 6px", overflow: "hidden", fontSize: b.fs, lineHeight: "16px", fontWeight: "600", whiteSpace: "nowrap" }}>
-                              <span style={{ minWidth: "0", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }}>{b.nm}</span>
+                              {/* a name that does not fit drops to a second line nobody sees, so it is left out, never cut */}<span style={{ minWidth: "0", maxWidth: "100%", height: "16px", overflow: "hidden", whiteSpace: "normal" }}>{"\u200B"}<span style={{ display: "inline-block", whiteSpace: "nowrap" }}>{b.nm}</span></span>
                               <span className="al-v" style={{ fontWeight: "500", opacity: ".82" }}>{b.v}</span>
                             </span>))}
                         </span>

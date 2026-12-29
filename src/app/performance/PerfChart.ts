@@ -23,7 +23,7 @@ interface S { l: L; from: number[]; v: number[]; to: number[]; src: number[]; a:
 export function mountPerf(box: HTMLElement, get: () => Feed): Chart {
   const cv = document.createElement('canvas'), c = cv.getContext('2d')!, sheet = document.createElement('canvas'), glass = document.createElement('canvas'), mem = new Map<string, S>();
   cv.style.cssText = 'display:block;width:100%;height:100%'; cv.setAttribute('aria-hidden', 'true'); box.textContent = ''; box.appendChild(cv);
-  let R: [number, number] | null = null, raf = 0, dead = false, born = false, seen = false, W = 0, H = 0, z = 1, last = 0, hx: number | null = null, J0: number | null = null, BA: number | null = null, RT = 0, BS = '', BG = 0, LB = 0, rm = less();
+  let R: [number, number] | null = null, raf = 0, dead = false, born = false, seen = false, W = 0, H = 0, z = 1, last = 0, hx: number | null = null, J0: number | null = null, BA: number | null = null, RT = 0, named: unknown = null, long = 0, BS = '', BG = 0, LB = 0, rm = less();
   const smp = (v: number[]) => { const s = { n: '', p: v }, o = new Array<number>(N); for (let i = 0; i < N; i++) o[i] = val(s, i / (N - 1)); o[N - 1] = v[v.length - 1]; return o; };
 
   /** One gradient for the whole area, never strips: the color goes softly from left to right, and one fade from the top down into the black. */
@@ -50,7 +50,10 @@ export function mountPerf(box: HTMLElement, get: () => Feed): Chart {
     const to = (a: number, b: number, e: number) => { const n = a + (b - a) * k; if (Math.abs(b - n) < e) return b; mv = true; return n; };
     BA = BA == null ? (G.sticks.length ? 1 : 0) : to(BA, G.sticks.length ? 1 : 0, 0.004); const strip = 66 * BA, bot = H - 34 - strip; LB = bot;
     // many lines in a low window: the name stands beside its number, not under it, and the lines give it the room
-    const tight = G.L.filter((l) => l.lab).length * 36 > H - 34 - (G.sticks.length ? 66 : 0) - top + 26; RT = RT ? to(RT, tight ? WIDE : RIGHT, 0.5) : tight ? WIDE : RIGHT; const x1 = W - RT;
+    const tight = G.L.filter((l) => l.lab).length * 36 > H - 34 - (G.sticks.length ? 66 : 0) - top + 26;
+    // a long name makes the lines a little shorter, it is never cut
+    if (named !== G.L) { named = G.L; c.font = `400 13px ${F}`; long = Math.ceil(Math.max(0, ...G.L.filter((l) => l.lab).map((l) => c.measureText(l.n).width))); }
+    const side = tight ? Math.max(WIDE, Math.min(long, 240) + 96) : Math.max(RIGHT, Math.min(long, 240) + 23); RT = RT ? to(RT, side, 0.5) : side; const x1 = W - RT;
 
     // ---- where every line is on its way to
     let lo = 0, hi = 0; const ids = new Set<string>(); for (const l of G.L) { ids.add(l.id); for (const v of l.v) { if (v < lo) lo = v; if (v > hi) hi = v; } } const sp = hi - lo || 1; lo -= sp * 0.04; hi += sp * 0.05;

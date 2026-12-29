@@ -3,6 +3,7 @@ import { ACCTS, booksOf, closedDay, nameOf, nyParts, r2, type Acct, type Build, 
 import { fieldOf, label } from './research-field.ts';
 import { KK, P2, moveOf, stories, thin, yearLevel, type One } from './research-story.ts';
 import { nextOf, reportOf } from './research-report.ts';
+import { betsOf } from './bets.ts';
 
 const N0 = (v: number) => Math.round(v).toLocaleString('en-US');
 const p1 = (v: number) => `${Math.abs(v).toFixed(Math.abs(v) >= 0.995 || Math.abs(v) < 0.005 ? 1 : 2)}%`, sg = (v: number) => (v < 0 ? '−' : '+');
@@ -73,14 +74,12 @@ function fairOf(s: Src, t: string, rep: number | null): One['fair'] {
 }
 /** The same number as on Sundial: how far the price still has to go to his lowest fair value (Nik, 28 Dec 2026). */
 const fairSay = (p: number, f: One['fair']) => (!f ? null : p < f.lo ? `${Math.max(1, Math.round((f.lo / p - 1) * 100))}% to go` : p > f.hi ? `${Math.max(1, Math.round((p / f.hi - 1) * 100))}% over` : 'In range');
-/** Which bet a company belongs to: the group moves with its largest member; the color goes by the size of the bet. */
+/** Which bet a company belongs to, by its name; the color goes by the size of the bet. */
 const TINT = ['b0', 'b3', 'b5', 'b7', 'b2', 'b8', 'b6', 'b1'];
 function betOf(s: Src, acct: Acct, n: any): { l: string; c: string } {
   if (!n.shares) return { l: n.callsBought || n.callsSold ? 'Calls only' : 'On its own', c: 'b9' };
-  const B = (s.sd[acct].collar.bets ?? []) as any[], i = B.filter((b) => b.id !== 'own').findIndex((b) => b.names.includes(n.t));
-  if (i < 0) return { l: 'On its own', c: 'b9' };
-  const g = B.filter((b) => b.id !== 'own')[i].names as string[], big = (t: string) => Number(s.sd[acct].collar.names.find((x: any) => x.t === t)?.value) || 0, top = [...g].sort((a, b) => big(b) - big(a)), other = top[0] === n.t ? top[1] : top[0];
-  return { l: other ? `Moves with ${say(s, other)}` : 'On its own', c: TINT[i] ?? 'b9' };
+  const B = ((s.sd[acct].collar.bets ?? []) as any[]).filter((b) => b.id !== 'own'), i = B.findIndex((b) => b.names.includes(n.t)); if (i < 0) return { l: 'On its own', c: 'b9' };
+  return { l: betsOf(s, acct).find((b) => b.id === B[i].id)!.n, c: TINT[i] ?? 'b9' };
 }
 
 // ---- one company ----

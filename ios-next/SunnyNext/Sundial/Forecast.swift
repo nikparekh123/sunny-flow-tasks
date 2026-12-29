@@ -66,7 +66,7 @@ private struct Sentence: View {
     enum W: String { case what, time, hedge }
     let p: ForecastModel, D: Driver, amt: Double, span: Calc.Span, can: Bool, hg: Bool, tap: (W) -> Void
     var body: some View {
-        let many = D.k == .bet, it = D.id == "usd" || D.id == "y10" ? "the " + Fc.label(p, D).lowercased() : named[D.id].map { D.k == .factor ? $0.0.lowercased() : $0.0 } ?? (D.own ? "those on their own" : many ? Calc.and(D.tk.prefix(2).map { Fc.name(p, $0) }) : "the whole book")
+        let many = D.k == .bet && D.many, it = D.id == "usd" || D.id == "y10" ? "the " + Fc.label(p, D).lowercased() : named[D.id].map { D.k == .factor ? $0.0.lowercased() : $0.0 } ?? (D.own ? "those on their own" : D.k == .bet ? D.n ?? Calc.and(D.tk.prefix(2).map { Fc.name(p, $0) }) : "the whole book")
         let verb = amt < 0 ? (many ? "fall" : "falls") : amt > 0 ? (many ? "rise" : "rises") : many ? "do not move" : "does not move"
         var s = AttributedString("If "); s += press(it, .what); s += AttributedString(" \(verb) ")
         if amt != 0 { var n = AttributedString(Fc.amt(D, amt, sign: false)); n.foregroundColor = C.ink; s += n; s += AttributedString(" ") }
@@ -74,7 +74,7 @@ private struct Sentence: View {
         return Text(s).f(24, .m, tr: -0.015, C.mute).lineSpacing(9).tint(C.ink).fixedSize(horizontal: false, vertical: true)
             .environment(\.openURL, OpenURLAction { u in if let w = W(rawValue: u.host() ?? "") { tap(w) }; return .handled })
     }
-    private func press(_ t: String, _ w: W) -> AttributedString { var a = AttributedString(t.replacingOccurrences(of: " ", with: "\u{00A0}")); a.link = URL(string: "say://\(w.rawValue)"); a.foregroundColor = C.ink; a.underlineStyle = Text.LineStyle(pattern: .solid, color: C.dim); return a }
+    private func press(_ t: String, _ w: W) -> AttributedString { var a = AttributedString(t.contains(" and ") ? t : t.replacingOccurrences(of: " ", with: "\u{00A0}")); a.link = URL(string: "say://\(w.rawValue)"); a.foregroundColor = C.ink; a.underlineStyle = Text.LineStyle(pattern: .solid, color: C.dim); return a }
 }
 /** One line of a panel: the name, what it is, and a fact on the right. */
 private struct PickRow: View {
@@ -101,10 +101,10 @@ private struct PickWhat: View {
             VStack(spacing: 0) { ForEach(p.drivers.filter { k.contains($0.k) }) { d in PickRow(l: title(d), s: sub(d), r: right(d), on: d.id == on) { go(d.id) } } }.padding(.horizontal, -12)
         }
     }
-    private func title(_ d: Driver) -> String { d.id == "usd" || d.id == "y10" ? "The " + Fc.label(p, d).lowercased() : d.k == .bet && !d.own ? Calc.and(d.tk.prefix(2).map { Fc.name(p, $0) }) : Fc.label(p, d) }
+    private func title(_ d: Driver) -> String { d.id == "usd" || d.id == "y10" ? "The " + Fc.label(p, d).lowercased() : d.k == .bet && !d.own ? d.n ?? Calc.and(d.tk.prefix(2).map { Fc.name(p, $0) }) : Fc.label(p, d) }
     private func sub(_ d: Driver) -> String {
         switch d.k {
-        case .bet: if d.own { return Fc.some(p, d, 2) }; let rest = d.tk.dropFirst(2).map { Fc.name(p, $0) }; return rest.isEmpty ? "" : rest.count > 2 ? "With \(rest[0]) and \(rest.count - 1) more" : "With " + Calc.and(Array(rest))
+        case .bet: if d.own || d.n != nil { return Fc.some(p, d, 2) }; let rest = d.tk.dropFirst(2).map { Fc.name(p, $0) }; return rest.isEmpty ? "" : rest.count > 2 ? "With \(rest[0]) and \(rest.count - 1) more" : "With " + Calc.and(Array(rest))
         case .all: return "All \(p.n) companies together"
         case .index: return d.id == "iwm" ? "Small companies" : named[d.id]?.1 ?? ""
         case .factor: return ""

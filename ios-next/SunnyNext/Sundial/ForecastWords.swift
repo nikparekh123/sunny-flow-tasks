@@ -10,7 +10,7 @@ nonisolated enum Fc {
     static func part(_ w: Double) -> String { w < 1 ? "Under 1" : Fmt.fix(w, 0) }
     static func amt(_ d: Driver, _ v: Double, sign: Bool = true) -> String { (!sign || v == 0 ? "" : v < 0 ? Fmt.minus : "+") + (d.pts ? Fmt.fix(abs(v), 2) + " pt" : Fmt.fix(abs(v), 0) + "%") }
     static func name(_ p: ForecastModel, _ t: String) -> String { p.cs.first { $0.t == t }?.n ?? t }
-    static func label(_ p: ForecastModel, _ d: Driver) -> String { d.k == .bet ? (d.own ? "On their own" : d.tk.prefix(2).map { name(p, $0) }.joined(separator: ", ")) : d.k == .all ? "Whole book" : named[d.id]?.0 ?? d.id }
+    static func label(_ p: ForecastModel, _ d: Driver) -> String { d.k == .bet ? (d.own ? "On their own" : d.n ?? d.tk.prefix(2).map { name(p, $0) }.joined(separator: ", ")) : d.k == .all ? "Whole book" : named[d.id]?.0 ?? d.id }
     static func some(_ p: ForecastModel, _ d: Driver, _ max: Int) -> String { let a = d.tk.map { name(p, $0) }; return a.count > max + 1 ? "\(a.prefix(max).joined(separator: ", ")) and \(a.count - max) more" : a.joined(separator: ", ") }
     /** "+1.4%" beside the web's sp(). */
     static func sp(_ v: Double) -> String { Cards.sg(v, 1) }
@@ -19,7 +19,7 @@ nonisolated enum Fc {
 struct FcSaid {
     let said: String, verb: String, head: String, about: String, state: String, hot: Bool, link: String, note: String, weak: Bool, rows: [(String, String)], mine: String
     init(_ p: ForecastModel, _ D: Driver, _ amt: Double, _ span: Calc.Span, _ R: Calc.Result, hg: Bool, a: Acct) {
-        let h = p.hedge!, can = h.state != .none, many = D.k == .bet; said = many ? (D.own ? "Those on their own" : Calc.and(D.tk.prefix(2).map { Fc.name(p, $0) })) : Fc.label(p, D)
+        let h = p.hedge!, can = h.state != .none, many = D.k == .bet && D.many; said = D.k == .bet ? (D.own ? "Those on their own" : D.n ?? Calc.and(D.tk.prefix(2).map { Fc.name(p, $0) })) : Fc.label(p, D)
         let LIM = Fmt.hidden ? "$25K" : Fmt.usd(25000).replacingOccurrences(of: ".0", with: ""), deep = R.book < -25000, still = R.net < -25000
         verb = amt < 0 ? (many ? "fall" : "falls") : amt > 0 ? (many ? "rise" : "rises") : many ? "do not move" : "does not move"
         head = "\(said) \(verb)" + (amt != 0 ? " \(Fc.amt(D, amt, sign: false)) \(span.say)" : ""); hot = deep || (hg && still)

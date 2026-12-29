@@ -142,7 +142,5 @@ export function mostYouCanLose(s: Src, a: Acct) {
 /** The account's own money now (what every percent is of). */
 export const ownMoney = (s: Src, a: Acct) => booksOf(a).reduce((x, b) => { const d = s.accountDays.filter((r) => r.book_id === b); return x + (d.length ? d[d.length - 1].value : 0); }, 0);
 export const positions = (s: Src, a: Acct) => new Set(s.holdings.filter((h) => booksOf(a).includes(h.book_id) && h.leg !== 'hedge').map((h) => h.ticker)).size;
-/** A bet's name is its two biggest companies: "SpaceX and Nvidia". */
-export const betName = (s: Src, ts: string[]) => ts.slice(0, 2).map((t) => nameOf(s, t)).join(' and ');
 /** Whole percents that still add up to 100: what rounding leaves goes to the parts that lost the most by it. */
 export function hundred(a: number[]) { const f = a.map(Math.floor), left = Math.round(a.reduce((x, y) => x + y, 0)) - f.reduce((x, y) => x + y, 0); a.map((v, i) => [v - f[i], i]).sort((x, y) => y[0] - x[0]).slice(0, Math.max(0, left)).forEach(([, i]) => { f[i]++; }); return f; }

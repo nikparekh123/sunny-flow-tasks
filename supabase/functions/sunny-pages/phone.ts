@@ -10,6 +10,7 @@ import { averages, basis, canBuy, canSell, movers, setup, three } from './blend-
 import { economy, inflation, reports, world } from './blend-world.ts';
 import { now } from './blend-now.ts';
 import { steps } from './steps.ts';
+import { dollars } from './steps-rules.ts';
 import { stories } from './stories.ts';
 import { paths } from './stories-who.ts';
 
@@ -23,7 +24,7 @@ const on = (w: string) => (w === 'today' || w === 'tomorrow' ? w : `on ${w}`);
 /** The one card: only when something needs him. A step first, then a company that fell enough to buy, then one that rose enough to sell calls. */
 function need(x: Ctx, mo: Mo) {
   const k = basis(x, mo), when = k === 'w' ? 'this week' : k === 'p' ? 'before the open' : words(x, 'd').on, up = Object.entries(steps(x.s, x.a, x.N.map((n) => ({ t: n.t, price: Number(n.c.price), iv: n.c.ivUsual ?? n.c.iv ?? null })))).flatMap(([t, L]) => L.filter((r) => r.awake).map((r) => ({ t, r })));
-  if (up.length) { const T = [...new Set(up.map((q) => nameOf(x.s, q.t)))]; return { t: `${few(T, 2)} passed a step`, s: up[0].r.say as string, c: 'y', to: up[0].t }; }
+  if (up.length) { const T = [...new Set(up.map((q) => nameOf(x.s, q.t)))]; const r = up[0].r, at = r.state === 'past' ? r.sets[0].k : Math.max(...r.steps.filter((q) => q.st === 'reached').map((q) => q.p)), new_ = r.was != null && r.was <= at, who = (one: string, more: string) => (T.length > 1 ? `${T[0]} ${more}` : one); return { t: `${few(T, 2)} passed a step`, s: new_ ? `${who('C', 'c')}losed above ${dollars(at)} today` : r.in.px > at ? `${who('A', 'is a')}bove ${dollars(at)} now` : r.say, c: 'y', to: up[0].t }; }
   const pick = (f: (n: Name, k: Basis) => boolean, z: number) => x.N.filter((n) => f(n, k)).sort((p, q) => (q.mv[k]! - p.mv[k]!) * z)[0], b = pick(canBuy, -1), s = pick(canSell, 1);
   if (b) return { t: `${b.nm} is down ${pc(Math.abs(b.mv[k]!), false)}`, s: `Down enough to buy, ${when}`, c: 'r', to: b.t };
   if (s) return { t: `${s.nm} is up ${pc(s.mv[k]!, false)}`, s: `Up enough to sell calls, ${when}`, c: 'g', to: s.t };

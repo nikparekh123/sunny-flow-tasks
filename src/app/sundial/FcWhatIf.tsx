@@ -27,9 +27,9 @@ const rgba = (r: string, a: number) => `rgba(${r},${a})`, RD = '255,61,82', GN =
 export function WhatIf({ p, acct }: { p: Pack; acct: Acct; hide: boolean }) {
   const [dr, setDr] = useState(''), [hgOn, setHg] = useState(true), [tf, setTf] = useState('d'), [am, setAm] = useState<Record<string, number>>({});
   const D = p.drivers.find((x) => x.id === dr) ?? p.drivers[0], h = p.hedge, can = h.state !== 'none', hg = can && hgOn, name = useMemo(() => new Map(p.cs.map((c) => [c.t, c.n])), [p]);
-  const label = (d: Driver) => (d.k === 'bet' ? (d.own ? 'On their own' : d.tk.slice(0, 2).map((t) => name.get(t) ?? t).join(', ')) : d.k === 'all' ? 'Whole book' : NAME[d.id]?.[0] ?? d.id);
-  // in a sentence: "SpaceX and Nvidia fall", "Companies on their own fall", "QQQ falls"
-  const many = D.k === 'bet', said = D.k === 'bet' ? (D.own ? 'Those on their own' : and(D.tk.slice(0, 2).map((t) => name.get(t) ?? t))) : label(D);
+  const label = (d: Driver) => (d.k === 'bet' ? (d.own ? 'On their own' : d.n ?? d.tk.slice(0, 2).map((t) => name.get(t) ?? t).join(', ')) : d.k === 'all' ? 'Whole book' : NAME[d.id]?.[0] ?? d.id);
+  // in a sentence: "AI and space fall", "Software falls", "Those on their own fall", "QQQ falls"
+  const many = D.k === 'bet' && (D.many ?? true), said = D.k === 'bet' ? (D.own ? 'Those on their own' : D.n ?? and(D.tk.slice(0, 2).map((t) => name.get(t) ?? t))) : label(D);
   const amt = am[D.id] ?? D.at, span = SPANS.find((x) => x[0] === tf)!, put = (v: number) => setAm((a) => ({ ...a, [D.id]: Math.max(-D.mx, Math.min(D.mx, Math.round(v * 100) / 100)) }));
   const R = useMemo(() => whatIf(p, D, amt, span[2]), [p, D, amt, span]), bets = p.drivers.filter((x) => x.k === 'bet');
   const shown = hg ? R.net : R.book, LIM = usd(25000).replace('.0', ''), deep = R.book < -25000, still = R.net < -25000;

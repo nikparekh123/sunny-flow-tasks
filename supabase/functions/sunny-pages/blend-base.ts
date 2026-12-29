@@ -1,12 +1,12 @@
 /** What every part of the lower Home page starts from: the day it is, his companies with their moves, and his bets. */
 import { booksOf, nameOf, nyDate, nyParts, sum, type Acct, type Holding, type Src } from './src.ts';
-import { betName } from './forecast-sums.ts';
+import { betsOf } from './bets.ts';
 import { momentOf, monday, plus, prevDay, trading, wdl, type Mo } from './blend-cal.ts';
 
 /** p = before the bell, d = the last session, w = the week of the last session */
 export type Basis = 'p' | 'd' | 'w';
 export interface Name { t: string; nm: string; /** % of his shares */ w: number; val: number; sh: number; mv: Record<Basis, number | null>; u: number; c: any; H: Holding[] }
-export interface Unit { nm: string; kind: 'bet' | 'own' | 'calls'; tk: string[]; w: number; mv: Record<Basis, number | null> }
+export interface Unit { nm: string; kind: 'bet' | 'own' | 'calls'; /** "are", not "is" */ many?: boolean; tk: string[]; w: number; mv: Record<Basis, number | null> }
 export interface Ctx { s: Src; a: Acct; c: any; f: any; mo: Mo; day: string; min: number; lday: string; sess: string; base: string; books: string[]; N: Name[]; by: Map<string, Name>; U: Unit[]; live: boolean; today: boolean; hasPre: boolean }
 
 /** r4 is for every percent the page prints: it rounds once, on the page. r1 and r2 are for shapes and for sums of printed numbers. */
@@ -53,8 +53,8 @@ export function context(s: Src, a: Acct): Ctx | null {
   const size = (tk: string[]) => sum(tk.map((t) => by.get(t)!), (n) => n.w), order = (tk: string[]) => tk.filter((t) => by.get(t)?.sh).sort((p, q) => by.get(q)!.w - by.get(p)!.w);
   const mvOf = (tk: string[], k: Basis) => { const L = tk.map((t) => by.get(t)!).filter((n) => n.mv[k] != null), W = sum(L, (n) => n.w); return L.length ? (W ? sum(L, (n) => n.w * n.mv[k]!) / W : sum(L, (n) => n.mv[k]!) / L.length) : null; };
   const unit = (nm: string, kind: Unit['kind'], tk: string[]): Unit => ({ nm, kind, tk, w: size(tk), mv: { p: mvOf(tk, 'p'), d: mvOf(tk, 'd'), w: mvOf(tk, 'w') } });
-  const groups = (c.bets as any[]).filter((b) => b.id !== 'own').map((b) => order(b.names)).filter((t) => t.length), inG = new Set(groups.filter((g) => g.length > 1).flat());
-  const U = [...groups.filter((g) => g.length > 1).map((g) => unit(betName(s, g), 'bet', g)), ...held.filter((n) => !inG.has(n.t)).map((n) => unit(n.nm, 'own', [n.t]))].sort((p, q) => q.w - p.w);
+  const groups = betsOf(s, a).map((b) => ({ ...b, tk: order(b.tk) })).filter((b) => b.tk.length > 1), inG = new Set(groups.flatMap((b) => b.tk));
+  const U = [...groups.map((b) => ({ ...unit(b.n, 'bet', b.tk), many: b.many })), ...held.filter((n) => !inG.has(n.t)).map((n) => unit(n.nm, 'own', [n.t]))].sort((p, q) => q.w - p.w);
   const co = N.filter((n) => !(n.sh > 0)).map((n) => n.t); if (co.length) U.push(unit('Calls only', 'calls', co));
   U.forEach((u, i) => u.tk.forEach((t) => { by.get(t)!.u = i; }));
   return { s, a, c, f, mo, day, min, lday, sess, base, books, N, by, U, live: mo === 'open' && sess === day, today: sess === lday, hasPre: N.filter((n) => n.mv.p != null).length > N.length / 2 };

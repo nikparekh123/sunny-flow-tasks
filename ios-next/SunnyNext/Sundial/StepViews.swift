@@ -19,9 +19,11 @@ nonisolated extension S1 {
     }
     static func shown(_ A: [S1]) -> [S1] { let L = A.filter { $0.o.cs > 0 }; return L.isEmpty ? Array(A.prefix(1)) : L }
     static func awake(_ A: [S1]) -> Bool { A.contains { $0.o.awake } }
+    /** "Closed above $193 today", then "Above $193 now". */
+    private static func at(_ s: S1, _ p: String) -> String { let w = s.over(s.top); return w.isEmpty ? "Closed above \(p)" : cap(w).replacingOccurrences(of: " it ", with: " \(p) ") }
     static func tell(_ A: [S1], _ nm: String) -> String {
         "\(nm). " + shown(A).map { s in
-            (s.who.isEmpty ? "" : "\(s.who): ") + (s.o.awake ? (s.o.state == "past" ? "Closed above the \(pr(s.top)) strike, \(Fmt.com(s.o.miss)) shares missing" : "Closed above \(pr(s.top)). \(s.hit.count > 1 ? "" : "Step: ")\(s.got)") : s.o.miss > 0 && s.next != nil ? "Next step \(pr(s.next!.p)), \(shs(s.next!.q)), \(away(s.o.away))" : s.said)
+            (s.who.isEmpty ? "" : "\(s.who): ") + (s.o.awake ? (s.o.state == "past" ? "\(at(s, "the \(pr(s.top)) strike")), \(Fmt.com(s.o.miss)) shares missing" : "\(at(s, pr(s.top))). \(s.hit.count > 1 ? "" : "Step: ")\(s.got)") : s.o.miss > 0 && s.next != nil ? "Next step \(pr(s.next!.p)), \(shs(s.next!.q)), \(away(s.o.away))" : s.said)
         }.joined(separator: ". ") + ". Open it"
     }
 }
@@ -90,7 +92,7 @@ struct StepUnder: View {
         func row(_ a: String, _ b: String) -> some View { HStack(spacing: 10) { Text(a).f(15, .r, 20, C.mute); Spacer(minLength: 0); Text(b).f(15, .s, 20).fit(0.8) } }
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack { Text(s.nm).f(17, .s, 24, tr: -0.01, bk); Spacer(); Text("Reached").f(15, .s, 20, bk) }
+                HStack { Text(s.nm).f(17, .s, 24, tr: -0.01, bk).fit(0.8); Spacer(minLength: 10); Text(s.over(s.top).isEmpty ? "Reached" : S1.cap(s.over(s.top))).f(15, .s, 20, bk).fixedSize() }
                 Text(S1.pr(s.top)).f(44, .s, 50, tr: -0.035, bk).padding(.top, 8)
                 ForEach(up) { x in Text((two ? "\(x.who): " : "") + x.got).f(up.count > 1 ? 14 : 15, .m, up.count > 1 ? 20 : 21, bk).fit(0.8) }
             }.lineLimit(1).padding(.horizontal, 22).padding(.vertical, 20).frame(maxWidth: .infinity, alignment: .leading).background(C.yellow)

@@ -17,7 +17,7 @@ nonisolated struct Plan: Sendable, Equatable {
 }
 nonisolated struct Picked: Sendable, Equatable { let t: String, n: String, S: Double, r: [Double?], put: Put?, none: Bool, sh: Double, pu: Double }
 nonisolated struct PlanSum: Sendable { let rb: Double, cost: Double, puts: Double, most: Double, worst: Double, more: Double }
-nonisolated struct PlanCard: Sendable { let t: String, sum: PlanSum, join: (names: [String], w: Double, top: [String])? }
+nonisolated struct PlanCard: Sendable { let t: String, sum: PlanSum, join: (n: String?, names: [String], w: Double, top: [String])? }
 nonisolated struct PlanBook: Sendable { let now: Double, worst0: Double, asked: Double, cards: [PlanCard], all: PlanSum? }
 extension Calc {
     /** The link two companies' daily moves have, recent days counting more, as Sundial reads it. */
@@ -72,10 +72,10 @@ extension Calc {
             return PlanSum(rb: r2(realBets(ws, link)), cost: cost, puts: puts, most: most, worst: D.min() ?? 0, more: needOf(h, D, P.q, P.Q) - size0)
         }
         // the bet it moves with most, when that link is 0.3 or more
-        func joins(_ r: Picked) -> (names: [String], w: Double, top: [String])? {
+        func joins(_ r: Picked) -> (n: String?, names: [String], w: Double, top: [String])? {
             var best: (v: Double, b: Driver, top: [String])?
             for b in p.drivers where b.k == .bet && !b.own { let L = b.tk.filter { $0 != r.t }.map { ($0, link(r.t, $0)) }.enumerated().sorted { $0.element.1 != $1.element.1 ? $0.element.1 > $1.element.1 : $0.offset < $1.offset }.map(\.element); guard !L.isEmpty else { continue }; let v = L.reduce(0) { $0 + $1.1 } / Double(L.count); if v >= 0.3, best == nil || v > best!.v { best = (v, b, L.prefix(2).map(\.0)) } }
-            return best.map { (Array($0.b.tk.prefix(2)), $0.b.w ?? 0, $0.top) }
+            return best.map { ($0.b.n, Array($0.b.tk.prefix(2)), $0.b.w ?? 0, $0.top) }
         }
         return PlanBook(now: r2(realBets(P.rb, link)), worst0: P.P.min() ?? 0, asked: P.asked, cards: rows.map { PlanCard(t: $0.t, sum: one([$0]), join: joins($0)) }, all: rows.isEmpty ? nil : one(rows))
     }

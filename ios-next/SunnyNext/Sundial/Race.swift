@@ -46,7 +46,7 @@ struct Ladder: View {
             case .step(let x):
                 let on = x.st == .reached || x.st == .next, r = x.p / s.i.px, c = x.st == .done ? C.ink : Self.rail
                 line(52, up: c, down: c) { StepDot(st: x.st, s: 24, n: x.n, bg: bg).background(Circle().fill(bg).padding(-4)) } price: { Text(S1.pr(x.p)).f(18, .s, 25, x.st == .done ? C.mute : C.ink) } mid: { Text(S1.and(x.q, x.u)).f(16, .r, 22, on ? C.ink : C.ink2).fixedSize(horizontal: false, vertical: true) }
-                    end: { if x.st == .reached { Text("Reached").f(15, .s, 21, C.yellow) } else { Text(x.st == .done ? "Done" : r < 1 ? "Above it now" : Fmt.fix((r - 1) * 100, r >= 2 ? 0 : 1) + "%").f(16, .r, 22, C.mute) } }
+                    end: { if x.st == .reached { Text(s.over(x.p).isEmpty ? "Reached" : S1.cap(s.over(x.p))).f(15, .s, 21, C.yellow) } else { Text(x.st == .done ? "Done" : r < 1 ? "Above it now" : Fmt.fix((r - 1) * 100, r >= 2 ? 0 : 1) + "%").f(16, .r, 22, C.mute) } }
             case .strike(let k):
                 line(48, up: Self.rail, down: Self.rail, wide: true) { Flag(last: false).padding(.vertical, 3).background(bg).frame(width: 24, alignment: .leading) } price: { Text("\(S1.pr(k.k)) strike").f(16, .m, 22, C.ink2) } mid: { EmptyView() } end: { Text("\(Fmt.com(k.q)) missing").f(16, .r, 22, C.mute) }
             }
@@ -68,8 +68,8 @@ struct StepDetail: View, Equatable {
         let o = s.o, t = s.hit.first ?? s.next, past = o.state == "past"
         VStack(alignment: .leading, spacing: 0) {
             Group {
-                if past, let k = o.sets.first { head("Past the strike", true, S1.pr(k.k), "\(Fmt.com(o.miss)) shares still missing") }
-                else if let t, !s.quiet { let r = t.st == .reached; head(r ? "Reached" : "Next step", r, S1.pr(t.p), S1.and(t.q, t.u) + (r ? "" : ", " + S1.away(o.away))) }
+                if past, let k = o.sets.first { head("Past the strike", true, S1.pr(k.k), ["\(Fmt.com(o.miss)) shares still missing", s.over(k.k)].filter { !$0.isEmpty }.joined(separator: ", ")) }
+                else if let t, !s.quiet { let r = t.st == .reached; head(r ? "Reached" : "Next step", r, S1.pr(t.p), [S1.and(t.q, t.u), r ? s.over(t.p) : S1.away(o.away)].filter { !$0.isEmpty }.joined(separator: ", ")) }
                 else { Text(o.say).f(17, .m, 24, C.ink2) }
                 if o.out > 0 { Text("Over the limit, so every step is smaller. \(Fmt.com(o.out)) shares are left out.").f(16, .r, 22, C.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 12) }
             }

@@ -7,6 +7,7 @@ import { wdl } from './blend-cal.ts';
 import { booksOf, dayOf, money, monthOf, nameOf, nyDate, r2, targetOf, weekOf, type Acct, type Build, type Src } from './src.ts';
 import { steps } from './steps.ts';
 import { bookMove, companies, cover, hedge, hedgeMove, ivOf, mostYouCanLose, optMove, type Opt } from './forecast-sums.ts';
+import { betsOf } from './bets.ts';
 
 type Row = Record<string, any>;
 const r4 = (x: number) => Math.round(x * 1e4) / 1e4;   // percentages leave here with four decimals; the page rounds them once
@@ -161,7 +162,7 @@ export const sundial: Build = (s, acct) => {
   ];
   // the board's groups, each company's part of the money in shares worked out here, so nothing is rounded twice
   const by = new Map(raw.filter((n) => n.shares > 0).map((n) => [n.t, n])), tot = (k: string) => [...by.values()].reduce((x, n) => x + Math.max(0, Number(n[k]) || 0), 0), worth = tot('value'), cost = tot('cost'), of = (t: string, k: string, all: number) => (all > 0 ? (100 * Math.max(0, Number(by.get(t)?.[k]) || 0)) / all : 0);
-  const bets = (c.bets as Row[]).map((b) => { const T = b.names as string[]; return { id: b.id, now: r4(T.reduce((x, t) => x + of(t, 'value', worth), 0)), was: r4(T.reduce((x, t) => x + of(t, 'cost', cost), 0)), ms: T.map((t) => [called(s, t), r4(of(t, 'value', worth))] as const).sort((x, y) => y[1] - x[1]) }; }).filter((b) => b.now > 0);
+  const nb = new Map(betsOf(s, acct).map((b) => [b.id, b.n])), bets = (c.bets as Row[]).map((b) => { const T = b.names as string[]; return { id: b.id, ...(nb.has(b.id) ? { n: nb.get(b.id) } : {}), now: r4(T.reduce((x, t) => x + of(t, 'value', worth), 0)), was: r4(T.reduce((x, t) => x + of(t, 'cost', cost), 0)), ms: T.map((t) => [called(s, t), r4(of(t, 'value', worth))] as const).sort((x, y) => y[1] - x[1]) }; }).filter((b) => b.now > 0);
   const ps = (from: string) => s.legDays.some((l) => l[3] === 'puts_sold' && books.includes(l[0]) && l[1] >= from && l[1] <= d.day);
   // a hedge closed today still has its part of the day, so the parts add up
   const hz = hedgeOf(s, acct), has = d.parts.he !== 0 || (!!hz && hd(d.day));

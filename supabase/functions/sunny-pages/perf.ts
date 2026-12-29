@@ -11,6 +11,7 @@
 import { closes, quote } from './blend-base.ts';
 import { label, sectorOf } from './performance.ts';
 import { booksOf, dayOf, nameOf, nyParts, sum, type Acct, type Build, type Src } from './src.ts';
+import { betsOf } from './bets.ts';
 
 const LEG: Record<string, number> = { shares: 0, calls_bought: 1, calls_sold: 2, puts_sold: 2, puts_bought: 3 };
 /** The funds he can compare with. Never a single company. */
@@ -79,7 +80,7 @@ export const perf: Build = (s, acct) => {
   for (const l of s.legDays) if (books.includes(l[0]) && l[3] !== 'hedge') moved.set(l[2], (moved.get(l[2]) ?? 0) + Math.abs(l[8]));
   for (const n of last.names) if (!moved.has(n.t)) moved.set(n.t, 0);
   const T = [...moved.keys()].sort((a, b) => (info.get(b)?.money ?? -1) - (info.get(a)?.money ?? -1) || moved.get(b)! - moved.get(a)!), in_ = new Set(T);
-  const bets = (board.bets as any[]).filter((b) => b.id !== 'own').map((b) => T.filter((t) => (b.names as string[]).includes(t))).filter((g) => g.length > 1).map((g) => [`${nameOf(s, g[0])} bet`, g]);
+  const bets = betsOf(s, acct).map((b) => [b.n, T.filter((t) => b.tk.includes(t))] as const).filter((b) => b[1].length > 1);
 
   // ---- the day IBKR has not reported yet
   let day: unknown = null;

@@ -20,10 +20,10 @@ nonisolated struct StepOut: Sendable, Equatable {
 }
 /** One account's row for a company, as the server sent it. */
 nonisolated struct StepRow: Sendable, Equatable {
-    let b: String, i: StepIn, o: StepOut, /** the usual move in a year from the option prices, in percent */ iv: Double
+    let b: String, i: StepIn, o: StepOut, /** the usual move in a year from the option prices, in percent */ iv: Double, /** the close before the last one, only while the last close is today's */ was: Double?
     init(_ j: J) {
         func st(_ k: String) -> [Step] { j[k].a.map { Step(p: $0["p"].d, q: $0["q"].d, u: $0["u"].d, st: .init(rawValue: $0["st"].s) ?? .waiting, k: $0["k"].d, n: $0["n"].i) } }
-        b = j["b"].s; i = StepIn(j["in"]); iv = j["iv"].d; let g = j["goal"]
+        b = j["b"].s; i = StepIn(j["in"]); iv = j["iv"].d; was = j["was"].n; let g = j["goal"]
         o = StepOut(state: j["state"].s, awake: j["awake"].yes, say: j["say"].s, tone: j["tone"].s, cs: j["cs"].d, miss: j["miss"].d, sets: j["sets"].a.map { SetK(k: $0["k"].d, q: $0["q"].d, f: $0["f"].d) }, steps: st("steps"), done: st("done"), out: j["out"].d, cost: j["cost"].d, away: j["away"].n, warm: j["warm"].yes, goal: g.some ? Goal(p: g["p"].d, held: g["held"].d, add: g["add"].d, left: g["left"].d, fee: g["fee"].d, all: g["all"].d) : nil)
     }
 }
@@ -88,8 +88,11 @@ nonisolated enum StepsRules {
 }
 /** The steps of one company in one account, as they stand with his view of this moment. */
 nonisolated struct S1: Sendable, Equatable, Identifiable {
-    let t: String, nm: String, who: String, b: String, view: Int?, i: StepIn, o: StepOut, iv: Double
+    let t: String, nm: String, who: String, b: String, view: Int?, i: StepIn, o: StepOut, iv: Double; var was: Double? = nil
     var id: String { t + b }
+    /** A price the stock closed above. On the day itself it says so, from the next day on it says where the stock is (Nik, 28 December 2026). */
+    func over(_ p: Double) -> String { i.close <= p ? "" : was.map { $0 <= p } ?? false ? "closed above it today" : i.px > p ? "above it now" : "" }
+    static func cap(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
     var next: Step? { o.steps.first { $0.st == .next } }
     var hit: [Step] { o.steps.filter { $0.st == .reached } }
     static func of(_ rows: [StepRow]?, _ t: String, _ nm: String, _ m: Mine) -> [S1] {
@@ -97,7 +100,7 @@ nonisolated struct S1: Sendable, Equatable, Identifiable {
         return L.map { r in
             var o = r.o, i = r.i
             if m.v != r.i.view { i.view = m.v; i.base = Dictionary(r.o.sets.map { (StepsRules.key($0.k), r.i.close) }, uniquingKeysWith: { a, _ in a }); o = StepsRules.plan(i) }
-            return S1(t: t, nm: nm, who: L.count > 1 ? (r.b == "S" ? "Sunny" : "Nicolay") : "", b: r.b, view: m.v, i: i, o: o, iv: r.iv)
+            return S1(t: t, nm: nm, who: L.count > 1 ? (r.b == "S" ? "Sunny" : "Nicolay") : "", b: r.b, view: m.v, i: i, o: o, iv: r.iv, was: r.was)
         }
     }
 }

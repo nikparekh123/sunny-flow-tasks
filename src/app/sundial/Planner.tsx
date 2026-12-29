@@ -93,7 +93,7 @@ function Body({ p, plan, extra }: { p: Pack; plan: Plan; extra: [string, string,
   const top = Math.max(...p.drivers.filter((x) => x.k === 'bet' && !x.own).map((x) => x.w ?? 0)), nm = (t: string) => held.get(t)?.n ?? t;
 
   const card = ({ r, k, w, days }: (typeof ready)[number]) => {
-    const c = k && B.cards.find((x) => x.r.t === r.t), H = held.get(r.t), dd = c ? c.rb - B.now : 0, bet = c?.j ? c.j.b.tk.slice(0, 2).map(nm).join(', ') : '';
+    const c = k && B.cards.find((x) => x.r.t === r.t), H = held.get(r.t), dd = c ? c.rb - B.now : 0, bet = c?.j ? c.j.b.n ?? c.j.b.tk.slice(0, 2).map(nm).join(', ') : '';
     const verdict = c ? (dd >= 0.02 ? 'Helps' : dd <= -0.02 ? 'Hurts' : 'No change') : w?.s === 'gone' ? 'Not found' : w?.s === 'down' ? 'Not in yet' : 'Working it out', joins = !c ? '' : H ? `Adds to ${H.n}` : c.j ? `Joins ${bet}` : 'On its own';
     const months = Math.max(1, Math.round(days / 21)), why = !c ? (w?.s === 'gone' ? `We couldn’t find ${r.t}. Check the spelling.` : w?.s === 'down' ? 'Can’t look it up right now. Try again.' : 'Working it out.')
       : [H ? `You already hold it, so this makes ${H.n} bigger${c.j ? `. It moves with ${and(c.j.top.map(nm))}` : ''}.` : c.j ? `It moves with ${and(c.j.top.map(nm))}, so it ${dd >= 0.02 ? 'spreads the book less than it looks' : (c.j.b.w ?? 0) >= top ? 'adds to your biggest bet' : 'adds to a bet you already hold'}.` : dd >= 0.02 ? 'It moves with nothing you hold, so it spreads the book.' : dd <= -0.02 ? 'It is big next to the rest, so the book leans on it more.' : 'It moves on its own, but the position is small.',

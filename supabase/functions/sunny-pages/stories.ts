@@ -4,7 +4,7 @@
  * The limits are at the top. Kinds are numbered as in the design's list (02-HOME-AND-STORIES), account stories by name.
  */
 import { booksOf, dayOf, money, monthOf, nameOf, nyDate, nyParts, spanOf, sum, weekOf, type Acct, type Leg, type Src } from './src.ts';
-import { betName, hedge, ownMoney, positions } from './forecast-sums.ts';
+import { hedge, ownMoney, positions } from './forecast-sums.ts';
 import { closeOn, closes, context, num as word, quote, weekMove, type Ctx, type Unit } from './blend-base.ts';
 import { moreStories } from './stories-more.ts';
 import { weave, whose } from './stories-who.ts';
@@ -384,7 +384,7 @@ function bets(s: Src, x: Ctx, wk: boolean, past: boolean, over: string, pts: (t:
   const mix = (u: Unit): number[] | null => { const L = u.tk.map((t) => ({ w: x.by.get(t)!.w, p: pts(t) })).filter((r): r is { w: number; p: number[] } => !!r.p), W = sum(L, (r) => r.w); if (!L.length || !(W > 0)) return null; const n = 40, at = (p: number[], f: number) => { const q = f * (p.length - 1), i = Math.min(p.length - 2, Math.floor(q)); return p[i] + (p[i + 1] - p[i]) * (q - i); }; const p = Array.from({ length: n + 1 }, (_, i) => sum(L, (r) => r.w * at(r.p, i / n)) / W); if (u.mv[k] != null) p[n] = u.mv[k]!; return thin(p); };
   if (B.length === 3) {
     const L = B.map((u) => ({ n: u.nm, p: mix(u) })).filter((l): l is { n: string; p: number[] } => !!l.p).sort((p, q) => last(q.p) - last(p.p)); if (L.length < 3) return null;
-    const a = L[0], z = L[2], u = last(a.p), d = last(z.p), w = u > 0 && d < 0 ? (past ? `${a.n} rose, ${z.n} fell` : `${a.n} are up, ${z.n} are down`) : u > 0 ? (past ? `all rose, ${a.n} most` : `all are up, ${a.n} most`) : past ? `all fell, ${z.n} most` : `all are down, ${z.n} most`, o = u > 0 ? L : [...L].reverse();
+    const be = (n: string) => (B.find((q) => q.nm === n)?.many ? 'are' : 'is'), a = L[0], z = L[2], u = last(a.p), d = last(z.p), w = u > 0 && d < 0 ? (past ? `${a.n} rose, ${z.n} fell` : `${a.n} ${be(a.n)} up, ${z.n} ${be(z.n)} down`) : u > 0 ? (past ? `all rose, ${a.n} most` : `all are up, ${a.n} most`) : past ? `all fell, ${z.n} most` : `all are down, ${z.n} most`, o = u > 0 ? L : [...L].reverse();
     return { id: 'bets', w: `Your 3 big bets ${over}: ${w}`, c: u > 0 ? 'g' : 'r', o: over, l: o };
   }
   const N = x.N.filter((n) => n.mv[k] != null), L = N.map((n) => ({ n: s.companies[n.t]?.kind === 'etf' ? n.t : nameOf(s, n.t), p: pts(n.t) })).filter((l): l is Line => !!l.p).sort((p, q) => end(q) - end(p)); if (N.length < 2 || N.length > 6 || L.length !== N.length) return null;
@@ -419,4 +419,4 @@ function whatIf(s: Src, a: Acct, x: Ctx): [Q | null, Q | null] {
   return [call(nth(C, 0)), O.length ? more(nth(O.filter((r) => r.t !== nth(C, 0)!.t), 0)) : C.length > 1 ? call(nth(C, 1)) : null];
 }
 const ok2 = (A: (Line | null)[]) => A.filter((l): l is Line => !!l);
-export { back, betName };
+export { back };

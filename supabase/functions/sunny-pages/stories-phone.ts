@@ -56,7 +56,7 @@ const RULES: Rule[] = [
   [re('(.+) led the sectors( this week| today| this month)?, you (.+)'), (_, a, b, c) => `${a} led${b ?? ''}, you ${c.replace('were near the bottom', 'near the bottom').replace('beat them all', 'beat them all')}`],
   [re('(.+?) leads? the sectors( this week| today| this month)?, you (.+)'), (_, a, b, c) => `${a} lead${b ?? ''}, you ${c}`],
   [re('Your 3 big bets( this week| today| this month)?: all (rose|fell), .+'), (_, b, c) => `Your 3 big bets all ${c}${b ?? ''}`],
-  [re('Your 3 big bets(?: this week| today| this month)?: (.+) are up, (.+) are down'), (_, a, b) => `${a} up, ${b} down`],
+  [re('Your 3 big bets(?: this week| today| this month)?: (.+) (?:is|are) up, (.+) (?:is|are) down'), (_, a, b) => `${a} up, ${b} down`],
   [re('(Sunny|Nicolay) had the better week, (up|down) ~P, (Sunny|Nicolay) (rose|fell) ~P'), (_, a, b, c, d, e, f) => `${a} ${b === 'up' ? '+' : '−'}${c}, ${d} ${e === 'rose' ? '+' : '−'}${f}`],
   [re('(Sunny|Nicolay) ended (up|down) ~P, (Sunny|Nicolay) ended (up|down) ~P'), (_, a, b, c, d, e, f) => `${a} ${b === 'up' ? '+' : '−'}${c}, ${d} ${e === 'up' ? '+' : '−'}${f}`],
   [re('(.+) ended the week (up|down) ~P, .+'), (_, a, b, c) => `${a} ${b === 'up' ? '+' : '−'}${c} this week`],

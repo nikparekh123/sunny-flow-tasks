@@ -95,12 +95,13 @@ struct CoverageTab: View, Equatable {
         }
     }
     private func short(_ L: [String]) -> String { L.count > 3 ? "\(L[0]), \(L[1]) and \(L.count - 2) more" : L.count < 2 ? L.joined() : L.dropLast().joined(separator: ", ") + " and " + L[L.count - 1] }
+    private func also(_ a: String, _ b: String) -> String { b.isEmpty ? a : "\(a), \(b)" }
     /** What a row says: the line under the name, and the words on the right with their color. */
     private func words(_ z: Cover.Line) -> (under: String, right: String, usd: String) {
         let s = z.s, o = s.o, H = s.hit, weeks = f == .weeks && z.amt > 0, usd = weeks ? z.amt : Cover.cost(H.isEmpty ? s.next.map { [$0] } ?? [] : H), m = o.steps.isEmpty ? "" : Fmt.usd(usd), many = weeks && z.soon.count > 1 ? "\(Fmt.com(z.sh)) shares, \(z.soon.count) steps" : ""
-        if o.state == "past" { return (many.isEmpty ? "\(Fmt.com(o.miss)) shares missing" : many, "Past \(S1.pr(o.sets[0].k))", m) }
+        if o.state == "past" { return (also(many.isEmpty ? "\(Fmt.com(o.miss)) shares missing" : many, s.over(o.sets[0].k)), "Past \(S1.pr(o.sets[0].k))", m) }
         if o.state == "noview" { return ("\(Fmt.com(o.miss)) shares missing", "Set your view", "") }
-        if let l = H.last { return (many.isEmpty ? S1.and(H.reduce(0) { $0 + $1.q }, H.reduce(0) { $0 + $1.u }) : many, "Reached \(S1.pr(l.p))", m) }
+        if let l = H.last { return (also(many.isEmpty ? S1.and(H.reduce(0) { $0 + $1.q }, H.reduce(0) { $0 + $1.u }) : many, s.over(l.p)), "Reached \(S1.pr(l.p))", m) }
         return (many.isEmpty ? s.next.map { "Step at \(S1.pr($0.p)), \(S1.shs($0.q))" } ?? "" : many, S1.away(o.away), m)
     }
     @ViewBuilder private func row(_ z: Cover.Line) -> some View {
