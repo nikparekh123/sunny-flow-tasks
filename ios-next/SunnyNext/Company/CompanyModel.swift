@@ -26,7 +26,7 @@ nonisolated struct Trace: Sendable {
         let a = abs(v), m = v < 0 ? Fmt.minus : ""; func one() -> String { let t = Fmt.fix(a, 1); return t.hasSuffix(".0") ? String(t.dropLast(2)) : t }
         switch unit {
         case "": return Fmt.pct(v)
-        case "B": return m + (a >= 100 ? "$\(Fmt.com(a))B" : "$\(Fmt.fix(a, 1))B")
+        case "B": return m + (a < 0.0995 ? "$\(Fmt.com((a * 1000).rounded()))M" : a >= 100 ? "$\(Fmt.com(a))B" : "$\(Fmt.fix(a, 1))B")
         case "M": return "\(m)$\(Fmt.com(a))M"
         case "$": return Fmt.price(v)
         case "m": return "\(m)\(one())M"
@@ -71,15 +71,9 @@ nonisolated struct CompanyModel: PageModel {
     }
 }
 
-/** One dot on a price line: its place, and the place of its words, which are kept apart when two prices are close (0 to 1). */
-nonisolated struct Spot: Sendable { let l: String, v: Double, at: Double, lx: Double, first: Bool, last: Bool }
-nonisolated func along(_ D: [(String, Double)], edge: (String, String) -> Double, mid: Double) -> [Spot] {
+/** One dot on a price line: its place, 0 to 1. */
+nonisolated struct Spot: Sendable { let l: String, v: Double, at: Double, first: Bool, last: Bool }
+nonisolated func along(_ D: [(String, Double)]) -> [Spot] {
     guard let lo = D.first?.1, let hi = D.last?.1 else { return [] }
-    let n = D.count - 1, X = D.map { hi == lo ? 0 : ($0.1 - lo) / (hi - lo) * 100 }; var L = X
-    if n > 0 { for _ in 0..<60 { for i in 1...n {
-        let o = (i == 1 || i == n ? edge(D[i - 1].0, D[i].0) : mid) - (L[i] - L[i - 1]); if o <= 0 { continue }
-        let l0 = i == 1, r0 = i == n
-        if l0, !r0 { L[i] += o } else if r0, !l0 { L[i - 1] -= o } else if !l0 { L[i] += o / 2; L[i - 1] -= o / 2 }
-    } } }
-    return D.indices.map { Spot(l: D[$0].0, v: D[$0].1, at: X[$0] / 100, lx: L[$0] / 100, first: $0 == 0, last: $0 == n) }
+    return D.indices.map { Spot(l: D[$0].0, v: D[$0].1, at: hi == lo ? 0 : (D[$0].1 - lo) / (hi - lo), first: $0 == 0, last: $0 == D.count - 1) }
 }

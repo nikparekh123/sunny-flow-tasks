@@ -12,11 +12,12 @@ nonisolated enum Cover {
     struct Line: Equatable, Sendable, Identifiable { let s: S1, g: Group, soon: [Step], amt: Double, sh: Double; var id: String { s.id } }
     static func cost(_ L: [Step]) -> Double { L.reduce(0) { $0 + $1.p * $1.q } }
 
-    /** One group each. Now: a step is reached, the strike is passed, or he has no view yet. Close: the next step is within 2%. Weeks: inside
+    /** One group each. Inside a group the closest comes first, then the most dollars of reached steps, then the name: nothing that changes
+        with the time he picks, so a row never moves when he presses 1 week, 2 weeks or 1 month. Now: a step is reached, the strike is passed, or he has no view yet. Close: the next step is within 2%. Weeks: inside
         the usual move for the time he picked. What needs him comes first, then the closest. */
     static func sorted(_ A: [S1], _ days: Int, _ at: [String: At] = [:]) -> [Line] {
-        let L: [(z: Line, d: Double, j: Int)] = A.filter { $0.o.cs > 0 }.enumerated().map { j, s in let (z, d) = line(s, days, at[s.id] ?? At(px: s.i.px, away: s.o.away, iv: s.iv)); return (z, d, j) }
-        return L.sorted { a, b in if a.d != b.d { return a.d < b.d }; if a.z.amt != b.z.amt { return a.z.amt > b.z.amt }; return a.j < b.j }.map(\.z)
+        let L: [(z: Line, d: Double, r: Double, j: Int)] = A.filter { $0.o.cs > 0 }.enumerated().map { j, s in let (z, d) = line(s, days, at[s.id] ?? At(px: s.i.px, away: s.o.away, iv: s.iv)); return (z, d, cost(s.hit), j) }
+        return L.sorted { a, b in if a.d != b.d { return a.d < b.d }; if a.r != b.r { return a.r > b.r }; let c = a.z.s.nm.localizedCompare(b.z.s.nm); return c == .orderedSame ? a.j < b.j : c == .orderedAscending }.map(\.z)
     }
     private static func line(_ s: S1, _ days: Int, _ a: At) -> (Line, Double) {
         let o = s.o, move = a.iv / 100 * (Double(days) / 252).squareRoot(), top = a.px * (1 + move), hit = !s.hit.isEmpty, past = o.state == "past", off = a.away ?? 0

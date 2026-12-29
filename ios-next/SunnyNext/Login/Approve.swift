@@ -63,19 +63,19 @@ struct ApproveHost: View {
             switch a.step {
             case .q:
                 head("Logging in on the web?", "Tap the number the web shows.")
-                HStack(spacing: 10) { ForEach(x.pick, id: \.self) { n in Button { a.say(n) } label: { Text(String(n)).f(44, .s, 52, tr: -0.02).frame(maxWidth: .infinity).frame(height: 120).background(C.raised, in: RoundedRectangle(cornerRadius: 18)) }.buttonStyle(Press()) } }.padding(.top, 24)
-                Text(a.bad ? "We can’t reach Sunny. Try again." : "\(x.from) · just now").f(15, .r, 20, a.bad ? C.loss : C.mute).multilineTextAlignment(.center).padding(.top, 16)
-                Button { a.say(nil) } label: { Text("No, this isn’t me").f(17, .s, 22, C.loss).frame(maxWidth: .infinity).frame(minHeight: 54) }.buttonStyle(Press()).padding(.top, 20)
+                HStack(spacing: 10) { ForEach(x.pick, id: \.self) { n in Button { a.say(n) } label: { Text(String(n)).f(.big).frame(maxWidth: .infinity).frame(height: 120).background(C.raised, in: RoundedRectangle(cornerRadius: 18)) }.buttonStyle(Press()) } }.padding(.top, 24)
+                Text(a.bad ? "We can’t reach Sunny. Try again." : "\(x.from) · just now").f(.text, a.bad ? C.loss : C.mute).multilineTextAlignment(.center).padding(.top, 16)
+                Button { a.say(nil) } label: { Text("No, this isn’t me").f(.name, C.loss).frame(maxWidth: .infinity).frame(minHeight: 54) }.buttonStyle(Press()).padding(.top, 20)
             case .yes: head("Approved", "The web is opening your account.").padding(.top, 24).padding(.bottom, 36)
             case .wrong, .no:
                 (a.step == .no ? head("Blocked", "Nobody got in. We let Sunny know someone tried.") : head("That’s not the number", "Nobody got in. If it was you, start again on the web.")).padding(.top, 24)
-                Button { a.shut() } label: { Text("Done").f(17, .s, 22).frame(maxWidth: .infinity).frame(minHeight: 54).background(C.raised, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press(to: 0.85)).padding(.top, 24).padding(.bottom, 12)
+                Button { a.shut() } label: { Text("Done").f(.name).frame(maxWidth: .infinity).frame(minHeight: 54).background(C.raised, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press(to: 0.85)).padding(.top, 24).padding(.bottom, 12)
             }
         }
         .opacity(a.busy ? 0.6 : 1).allowsHitTesting(!a.busy).padding(.top, 12).padding(.horizontal, 24).padding(.bottom, 40).frame(maxWidth: .infinity)
         .background(C.card, in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
     }
-    private func head(_ t: String, _ s: String) -> some View { VStack(spacing: 8) { Text(t).f(22, .s, 28, tr: -0.02).accessibilityAddTraits(.isHeader); Even { Text(s).f(15, .r, 21, C.ink2).multilineTextAlignment(.center) } }.frame(maxWidth: .infinity) }
+    private func head(_ t: String, _ s: String) -> some View { VStack(spacing: 8) { Text(t).f(.title).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader); Even { Text(s).f(.text, C.ink2).multilineTextAlignment(.center) } }.frame(maxWidth: .infinity) }
 }
 
 /** This phone's own secret, made here and kept in the Keychain. The server keeps only a hash of it. */

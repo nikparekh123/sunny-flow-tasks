@@ -37,7 +37,7 @@ struct NoticeHost: View {
         shut(); if Sheets.shared.top != nil { Sheets.shared.close() }
         switch n.k {
         case "ibkr": Nav.shared.open(.activity)
-        case "hedge": Nav.shared.home(); app.tab = .sundial; app.inside = true; app.sundial = .forecast
+        case "hedge": Nav.shared.home(); app.tab = .sundial; app.sundial = .forecast
         case "calls": if let t = n.tk { calls(t) }
         default: if let t = n.tk { Nav.shared.open(.company(t)) }
         }
@@ -45,7 +45,7 @@ struct NoticeHost: View {
     /** The position the notice is about. If the account on screen does not hold it, all his accounts do; if it was sold since, its company page. */
     private func calls(_ t: String) {
         let app = AppState.shared, holds = { (a: Acct) in Pages.shared.slot(a, "sundial", SundialModel.self).m?.names.contains { $0.t == t } }
-        Nav.shared.home(); app.tab = .sundial; app.inside = true; app.sundial = .today
+        Nav.shared.home(); app.tab = .sundial; app.sundial = .today
         Task {
             try? await Task.sleep(for: .milliseconds(450)); if holds(app.acct) == false, app.acct != app.every { app.acct = app.every; try? await Task.sleep(for: .milliseconds(250)) }
             let a = app.acct; if holds(a) == false { Nav.shared.open(.company(t)) } else { Sheets.shared.show(.part(0.75)) { PopUp(t: t, a: a) } }
@@ -55,7 +55,7 @@ struct NoticeHost: View {
         let shape = RoundedRectangle(cornerRadius: 22)
         return HStack(spacing: 12) {
             SunTile(size: 40)
-            VStack(alignment: .leading, spacing: 1) { Text(n.t).f(16, .s, 22); if !n.b.isEmpty { Text(n.b).f(16, .r, 22, C.icon) } }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) { Text(n.t).f(.name); if !n.b.isEmpty { Text(n.b).f(.text, C.icon) } }.wraps().frame(maxWidth: .infinity, alignment: .leading)
         }.padding(.horizontal, 16).padding(.vertical, 14).background { shape.fill(.ultraThinMaterial).overlay(shape.fill(Color(0x38393E, 0.86))) }.contentShape(shape)
         .opacity(pull == nil ? 1 : 0.85).shadow(color: .black.opacity(0.5), radius: 24, y: 18)
         // one touch is either a tap or a swipe, never both

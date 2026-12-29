@@ -13,19 +13,15 @@ nonisolated enum PerfTab: Int, Sendable, CaseIterable { case book, shares, calls
     var tab: Tab = .home
     var sundial: SundialTab = .today
     var perf: PerfTab = .book
-    /** The bar at the bottom shows Sundial's or Performance's own tabs. */
-    var inside = false
     /** A panel from the bottom is open, so the bar steps aside. */
     var sheet = false
-    func go(_ t: Tab) {
-        if tab == t { if t == .home { top += 1 } else { withAnimation(Move.go(Move.fade)) { inside = true } }; return }
-        tab = t; withAnimation(Move.go(Move.fade)) { inside = t != .home }
-    }
+    /** Sundial and Performance open at their first tab. Home pressed on Home goes back to its top. */
+    func go(_ t: Tab) { if tab == t { if t == .home { top += 1 }; return }; if t == .sundial { sundial = .today }; if t == .performance { perf = .book }; tab = t }
     /** Is this page of Sundial, or Performance's book, on screen? Only the small views that must know read it: a whole page that did would redraw at every switch. */
     func at(_ t: SundialTab) -> Bool { tab == .sundial && sundial == t }
     var atBook: Bool { tab == .performance && perf != .hedge }
-    /** The arrow in the bar: the three pages again. */
-    func leave() { withAnimation(Move.go(Move.fade)) { inside = false } }
+    /** The arrow in the bar: Home. */
+    func leave() { tab = .home }
     /** Goes up by one when Home is pressed while it is open: the page goes back to its top. */
     var top = 0
     /** The person picked at the top of Sundial. Home is always every account this login sees. */

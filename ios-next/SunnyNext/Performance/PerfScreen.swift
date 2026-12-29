@@ -30,14 +30,14 @@ import SwiftUI
     }
     static func part(_ t: PerfTab) -> [Int]? { switch t { case .shares: [0, 1]; case .calls: [2]; case .puts: [3]; default: nil } }
 }
-/** How far the page is scrolled. `y` is only the first few points of it, which the soft edge at the top needs. */
+/** How far the page is scrolled. The bar at the top only asks whether it is, for its thin line. */
 @Observable final class PerfRoll {
-    fileprivate(set) var y: CGFloat = 0
+    fileprivate(set) var line = false
     @ObservationIgnored fileprivate var full: CGFloat = 0
     @ObservationIgnored fileprivate var chart: CGFloat = 0
     /** While a panel is open: a longer or shorter sentence above it does not move the chart. */
     @ObservationIgnored fileprivate var moved: (() -> Void)?
-    fileprivate func at(_ n: CGFloat) { full = n; let q = min(24, max(0, n)); if q != y { y = q } }
+    fileprivate func at(_ n: CGFloat) { full = n; if (n > 2) != line { line.toggle() } }
 }
 
 struct PerfScreen: View, Equatable {
@@ -58,7 +58,7 @@ struct PerfScreen: View, Equatable {
                     PerfBookPage(roll: roll, lost: now.missing && now.m == nil || days.missing && days.m == nil).swap(!hedge, up: on && !hedge).frame(height: hedge ? 0 : nil, alignment: .top)
                     PerfHedgePage(a: a, on: on && hedge).swap(hedge, up: on && hedge).frame(height: hedge ? nil : 0, alignment: .top)
                 }
-                    .padding(.top, 120).padding(.horizontal, 20).padding(.bottom, lift ? 238 : 128).coordinateSpace(.named("perf")).containerRelativeFrame(.horizontal)
+                    .padding(.top, TopBack.START).padding(.horizontal, 20).padding(.bottom, lift ? 238 : 128).coordinateSpace(.named("perf")).containerRelativeFrame(.horizontal)
             }
             .scrollIndicators(.hidden).scrollPosition($pos)
             .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in roll.at(y) }
@@ -74,25 +74,25 @@ struct PerfScreen: View, Equatable {
         .onChange(of: app.perf, initial: true) { was, t in if t != .hedge { perf.pick.st = Perf.part(t) }; if was != t { pos.scrollTo(edge: .top) } }
         .onChange(of: perf.panel != nil) { _, open in open ? up() : down() }
         #if DEBUG
-        .task(id: on) { if on { await PerfTry.run() } }
+        .task(id: on) { if on { await PerfTry.run() } }.task { await Gallery.run() }
         #endif
     }
     /** A panel is open: the page goes up until the chart stands above it, and back to where he was when it goes. */
     private func up() {
         if roll.moved == nil { back = roll.full }; lift = true
-        Task { withAnimation(Move.go(.timingCurve(0.22, 0.61, 0.36, 1, duration: 0.42))) { pos.scrollTo(y: max(0, roll.chart - 108)) } }; roll.moved = { pos.scrollTo(y: max(0, roll.chart - 108)) }
+        Task { withAnimation(Move.go(.timingCurve(0.22, 0.61, 0.36, 1, duration: 0.42))) { pos.scrollTo(y: max(0, roll.chart - TopBack.HIGH)) } }; roll.moved = { pos.scrollTo(y: max(0, roll.chart - TopBack.HIGH)) }
     }
     private func down() { roll.moved = nil; withAnimation(Move.go(.timingCurve(0.22, 0.61, 0.36, 1, duration: 0.42))) { pos.scrollTo(y: back) }; Task { try? await Task.sleep(for: .seconds(0.45)); if perf.panel == nil { lift = false } } }
-    private struct Over: View { let roll: PerfRoll; var body: some View { PhoneTop(y: roll.y) } }
+    private struct Over: View { let roll: PerfRoll; var body: some View { PhoneTop(line: roll.line) } }
 }
 
 private struct PerfBookPage: View {
     let roll: PerfRoll, lost: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Performance").f(32, .b, 38, tr: -0.01).accessibilityAddTraits(.isHeader)
+            Text("Performance").f(.title).accessibilityAddTraits(.isHeader)
             PerfSentence().padding(.top, 6)
-            PerfHeadline().padding(.top, 20)
+            PerfHeadline().padding(.top, 16)
             PerfSplit().padding(.top, 14)
             PerfChartBox(lost: lost).frame(height: 430).padding(.top, 18).onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("perf")).minY + 18 } action: { roll.chart = $0; roll.moved?() }
             PerfWays().padding(.top, 17)
@@ -111,10 +111,10 @@ private struct PerfSentence: View {
         Flow(gap: 7, line: 4) { bit("", w.of, .show, p == .show || p == .stock); bit("since", w.since, .since, p == .since || p == .date); bit("against", w.vs, .vs, p == .vs) }
     }
     private func bit(_ lead: String, _ t: String, _ k: Perf.Panel, _ open: Bool) -> some View {
-        HStack(spacing: 6) {
-            if !lead.isEmpty { Text(lead).f(17, .r, 30, C.mute).accessibilityHidden(true) }
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if !lead.isEmpty { Text(lead).f(.text, C.mute).accessibilityHidden(true) }
             Button { PerfPanel.open(k) } label: {
-                Text(t).f(17, .m, 26).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4).overlay(alignment: .bottom) { Rectangle().fill(C.ink.opacity(open ? 1 : 0.36)).frame(height: 1).offset(y: 1) }.padding(.vertical, 10)
+                Text(t).f(.name).multilineTextAlignment(.leading).wraps().padding(.horizontal, 4).overlay(alignment: .bottom) { Rectangle().fill(C.ink.opacity(open ? 1 : 0.36)).frame(height: 1).offset(y: 3) }.padding(.vertical, 10)
             }.buttonStyle(Press()).padding(.vertical, -10).accessibilityLabel(lead.isEmpty ? "Show \(t)" : "\(lead) \(t)").accessibilityHint("Opens the choices")
         }.frame(minHeight: (30 * Type.grow(dyn)).rounded())
     }
@@ -127,11 +127,11 @@ private struct PerfHeadline: View {
     @State private var w: CGFloat = 362
     @Environment(\.dynamicTypeSize) private var dyn
     var body: some View {
-        let t = Fmt.say(perf.v?.say ?? "", app.hide), g = Type.grow(dyn), s = (48 * g).rounded() / 2, n = perf.says.map { Self.lines(Fmt.say($0, app.hide), s, w) }.max() ?? 2
-        PerfTyped(text: t, hush: app.hide).frame(maxWidth: .infinity, minHeight: CGFloat(max(2, n)) * (30 * g).rounded(), alignment: .topLeading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w = $0 }
+        let t = Fmt.say(perf.v?.say ?? "", app.hide), g = Type.grow(dyn), s = (Size.say.s * g * 2).rounded() / 2, n = perf.says.map { Self.lines(Fmt.say($0, app.hide), s, w) }.max() ?? 2
+        PerfTyped(text: t, hush: app.hide).frame(maxWidth: .infinity, minHeight: CGFloat(max(2, n)) * (Size.say.made.lh * g).rounded(), alignment: .topLeading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w = $0 }
             .accessibilityElement(children: .ignore).accessibilityLabel(t).accessibilityAddTraits(.isHeader)
     }
-    private static func lines(_ t: String, _ s: CGFloat, _ w: CGFloat) -> Int { let f = Type.uiFont(s, .m); return whole(((t as NSString).boundingRect(with: CGSize(width: w, height: 900), options: [.usesLineFragmentOrigin], attributes: [.font: f, .kern: -0.03 * s], context: nil).height / f.lineHeight).rounded()) }
+    private static func lines(_ t: String, _ s: CGFloat, _ w: CGFloat) -> Int { let f = Type.uiFont(s, .m); return whole(((t as NSString).boundingRect(with: CGSize(width: w, height: 900), options: [.usesLineFragmentOrigin], attributes: [.font: f, .kern: Size.say.made.tr * s], context: nil).height / f.lineHeight).rounded()) }
 }
 /** Words are typed, as on Home. A number that only ticks is put in its place at once, and so is everything while amounts are hidden. */
 private struct PerfTyped: View {
@@ -140,7 +140,7 @@ private struct PerfTyped: View {
     @State private var was = ""
     @State private var upTo: Int?
     var body: some View {
-        Text(shown).f(24, .m, 30, tr: -0.03).fixedSize(horizontal: false, vertical: true)
+        Text(shown).f(.say).wraps()
             .task(id: "\(on)\(hush)\(text)") {
                 guard on, !text.isEmpty else { return }; let tick = Self.shape(was) == Self.shape(text), same = was == text && upTo == nil; was = text
                 if same || hush || tick || Move.less { upTo = nil; return }
@@ -167,11 +167,11 @@ private struct PerfSplit: View {
     @State private var app = AppState.shared
     @Environment(\.dynamicTypeSize) private var dyn
     var body: some View {
-        let hide = app.hide, col = 104 * Type.grow(dyn)
+        let hide = app.hide, col = 92 * Type.grow(dyn)
         HStack(spacing: 0) { ForEach(Array(["Both", "Realized", "Unrealized"].enumerated()), id: \.offset) { i, l in
             let k = PerfPick.RU.allCases[i], on = perf.pick.ru == k, v = perf.v?.both[i]
             Button { perf.pick.ru = k } label: {
-                VStack(alignment: .leading, spacing: 1) { Text(l).f(15, .r, 20, C.mute); Text(v.map { Fmt.sign($0.rounded(), true) + (hide ? Fmt.dots : Fmt.short(abs($0))) } ?? " ").f(19, .s, 26, tr: -0.01) }.fixedSize()
+                VStack(alignment: .leading, spacing: 1) { Text(l).f(.text, C.mute); Text(v.map { Fmt.sign($0.rounded(), true) + (hide ? Fmt.dots : Fmt.short(abs($0))) } ?? " ").f(.name) }.oneLine()
                     .padding(.bottom, 6).overlay(alignment: .bottom) { Capsule().fill(on ? C.ink : .clear).frame(height: 2) }.opacity(on ? 1 : 0.55)
             }.buttonStyle(Press(to: 0.8)).frame(minWidth: i < 2 ? col : 0, alignment: .leading).accessibilityAddTraits(on ? .isSelected : [])
         } }
@@ -184,7 +184,7 @@ private struct PerfChartBox: View {
     var body: some View {
         let v = perf.v
         PerfPicture(chart: perf.chart)
-            .overlay(alignment: .topLeading) { if v == nil, lost { Text("Performance could not load. Check your connection, then try again.").f(16, .r, 22, C.mute).fixedSize(horizontal: false, vertical: true) } }
+            .overlay(alignment: .topLeading) { if v == nil, lost { Text("Performance could not load. Check your connection, then try again.").f(.text, C.mute).wraps() } }
             .accessibilityElement(children: .ignore).accessibilityLabel("The lines behind the words above").accessibilityValue(v.map { Fmt.words($0.told(perf.chart.at)) } ?? "")
             .accessibilityHint("Swipe up or down to go through the days").accessibilityAdjustableAction { d in perf.chart.step(by: d == .increment ? 1 : -1) }
     }
@@ -196,7 +196,7 @@ private struct PerfWays: View {
     var body: some View {
         HStack(spacing: 0) { ForEach([false, true], id: \.self) { o in
             let on = perf.pick.one == o
-            Button { perf.pick.one = o } label: { Text(o ? "All together" : "Each part").f(15, .s, 20, on ? C.page : C.ink2).frame(maxWidth: .infinity).frame(height: 32).background(on ? C.ink : .clear, in: Capsule()).padding(.vertical, 6) }.buttonStyle(Press(to: 0.8)).accessibilityAddTraits(on ? .isSelected : [])
+            Button { perf.pick.one = o } label: { Text(o ? "All together" : "Each part").f(.text, on ? C.page : C.ink2, .m).oneLine().frame(maxWidth: .infinity).frame(height: 32).background(on ? C.ink : .clear, in: Capsule()).padding(.vertical, 6) }.buttonStyle(Press(to: 0.8)).accessibilityAddTraits(on ? .isSelected : [])
         } }.padding(.horizontal, 3).background { Capsule().fill(Color(0x1F2024)).padding(.vertical, 3) }.accessibilityElement(children: .contain).accessibilityLabel("How to draw it")
     }
 }
@@ -205,14 +205,14 @@ private struct PerfSticks: View {
     @State private var perf = Perf.shared
     var body: some View {
         HStack(spacing: 0) {
-            Text("Bars").f(15, .r, 20, C.mute).accessibilityHidden(true)
+            Text("Bars").f(.text, C.mute).oneLine().accessibilityHidden(true)
             ForEach(PerfPick.Bar.allCases, id: \.self) { b in
                 let on = perf.pick.bar == b
                 Spacer(minLength: 8)
                 Button { perf.pick.bar = on ? nil : b } label: {
                     HStack(spacing: 8) {
                         ZStack { Circle().fill(on ? C.ink : .clear); Circle().strokeBorder(on ? C.ink : C.dim, lineWidth: 1.5); if on { LineIcon(d: "M2 5.2l2 2 4-4.4", size: 10, w: 1.7, color: C.page, box: 10) } }.frame(width: 18, height: 18)
-                        Text(b.rawValue.capitalized).f(15, .m, 20, on ? C.ink : C.mute)
+                        Text(b.rawValue.capitalized).f(.text, on ? C.ink : C.mute, .m).oneLine()
                     }.frame(minWidth: 44, minHeight: 44, alignment: .leading)
                 }.buttonStyle(Press()).accessibilityLabel("Bars for every \(b.rawValue)").accessibilityAddTraits(on ? .isSelected : [])
             }
@@ -222,7 +222,7 @@ private struct PerfSticks: View {
 private struct PerfNote: View {
     @State private var perf = Perf.shared
     @State private var app = AppState.shared
-    var body: some View { Text(Fmt.say(perf.v?.note ?? "", app.hide)).f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 18, alignment: .topLeading) }
+    var body: some View { Text(Fmt.say(perf.v?.note ?? "", app.hide)).f(.text, C.mute).wraps().frame(maxWidth: .infinity, minHeight: 18, alignment: .topLeading) }
 }
 
 #if DEBUG

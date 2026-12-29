@@ -113,6 +113,14 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
     }
     private func set<T: Equatable>(_ k: ReferenceWritableKeyPath<Banner, T>, _ v: T) { if self[keyPath: k] != v { self[keyPath: k] = v } }
     static func cash(_ v: Double) -> String { "$" + Fmt.com(v) }
+    /** How wide the small line may be on this phone. */
+    static var room: CGFloat = 362 { didSet { if room != oldValue { cut = [:] } } }
+    private static var cut: [String: String] = [:]
+    /** The small line in one line: when it is too long the percent goes, never the account or a number. */
+    private static func fits(_ who: String, _ s: String) -> String {
+        let k = who + "|" + s; if let c = cut[k] { return c }; if cut.count > 60 { cut = [:] }
+        let c = Type.width((who.isEmpty ? "" : who + "  ") + s, 16, .r) + 6 <= room ? s : s.noShare; cut[k] = c; return c
+    }
 
     /** One moment of the story. True when nothing will move until the next press or a new number. */
     private func step(_ rm: Bool) -> Bool {
@@ -129,7 +137,7 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
         let busy = !over && ((q > 3 && q < 6.4) || (q > 14 && q < 15.8)); set(\.caret, !(over || rm || q < 2.6 || q > 16.3) && (busy || q.truncatingRemainder(dividingBy: 1.1) < 0.6) && (tx || num == nil))
         let on = !tx && num != nil && (q < 3.35 || q > 14.9); if num != nil { let w = q < 9 ? worth(VG) : worth(VH); if on, !shownWheel, !rm { spin += 1 }; set(\.wheel, w) }; set(\.rolls, on); shownWheel = on
         set(\.who, T0.name.isEmpty ? "" : F1 && q < 3.35 ? VG.name : F2 && q > 14.6 ? VH.name : T0.name)
-        let small = Self.swap(VG.today, "\(worth(T0))  \(T0.today)", VH.today, F1 || q > 9 ? (F2 || q < 14 ? q : 9) : 9, (3, 3.7, 14.3, 15.1, 60, 40)).0
+        let small = Self.swap(VG.today, Self.fits(T0.name, "\(worth(T0))  \(T0.today)"), VH.today, F1 || q > 9 ? (F2 || q < 14 ? q : 9) : 9, (3, 3.7, 14.3, 15.1, 60, 40)).0
         if let i = small.firstIndex(where: { $0 == "▲" || $0 == "▼" }) { set(\.before, String(small[..<i])); set(\.arrow, small[i] == "▲" ? 1 : -1); set(\.after, String(small[small.index(after: i)...])) } else { set(\.before, small); set(\.arrow, 0); set(\.after, "") }
         // the picture: only when it differs from the last one
         let prev = st; st = State(n: n, q: q, over: over, none: none, F1: F1, F2: F2, story: N, rests: rests, moment: S.moment)

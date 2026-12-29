@@ -48,7 +48,7 @@ struct CloseX: View { var go: () -> Void = { Sheets.shared.close() }; var body: 
 /** One of a few choices, as a pill: the picked one is light. */
 struct Chip: View {
     let t: String; var n: String = "", on: Bool; let go: () -> Void
-    var body: some View { Button(action: go) { HStack(spacing: 7) { Text(t).f(16, .m, 22, on ? C.page : C.ink); if !n.isEmpty { Text(n).f(16, .r, 22, on ? C.page.opacity(0.6) : C.mute) } }.lineLimit(1).fixedSize().padding(.horizontal, 16).frame(minHeight: 44).background(on ? C.ink : C.raised, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : []) }
+    var body: some View { Button(action: go) { HStack(alignment: .firstTextBaseline, spacing: 8) { Text(t).f(.name, on ? C.page : C.ink); if !n.isEmpty { Text(n).f(.text, on ? C.page.opacity(0.6) : C.mute) } }.oneLine().padding(.horizontal, 16).frame(minHeight: 44).background(on ? C.ink : C.raised, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : []) }
 }
 /** Puts its views one after the other and goes on in the next line when a line is full. */
 struct Flow: Layout {

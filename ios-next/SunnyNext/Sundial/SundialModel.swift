@@ -51,24 +51,24 @@ nonisolated enum Cards {
     /** The three furthest from what he wants to keep, in dollars: their small arrow is yellow. */
     static func far(_ N: [Pos], _ set: [String: Mine], _ rg: [Int: Keep]) -> Set<String> { Set(N.compactMap { n in gap(n, set[n.t] ?? .none, rg).flatMap { $0.ok ? nil : (n.t, $0.usd) } }.sorted { $0.1 > $1.1 }.prefix(3).map(\.0)) }
     static func sg(_ v: Double, _ d: Int = 0) -> String { (abs(v) < 0.5 * pow(10, -Double(d)) ? "" : v < 0 ? Fmt.minus : "+") + Fmt.fix(abs(v), d) + "%" }
-    static func strikes(_ n: Pos, _ f: (Leg) -> Bool) -> String { let K = Array(Set(n.legs.filter(f).map(\.K))).sorted(); return K.count > 1 ? "\(Fmt.strike(K[0])) to \(Fmt.strike(K[K.count - 1]))" : K.isEmpty ? "" : "at \(Fmt.strike(K[0]))" }
+    static func strikes(_ n: Pos, _ f: (Leg) -> Bool) -> String { let K = Array(Set(n.legs.filter(f).map(\.K))).sorted(); return K.count > 1 ? Fmt.range(K[0], K[K.count - 1]) : K.isEmpty ? "" : "at \(Fmt.strike(K[0]))" }
 }
 /** One of the three small blocks of a card. */
 struct Block: Equatable { let l: String, v: String, s: String, c: Color, g: String, gc: Color }
 struct Big: Equatable { let l: String, dot: Bool, v: String, c: Color, s: String, l2: String, v2: String, c2: Color }
 struct CardText {
-    let q: [Block], fair: Big, delta: Big, tg: String, tgP: String, tgC: Color, fall: String, prot: String, protC: Color, protTo: String, hb: String, hbC: Color, tag: String, tagDot: Bool, say: String, ready: [Said]
+    let q: [Block], fair: Big, delta: Big, tg: String, tgP: String, tgC: Color, fall: String, prot: String, protC: Color, protTo: String, hb: String, hbC: Color, tag: String, tags: [String], tagDot: Bool, say: String, ready: [Said]
     init(_ n: Pos, _ m: Mine, _ rg: [Int: Keep], _ hz: String?, when: String) {
         let has = (m.lo ?? 0) > 0 && (m.hi ?? 0) > 0 && m.hi! >= m.lo!, lo = m.lo ?? 0, hi = m.hi ?? 0, under = has && n.px < lo, over = has && n.px > hi
         func none(_ l: String) -> Block { Block(l: l, v: "None", s: "", c: C.ink2, g: "", gc: C.gain) }
         func block(_ l: String, _ v: Double, _ s: String, _ g: Gain?) -> Block { Block(l: l, v: Fmt.num(v), s: s, c: C.ink, g: g.map { Cards.sg($0.p) } ?? "", gc: (g?.d ?? 0) < 0 ? C.loss : C.gain) }
-        let first = n.sh != 0 ? Block(l: "Shares", v: Fmt.num(n.sh), s: "at \(Fmt.price(n.avg))", c: C.ink, g: n.cb > 0 && n.cbG != nil ? Fmt.many(whole(n.cb), "call", "calls") + " " + Fmt.usd(n.cbG!.d, plus: true) : "", gc: (n.cbG?.d ?? 0) < 0 ? C.loss : C.gain) : block("Calls bought", n.cb, Cards.strikes(n) { !$0.put && $0.q > 0 }, nil)
+        let first = n.sh != 0 ? Block(l: "Shares", v: Fmt.num(n.sh), s: "at \((n.avg ?? 0) >= 1000 ? Fmt.strike(n.avg!.rounded()) : Fmt.price(n.avg))", c: C.ink, g: n.cb > 0 && n.cbG != nil ? Fmt.many(whole(n.cb), "call", "calls") + "\n" + Fmt.usd(n.cbG!.d, plus: true) : "", gc: (n.cbG?.d ?? 0) < 0 ? C.loss : C.gain) : block("Calls bought", n.cb, Cards.strikes(n) { !$0.put && $0.q > 0 }, nil)
         q = [first, n.cs > 0 ? block("Calls sold", n.cs, Cards.strikes(n) { !$0.put && $0.q < 0 }, n.csG) : none("Calls sold"), n.ph > 0 ? block("Puts bought", n.ph, Cards.strikes(n) { $0.put && $0.q > 0 }, n.phG) : none("Puts bought")]
         let neg = n.d < 0, dv = Fmt.num(n.d), w = m.v.flatMap { rg[$0] }
         func kn(_ x: Double) -> String { Fmt.num((n.sh * x / 1000).rounded() * 10) }
-        let fv = !has ? "Not set" : !under && !over ? "Reached" : Cards.sg((under ? lo / n.px - 1 : n.px / hi - 1) * 100), fl = !has || (!under && !over) ? "Fair value" : over ? "Past fair value" : "To fair value", worth = has ? "Worth " + (lo == hi ? Fmt.strike(lo) : "\(Fmt.strike(lo)) to \(Fmt.strike(hi))") : ""
+        let fv = !has ? "Not set" : !under && !over ? "Reached" : Cards.sg((under ? lo / n.px - 1 : n.px / hi - 1) * 100), fl = !has || (!under && !over) ? "Fair value" : over ? "Past fair value" : "To fair value", worth = has ? "Worth " + Fmt.range(lo, hi) : ""
         fair = Big(l: fl, dot: over || !has, v: fv, c: has ? C.ink : C.mute, s: worth, l2: "Delta", v2: dv, c2: neg ? C.red : C.ink)
-        delta = Big(l: "Delta", dot: false, v: dv, c: neg ? C.red : C.ink, s: n.sh != 0 && w != nil ? "Keep \(kn(w!.lo)) to \(kn(w!.hi))" : n.sh != 0 ? "of \(Fmt.num(n.sh)) shares" : "from the calls", l2: has ? fl : "", v2: has ? fv : "", c2: C.ink)
+        delta = Big(l: "Delta", dot: false, v: dv, c: neg ? C.red : C.ink, s: n.sh != 0 && w != nil ? "Keep \(kn(w!.lo))" + (kn(w!.lo) == kn(w!.hi) ? "" : " to \(kn(w!.hi))") : n.sh != 0 ? "of \(Fmt.num(n.sh)) shares" : "from the calls", l2: has ? fl : "", v2: has ? fv : "", c2: C.ink)
         tg = n.tg.map { Fmt.strike($0 < 20 ? ($0 * 100).rounded() / 100 : $0.rounded()) } ?? "None"; tgC = n.tg == nil ? C.ink2 : C.ink; tgP = n.tg.map { Cards.sg(($0 / n.px - 1) * 100) } ?? ""   // the analysts' own line. It never fills his fair value
         fall = n.fall == nil ? "Not in yet" : Fmt.usd(n.fall, plus: true); let p = n.prot ?? 0
         prot = p != 0 ? Fmt.pct1(p, plus: false) : "None"; protC = p != 0 ? C.ink : C.ink2; protTo = p != 0 && p < 100 ? "to \(Fmt.strike((n.px * (1 - p / 100)).rounded()))" : ""
@@ -76,6 +76,8 @@ struct CardText {
         // the book's one warning that has no other place on the phone: more calls sold than shares, or calls held, to cover them
         let jump = n.eD == nil && n.cs > (n.sh / 100).rounded(.down) + n.cb
         tag = n.eD.map { $0 == 0 ? "Earnings today" : "Earnings in " + Fmt.many($0, "day", "days") } ?? (jump ? "No limit if it jumps" : ""); tagDot = !tag.isEmpty
+        // beside "Extremely bullish" there is less room: then it is said shorter, and stays in its line
+        tags = tag.isEmpty ? [] : jump ? [tag, "No limit"] : n.eD == 0 ? [tag, "Earnings"] : [tag, "Earnings, " + Fmt.many(n.eD ?? 0, "day", "days"), "Earnings"]
         let vw = View5.name(m.v) ?? "No view set", up = n.up ?? 0
         say = "\(n.nm). \(vw). \(n.mv < 0 ? "Down" : "Up") \(Fmt.pct(abs(n.mv), plus: false)) \(when)" + (n.up == nil ? "." : ", \(Fmt.pct1(up)) since bought.") + (has ? " \(worth), \(fl.lowercased()) \(fv)." : " No fair value set.") + (n.tg == nil ? "" : " Analysts, on average, \(tg), \(tgP).") + (n.fall == nil ? "" : " If it falls 20 percent, \(fall).") + (tag.isEmpty ? "" : " \(tag).")
         // ready notes, from what the position is missing and what he thinks of it

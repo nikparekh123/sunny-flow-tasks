@@ -85,7 +85,7 @@ struct PlannerTab: View, Equatable {
     var body: some View {
         let d = Pages.shared.slot(a, "forecast", ForecastModel.self).m
         TabScroll(y: y) {
-            VStack(alignment: .leading, spacing: 10) { Text("Planner").f(32, .b, 38, tr: -0.01).accessibilityAddTraits(.isHeader); Text("Find a company and see what it does to your score.").f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true) }.padding(.bottom, 12)
+            VStack(alignment: .leading, spacing: 5) { Text("Planner").f(.title).accessibilityAddTraits(.isHeader); Text("Find a company and see what it does to your score.").f(.text, C.mute).wraps() }.padding(.bottom, 12)
             if let d, let plan = d.plan { find(plan); PlanBody(p: d, plan: plan, hide: app.hide, a: a).padding(.top, 20).task { await s.load(plan) }.onChange(of: s.rows.map(\.t)) { s.need(plan) } }
         }
     }
@@ -93,7 +93,7 @@ struct PlannerTab: View, Equatable {
         let hits = s.hits(q), on = Set(s.rows.map(\.t))
         HStack(spacing: 9) {
             LineIcon(d: "M18 11a7 7 0 1 1-14 0a7 7 0 1 1 14 0M20 20l-3.8-3.8", size: 16, w: 2.2, color: C.mute)
-            TextField("", text: $q, prompt: Text("Find a company").foregroundStyle(C.mute)).font(Type.font(16, .r)).foregroundStyle(C.ink).tint(C.ink).focused($typing).submitLabel(.search).autocorrectionDisabled().onSubmit { if let x = hits.first { take(x, plan) } }.onChange(of: q) { s.look(q) }.accessibilityLabel("Find a company by name, ticker or industry")
+            TextField("", text: $q, prompt: Text("Find a company").foregroundStyle(C.mute)).font(Size.text.font()).foregroundStyle(C.ink).tint(C.ink).focused($typing).submitLabel(.search).autocorrectionDisabled().onSubmit { if let x = hits.first { take(x, plan) } }.onChange(of: q) { s.look(q) }.accessibilityLabel("Find a company by name, ticker or industry")
             if !q.isEmpty { Button { q = "" } label: { LineIcon(d: "M1 1l8 8M9 1L1 9", size: 10, w: 1.6, color: C.mute, box: 10).frame(width: 30, height: 44).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("Clear what you typed") }
         }.padding(.leading, 18).padding(.trailing, 10).frame(height: 50).background(C.low, in: Capsule()).contentShape(Capsule()).onTapGesture { typing = true }
         if !q.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -108,12 +108,12 @@ struct PlannerTab: View, Equatable {
                 } }
             }.padding(.vertical, 6).background(C.card, in: RoundedRectangle(cornerRadius: 22)).padding(.top, 8)
         }
-        if s.note { Text("Added to your list.").f(15, .r, 20, C.mute).padding(.leading, 18).padding(.top, 8).transition(.opacity) }
+        if s.note { Text("Added to your list.").f(.text, C.mute).padding(.leading, 18).padding(.top, 8).transition(.opacity) }
     }
     private func take(_ x: PlanStore.Item, _ plan: Plan, fresh: Bool = false) { withAnimation(Move.go(Move.fold)) { s.pick(x, plan, fresh: fresh); q = "" }; typing = false }
-    private func quiet(_ t: String) -> some View { Text(t).f(15, .r, 20, C.mute).padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading) }
+    private func quiet(_ t: String) -> some View { Text(t).f(.text, C.mute).wraps().padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading) }
     private func line(_ x: PlanStore.Item, _ on: Bool, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { HStack(spacing: 12) { Text(x.n).f(15, on ? .s : .r, 20).lineLimit(1).fit(0.8); Spacer(minLength: 0); if on { LineIcon(d: "M2.5 6.2L5 8.700L9.5 3.7", size: 12, w: 1.8, color: C.card, box: 12).frame(width: 20, height: 20).background(C.ink, in: Circle()) } }.padding(.horizontal, 20).frame(height: 50).background(.white.opacity(on ? 0.06 : 0)) }.buttonStyle(RowPress(radius: 0)).accessibilityAddTraits(on ? .isSelected : [])
+        Button(action: go) { HStack(spacing: 12) { Text(x.n).f(.text, nil, on ? .m : .r).multilineTextAlignment(.leading).wraps(); Spacer(minLength: 0); if on { LineIcon(d: "M2.5 6.2L5 8.700L9.5 3.7", size: 12, w: 1.8, color: C.card, box: 12).frame(width: 20, height: 20).background(C.ink, in: Circle()) } }.padding(.horizontal, 20).padding(.vertical, 6).frame(minHeight: 50).background(.white.opacity(on ? 0.06 : 0)) }.buttonStyle(RowPress(radius: 0)).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -128,14 +128,14 @@ private struct PlanBody: View {
         let words = good.isEmpty ? (s.rows.isEmpty ? "Nothing picked yet. " : "Working it out. ") + more : d >= 0.02 ? "\(one ? "It helps" : "Together they help"). It was \(was). \(more)" : d <= -0.02 ? "\(one ? "It hurts" : "Together they hurt"). It was \(was). \(more)" : "Barely moves it. It was \(was)."
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(good.isEmpty ? "Real bets, your score today" : "Real bets, your score, with \(who)").f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true)
-                HStack(alignment: .firstTextBaseline, spacing: 12) { Text(Fmt.fix(B.all?.rb ?? B.now, 2)).f(52, .s, 56, tr: -0.04).contentTransition(.numericText()); if !good.isEmpty { Text(abs(d) < 0.005 ? "no change" : sg(d)).f(18, .s, 24, d >= 0.02 ? C.gain : d <= -0.02 ? C.loss : C.mute) } }
-                Text(words).f(16, .r, 22, C.mute).fixedSize(horizontal: false, vertical: true)
+                Text(good.isEmpty ? "Real bets, your score today" : "Real bets, your score, with \(who)").f(.text, C.mute).wraps()
+                HStack(alignment: .firstTextBaseline, spacing: 12) { Text(Fmt.fix(B.all?.rb ?? B.now, 2)).f(.big).contentTransition(.numericText()); if !good.isEmpty { Text(abs(d) < 0.005 ? "no change" : sg(d)).f(.name, d >= 0.02 ? C.gain : d <= -0.02 ? C.loss : C.mute) } }
+                Text(words).f(.text, C.mute).wraps()
             }.accessibilityElement(children: .combine)
-            if s.rows.isEmpty { Text("Its card shows here").f(16, .r, 22, C.mute).frame(maxWidth: .infinity, minHeight: 140).overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.1), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))) }
+            if s.rows.isEmpty { Text("Its card shows here").f(.text, C.mute).frame(maxWidth: .infinity, minHeight: 140).overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.1), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))) }
             else { VStack(spacing: 12) { ForEach(R, id: \.r.t) { x in card(x.r, x.k, x.w, x.days, B).transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity)) } } }
             if good.count > 1, let t = B.all { let z = size(B, t.more)
-                Text("\(Text(good.count == 2 ? "Both together:" : "All \(good.count) together:").fontWeight(.semibold).foregroundStyle(C.ink)) cost \(Fmt.usd(t.cost)), the most they can lose \(Fmt.usd(t.most)), \(B.asked + t.more <= 0 ? "still no hedge needed" : t.more != 0 ? "hedge \(z.v) of QQQ, now \(B.asked != 0 ? Fmt.com(B.asked) : "none")" : "hedge unchanged at \(z.v) of QQQ"). Puts set the most a company can lose. They do not change Real bets.").f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true).padding(.top, -8) }
+                Text("\(Text(good.count == 2 ? "Both together:" : "All \(good.count) together:").font(Size.text.font(.m)).foregroundStyle(C.ink)) cost \(Fmt.usd(t.cost)), the most they can lose \(Fmt.usd(t.most)), \(B.asked + t.more <= 0 ? "still no hedge needed" : t.more != 0 ? "hedge \(z.v) of QQQ, now \(B.asked != 0 ? Fmt.com(B.asked) : "none")" : "hedge unchanged at \(z.v) of QQQ"). Puts set the most a company can lose. They do not change Real bets.").f(.text, C.mute).wraps().padding(.top, -8) }
         }
     }
     private func size(_ B: PlanBook, _ m: Double) -> (v: String, s: String) { B.asked + m > 0 ? ("\(Fmt.com(B.asked + m)) delta", m != 0 ? "of QQQ, now \(B.asked != 0 ? Fmt.com(B.asked) : "none")" : "of QQQ, no change") : ("None", "needed, no change") }
@@ -149,29 +149,29 @@ private struct PlanBody: View {
         let F: [(String, String, String)] = c.map { c in let z = size(B, c.sum.more); return [("Cost", Fmt.usd(c.sum.cost), P != nil ? "\(Fmt.usd(c.sum.puts)) of it puts" : k!.none ? "no put listed" : w?.s == .busy ? "looking up the put" : "put price not in yet"), ("Most it can lose", Fmt.usd(c.sum.most), P != nil && r.pu > 0 && cov < 1 && r.sh > 0 ? "\(Fmt.fix(cov * 100, 0))% has a put" : P != nil && r.pu > 0 ? "no put: \(Fmt.usd(max(0, r.sh) * k!.S))" : "with no put"), ("Worst day", Fmt.usd(c.sum.worst, plus: true), "now \(Fmt.usd(B.worst0, plus: true))"), ("Hedge size", z.v, z.s)] } ?? []
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 10) {
-                        Text("\(Text(verdict).fontWeight(.semibold))\(joins.isEmpty ? "" : " / ")\(Text(joins).foregroundStyle(C.mute))").f(15, .r, 20).lineLimit(1).fit(0.8); Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Text("\(Text(verdict).font(Size.text.font(.m)))\(joins.isEmpty ? "" : " / ")\(Text(joins).foregroundStyle(C.mute))").f(.text).wraps(); Spacer(minLength: 0)
                         Button { withAnimation(Move.go(Move.fold)) { s.drop(r.t) } } label: { LineIcon(d: "M1 1l8 8M9 1L1 9", size: 9, w: 1.7, color: C.mute, box: 10).frame(width: 24, height: 24).background(.white.opacity(0.08), in: Circle()).contentShape(Rectangle().inset(by: -10)) }.buttonStyle(Press()).accessibilityLabel("Take \(r.n) off")
                     }
-                    Text(r.n).f(r.n.count > 15 ? 22 : 26, .s, 32, tr: -0.02).lineLimit(1).fit(0.7)
+                    Text(r.n).f(.part).wraps()
                 }
                 HStack(spacing: 8) { step("Shares", (r.sh > 0 ? "+" : r.sh < 0 ? Fmt.minus : "") + Fmt.com(abs(r.sh)), k == nil, r) { s.bump(r.t, sh: $0 * 100, held: held) }; step("Puts", wait && k != nil ? "0" : Fmt.com(k?.pu ?? r.pu), P == nil, r) { s.bump(r.t, pu: $0, held: held) }.accessibilityHint(P.map { "\(Fmt.strike($0.K)) put, \(Days.mdy($0.ex)), \(Fmt.price($0.mid)) a share" } ?? "") }
-                if !F.isEmpty { LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 16) { ForEach(F, id: \.0) { f in VStack(alignment: .leading, spacing: 0) { Text(f.0).f(15, .r, 20, C.mute); Text(f.1).f(18, .s, 24, tr: -0.015).padding(.top, 2); Text(f.2).f(15, .r, 20, C.mute) }.lineLimit(1).fit(0.8).accessibilityElement(children: .combine) } } }
-            }.padding(EdgeInsets(top: 26, leading: 26, bottom: 22, trailing: 26))
+                if !F.isEmpty { LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 16) { ForEach(F, id: \.0) { f in VStack(alignment: .leading, spacing: 0) { Text(f.0).f(.text, C.mute); Text(f.1).f(.name).oneLine().padding(.top, 2); Text(f.2).f(.text, C.mute).wraps() }.accessibilityElement(children: .combine) } } }
+            }.padding(EdgeInsets(top: 22, leading: 22, bottom: 22, trailing: 22))
             VStack(alignment: .leading, spacing: 0) {
-                Text("Real bets after").f(15, .r, 20, C.mute); Text(c.map { Fmt.fix($0.sum.rb, 2) } ?? " ").f(52, .s, 56, tr: -0.04)
-                Text("now \(Fmt.fix(B.now, 2))" + (c != nil ? " · \(dd < 0 ? Fmt.minus : "+")\(Fmt.fix(abs(dd), 2))" : "")).f(15, .r, 20, C.mute).padding(.top, 4)
-                Text(why).f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
-                if w?.s == .down, c == nil { Button("Try again") { s.ask(r.t, r.n) }.font(Type.font(15, .s)).foregroundStyle(C.ink).frame(minHeight: 44).buttonStyle(Press()) }
-            }.padding(EdgeInsets(top: 22, leading: 26, bottom: 24, trailing: 26)).frame(maxWidth: .infinity, alignment: .leading).background(C.low)
+                Text("Real bets after").f(.text, C.mute); Text(c.map { Fmt.fix($0.sum.rb, 2) } ?? " ").f(.big)
+                Text("now \(Fmt.fix(B.now, 2))" + (c != nil ? " · \(dd < 0 ? Fmt.minus : "+")\(Fmt.fix(abs(dd), 2))" : "")).f(.text, C.mute).padding(.top, 2)
+                Text(why).f(.text, C.mute).wraps().padding(.top, 10)
+                if w?.s == .down, c == nil { Button("Try again") { s.ask(r.t, r.n) }.font(Size.text.font(.m)).foregroundStyle(C.ink).frame(minHeight: 44).buttonStyle(Press()) }
+            }.padding(EdgeInsets(top: 22, leading: 22, bottom: 22, trailing: 22)).frame(maxWidth: .infinity, alignment: .leading).background(C.low)
         }.background(C.card).clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.05))).accessibilityElement(children: .contain).accessibilityLabel(r.n)
     }
     private func step(_ l: String, _ v: String, _ off: Bool, _ r: PlanStore.Row, _ by: @escaping (Double) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(l).f(15, .r, 20, C.mute)
+            Text(l).f(.text, C.mute)
             HStack(spacing: 4) { ForEach([-1.0, 1], id: \.self) { k in
-                if k > 0 { Text(v).f(v.count > 5 ? 15 : 18, .s, 24, tr: -0.015).lineLimit(1).fit(0.7).frame(maxWidth: .infinity) }
+                if k > 0 { Text(v).f(.name).oneLine().frame(maxWidth: .infinity) }
                 Button { withAnimation(Move.go(Move.fade)) { by(k) } } label: { LineIcon(d: k > 0 ? Fc.plus : Fc.less, size: 14, w: 2.4, color: C.ink).frame(width: 24, height: 24).background(.white.opacity(0.08), in: Circle()).contentShape(Rectangle().inset(by: -10)) }.buttonStyle(Press()).disabled(off).accessibilityLabel("\(k < 0 ? "Fewer" : "More") \(l.lowercased()) of \(r.n)")
             } }
         }.padding(10).frame(maxWidth: .infinity, alignment: .leading).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14)).opacity(off ? 0.5 : 1)

@@ -22,7 +22,7 @@ nonisolated enum C {
 
 /** Inter, with numbers that line up. Every size and weight is made once and kept. */
 enum Type {
-    enum W: CGFloat { case r = 400, m = 500, s = 600, b = 700 }
+    enum W: CGFloat { case r = 400, m = 500, s = 600 }
     private struct K: Hashable { let s: CGFloat, w: W }
     private static var made: [K: Font] = [:], ui: [K: UIFont] = [:]
     static func uiFont(_ size: CGFloat, _ w: W) -> UIFont {
@@ -42,21 +42,69 @@ enum Type {
     /** His text size on the phone, in small steps, so a page grows a little and nothing breaks. */
     static func grow(_ d: DynamicTypeSize) -> CGFloat { switch d { case .xSmall, .small, .medium, .large: 1; case .xLarge: 1.06; case .xxLarge: 1.12; default: 1.18 } }
 }
+/** The six sizes of the phone, taken from Home (design file 18, E1). They stand here and nowhere else: a page asks for one by its name
+    and never sets a number. Only Home's own headline, row titles and gray lines come through `home`. */
+enum Size {
+    /** 32: the one big number of a page or a card. */
+    case big
+    /** 22: the title of a page. `num` is a second number. */
+    case title, num
+    /** 20: a sentence that says the main thing. */
+    case say
+    /** 18: the name in the top bar, the title of a part, the company on its card. `line` and `ask` are the sentences of Coverage and Forecast. */
+    case part, line, ask
+    /** 16: a name in a row, a value at the right. */
+    case name
+    /** 15: all other text. */
+    case text
+    /** 13: only inside a chart. 12: only the bar at the bottom. */
+    case chart, bar
+    /** Size, weight, height of a line, letter spacing. */
+    var made: (s: CGFloat, w: Type.W, lh: CGFloat, tr: CGFloat) {
+        switch self {
+        case .big: (32, .m, 38, -0.03)
+        case .title: (22, .s, 28, -0.02)
+        case .num: (22, .m, 28, -0.02)
+        case .say: (20, .m, 27, -0.015)
+        case .part: (18, .s, 24, -0.01)
+        case .line: (18, .m, 25, -0.01)
+        case .ask: (18, .m, 30, -0.01)
+        case .name: (16, .m, 22, 0)
+        case .text: (15, .r, 21, 0)
+        case .chart: (13, .r, 17, 0)
+        case .bar: (12, .m, 14, 0)
+        }
+    }
+    var s: CGFloat { made.s }
+    /** For what the words' own view draws: a field he types in, a part of a sentence, a chart. It grows with his text size like the words around it.
+        What stands at a measured place (in a chart, in the bar, on Home's top line) is `fixed`. */
+    func font(_ w: Type.W? = nil, fixed: Bool = false) -> Font {
+        let m = made, still = fixed || self == .chart || self == .bar || self == .big
+        return Type.font(still ? m.s : (m.s * Type.grow(DynamicTypeSize(UIApplication.shared.preferredContentSizeCategory) ?? .large) * 2).rounded() / 2, w ?? m.w)
+    }
+    func width(_ t: String, _ w: Type.W? = nil) -> CGFloat { Type.width(t, made.s, w ?? made.w, track: made.tr) }
+}
 /** Size, weight, line height and letter spacing as the design writes them. `lh` is the height of a line, as in CSS. */
 struct Txt: ViewModifier {
     let size: CGFloat, w: Type.W, lh: CGFloat?, tr: CGFloat, color: Color?
     @Environment(\.dynamicTypeSize) private var dyn
     func body(content: Content) -> some View {
         let g = size >= 28 ? 1 : Type.grow(dyn), s = (size * g * 2).rounded() / 2, h = lh.map { ($0 * g).rounded() }
-        // SwiftUI sets the words `s` under the top of a fixed line, the design sets them in the middle of it
+        // SwiftUI sets the words `s` under the top of a fixed line, the design sets them in the middle of it. The baseline moves with them, so texts of two sizes stand on one line
         let dy = h.map { (($0 / 2 - 0.63635 * s) * 3).rounded() / 3 } ?? 0
         content.font(Type.font(s, w)).tracking(tr * s).foregroundStyle(color ?? C.ink).lineHeight(h.map { .exact(points: $0) }).offset(y: dy)
+            .alignmentGuide(.firstTextBaseline) { $0[.firstTextBaseline] + dy }.alignmentGuide(.lastTextBaseline) { $0[.lastTextBaseline] + dy }
     }
 }
 extension View {
-    /** One line that gets a little smaller when it is too long, and only then: without the second part it also shrinks when a fixed height is shared out. */
-    func fit(_ k: CGFloat = 0.8) -> some View { minimumScaleFactor(k).fixedSize(horizontal: false, vertical: true) }
-    func f(_ size: CGFloat, _ w: Type.W = .r, _ lh: CGFloat? = nil, tr: CGFloat = 0, _ color: Color? = nil) -> some View { modifier(Txt(size: size, w: w, lh: lh, tr: tr, color: color)) }
+    /** One of the six sizes. The weight only changes for one word in a line that has to stand out. */
+    func f(_ z: Size, _ color: Color? = nil, _ w: Type.W? = nil) -> some View { let m = z.made; return modifier(Txt(size: m.s, w: w ?? m.w, lh: m.lh, tr: m.tr, color: color)) }
+    /** Home's own sizes. No other page uses this. */
+    func home(_ size: CGFloat, _ w: Type.W = .r, _ lh: CGFloat? = nil, tr: CGFloat = 0, _ color: Color? = nil) -> some View { modifier(Txt(size: size, w: w, lh: lh, tr: tr, color: color)) }
+    /** A number, a name or a label: it stays in one line and is never cut, whatever stands next to it. */
+    func oneLine() -> some View { lineLimit(1).fixedSize() }
+    /** Goes on in the next line when it has to, and is as high as its lines. */
+    func wraps() -> some View { fixedSize(horizontal: false, vertical: true) }
 }
 
 /** Nothing changes size when pressed (Nik, 28 Dec). It gets a little fainter. */
@@ -81,8 +129,8 @@ nonisolated enum Move {
     static let leave = Animation.easeOut(duration: 0.11)
     /** The page that left goes back to its waiting place only once it cannot be seen. */
     static let after = Animation.linear(duration: 0.01).delay(0.12)
-    static let bar = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.36)
-    static let thumb = Animation.timingCurve(0.3, 1.5, 0.5, 1, duration: 0.45)
+    /** The light behind the picked one of a few: it slides there and stops, without a bounce. */
+    static let slide = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.36)
     static var less: Bool { UIAccessibility.isReduceMotionEnabled }
     static func go(_ a: Animation) -> Animation? { less ? nil : a }
 }
@@ -91,9 +139,9 @@ nonisolated enum Move {
     in softly and up a few points, so the words of two pages never lie over each other. `up` is only for what moves; the names and the bell at the top stay where they are. */
 struct Swap: ViewModifier {
     let on: Bool, up: Bool
-    /** A page that waits is drawn once, too faint to see, so the first press on it does not have to. */
+    /** A page that waits is drawn once, beside the screen where nobody sees it, so the first press on it does not have to. */
     @State private var drawn = false
-    func body(content: Content) -> some View { content.offset(y: up ? 0 : 10).animation(Move.go(up ? Move.come : Move.after), value: up).opacity(on ? 1 : drawn ? 0 : 0.006).animation(Move.go(on ? Move.come : Move.leave), value: on).allowsHitTesting(on).silent(!on).task { try? await Task.sleep(for: .seconds(2)); drawn = true } }
+    func body(content: Content) -> some View { content.offset(y: up ? 0 : 10).animation(Move.go(up ? Move.come : Move.after), value: up).opacity(on ? 1 : drawn ? 0 : 0.01).animation(Move.go(on ? Move.come : Move.leave), value: on).offset(x: on || drawn ? 0 : 3000).allowsHitTesting(on).silent(!on).task(id: on) { if !on { try? await Task.sleep(for: .seconds(2)) }; if !Task.isCancelled { drawn = true } } }
 }
 extension View { func swap(_ on: Bool, up: Bool? = nil) -> some View { modifier(Swap(on: on, up: up ?? on)) } }
 

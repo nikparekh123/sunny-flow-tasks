@@ -96,7 +96,7 @@ import SwiftUI
             var p = line(s, sp > 0 ? min(to, sp) : to, YO, al: al, w: j > 0 && cmp ? 2 : 2.75, fill: old || (cmp && j > 0) ? 0 : (j > 0 ? 0.03 : 0.1) * M2, neon: sp > 0 ? nil : pop, tail: lit, dots: old)
             if sp > 0 {
                 let nx = X(sp), ny = YO(s.at(sp)); if to > sp { p = line(s, to, YO, al: al * 0.9, w: 2.5, fill: 0, neon: nil, tail: 0, dots: true, from: sp) }
-                let na = io((grow - sp) / 0.12) * M2; if na > 0.01, j == 0 { g.fill(Ink.disc(nx, ny, 4), with: .color(HI.opacity(na))); var c = g; c.opacity = na; Ink.text(c, "today", 15, .r, C.mute, x: nx + 9, y: ny + 22) }
+                let na = io((grow - sp) / 0.12) * M2; if na > 0.01, j == 0 { g.fill(Ink.disc(nx, ny, 4), with: .color(HI.opacity(na))); var c = g; c.opacity = na; Ink.text(c, "today", .chart, .r, C.mute, x: nx + 9, y: ny + 22) }
             }
             tags.append(Tag(x: p.x, y: p.y, a: M2 * io((grow - 0.86) / 0.14), da: al, n: s.n, v: s.label(grow >= 1 ? s.P.last?.y ?? 0 : s.at(grow)), q: cmp && j == 0 ? N.q : "", cmp: cmp, dim: cmp && j > 0, old: old, pop: pop, lit: lit))
         } }
@@ -107,54 +107,42 @@ import SwiftUI
         if P.count > 1 { for _ in 0..<30 { for j in 1..<P.count { let need: CGFloat = (P[j].cmp && P[j - 1].cmp ? (P[j - 1].q.isEmpty ? 46 : 60) : 60) + P[j - 1].ex, ov = need * CGFloat(P[j].old == P[j - 1].old ? 1 : min(1, P[j].a * 1.6, P[j - 1].a * 1.6)) - (P[j].l - P[j - 1].l); if ov > 0 { P[j].l += ov / 2; P[j - 1].l -= ov / 2 } } } }
         if let z = P.last { let lo = z.l + (z.cmp && z.q.isEmpty ? 24 : 40) + z.ex - (H - 2); if lo > 0 { for i in P.indices { P[i].l -= lo } } }
         for t in P {
-            let lx = x1 + 14; var c = g; c.opacity = t.a; Ink.text(c, t.v, 18, .m, t.dim ? C.ink2 : HI, x: lx, y: t.l + 1)
-            if let p = t.pop, t.lit > 0.01 { var d = g; d.opacity = t.a * t.lit; Ink.text(d, t.v, 18, .m, p, x: lx, y: t.l + 1) }
-            for (i, s) in t.rows.enumerated() { Ink.text(c, s, 15, .r, C.mute, x: lx, y: t.l + 20 + CGFloat(i) * 18) }
+            let lx = x1 + 14; var c = g; c.opacity = t.a; Ink.text(c, t.v, .text, .m, t.dim ? C.ink2 : HI, x: lx, y: t.l + 1)
+            if let p = t.pop, t.lit > 0.01 { var d = g; d.opacity = t.a * t.lit; Ink.text(d, t.v, .text, .m, p, x: lx, y: t.l + 1) }
+            for (i, s) in t.rows.enumerated() { Ink.text(c, s, .chart, .r, C.mute, x: lx, y: t.l + 17 + CGFloat(i) * 15) }
         }
     }
     @ObservationIgnored private static var folds: [String: [String]] = [:]
     private static func fold(_ s: String, _ room: CGFloat) -> [String] {
         if let r = folds[s] { return r }
-        var r: [String] = [], cur = ""; for w in s.split(separator: " ") { let t = cur.isEmpty ? String(w) : cur + " " + w; if Type.width(t, 15, .r) <= room || cur.isEmpty { cur = t } else { r.append(cur); cur = String(w) } }; if !cur.isEmpty { r.append(cur) }
+        var r: [String] = [], cur = ""; for w in s.split(separator: " ") { let t = cur.isEmpty ? String(w) : cur + " " + w; if Size.chart.width(t) <= room || cur.isEmpty { cur = t } else { r.append(cur); cur = String(w) } }; if !cur.isEmpty { r.append(cur) }
         folds[s] = r; return r
     }
 }
 
 struct CompanyChartView: View {
     let b: CompanyChart
-    var body: some View { ZStack(alignment: .topLeading) { Lines(b: b); VStack(alignment: .leading, spacing: 0) { Words(b: b); Small(b: b) }.padding(.horizontal, 16) } }
-    private struct Lines: View { let b: CompanyChart; var body: some View { let k = b.pic; Canvas(rendersAsynchronously: false) { g, z in _ = k; var c = g; c.translateBy(x: 16, y: 0); b.paint(c, CGSize(width: z.width - 32, height: z.height)) }.accessibilityHidden(true) } }
-    /** The price, or the story as it is typed. A long sentence gets smaller, then goes on in a second line. The size is the whole sentence's, so nothing jumps. */
+    var body: some View { ZStack(alignment: .topLeading) { Lines(b: b); VStack(alignment: .leading, spacing: 0) { Words(b: b); Small(b: b) }.padding(.horizontal, 20) } }
+    private struct Lines: View { let b: CompanyChart; var body: some View { let k = b.pic; Canvas(rendersAsynchronously: false) { g, z in _ = k; var c = g; c.translateBy(x: 20, y: 0); b.paint(c, CGSize(width: z.width - 40, height: z.height)) }.accessibilityHidden(true) } }
+    /** The price, or the story as it is typed. A long sentence goes on in a second line: all of it is there from the start, without color, so no word jumps. */
     private struct Words: View {
         let b: CompanyChart
-        private static var fits: [String: CGFloat] = [:]
-        static func size(_ t: String, _ w: CGFloat) -> CGFloat {
-            let k = "\(Int(w))|\(t)"; if let s = fits[k] { return s }
-            var s = min(30, (30 * (w - 8) / max(1, Type.width(t, 30, .m, track: -0.025))).rounded(.down))
-            if s < 22 { s = 22; while s > 16, Type.width(t, s, .m, track: -0.02) > (w - 8) * 1.86 { s -= 1 } ; s = -s }
-            fits[k] = s; return s
-        }
         var body: some View {
-            GeometryReader { g in
-                let w = g.size.width, z = b.story ? Self.size(b.says, w) : 50
-                ZStack(alignment: .leading) {
-                    if z < 0 {
-                        (Text(b.head) + Text(b.caret ? "\u{2009}|" : "").foregroundStyle(C.mute)).font(Type.font(-z, .m)).tracking(z * 0.02).lineHeight(.exact(points: 27)).foregroundStyle(C.ink).fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        HStack(spacing: 4) {
-                            Text(b.head).font(Type.font(z, .m)).tracking(-(b.story ? 0.025 : 0.035) * z).foregroundStyle(C.ink).lineLimit(1).fixedSize()
-                            Rectangle().fill(C.mute).frame(width: 1.5, height: 30).opacity(b.caret ? 1 : 0)
-                        }
-                    }
-                }.frame(width: w, height: 60, alignment: .leading)
-            }.frame(height: 60).accessibilityHidden(true)
+            Group {
+                if b.story { Text(typed).f(.say).wraps() }
+                else { HStack(spacing: 4) { Text(b.head).f(.big).oneLine(); Rectangle().fill(C.mute).frame(width: 1.5, height: 26).opacity(b.caret ? 1 : 0) } }
+            }.frame(maxWidth: .infinity, minHeight: 60, alignment: .bottomLeading).padding(.bottom, 2).accessibilityHidden(true)
+        }
+        private var typed: AttributedString {
+            var a = AttributedString(b.head); if b.caret { var c = AttributedString("|"); c.foregroundColor = C.mute; a += c }
+            if b.says.hasPrefix(b.head) { var r = AttributedString(String(b.says.dropFirst(b.head.count))); r.foregroundColor = .clear; a += r }; return a
         }
     }
     private struct Small: View {
         let b: CompanyChart
         var body: some View {
             HStack(spacing: 0) { Text(b.before); if b.arrow != 0 { Triangle(up: b.arrow > 0).fill(b.arrow > 0 ? C.green : C.red).frame(width: 13, height: 11).padding(.trailing, 1); Text(b.after) } }
-                .font(Type.font(16, .r)).foregroundStyle(C.mute).lineLimit(1).frame(height: 24).accessibilityHidden(true)
+                .f(.text, C.mute).oneLine().frame(height: 24).accessibilityHidden(true)
         }
     }
 }

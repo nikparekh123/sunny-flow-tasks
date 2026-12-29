@@ -89,7 +89,7 @@ private struct SmallLine: View {
             if b.arrow != 0 { Triangle(up: b.arrow > 0).fill(b.arrow > 0 ? C.green : C.red).frame(width: 13, height: 11).padding(.trailing, 1); Text(b.after) }
             if !b.count.isEmpty { Text("  " + b.count).foregroundStyle(C.ink) }
         }
-        .font(Type.font(16, .r)).foregroundStyle(C.mute).lineLimit(1).fit(0.8).frame(height: 24).animation(Move.go(.easeOut(duration: 0.25)), value: b.who).accessibilityHidden(true)
+        .font(Type.font(16, .r)).foregroundStyle(C.mute).oneLine().frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).frame(height: 24).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { Banner.room = $0 }.animation(Move.go(.easeOut(duration: 0.25)), value: b.who).accessibilityHidden(true)
     }
 }
 nonisolated struct Triangle: Shape { var up = true; func path(in r: CGRect) -> Path { var p = Path(); if up { p.move(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)) } else { p.move(to: r.origin); p.addLine(to: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)) }; p.closeSubpath(); return p } }

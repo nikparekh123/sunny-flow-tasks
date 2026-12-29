@@ -10,11 +10,11 @@ struct ForecastTab: View, Equatable {
     var body: some View {
         let d = Pages.shared.slot(a, "forecast", ForecastModel.self).m
         TabScroll(y: y) {
-            Text("Forecast").f(32, .b, 38, tr: -0.01).accessibilityAddTraits(.isHeader)
+            Text("Forecast").f(.title).accessibilityAddTraits(.isHeader)
             if let d, let h = d.hedge, !d.drivers.isEmpty {
                 Asked(p: d, h: h, hide: app.hide)
-                Most(p: d, h: h, hide: app.hide).padding(.top, 52)
-                TheHedge(p: d, h: h, hide: app.hide).padding(.top, 44)
+                Most(p: d, h: h, hide: app.hide).padding(.top, 44)
+                TheHedge(p: d, h: h, hide: app.hide).padding(.top, 40)
                     .onChange(of: d.check, initial: true) { _, n in ck.give(n) }.background { Comes(t: .forecast) { was, n in if n { ck.look(true) } else if was != n { ck.look(false) } } }
             } else { VStack(alignment: .leading, spacing: 18) { RoundedRectangle(cornerRadius: 12).fill(C.card).frame(height: 70); RoundedRectangle(cornerRadius: 12).fill(C.card).frame(width: 220, height: 60); RoundedRectangle(cornerRadius: 12).fill(C.card).frame(height: 190) }.padding(.top, 18) }
         }
@@ -34,13 +34,13 @@ private struct Asked: View {
         VStack(alignment: .leading, spacing: 0) {
             Sentence(p: p, D: D, amt: amt, span: span, can: can, hg: hg) { w in
                 switch w { case .what: Sheets.shared.show(.part(0.76)) { PickWhat(p: p, on: D.id) { pick = $0 } }; case .time: Sheets.shared.show(.fit) { PickTime(D: D, amt: amt, on: tf) { tf = $0 } }; case .hedge: withAnimation(Move.go(Move.fold)) { hgOn.toggle() } }
-            }.padding(.top, 16)
-            Text(Fmt.usd(v, plus: true)).f(60, .s, 66, tr: -0.045).lineLimit(1).fit(0.6).contentTransition(.numericText(value: v)).padding(.top, 18)
-            Text(under(D, amt, span, v)).f(17, .r, 24, C.ink2).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 14) { pm(false) { set(amt - D.step) }; Slider1(v: Binding(get: { whole((amt / D.step).rounded()) }, set: { set(Double($0) * D.step) }), r: -whole(D.mx / D.step)...max(1, whole(D.mx / D.step)), label: "How much it moves", say: Fc.amt(D, amt), round: true); pm(true) { set(amt + D.step) } }.padding(.top, 20)
+            }.padding(.top, 10)
+            Text(Fmt.usd(v, plus: true)).f(.big).oneLine().contentTransition(.numericText(value: v)).padding(.top, 18)
+            Text(under(D, amt, span, v)).f(.text, C.mute).wraps().padding(.top, 2)
+            HStack(spacing: 12) { pm(false) { set(amt - D.step) }; Slider1(v: Binding(get: { whole((amt / D.step).rounded()) }, set: { set(Double($0) * D.step) }), r: -whole(D.mx / D.step)...max(1, whole(D.mx / D.step)), label: "How much it moves", say: Fc.amt(D, amt), round: true); pm(true) { set(amt + D.step) } }.padding(.top, 20)
             if can {
                 let m = max(abs(R.book), abs(R.hedge), abs(R.net), 1)
-                VStack(spacing: 18) {
+                VStack(spacing: 16) {
                     bar("Without the hedge", R.book, m, hg ? C.mute : C.pop(R.book))
                     bar(hg ? (R.hedge < 0 ? "The hedge takes" : "The hedge gives back") : (R.hedge < 0 ? "The hedge would take" : "The hedge would give back"), R.hedge, m, hg ? C.pop(R.hedge) : C.dim)
                     bar("With the hedge", R.net, m, hg ? C.pop(R.net) : C.dim)
@@ -53,11 +53,11 @@ private struct Asked: View {
         let how = Calc.how(amt, D, s.n), r = D.link.map { abs($0) }
         return (p.own > 0 ? "\(Fc.sp(v / p.own * 100)) of the book. " : "") + (amt == 0 ? "" : how + (how == "Normal" ? " for " : " ") + s.say.replacingOccurrences(of: "over ", with: "in ").replacingOccurrences(of: how == "Normal" ? "in " : "~", with: "") + ".") + (r.map { $0 < 0.1 ? " No link, so do not lean on it." : $0 < 0.3 ? " A weak link, so do not lean on it." : "" } ?? "")
     }
-    private func pm(_ more: Bool, _ go: @escaping () -> Void) -> some View { Button { withAnimation(Move.go(Fc.grow)) { go() } } label: { LineIcon(d: more ? "M2 8h12M8 2v12" : "M2 8h12", size: 16, w: 2, color: C.ink, box: 16).frame(width: 44, height: 44).background(C.raised, in: Circle()) }.buttonStyle(Press()).accessibilityLabel(more ? "One more" : "One less") }
+    private func pm(_ more: Bool, _ go: @escaping () -> Void) -> some View { Button { withAnimation(Move.go(Fc.grow)) { go() } } label: { LineIcon(d: more ? "M2 8h12M8 2v12" : "M2 8h12", size: 16, w: 1.6, color: C.ink, box: 16).frame(width: 40, height: 40).background(C.raised, in: Circle()).frame(width: 44, height: 44) }.buttonStyle(Press()).accessibilityLabel(more ? "One more" : "One less") }
     private func bar(_ l: String, _ v: Double, _ m: Double, _ c: Color) -> some View {
-        VStack(spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) { Text(l).f(17, .r, 24, C.ink2).contentTransition(.opacity); Spacer(minLength: 0); Text(Fmt.usd(v, plus: true)).f(18, .s, 24) }.lineLimit(1)
-            GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.08)); Capsule().fill(c).frame(width: g.size.width * max(0.015, min(1, abs(v) / m))) } }.frame(height: 8).accessibilityHidden(true)
+        VStack(spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) { Text(l).f(.text, C.ink2).contentTransition(.opacity); Spacer(minLength: 0); Text(Fmt.usd(v, plus: true)).f(.name).oneLine() }
+            GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.08)); Capsule().fill(c).frame(width: g.size.width * max(0.015, min(1, abs(v) / m))) } }.frame(height: 4).accessibilityHidden(true)
         }.accessibilityElement(children: .combine)
     }
 }
@@ -71,7 +71,7 @@ private struct Sentence: View {
         var s = AttributedString("If "); s += press(it, .what); s += AttributedString(" \(verb) ")
         if amt != 0 { var n = AttributedString(Fc.amt(D, amt, sign: false)); n.foregroundColor = C.ink; s += n; s += AttributedString(" ") }
         s += press(span.say, .time); if can { s += AttributedString(" "); s += press(hg ? "with" : "without", .hedge); s += AttributedString(" the hedge") }
-        return Text(s).f(24, .m, tr: -0.015, C.mute).lineSpacing(9).tint(C.ink).fixedSize(horizontal: false, vertical: true)
+        return Text(s).f(.ask, C.mute).tint(C.ink).wraps()
             .environment(\.openURL, OpenURLAction { u in if let w = W(rawValue: u.host() ?? "") { tap(w) }; return .handled })
     }
     private func press(_ t: String, _ w: W) -> AttributedString { var a = AttributedString(t.contains(" and ") ? t : t.replacingOccurrences(of: " ", with: "\u{00A0}")); a.link = URL(string: "say://\(w.rawValue)"); a.foregroundColor = C.ink; a.underlineStyle = Text.LineStyle(pattern: .solid, color: C.dim); return a }
@@ -81,8 +81,8 @@ private struct PickRow: View {
     let l: String, s: String, r: String, on: Bool, go: () -> Void
     var body: some View {
         Button { go(); Sheets.shared.close() } label: {
-            HStack(spacing: 12) { VStack(alignment: .leading, spacing: 1) { Text(l).f(18, .s, 23); if !s.isEmpty { Text(s).f(15, .r, 20, C.mute) } }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading); if !r.isEmpty { Text(r).f(16, .r, 22, C.mute).fixedSize() } }
-                .multilineTextAlignment(.leading).padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: s.isEmpty ? 54 : 62).background(on ? Color(0x2C2D31) : .clear, in: RoundedRectangle(cornerRadius: 16))
+            HStack(spacing: 12) { VStack(alignment: .leading, spacing: 0) { Text(l).f(.name); if !s.isEmpty { Text(s).f(.text, C.mute) } }.wraps().frame(maxWidth: .infinity, alignment: .leading); if !r.isEmpty { Text(r).f(.text, C.mute).oneLine() } }
+                .multilineTextAlignment(.leading).padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: s.isEmpty ? 48 : 60).background(on ? Color(0x2C2D31) : .clear, in: RoundedRectangle(cornerRadius: 16))
         }.buttonStyle(RowPress()).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -97,7 +97,7 @@ private struct PickWhat: View {
     }
     private func part(_ t: String, _ k: [Driver.Kind]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(t).f(15, .r, 20, C.mute).padding(.top, 14).accessibilityAddTraits(.isHeader)
+            Text(t).f(.text, C.mute).padding(.top, 14).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) { ForEach(p.drivers.filter { k.contains($0.k) }) { d in PickRow(l: title(d), s: sub(d), r: right(d), on: d.id == on) { go(d.id) } } }.padding(.horizontal, -12)
         }
     }
@@ -116,22 +116,22 @@ private struct PickTime: View {
     let D: Driver, amt: Double, on: String, go: (String) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Over how long").f(15, .r, 20, C.mute).padding(.top, 14).accessibilityAddTraits(.isHeader)
+            Text("Over how long").f(.text, C.mute).padding(.top, 14).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) { ForEach(Calc.spans, id: \.k) { s in PickRow(l: s.l, s: "", r: Calc.how(amt, D, s.n), on: s.k == on) { go(s.k) } } }.padding(.horizontal, -12)
         }.padding(EdgeInsets(top: 4, leading: 20, bottom: 40, trailing: 20))
     }
 }
-private struct Line2: View { let l: String, v: String; var c = C.ink, last = false; var body: some View { VStack(spacing: 0) { HStack(spacing: 12) { Text(l).f(17, .r, 24, C.ink2).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0); Text(v).f(18, .s, 24, c).multilineTextAlignment(.trailing) }.frame(minHeight: 52); if !last { Hair() } }.accessibilityElement(children: .combine) } }
+private struct Line2: View { let l: String, v: String; var c = C.ink, last = false; var body: some View { VStack(spacing: 0) { HStack(alignment: .firstTextBaseline, spacing: 12) { Text(l).f(.text, C.ink2).wraps(); Spacer(minLength: 0); Text(v).f(.name, c).oneLine() }.padding(.vertical, 8).frame(minHeight: 48); if !last { Hair() } }.accessibilityElement(children: .combine) } }
 private struct Most: View {
     let p: ForecastModel, h: Hedge, hide: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("The most you can lose").f(22, .s, 28, tr: -0.01).accessibilityAddTraits(.isHeader)
-            Text(Fmt.usd(-p.lose)).f(44, .s, 50, tr: -0.035).lineLimit(1).fit(0.7).padding(.top, 8)
-            Text("If every price fell to zero with your puts on.").f(17, .r, 24, C.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
+            Text("The most you can lose").f(.part).accessibilityAddTraits(.isHeader)
+            Text(Fmt.usd(-p.lose)).f(.num).oneLine().padding(.top, 6)
+            Text("If every price fell to zero with your puts on.").f(.text, C.ink2).wraps()
             GeometryReader { g in let k = p.worth > 0 ? CGFloat(min(1, max(0, p.keep / p.worth))) : 0, w = g.size.width - 3
-                HStack(spacing: 3) { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5, bottomTrailingRadius: 2, topTrailingRadius: 2).fill(C.dim).frame(width: w * k); UnevenRoundedRectangle(topLeadingRadius: 2, bottomLeadingRadius: 2, bottomTrailingRadius: 5, topTrailingRadius: 5).fill(C.red) }
-            }.frame(height: 10).padding(.top, 18).accessibilityElement().accessibilityLabel("Your puts keep \(Fmt.usd(p.keep)) of \(Fmt.usd(p.worth))")
+                HStack(spacing: 3) { UnevenRoundedRectangle(topLeadingRadius: 2, bottomLeadingRadius: 2).fill(C.dim).frame(width: w * k); UnevenRoundedRectangle(bottomTrailingRadius: 2, topTrailingRadius: 2).fill(C.red) }
+            }.frame(height: 4).padding(.top, 16).accessibilityElement().accessibilityLabel("Your puts keep \(Fmt.usd(p.keep)) of \(Fmt.usd(p.worth))")
             VStack(spacing: 0) { Line2(l: "Your puts keep", v: Fmt.usd(p.keep), last: h.state == .none); if h.state != .none { Line2(l: h.state == .start ? "The suggested hedge, if QQQ falls 10%" : "The hedge, if QQQ falls 10%", v: Fmt.usd(p.q10, plus: true), last: true) } }.padding(.top, 6)
         }
     }
@@ -141,14 +141,14 @@ private struct TheHedge: View {
     var body: some View {
         let w = HedgeWords(p, h), on = h.state == .run || h.state == .close, hot = h.state == .run && !h.drift ? C.green : C.yellow, start = h.since.map { Days.md($0) } ?? ""
         VStack(alignment: .leading, spacing: 0) {
-            Text("The hedge").f(22, .s, 28, tr: -0.01).accessibilityAddTraits(.isHeader)
-            Text(line(w)).f(17, .r, 24, C.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+            Text("The hedge").f(.part).accessibilityAddTraits(.isHeader)
+            Text(line(w)).f(.text, C.ink2).wraps().padding(.top, 6)
             if h.state != .none {
                 let left = h.stay ? 20 : max(0, min(20, h.left))
-                HStack(spacing: 4) { ForEach(0..<20, id: \.self) { i in RoundedRectangle(cornerRadius: 3).fill(i < 20 - left ? .white.opacity(0.14) : hot).frame(height: 10) } }.padding(.top, 18).accessibilityHidden(true)
-                HStack(spacing: 12) {
-                    Text(h.stay ? "On until you end it" : h.state == .close ? "20 trading days done" : Fmt.many(h.left, "trading day left", "trading days left")).f(17, .r, 24); Spacer(minLength: 0)
-                    Text(h.stay ? "Since \(start)" : h.end.map { "Ends \(Days.md($0))" } ?? "").f(17, .r, 24, C.mute)
+                HStack(spacing: 4) { ForEach(0..<20, id: \.self) { i in RoundedRectangle(cornerRadius: 2).fill(i < 20 - left ? .white.opacity(0.14) : hot).frame(height: 4) } }.padding(.top, 16).accessibilityHidden(true)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(h.stay ? "On until you end it" : h.state == .close ? "20 trading days done" : Fmt.many(h.left, "trading day left", "trading days left")).f(.text).wraps(); Spacer(minLength: 0)
+                    Text(h.stay ? "Since \(start)" : h.end.map { "Ends \(Days.md($0))" } ?? "").f(.text, C.mute).oneLine()
                 }.padding(.top, 8).accessibilityElement(children: .combine)
             }
             Hair().padding(.top, 14)
@@ -171,6 +171,6 @@ private struct TheHedge: View {
     @ViewBuilder private func last(_ c: Check) -> some View {
         let N = ["Close", "Keep", "Add", "Take some off"], word = N.indices.contains(c.a) ? N[c.a] : "Keep"
         Line2(l: "Last check, \(c.when)", v: word, c: c.change ? C.yellow : C.ink, last: c.change)
-        if c.change { VStack(alignment: .leading, spacing: 2) { Text(c.t).f(17, .s, 24); Text(Fmt.words(c.r)).f(16, .r, 22, C.ink2) }.fixedSize(horizontal: false, vertical: true).padding(.bottom, 14).accessibilityElement(children: .combine); Hair() }
+        if c.change { VStack(alignment: .leading, spacing: 2) { Text(c.t).f(.name); Text(Fmt.words(c.r)).f(.text, C.ink2) }.wraps().padding(.bottom, 14).accessibilityElement(children: .combine); Hair() }
     }
 }

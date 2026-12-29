@@ -17,11 +17,11 @@ struct Slider1: View {
     @Binding var v: Int
     let r: ClosedRange<Int>; var step = 1
     let label: String, say: String
-    /** The round thumb of What if, on a thicker line. */
+    /** The round thumb of What if. */
     var round = false
     var body: some View {
         GeometryReader { g in
-            let tw: CGFloat = round ? 30 : 32, th: CGFloat = round ? 30 : 20, lh: CGFloat = round ? 6 : 4, w = max(1, g.size.width - tw), k = r.upperBound > r.lowerBound ? CGFloat(v - r.lowerBound) / CGFloat(r.upperBound - r.lowerBound) : 0
+            let tw: CGFloat = round ? 24 : 32, th: CGFloat = round ? 24 : 20, lh: CGFloat = 4, w = max(1, g.size.width - tw), k = r.upperBound > r.lowerBound ? CGFloat(v - r.lowerBound) / CGFloat(r.upperBound - r.lowerBound) : 0
             ZStack(alignment: .leading) {
                 Capsule().fill(round ? .white.opacity(0.14) : Color(0x2C2C2E)).frame(height: lh)
                 Capsule().fill(round ? C.ink2 : C.ink).frame(width: tw / 2 + k * w, height: lh)

@@ -17,6 +17,8 @@ nonisolated extension S1 {
         if o.miss > 0, let n = next { return "Next \(Self.pr(n.p)), \(Self.away(o.away))" }
         return o.state == "noview" ? "Set your view" : o.cs > 0 ? "Covered" : "No calls sold"
     }
+    /** The same beside a long name: the distance goes first, never the name. */
+    var brief: String { o.miss > 0 && next != nil ? (o.warm ? "Close to " : "Next ") + Self.pr(next!.p) : said }
     static func shown(_ A: [S1]) -> [S1] { let L = A.filter { $0.o.cs > 0 }; return L.isEmpty ? Array(A.prefix(1)) : L }
     static func awake(_ A: [S1]) -> Bool { A.contains { $0.o.awake } }
     /** "Closed above $193 today", then "Above $193 now". */
@@ -42,15 +44,15 @@ struct StepDot: View {
             }
         }.frame(width: s, height: s).accessibilityHidden(true)
     }
-    @ViewBuilder private func num(_ c: Color) -> some View { if n > 0, s >= 20 { Text(String(n)).font(Type.font(15, .s)).foregroundStyle(c) } }
+    @ViewBuilder private func num(_ c: Color) -> some View { if n > 0, s >= 20 { Text(String(n)).font(Size.chart.font(.s)).foregroundStyle(c) } }
 }
 struct ViewTag: View {
-    let v: Int?; var size: CGFloat = 14, w = Type.W.m, none = "No view yet"
+    let v: Int?; var none = "No view set"
     var body: some View {
         HStack(spacing: 7) {
             if let v { if v == 0 { Capsule().fill(C.mute).frame(width: 10, height: 2) } else { HStack(spacing: 2) { ForEach(0..<abs(v), id: \.self) { _ in Triangle(up: v > 0).fill(v > 0 ? C.green : C.red).frame(width: 9, height: 8) } } } }
-            Text(View5.name(v) ?? none).f(size, w, (size * 1.4).rounded())
-        }.lineLimit(1).fit(0.72).accessibilityElement(children: .combine)
+            Text(View5.name(v) ?? none).f(.text, nil, .m)
+        }.oneLine().accessibilityElement(children: .combine)
     }
 }
 
@@ -61,7 +63,7 @@ struct StepUnder: View {
     let A: [S1], acct: String, can: Bool, go: () -> Void
     @Environment(\.dynamicTypeSize) private var dyn
     @State private var open = false
-    static func height(_ A: [S1], _ k: CGFloat) -> CGFloat { S1.awake(A) ? (A.filter { $0.o.awake }.count > 1 ? 326 : 306) * k : max(56, 56 * k) }
+    static func height(_ A: [S1], _ k: CGFloat) -> CGFloat { S1.awake(A) ? (A.filter { $0.o.awake }.count > 1 ? 327 : 306) * k : max(56, 56 * k) }
     var body: some View {
         let up = S1.awake(A), k = Type.grow(dyn), key = "\(acct):\(A.first?.t ?? "")", H = Self.height(A, k), shut = up && !open && !Woke.seen.contains(key)
         Button { if can { go() } } label: {
@@ -78,30 +80,34 @@ struct StepUnder: View {
         let L = S1.shown(A), soon = L.contains { $0.o.warm }, on = L.contains { $0.o.miss > 0 }, c = soon ? C.yellow : on ? C.ink2 : C.dim
         return HStack(spacing: 12) {
             Ticker(color: c, on: on)
-            Text(A.first?.nm ?? "").f(16, .m, 22, soon ? C.ink : on ? C.ink2 : C.mute).fit(0.8).frame(maxWidth: .infinity, alignment: .leading)
-            if L.count > 1 {
-                VStack(alignment: .trailing, spacing: 0) { ForEach(L) { s in HStack(spacing: 8) { Text(s.who).f(15, .r, 20, C.mute); Text(s.said).f(15, .r, 20, s.o.warm ? C.ink : s.o.miss > 0 ? C.ink2 : C.mute) } } }.fixedSize()
-            } else if let s = L.first { Text(s.said).f(15, .r, 20, soon ? C.ink : on ? C.ink2 : C.mute).fixedSize() }
-        }.lineLimit(1).padding(.leading, 18).padding(.trailing, 22).frame(maxWidth: .infinity, maxHeight: .infinity)
+            ViewThatFits(in: .horizontal) { words(L, false, soon, on); words(L, true, soon, on) }
+        }.padding(.leading, 18).padding(.trailing, 22).frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { RoundedRectangle(cornerRadius: 28).fill(Color(0x141517)); if soon { RoundedRectangle(cornerRadius: 28).fill(LinearGradient(stops: [.init(color: C.yellow.opacity(0.26), location: 0), .init(color: C.yellow.opacity(0.05), location: 0.7)], startPoint: .leading, endPoint: .trailing)) } }
             .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(soon ? C.yellow.opacity(0.45) : .white.opacity(0.09)) }
+    }
+    /** "Alibaba", and at the right "Next $93.70, 12.4% away", or "Next $711" beside a long name. */
+    private func words(_ L: [S1], _ short: Bool, _ soon: Bool, _ on: Bool) -> some View {
+        HStack(alignment: L.count > 1 ? .center : .firstTextBaseline, spacing: 0) {
+            Text(A.first?.nm ?? "").f(.name, soon ? C.ink : on ? C.ink2 : C.mute).oneLine(); Spacer(minLength: 10)
+            VStack(alignment: .trailing, spacing: 0) { ForEach(L) { s in HStack(alignment: .firstTextBaseline, spacing: 8) { if L.count > 1 { Text(s.who).f(.text, C.mute) }; Text(short ? s.brief : s.said).f(.text, s.o.warm ? C.ink : s.o.miss > 0 ? C.ink2 : C.mute) } } }.oneLine()
+        }
     }
     /** The full card: the same two tones as a position card, yellow on top. */
     private func tile(_ H: CGFloat) -> some View {
         let up = A.filter { $0.o.awake }, s = up[0], miss = A.filter { $0.o.miss > 0 }, two = miss.count > 1, bk = Color(0x161616), all = A.filter { $0.o.cs > 0 && $0.o.miss > 0 }, K = s.o.sets.map(\.k)
-        func row(_ a: String, _ b: String) -> some View { HStack(spacing: 10) { Text(a).f(15, .r, 20, C.mute); Spacer(minLength: 0); Text(b).f(15, .s, 20).fit(0.8) } }
+        func row(_ a: String, _ b: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 10) { Text(a).f(.text, C.mute); Spacer(minLength: 0); Text(b).f(.text, nil, .m) }.lineLimit(1) }
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack { Text(s.nm).f(17, .s, 24, tr: -0.01, bk).fit(0.8); Spacer(minLength: 10); Text(s.over(s.top).isEmpty ? "Reached" : S1.cap(s.over(s.top))).f(15, .s, 20, bk).fixedSize() }
-                Text(S1.pr(s.top)).f(44, .s, 50, tr: -0.035, bk).padding(.top, 8)
-                ForEach(up) { x in Text((two ? "\(x.who): " : "") + x.got).f(up.count > 1 ? 14 : 15, .m, up.count > 1 ? 20 : 21, bk).fit(0.8) }
-            }.lineLimit(1).padding(.horizontal, 22).padding(.vertical, 20).frame(maxWidth: .infinity, alignment: .leading).background(C.yellow)
+                HStack(alignment: .firstTextBaseline, spacing: 0) { Text(s.nm).f(.part, bk).oneLine(); Spacer(minLength: 10); ViewThatFits(in: .horizontal) { Text(s.over(s.top).isEmpty ? "Reached" : S1.cap(s.over(s.top))).f(.text, bk, .m).oneLine(); Text("Reached").f(.text, bk, .m).oneLine() } }
+                Text(S1.pr(s.top)).f(.num, bk).padding(.top, 6)
+                ForEach(up) { x in Text((two ? "\(x.who): " : "") + x.got).f(.text, bk, .m).wraps() }
+            }.padding(.horizontal, 22).padding(.vertical, 20).frame(maxWidth: .infinity, alignment: .leading).background(C.yellow)
             VStack(spacing: 0) {
                 thin(s)
-                HStack(spacing: 10) { HStack(spacing: 6) { Text("Today").f(15, .r, 20, C.mute); Text(S1.pr(StepsRules.whole(s.i.px))).f(15, .s, 20) }; Spacer(minLength: 0); HStack(spacing: 6) { Text(K.count > 1 ? "Goals" : "Goal").f(15, .r, 20, C.mute); Text(S1.pr(K.first ?? 0) + (K.count > 1 ? " to \(S1.pr(K[K.count - 1]))" : "")).f(15, .s, 20) } }.padding(.top, 8)
+                HStack(alignment: .firstTextBaseline, spacing: 10) { HStack(alignment: .firstTextBaseline, spacing: 8) { Text("Today").f(.text, C.mute); Text(S1.pr(StepsRules.whole(s.i.px))).f(.text, nil, .m) }; Spacer(minLength: 0); HStack(alignment: .firstTextBaseline, spacing: 8) { Text(K.count > 1 ? "Goals" : "Goal").f(.text, C.mute); Text(K.count > 1 ? "\(S1.pr(K[0])) to \(S1.pr(K[K.count - 1]).dropFirst())" : S1.pr(K.first ?? 0)).f(.text, nil, .m) } }.padding(.top, 8)
                 Spacer(minLength: 0)
-                VStack(spacing: 3) { row("Shares missing", all.map { (two ? "\($0.who) " : "") + Fmt.com($0.o.miss) }.joined(separator: ", ")); row("Steps done", all.map { (two ? "\($0.who) " : "") + "\($0.o.done.count) of \($0.o.done.count + $0.o.steps.count)" }.joined(separator: ", ")) }
-            }.lineLimit(1).padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 20).frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 2) { row("Shares missing", all.map { (two ? "\($0.who) " : "") + Fmt.com($0.o.miss) }.joined(separator: ", ")); row("Steps done", all.map { (two ? "\($0.who) " : "") + "\($0.o.done.count) of \($0.o.done.count + $0.o.steps.count)" }.joined(separator: ", ")) }
+            }.padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 20).frame(maxWidth: .infinity, maxHeight: .infinity)
         }.background(C.low).frame(height: H)
     }
     private func thin(_ s: S1) -> some View {

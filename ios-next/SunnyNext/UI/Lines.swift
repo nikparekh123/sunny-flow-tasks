@@ -37,6 +37,8 @@ nonisolated enum Ink {
         g.fill(disc(x, y, r), with: .color(Color(0x141517).opacity(min(1, al * 3)))); g.fill(disc(x, y, r), with: .color(c.opacity(min(1, al))))
         if l > 0.01, let n = neon { g.fill(disc(x, y, r + 0.5), with: .color(n.opacity(l * al))) }
     }
+    /** The same with one of the named sizes, for every chart but Home's. */
+    @MainActor static func text(_ g: GraphicsContext, _ s: String, _ z: Size, _ w: Type.W, _ c: Color, x: CGFloat, y: CGFloat, align: CGFloat = 0) { text(g, s, z.s, w, c, x: x, y: y, align: align) }
     /** Words that stand on a line at `y`, as in the web's canvas. */
     static func text(_ g: GraphicsContext, _ s: String, _ size: CGFloat, _ w: Type.W, _ c: Color, x: CGFloat, y: CGFloat, align: CGFloat = 0) {
         let r = g.resolve(Text(s).font(Type.font(size, w)).foregroundStyle(c)), z = r.measure(in: CGSize(width: 4000, height: 100)), b = r.firstBaseline(in: z)

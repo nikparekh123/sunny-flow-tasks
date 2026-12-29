@@ -1,9 +1,6 @@
 // Home on the phone: the chart fills most of the screen and stands still. The rows slide over it and it fades away behind them.
 import SwiftUI
 
-/** How far the page is scrolled. Only the few small views that move with it read this. */
-@Observable final class Scrolled { var y: CGFloat = 0 }
-
 struct HomeScreen: View, Equatable {
     let on: Bool
     nonisolated static func == (a: Self, b: Self) -> Bool { a.on == b.on }
@@ -30,7 +27,7 @@ struct HomeScreen: View, Equatable {
                 }
                 .scrollIndicators(.hidden).scrollPosition($pos)
                 .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in sc.y = max(0, y); hold() }
-                HomeHead(sc: sc, home: home, a: a, m: m, menu: $menu)
+                HomeHead(sc: sc, st: st, home: home, a: a, m: m, menu: $menu)
             }
         }
         .ignoresSafeArea()
@@ -57,17 +54,16 @@ private struct FadeUnder: ViewModifier {
     }
 }
 private struct HomeHead: View {
-    let sc: Scrolled, home: Slot<HomeModel>, a: Acct, m: Moment
+    let sc: Scrolled, st: CGFloat, home: Slot<HomeModel>, a: Acct, m: Moment
     @Binding var menu: Bool
     @State private var app = AppState.shared
     var body: some View {
         let h = home.m, k = HomeModel.part(m)
         ZStack(alignment: .top) {
-            HeadBack(sc: sc)
+            HeadBack(sc: sc, st: st)
             if menu { Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture { shut() }.accessibilityHidden(true) }
             HStack(spacing: 0) {
                 HeadValue(sc: sc, value: h?.accts[a.rawValue].map { app.hide ? Fmt.dots : Banner.cash($0) } ?? "", small: h.map { $0.small($0.of[""], $0.of[""]?.line[k] != nil ? k : "pre", app.hide) } ?? "")
-                Spacer(minLength: 0)
                 Button { withAnimation(Move.go(.timingCurve(0.22, 1, 0.36, 1, duration: 0.28))) { menu.toggle() } } label: { Glyph(d: Ic.dots).fill(C.icon).frame(width: 20, height: 20).frame(width: 44, height: 44) }.buttonStyle(Press()).accessibilityLabel("More")
                 Button { app.hide.toggle() } label: { ZStack { LineIcon(d: Ic.eye, size: 20, w: 1.8, color: C.mute); if app.hide { LineIcon(d: Ic.slash, size: 20, w: 1.8, color: C.mute) } }.opacity(app.hide ? 1 : 0.8).frame(width: 44, height: 44) }.buttonStyle(Press()).accessibilityLabel(app.hide ? "Show numbers" : "Hide numbers")
                 Bell()
@@ -78,17 +74,24 @@ private struct HomeHead: View {
     private func shut() { withAnimation(Move.go(Move.fade)) { menu = false } }
 }
 private struct HeadBack: View {
-    let sc: Scrolled
-    var body: some View { LinearGradient(stops: [.init(color: C.page, location: 0), .init(color: C.page, location: 0.88), .init(color: C.page.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 140).opacity(min(1, max(0, (sc.y - 340) / 120))).allowsHitTesting(false).accessibilityHidden(true) }
+    let sc: Scrolled, st: CGFloat
+    /** The bar and its line come in as the rows reach it. */
+    var body: some View { let p = min(1, max(0, (sc.y - (st - 44)) / 40)); TopBack(line: true).opacity(p).allowsHitTesting(p > 0.9) }
 }
 private struct HeadValue: View {
     let sc: Scrolled, value: String, small: String
-    var body: some View {
+    var body: some View { HeadLine(value: value, small: small).opacity(min(1, max(0, (sc.y - 300) / 120))).allowsHitTesting(false).accessibilityHidden(true) }
+}
+/** The value and the day, next to the three buttons: when it is too long the percent goes first, then "this month". */
+private struct HeadLine: View {
+    let value: String, small: String
+    var body: some View { ViewThatFits(in: .horizontal) { line(small); line(small.noShare); line(small.split(separator: " ").prefix(2).joined(separator: " ")) }.frame(maxWidth: .infinity, alignment: .leading) }
+    private func line(_ small: String) -> some View {
         let up = small.hasPrefix("▲"), dn = small.hasPrefix("▼")
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             Text(value); if up || dn { Triangle(up: up).fill(up ? C.green : C.red).frame(width: 9, height: 8).padding(.leading, 8) }
             Text(" " + (up || dn ? String(small.dropFirst(2)) : small))
-        }.font(Type.font(15, .r)).foregroundStyle(C.ink2).lineLimit(1).fit(0.85).opacity(min(1, max(0, (sc.y - 300) / 120))).allowsHitTesting(false).accessibilityHidden(true)
+        }.font(Size.text.font(fixed: true)).foregroundStyle(C.ink2).oneLine()
     }
 }
 /** The bell stands at the same spot on every page. Its dot says there is something new. */
@@ -113,7 +116,7 @@ private struct MoreMenu: View {
         }.padding(6).frame(width: 220).background(C.raised, in: RoundedRectangle(cornerRadius: 18)).shadow(color: .black.opacity(0.5), radius: 20, y: 16)
     }
     private func row<E: View>(_ t: String, _ c: Color, _ go: @escaping () -> Void, @ViewBuilder end: () -> E) -> some View {
-        Button(action: go) { HStack { Text(t).f(15, .r, 20, c); Spacer(minLength: 0); end() }.padding(.horizontal, 12).frame(minHeight: 46) }.buttonStyle(RowPress(radius: 12))
+        Button(action: go) { HStack { Text(t).f(.text, c); Spacer(minLength: 0); end() }.padding(.horizontal, 12).frame(minHeight: 46) }.buttonStyle(RowPress(radius: 12))
     }
 }
 struct Toggled: View { let on: Bool; var body: some View { Capsule().fill(on ? C.gain : .white.opacity(0.14)).frame(width: 38, height: 24).overlay(alignment: .leading) { Circle().fill(on ? C.page : C.ink2).frame(width: 18, height: 18).offset(x: on ? 17 : 3) }.accessibilityHidden(true) } }
@@ -155,7 +158,7 @@ private struct Rows: View, Equatable {
     private var chev: some View { LineIcon(d: Ic.right, size: 16, w: 2.4, color: C.dim) }
     /** The gray line's size is worked out above, so it does not grow a second time here. */
     private func words(_ a: String, _ b: String, _ size: CGFloat, _ gap: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: gap) { Text(a).f(18, .s, 23).fixedSize(horizontal: false, vertical: true); Text(b).f(size, .r, 20, C.mute).environment(\.dynamicTypeSize, .large).lineLimit(1).fit(0.7) }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: gap) { Text(a).home(18, .s, 23).wraps(); Text(b).home(size, .r, 20, C.mute).environment(\.dynamicTypeSize, .large).lineLimit(1) }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
     }
     private func row(_ r: Row, _ ic: String, _ S: [Row: String], _ size: CGFloat) -> some View {
         Button { Nav.shared.open(.row(r)) } label: { HStack(spacing: 14) { FillIcon(d: ic, size: 22, color: C.mute); words(r.title, S[r] ?? " ", size, 4); chev }.padding(.leading, 16).padding(.trailing, 14).frame(height: 82) }.buttonStyle(RowPress())

@@ -23,6 +23,8 @@ private struct Slide: ViewModifier {
     let w: CGFloat, pull: CGFloat, top: Bool, under: Bool
     func body(content: Content) -> some View { content.offset(x: under ? -w * 0.24 * (1 - pull) : top ? w * pull : 0).opacity(under ? 0.35 + 0.65 * pull : 1) }
 }
+/** How wide a page's content is: the phone less 20 at each side. */
+extension EnvironmentValues { @Entry var room: CGFloat = 362 }
 struct PageHost<Base: View>: View {
     @ViewBuilder let base: Base
     @State private var nav = Nav.shared
@@ -37,7 +39,7 @@ struct PageHost<Base: View>: View {
                         .overlay(alignment: .leading) { if i == n - 1 { Color.clear.frame(width: 22).contentShape(Rectangle()).gesture(edge(w)).ignoresSafeArea() } }
                         .transition(.move(edge: .trailing)).accessibilityHidden(i < n - 1).zIndex(Double(i + 1))
                 }
-            }
+            }.environment(\.room, w - 40)
         }
         .ignoresSafeArea()
     }
@@ -63,18 +65,20 @@ struct Later: View { let title: String; var body: some View { PageTop(title: tit
 
 /** A page that slid in: an arrow back, its name in the middle, and the content under it. */
 struct PageTop<V: View>: View {
-    let title: String; var side: CGFloat = 20, top: CGFloat = 120
+    let title: String
     @ViewBuilder let content: V
     @State private var pos = ScrollPosition(y: Debug.y)
+    @State private var line = false
     var body: some View {
         ZStack(alignment: .top) {
-            ScrollView { VStack(alignment: .leading, spacing: 0) { content }.padding(.horizontal, side).padding(.top, top).padding(.bottom, 56).containerRelativeFrame(.horizontal, alignment: .leading) }.scrollIndicators(.hidden).scrollPosition($pos)
+            ScrollView { VStack(alignment: .leading, spacing: 0) { content }.padding(.horizontal, 20).padding(.top, TopBack.START).padding(.bottom, 56).containerRelativeFrame(.horizontal, alignment: .leading) }.scrollIndicators(.hidden).scrollPosition($pos)
+                .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 2 } action: { _, l in line = l }
+            TopBack(line: line)
             HStack(spacing: 0) {
                 Button { Nav.shared.back() } label: { LineIcon(d: Ic.back, size: 24, w: 2.2, color: C.ink).frame(width: 44, height: 44) }.buttonStyle(Press()).accessibilityLabel("Back")
-                Spacer(minLength: 0); Text(title).f(17, .s, 22).accessibilityAddTraits(.isHeader); Spacer(minLength: 0); Color.clear.frame(width: 44, height: 44)
+                Spacer(minLength: 0); Text(title).f(.part).accessibilityAddTraits(.isHeader); Spacer(minLength: 0); Color.clear.frame(width: 44, height: 44)
             }
-            .frame(height: 56).padding(.top, 56).padding(.horizontal, 12)
-            .background(LinearGradient(stops: [.init(color: C.page, location: 0), .init(color: C.page, location: 0.82), .init(color: C.page.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false))
+            .frame(height: 44).padding(.top, 60).padding(.horizontal, 12)
         }
         .ignoresSafeArea()
     }

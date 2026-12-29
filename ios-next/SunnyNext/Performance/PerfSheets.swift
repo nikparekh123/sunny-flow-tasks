@@ -15,16 +15,16 @@ struct PerfPanel: View {
         let k = perf.panel ?? kept ?? .show, G = groups(k), g = Type.grow(dyn)
         VStack(spacing: 0) {
             HStack {
-                Text(Self.title(k)).f(17, .s, 22).accessibilityAddTraits(.isHeader); Spacer()
-                Button { if k == .stock { perf.panel = .show } else if k == .date { perf.panel = .since } else { Sheets.shared.close() } } label: { Text(k == .stock || k == .date ? "Back" : "Done").f(16, .m, 22, C.ink2).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44) }.buttonStyle(Press())
+                Text(Self.title(k)).f(.part).accessibilityAddTraits(.isHeader); Spacer()
+                Button { if k == .stock { perf.panel = .show } else if k == .date { perf.panel = .since } else { Sheets.shared.close() } } label: { Text(k == .stock || k == .date ? "Back" : "Done").f(.text, C.ink2, .m).oneLine().padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44) }.buttonStyle(Press())
             }.padding(.leading, 14).padding(.trailing, 6).frame(height: 44)
             if k == .date { PerfCalendar() } else { ScrollView {
                 VStack(alignment: .leading, spacing: 0) { ForEach(G) { q in
-                    if !q.t.isEmpty { Text(q.t).f(15, .r, 20, C.mute).padding(.top, 10).padding(.bottom, 4).padding(.horizontal, 14).accessibilityAddTraits(.isHeader) }
+                    if !q.t.isEmpty { Text(q.t).f(.text, C.mute).padding(.top, 10).padding(.bottom, 4).padding(.horizontal, 14).accessibilityAddTraits(.isHeader) }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: q.cols), spacing: 0) { ForEach(q.rows) { row($0) } }
                     if q.date { PerfOwnDate() }
                 } }
-            }.id(k).scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize).frame(height: min(276, G.reduce(0) { $0 + ($1.t.isEmpty ? 0 : 14 + (18 * g).rounded()) + CGFloat(($1.rows.count + $1.cols - 1) / $1.cols) * 46 + ($1.date ? 52 : 0) })) }
+            }.id(k).scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize).frame(height: min(276, G.reduce(0) { $0 + ($1.t.isEmpty ? 0 : 14 + (21 * g).rounded()) + CGFloat(($1.rows.count + $1.cols - 1) / $1.cols) * 46 + ($1.date ? 52 : 0) })) }
         }.padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 12)
             .onChange(of: perf.panel, initial: true) { _, p in if let p { kept = p } }
     }
@@ -32,9 +32,9 @@ struct PerfPanel: View {
     private func row(_ r: Row) -> some View {
         Button(action: r.go) {
             HStack(spacing: 10) {
-                Text(r.t).f(17, r.on ? .s : .r, 22, r.on ? Color(PerfNames.white) : C.icon).lineLimit(1).minimumScaleFactor(0.7); Spacer(minLength: 0)
+                Text(r.t).f(.name, r.on ? Color(PerfNames.white) : C.icon, r.on ? .m : .r).multilineTextAlignment(.leading).wraps(); Spacer(minLength: 0)
                 if r.more { LineIcon(d: "M4.5 2.2 8.3 6 4.5 9.8", size: 14, w: 1.6, color: C.mute, box: 12) } else if r.on { LineIcon(d: "M2.2 6.4 4.8 9l5-6", size: 14, w: 1.6, color: Color(PerfNames.white), box: 12) }
-            }.padding(.horizontal, 14).frame(height: 46).background(.white.opacity(r.on ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 14))
+            }.padding(.horizontal, 14).frame(minHeight: 46).background(.white.opacity(r.on ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 14))
         }.buttonStyle(RowPress(radius: 14)).accessibilityAddTraits(r.on ? .isSelected : [])
     }
     private func groups(_ k: Perf.Panel) -> [Group] {
@@ -61,9 +61,9 @@ private struct PerfOwnDate: View {
     var body: some View {
         let d = perf.b.flatMap { b in Days.D(iso: b.D[min(b.n - 1, perf.v?.i0 ?? 0)]) }, t = d.map { "\($0.md), \($0.y)" } ?? ""
         HStack {
-            Text("Your own date").f(17, .r, 22, C.icon).accessibilityHidden(true); Spacer()
+            Text("Your own date").f(.name, C.icon, .r).accessibilityHidden(true); Spacer()
             Button { perf.panel = .date } label: {
-                HStack(spacing: 12) { Text(verbatim: t).f(16, .m, 22).fixedSize(); LineIcon(d: "M3.5 5.5h17v15h-17zM3.5 9h17M8 3v2.5M16 3v2.5", size: 18, w: 2, color: C.ink) }.padding(.horizontal, 12).frame(minWidth: 160, alignment: .trailing).frame(height: 40).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12)).padding(.vertical, 6)
+                HStack(spacing: 12) { Text(verbatim: t).f(.name).oneLine(); LineIcon(d: "M3.5 5.5h17v15h-17zM3.5 9h17M8 3v2.5M16 3v2.5", size: 18, w: 2, color: C.ink) }.padding(.horizontal, 12).frame(minWidth: 150, alignment: .trailing).frame(height: 40).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12)).padding(.vertical, 6)
             }.buttonStyle(Press()).accessibilityLabel("Your own date, \(t)")
         }.padding(.leading, 14).padding(.trailing, 6).frame(height: 52)
     }

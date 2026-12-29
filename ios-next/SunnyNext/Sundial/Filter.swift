@@ -26,7 +26,7 @@ import SwiftUI
     static func from(_ l: String, _ t: [String], delta: Bool) {
         let p = shared, app = AppState.shared; p.reset(); p.q = ""; p.find = false; p.keep = app.acct != app.every
         if !t.isEmpty { p.only = (l, t); p.f = "only"; p.auto = delta ? .delta : nil }
-        app.acct = app.every; Nav.shared.home(); app.tab = .sundial; app.inside = true; app.sundial = .today; p.jump = true
+        app.acct = app.every; Nav.shared.home(); app.tab = .sundial; app.sundial = .today; p.jump = true
     }
     static func has(_ f: String, _ n: Pos, _ set: [String: Mine], _ rich: [String]) -> Bool {
         switch f {
@@ -62,17 +62,17 @@ struct FilterSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Big number").f(15, .r, 20, C.mute).accessibilityAddTraits(.isHeader)
+                        Text("Big number").f(.text, C.mute).accessibilityAddTraits(.isHeader)
                         HStack(spacing: 0) { ForEach([(BigBy.fair, "To fair value"), (.delta, "Delta")], id: \.1) { k, l in
-                            Button { p.lead = k; p.auto = nil } label: { Text(l).f(16, .m, 22, lead == k ? C.page : C.ink2).frame(maxWidth: .infinity).frame(height: 40).background(lead == k ? C.ink : .clear, in: Capsule()).padding(.vertical, 4).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityAddTraits(lead == k ? .isSelected : [])
+                            Button { p.lead = k; p.auto = nil } label: { Text(l).f(.name, lead == k ? C.page : C.ink2).oneLine().frame(maxWidth: .infinity).frame(height: 40).background(lead == k ? C.ink : .clear, in: Capsule()).padding(.vertical, 4).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityAddTraits(lead == k ? .isSelected : [])
                         } }.padding(.horizontal, 4).background(C.raised, in: Capsule())
                     }
                     group("Protection", Picks.show, rich); group("Your views", Picks.views, rich); group("Industry and economy", Picks.econ, rich)
                 }.padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 8).frame(maxWidth: .infinity, alignment: .leading)
             }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
             HStack(spacing: 10) {
-                Button { p.reset() } label: { Text("Reset").f(16, .m, 22, C.ink2).padding(.horizontal, 20).frame(height: 52) }.buttonStyle(Press())
-                Button { Sheets.shared.close() } label: { Text("Show \(n)").f(16, .s, 22, C.page).frame(maxWidth: .infinity).frame(height: 52).background(C.ink, in: Capsule()) }.buttonStyle(Press())
+                Button { p.reset() } label: { Text("Reset").f(.name, C.ink2).oneLine().padding(.horizontal, 20).frame(height: 52) }.buttonStyle(Press())
+                Button { Sheets.shared.close() } label: { Text("Show \(n)").f(.name, C.page).oneLine().frame(maxWidth: .infinity).frame(height: 52).background(C.ink, in: Capsule()) }.buttonStyle(Press())
             }.padding(EdgeInsets(top: 16, leading: 20, bottom: 34, trailing: 20))
         }
     }
@@ -81,9 +81,9 @@ struct FilterSheet: View {
         let L = O.map { o in (o.0, o.1, N.filter { Picks.has(o.0, $0, mine.set, rich) }.count) }.filter { $0.2 > 0 || $0.0 == p.f }
         if !L.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text(t).f(15, .r, 20, C.mute).accessibilityAddTraits(.isHeader)
+                Text(t).f(.text, C.mute).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) { ForEach(L, id: \.0) { o in let on = p.f == o.0
-                    Button { p.set(on ? "all" : o.0) } label: { HStack(spacing: 10) { mark(o.0); Text(o.1).f(17, .m, 22).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading); Text("\(o.2)").f(17, .r, 22, C.mute) }.multilineTextAlignment(.leading).padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 54).background(on ? Color(0x2C2D31) : .clear, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(RowPress(radius: 14)).accessibilityAddTraits(on ? .isSelected : [])
+                    Button { p.set(on ? "all" : o.0) } label: { HStack(spacing: 10) { mark(o.0); Text(o.1).f(.name).wraps().frame(maxWidth: .infinity, alignment: .leading); Text("\(o.2)").f(.text, C.mute).oneLine() }.multilineTextAlignment(.leading).padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 46).background(on ? Color(0x2C2D31) : .clear, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(RowPress(radius: 14)).accessibilityAddTraits(on ? .isSelected : [])
                 } }.padding(.horizontal, -12)
             }
         }
@@ -103,13 +103,13 @@ struct NotesLine: View {
         let un = s.un.flatMap { u in at[u.n.t] != nil && books.contains(u.n.b) ? u : nil }
         if !L.isEmpty || un != nil || !s.bad.isEmpty || !hit.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) { Circle().fill(C.yellow).frame(width: 7, height: 7); Text(label).f(15, .s, 20) }.padding(.vertical, 6)
+                HStack(spacing: 8) { Circle().fill(C.yellow).frame(width: 7, height: 7); Text(label).f(.text, nil, .m).oneLine() }.padding(.vertical, 6)
                 if !hit.isEmpty { pill }
                 ForEach(L) { y in
-                    Button { s.end(y.id, done: true) } label: { HStack(spacing: 8) { Tick(on: y.d); Text("\(Text(name(y.t) + " ").foregroundStyle(C.mute))\(Text(y.x))").f(15, .r, 20, y.d ? C.mute : C.ink).strikethrough(y.d).lineLimit(2).multilineTextAlignment(.leading) }.frame(minHeight: 40).frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(Press()).disabled(!s.own.contains(y.b)).accessibilityLabel("Done: \(name(y.t)), \(y.x)")
+                    Button { s.end(y.id, done: true) } label: { HStack(spacing: 8) { Tick(on: y.d); Text("\(Text(name(y.t) + " ").foregroundStyle(C.mute))\(Text(y.x))").f(.text, y.d ? C.mute : C.ink).strikethrough(y.d).multilineTextAlignment(.leading).wraps() }.frame(minHeight: 40).frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(Press()).disabled(!s.own.contains(y.b)).accessibilityLabel("Done: \(name(y.t)), \(y.x)")
                 }
-                if !s.bad.isEmpty { let b = s.notes.first { $0.id == s.bad }; Text(b.map { "\(name($0.t)), \(Check.low($0.x)), not saved" } ?? "That note was not saved").f(15, .r, 20, C.mute).frame(minHeight: 36) }
-                else if let u = un { HStack(spacing: 12) { Text("\(name(u.n.t)), \(Check.low(u.n.x)), \(u.w)").f(15, .r, 20, C.mute).lineLimit(1).fit(0.8); Spacer(minLength: 0); Button { s.undo() } label: { Text("Undo").f(15, .s, 20).frame(minWidth: 44, minHeight: 40, alignment: .trailing) }.buttonStyle(Press()) } }
+                if !s.bad.isEmpty { let b = s.notes.first { $0.id == s.bad }; Text(b.map { "\(name($0.t)), \(Check.low($0.x)), not saved" } ?? "That note was not saved").f(.text, C.mute).wraps().frame(minHeight: 36) }
+                else if let u = un { HStack(spacing: 12) { Text("\(name(u.n.t)), \(Check.low(u.n.x)), \(u.w)").f(.text, C.mute).wraps(); Spacer(minLength: 0); Button { s.undo() } label: { Text("Undo").f(.text, nil, .m).oneLine().frame(minWidth: 44, minHeight: 40, alignment: .trailing) }.buttonStyle(Press()) } }
             }.padding(.horizontal, 20).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading).background(C.card, in: RoundedRectangle(cornerRadius: 18))
         }
     }
@@ -122,9 +122,9 @@ struct NotesLine: View {
     private var pill: some View {
         let S = Array(hit.prefix(2)), more = hit.count - S.count, bk = Color(0x161616)
         return Flow(gap: 5, line: 0, hug: true) {
-            Text(hit.count > 1 ? "\(hit.count) steps reached:" : "Step reached:").f(15, .m, 22, bk)
-            ForEach(Array(S.enumerated()), id: \.element.t) { i, n in Button { slide(n.t) } label: { Text(n.nm + (i < S.count - 1 ? "," : "")).f(15, .b, 22, bk) }.buttonStyle(Press()).accessibilityLabel("Go to \(n.nm)") }
-            if more > 0 { Button { slide(hit[2].t) } label: { Text("and \(more) more").f(15, .b, 22, bk) }.buttonStyle(Press()).accessibilityLabel("Go to \(hit[2].nm)") }
+            Text(hit.count > 1 ? "\(hit.count) steps reached:" : "Step reached:").f(.text, bk)
+            ForEach(Array(S.enumerated()), id: \.element.t) { i, n in Button { slide(n.t) } label: { Text(n.nm + (i < S.count - 1 ? "," : "")).f(.text, bk, .s) }.buttonStyle(Press()).accessibilityLabel("Go to \(n.nm)") }
+            if more > 0 { Button { slide(hit[2].t) } label: { Text("and \(more) more").f(.text, bk, .s) }.buttonStyle(Press()).accessibilityLabel("Go to \(hit[2].nm)") }
         }.padding(.horizontal, 14).padding(.vertical, 5).background(C.yellow, in: RoundedRectangle(cornerRadius: 16))
     }
 }

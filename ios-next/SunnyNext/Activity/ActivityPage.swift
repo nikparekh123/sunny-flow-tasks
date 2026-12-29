@@ -27,6 +27,7 @@ struct ActivityPage: View, Equatable {
     @State private var who = Acct.T
     @State private var open: String?
     @State private var pos = ScrollPosition(y: Debug.y)
+    @State private var line = false
     private static let fill = Color.white.opacity(0.06), dot = Color(0x7683A5)
     private func trades(_ n: Int) -> String { Fmt.many(n, "trade", "trades") }
     private func name(_ d: Days.D) -> String { "\(Days.wdays[d.w]) \(d.md)" }
@@ -36,31 +37,32 @@ struct ActivityPage: View, Equatable {
         let today = Days.D(m == .post && Days.mins(now) < 240 ? now.addingTimeInterval(-86400) : now), T = d?.days.first { $0.id == today.iso }, mine = T?.of(who), old = (d?.days ?? []).filter { $0.id < today.iso }.map { $0.of(who) }.filter { $0.n > 0 }.prefix(5)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Activity").f(32, .b, 38, tr: -0.01).accessibilityAddTraits(.isHeader)
-                    Text("Trades picked up from IBKR · \(name(today))").f(16, .r, 22, C.mute).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Activity").f(.title).accessibilityAddTraits(.isHeader)
+                    Text("Trades picked up from IBKR · \(name(today))").f(.text, C.mute).wraps()
                 }
                 if let d {
                     VStack(alignment: .leading, spacing: 6) { ForEach(d.sync, id: \.b) { s in let n = T?.of(s.b).n ?? 0
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Circle().fill(late(s.at, m, now) ? C.yellow : Color(0x7BA386)).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 }.accessibilityHidden(true)
-                            Text(s.b.name).f(15, .m, 20); Text("\(n > 0 ? trades(n) : "No trades") today · \(synced(s.at, now))").f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true)
+                            Text(s.b.name).f(.text, nil, .m).oneLine(); Text("\(n > 0 ? trades(n) : "No trades") today · \(synced(s.at, now))").f(.text, C.mute).wraps()
                         }.accessibilityElement(children: .combine)
                     } }
                 }
                 if a == .T { choose }
                 if let d {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("Today").f(20, .b, 26).accessibilityAddTraits(.isHeader); Text(mine.map { $0.n > 0 ? trades($0.n) : "none" } ?? "none").f(16, .r, 22, C.mute); Spacer(minLength: 0)
-                        if let l = d.last, let t = Days.date(l), seen.new(t) { Button { withAnimation(Move.go(Move.fade)) { seen.read(l) } } label: { Text("Mark all read").f(15, .r, 20, C.ink2).frame(minHeight: 44) }.buttonStyle(Press()).padding(.vertical, -9) }
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("Today").f(.part).accessibilityAddTraits(.isHeader); Text(mine.map { $0.n > 0 ? trades($0.n) : "none" } ?? "none").f(.text, C.mute); Spacer(minLength: 0)
+                        if let l = d.last, let t = Days.date(l), seen.new(t) { Button { withAnimation(Move.go(Move.fade)) { seen.read(l) } } label: { Text("Mark all read").f(.text, C.ink2).oneLine().frame(minHeight: 44) }.buttonStyle(Press()).padding(.vertical, -9) }
                     }.frame(minHeight: 29, alignment: .top)   // the same height without the button
-                    if (mine?.n ?? 0) == 0 { Text(m == .weekend ? "Markets are closed." : m == .open ? "Nothing yet today." : m == .pre ? "The market opens at 9:30." : "No trades today.").f(16, .r, 22, C.mute) } else if let g = mine?.g { VStack(spacing: 10) { ForEach(g) { card($0) } } }
+                    if (mine?.n ?? 0) == 0 { Text(m == .weekend ? "Markets are closed." : m == .open ? "Nothing yet today." : m == .pre ? "The market opens at 9:30." : "No trades today.").f(.text, C.mute) } else if let g = mine?.g { VStack(spacing: 10) { ForEach(g) { card($0) } } }
                     if !old.isEmpty { VStack(spacing: 10) { ForEach(old) { x in day(x) } } }
                 }
-            }.padding(.horizontal, 20).padding(.top, 120).padding(.bottom, 60).containerRelativeFrame(.horizontal, alignment: .leading)
+            }.padding(.horizontal, 20).padding(.top, TopBack.START).padding(.bottom, 60).containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .scrollIndicators(.hidden).scrollPosition($pos)
-        .overlay(alignment: .top) { LinearGradient(stops: [.init(color: C.page, location: 0), .init(color: C.page, location: 0.75), .init(color: C.page.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 116).allowsHitTesting(false) }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 2 } action: { _, l in line = l }
+        .overlay(alignment: .top) { TopBack(line: line) }
         .overlay(alignment: .topTrailing) { CloseX { Nav.shared.back() }.padding(.top, 60).padding(.trailing, 10) }
         .background(C.page).ignoresSafeArea().keeps(a, "activity", ActivityModel.self)
     }
@@ -68,17 +70,17 @@ struct ActivityPage: View, Equatable {
     private func synced(_ t: Date?, _ now: Date) -> String { guard let t else { return "not synced yet" }; let d = Days.D(t); return "synced \(d == Days.D(now) ? "" : Days.wdays[d.w] + " ")\(Days.clock(t))" }
     private var choose: some View {
         HStack(spacing: 0) { ForEach(Acct.allCases, id: \.self) { a in
-            Button { withAnimation(Move.go(Move.fade)) { who = a } } label: { Text(a == .T ? "All" : a.name).f(15, .r, 20, who == a ? C.ink : C.mute).frame(maxWidth: .infinity).frame(minHeight: 32).background(who == a ? Color(0x42444A) : .clear, in: Capsule()).frame(minHeight: 44) }.buttonStyle(Press()).accessibilityAddTraits(who == a ? .isSelected : [])
+            Button { withAnimation(Move.go(Move.fade)) { who = a } } label: { Text(a == .T ? "All" : a.name).f(.text, who == a ? C.ink : C.mute).oneLine().frame(maxWidth: .infinity).frame(minHeight: 32).background(who == a ? Color(0x42444A) : .clear, in: Capsule()).frame(minHeight: 44) }.buttonStyle(Press()).accessibilityAddTraits(who == a ? .isSelected : [])
         } }.padding(.horizontal, 3).padding(.vertical, -3).background(Self.fill, in: Capsule()).accessibilityElement(children: .contain).accessibilityLabel("Whose trades")
     }
     private func card(_ g: ActivityModel.Group) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) { Text(Days.clock(g.t)).f(15, .m, 20); Text("\(trades(g.n)) · \(g.b.name)").f(15, .r, 20, C.mute); Spacer(minLength: 0); if seen.new(g.t) { mark } }
+            HStack(alignment: .firstTextBaseline, spacing: 8) { Text(Days.clock(g.t)).f(.text, nil, .m).oneLine(); Text("\(trades(g.n)) · \(g.b.name)").f(.text, C.mute).wraps(); Spacer(minLength: 0); if seen.new(g.t) { mark.alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 } } }
             ForEach(Array(g.x.enumerated()), id: \.offset) { i, x in
                 if i > 0 { Hair(color: .white.opacity(0.09)) }
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) { Text(x.n).f(16, .m, 22).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0); Text(Fmt.usd(x.v, plus: true)).f(16, .m, 22, x.v > 0 ? C.gain : C.ink).fixedSize() }
-                    ForEach(x.l, id: \.self) { l in HStack(alignment: .top, spacing: 8) { Circle().fill(C.mute).frame(width: 4, height: 4).padding(.top, 8).accessibilityHidden(true); Text(l).f(15, .r, 20, C.ink2).fixedSize(horizontal: false, vertical: true) } }
+                    HStack(alignment: .firstTextBaseline, spacing: 12) { Text(x.n).f(.name).wraps(); Spacer(minLength: 0); Text(Fmt.usd(x.v, plus: true)).f(.name, x.v > 0 ? C.gain : C.ink).oneLine() }
+                    ForEach(x.l, id: \.self) { l in HStack(alignment: .top, spacing: 8) { Circle().fill(C.mute).frame(width: 4, height: 4).padding(.top, 9).accessibilityHidden(true); Text(l).f(.text, C.ink2).wraps() } }
                 }.padding(.vertical, 12).accessibilityElement(children: .combine)
             }
         }.padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 6).background(Self.fill, in: RoundedRectangle(cornerRadius: 22))
@@ -88,7 +90,7 @@ struct ActivityPage: View, Equatable {
         let on = open == x.id
         return VStack(spacing: 10) {
             Button { withAnimation(Move.go(Move.fold)) { open = on ? nil : x.id } } label: {
-                HStack(spacing: 8) { Text(Days.D(iso: x.id).map(name) ?? "").f(16, .m, 22); Spacer(minLength: 0); Text("\(trades(x.n)) · \(Fmt.many(x.c, "company", "companies"))").f(16, .r, 22, C.mute); if let t = x.g.first?.t, seen.new(t) { mark } }
+                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(Days.D(iso: x.id).map(name) ?? "").f(.name).oneLine(); Spacer(minLength: 0); Text("\(trades(x.n)) · \(Fmt.many(x.c, "company", "companies"))").f(.text, C.mute).multilineTextAlignment(.trailing).wraps(); if let t = x.g.first?.t, seen.new(t) { mark.alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 } } }.padding(.vertical, 8)
                     .padding(.horizontal, 18).frame(minHeight: 48).background(.white.opacity(on ? 0.09 : 0.06), in: RoundedRectangle(cornerRadius: 22))
             }.buttonStyle(Press()).accessibilityValue(on ? "Open" : "Closed")
             if on { ForEach(x.g) { card($0) }.transition(.opacity) }

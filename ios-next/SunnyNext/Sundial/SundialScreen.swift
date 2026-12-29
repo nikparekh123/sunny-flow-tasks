@@ -42,8 +42,8 @@ private struct TodayCheck: View {
     @State private var app = AppState.shared
     var body: some View { CheckStrip(c: c, on: app.at(.today), go: go) }
 }
-/** Only this small view follows the finger. */
-private struct SundialTop: View { let sc: Scrolled; var body: some View { PhoneTop(y: sc.y) } }
+/** Only this small view asks whether the page is scrolled. */
+private struct SundialTop: View { let sc: Scrolled; var body: some View { PhoneTop(line: sc.line) } }
 
 /** A page of Sundial: 120 down, 20 at the sides, and room for the bar. */
 struct TabScroll<V: View>: View {
@@ -54,7 +54,7 @@ struct TabScroll<V: View>: View {
     @ViewBuilder let content: V
     @State private var pos = ScrollPosition(y: Debug.y)
     var body: some View {
-        ScrollViewReader { to in ScrollView { VStack(alignment: .leading, spacing: gap) { content }.padding(.horizontal, side).padding(.top, 120).padding(.bottom, 128).coordinateSpace(.named("sun")).containerRelativeFrame(.horizontal, alignment: .leading) }
+        ScrollViewReader { to in ScrollView { VStack(alignment: .leading, spacing: gap) { content }.padding(.horizontal, side).padding(.top, TopBack.START).padding(.bottom, 128).coordinateSpace(.named("sun")).containerRelativeFrame(.horizontal, alignment: .leading) }
             .scrollIndicators(.hidden).scrollPosition($pos).scrollDismissesKeyboard(.interactively)
             .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, v in y(max(0, v)) }
             .task { if Debug.y > 0 { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: Debug.y) } }
@@ -80,16 +80,16 @@ struct TodayTab: View, Equatable {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 44) {
                     VStack(alignment: .leading, spacing: 28) {
-                        head(s.m, sync).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .topTrailing) { TodayCheck(c: chk) { app.sundial = .forecast }.frame(width: 226).padding(.top, 3) }
+                        head(s.m, sync).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .topTrailing) { TodayCheck(c: chk) { app.sundial = .forecast }.padding(.leading, 92).padding(.top, 1) }
                         if let d = s.m { ReadCard(d: d, set: mine.set, rg: mine.rg, hide: app.hide, key: "\(a.rawValue)\(s.at?.timeIntervalSince1970 ?? 0)").equatable() }
                     }.padding(.horizontal, 20)
                     if let d = s.m { every(d).onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("sun")).minY.rounded() } action: { cards = $0 } }
                 }
-            }.padding(.top, 120).padding(.bottom, 128).containerRelativeFrame(.horizontal, alignment: .leading)
+            }.padding(.top, TopBack.START).padding(.bottom, 128).containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .scrollIndicators(.hidden).scrollPosition($pos).scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, v in y(max(0, v)) }
-        .task { if Debug.y > 0 { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: Debug.y) }; if let t = Debug.pop { try? await Task.sleep(for: .seconds(1)); if t == "filter" { Sheets.shared.show(.fit) { FilterSheet(N: Pages.shared.slot(a, "sundial", SundialModel.self).m?.names ?? []) } } else { Sheets.shared.show(.part(0.75)) { PopUp(t: t, a: a) } } } }
+        .task { if Debug.y > 0 { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: Debug.y) }; if let t = Debug.pop, app.sundial == .today { try? await Task.sleep(for: .seconds(1)); if t == "filter" { Sheets.shared.show(.fit) { FilterSheet(N: Pages.shared.slot(a, "sundial", SundialModel.self).m?.names ?? []) } } else { Sheets.shared.show(.part(0.75)) { PopUp(t: t, a: a) } } } }
         .onChange(of: a) { was, _ in if p.keep { p.keep = false; return }; if let id = row.viewID(type: String.self), all { p.at[was] = id }; p.f = "all"; p.auto = nil; p.q = ""; p.find = false; back() }
         .onChange(of: "\(p.jump)\(cards > 0)", initial: true) { if p.jump, cards > 0 { p.jump = false; let y = cards; Task { try? await Task.sleep(for: .milliseconds(60)); pos.scrollTo(y: max(0, y - 126)) } } }
         .onChange(of: p.f) { back() }.onChange(of: p.word) { back() }
@@ -101,12 +101,12 @@ struct TodayTab: View, Equatable {
     private func head(_ d: SundialModel?, _ sync: SyncModel?) -> some View {
         let m = app.moment, t = Days.now(), q = Days.D(t), at = sync?.at.min()
         let when = m == .open ? Days.clock(t) : m == .pre ? "before the open" : m == .post ? "at the close" : d.map { "\(Days.weekday($0.sess))’s close" } ?? "", day = at.map { Days.D($0) == q ? "" : Days.wdays[Days.D($0).w] + " " } ?? ""
-        return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Sundial").f(32, .b, 38, tr: -0.01).accessibilityAddTraits(.isHeader)
-                Text([q.wmd.replacingOccurrences(of: ",", with: ""), when, d.map { Fmt.many($0.names.count, "company", "companies") } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).f(15, .r, 20, C.mute).fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Sundial").f(.title).accessibilityAddTraits(.isHeader)
+                Text([q.wmd.replacingOccurrences(of: ",", with: ""), when, d.map { Fmt.many($0.names.count, "company", "companies") } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).f(.text, C.mute).wraps()
             }
-            HStack(spacing: 8) { Circle().fill(m == .open ? C.gain : C.mute).frame(width: 8, height: 8); Text((m == .open ? "" : "Closed · ") + (at.map { "IBKR checked \(day)\(Days.clock($0))" } ?? "")).f(15, .r, 20, C.icon) }.opacity(at == nil ? 0 : 1)
+            HStack(spacing: 8) { Circle().fill(m == .open ? C.gain : C.mute).frame(width: 8, height: 8); Text((m == .open ? "" : "Closed · ") + (at.map { "IBKR checked \(day)\(Days.clock($0))" } ?? "")).f(.text, C.icon).wraps() }.opacity(at == nil ? 0 : 1)
         }
     }
 
@@ -121,8 +121,8 @@ struct TodayTab: View, Equatable {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Every position").f(22, .s, 28, tr: -0.01).accessibilityAddTraits(.isHeader)
-                        Text(p.f == "all" ? "All \(N.count) · \(lead == .fair ? "To fair value" : "Delta")" : "\(Picks.name(p.f)) · \(of.count)").f(16, .r, 22, C.mute).lineLimit(1).fit(0.8)
+                        Text("Every position").f(.part).accessibilityAddTraits(.isHeader)
+                        Text(p.f == "all" ? "All \(N.count) · \(lead == .fair ? "To fair value" : "Delta")" : "\(Picks.name(p.f)) · \(of.count)").f(.text, C.mute).wraps()
                     }
                     Spacer(minLength: 0)
                     RoundButton(on: p.find, label: p.find ? "Close the search" : "Find a position", d: p.find ? "M6 6l12 12M18 6L6 18" : "M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20 20l-3.8-3.8") { withAnimation(Move.go(Move.fold)) { p.find.toggle() }; if p.find { typing = true } else { p.q = ""; typing = false } }
@@ -130,12 +130,12 @@ struct TodayTab: View, Equatable {
                 }
                 if p.find {
                     HStack(spacing: 10) {
-                        TextField("", text: $p.q, prompt: Text("Find a position").foregroundStyle(C.mute)).font(Type.font(16, .r)).foregroundStyle(C.ink).tint(C.ink).focused($typing).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityLabel("Find a position by name or ticker")
-                        if !w.isEmpty { Text("\(L.count) of \(of.count)").f(15, .r, 20, C.mute) }
+                        TextField("", text: $p.q, prompt: Text("Find a position").foregroundStyle(C.mute)).font(Size.text.font()).foregroundStyle(C.ink).tint(C.ink).focused($typing).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityLabel("Find a position by name or ticker")
+                        if !w.isEmpty { Text("\(L.count) of \(of.count)").f(.text, C.mute).oneLine() }
                     }.padding(.horizontal, 18).frame(height: 48).background(C.raised, in: Capsule()).transition(.opacity)
                 }
                 NotesLine(names: N, books: books, hit: N.filter { S1.awake(steps[$0.t] ?? []) }, m: app.moment) { slide($0) }
-                if !w.isEmpty, L.isEmpty { Text("No position matches “\(p.q.trimmingCharacters(in: .whitespaces))”.").f(16, .r, 22, C.mute).padding(.top, 6) }
+                if !w.isEmpty, L.isEmpty { Text("No position matches “\(p.q.trimmingCharacters(in: .whitespaces))”.").f(.text, C.mute).wraps().padding(.top, 6) }
             }.padding(.horizontal, 20)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 12) {
@@ -151,13 +151,13 @@ struct TodayTab: View, Equatable {
             }
             .scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned).scrollPosition($row).contentMargins(.horizontal, 20, for: .scrollContent).scrollClipDisabled()
             .frame(height: tall(L, steps, notes, k), alignment: .top)
-            .background(alignment: .top) { VStack(spacing: 0) { Color.clear.frame(height: 508 * k + 10 + 150); Color.clear.frame(height: 1).id("steps") } }
+            .background(alignment: .top) { VStack(spacing: 0) { Color.clear.frame(height: PositionCard.tall * k + 10 + 150); Color.clear.frame(height: 1).id("steps") } }
         }
     }
     private func first(_ n: Pos, _ w: String) -> Int { n.nm.lowercased().hasPrefix(w) || n.t.lowercased().hasPrefix(w) ? 0 : 1 }
     /** The row is as high as its highest column, so nothing under it moves while he swipes. */
     private func tall(_ L: [Pos], _ st: [String: [S1]], _ no: [String: [Note]], _ k: CGFloat) -> CGFloat {
-        PositionCard.tall * k + (L.map { n in let A = st[n.t] ?? []; return (A.isEmpty ? 0 : 10 + StepUnder.height(A, k)) + NoteDrawer.height(no[n.t]?.count ?? 0, p.open.contains(n.t), true, k) }.max() ?? 0)
+        PositionCard.tall * k + (L.map { n in let A = st[n.t] ?? []; return (A.isEmpty ? 0 : 10 + StepUnder.height(A, k)) + NoteDrawer.height(no[n.t] ?? [], p.open.contains(n.t), true, k) }.max() ?? 0)
     }
     /** A name in the yellow pill: its card slides to the front, and the page goes down to its steps. */
     private func slide(_ t: String) {
