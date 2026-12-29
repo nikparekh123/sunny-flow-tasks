@@ -37,6 +37,14 @@ export function quote(s: Src, t: string): { px: number | null; d: number | null;
   if (q?.px != null) return { px: q.px, d: q.pct, on: on(q.px, q.at ? new Date(q.at * 1000).toISOString() : null) };
   const n = L.length; return n > 1 ? { px: L[n - 1][1], d: (L[n - 1][1] / L[n - 2][1] - 1) * 100, on: L[n - 1][0] } : { px: null, d: null, on: null };
 }
+/** One price for a company on every page: the last real trade of the market feed. Sundial's own share price comes out of the option feed; it can be
+    off by a third of a percent and jumps at the full hour (29 Dec: JPMorgan 310.06 while it traded at 311.42). His account's value stays the option feed's. */
+export function onePrice(s: Src) {
+  for (const a of ['S', 'N', 'T'] as Acct[]) { const c = s.sd[a]?.collar; for (const n of (c?.names ?? []) as any[]) {
+    const m = s.market[n.t]; if (m?.regular_price == null || m.regular_change_pct == null || !m.regular_time || nyDate(m.regular_time) !== c.sess) continue;
+    n.price = r2(+m.regular_price); n.move = r4(+m.regular_change_pct); if (n.shares && n.avgCost) { n.since = r2((n.price / n.avgCost - 1) * 100); n.sinceUsd = Math.round((n.price - n.avgCost) * n.shares); }
+  } }
+}
 /** The week's move: the last price against the last close before that Monday. */
 export function weekMove(x: { s: Src; base: string }, t: string): number | null { const q = quote(x.s, t), b = closeOn(closes(x.s, t), x.base); return q.px && b ? (q.px / b - 1) * 100 : null; }
 

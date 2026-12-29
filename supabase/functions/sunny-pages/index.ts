@@ -4,12 +4,15 @@
  * {"job":"look"} why to look at each company of Planner, once a day after the close. The job "outside" starts it.
  * Reads only. It never trades, never sends anything, and writes to nothing but `pages` and `pages_kept`.
  */
+import { onePrice } from './blend-base.ts';
 import { ACCTS, hedgeEnds, SD, type Acct, type Src } from './src.ts';
 import { PAGES } from './pages.ts';
 import { targetNow } from './forecast-sums.ts';
 import { trading } from './blend-cal.ts';
 import { look } from './look.ts';
-import { dayLines, facts, FRED, fred, WORLD, yearCloses } from './tape.ts';
+import { moves, score, type Score } from './score.ts';
+import { nightNow } from './rightnow.ts';
+import { auctions, type Auction, dayLines, facts, FRED, fred, WORLD, yearCloses } from './tape.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!, SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, CRON = Deno.env.get('CRON_SECRET') ?? '';
 const H = { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'application/json' };
@@ -56,12 +59,18 @@ async function why(force: boolean, t0: number) {
   while (!trading(iso())) d.setUTCDate(d.getUTCDate() - 1);
   const day = iso(), had = (await (await rest('pages?select=day:data->>day&page=eq.look&book_id=eq.T')).json())[0]?.day;
   if (had === day && !force) return { ok: true, job: 'look', day, waits: 'done already' };
-  const T: string[] = [];
-  for (let i = 0; ; i += 1000) { const L = await (await rest(`companies?select=ticker&order=ticker&limit=1000&offset=${i}`)).json(); T.push(...L.map((x: { ticker: string }) => x.ticker)); if (L.length < 1000) break; }
-  const p = await look(T, day), n = Object.keys(p.d).length;
+  const T: string[] = [], kind = new Map<string, string>();
+  for (let i = 0; ; i += 1000) { const L = await (await rest(`companies?select=ticker,sector&order=ticker&limit=1000&offset=${i}`)).json(); for (const x of L as { ticker: string; sector: string | null }[]) { T.push(x.ticker); if (x.sector) kind.set(x.ticker, x.sector); } if (L.length < 1000) break; }
+  const { year, ...p } = await look(T, day), n = Object.keys(p.d).length;
   if (n < T.length * 0.9) return { ok: false, job: 'look', day, n, error: 'too few answered, the last good ones stay' };
-  const stamp = await hash(JSON.stringify(p)), at = new Date().toISOString();
-  await rest('pages?on_conflict=book_id,page', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(ACCTS.map((a) => ({ book_id: a, page: 'look', data: p, stamp, built_at: at }))) });
+  // what each of them would do to the score, for each account with the book it has now. Without a score the facts still go out
+  const rows = await (await rest('pages?select=book_id,plan:data->plan&page=eq.forecast')).json(), plans = (Array.isArray(rows) ? rows : []).filter((x) => x.plan?.rb?.length), sc = new Map<string, Score>(), at = new Date().toISOString(), body = [];
+  if (plans.length) {
+    const Ms = new Map<string, ReturnType<typeof moves>>(), of = (P: { days: string[]; half: number }) => { const k = `${P.days[0]}${P.days.at(-1)}${P.days.length}`; let M = Ms.get(k); if (!M) Ms.set(k, M = moves(year, P.days, P.half)); return M; }, px = (t: string) => p.d[t]?.[0] ?? null, was = (t: string) => { const L = p.d[t], v = L?.[0], w = L?.[3]; return v && w ? Math.round((v / w - 1) * 100) : null; };
+    for (const { book_id, plan } of plans) { const own = new Map<string, string>(plan.list.map((x: string[]) => [x[0], x[2]])); sc.set(book_id, score(plan, of(plan), px, was, (t) => kind.get(t) ?? own.get(t) ?? 'Other')); }
+  }
+  for (const a of ACCTS) { const data = { ...p, ...(sc.has(a) ? { sc: sc.get(a) } : {}) }; body.push({ book_id: a, page: 'look', data, stamp: await hash(JSON.stringify(data)), built_at: at }); }
+  await rest('pages?on_conflict=book_id,page', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(body) });
   return { ok: true, job: 'look', day, n, ms: Date.now() - t0 };
 }
 
@@ -77,10 +86,10 @@ Deno.serve(async (req) => {
   const { held, all } = symbols(s);
   if (job === 'outside') {
     const from = `${new Date().getUTCFullYear() - 4}-01-01`;
-    const [world, fr, fa] = await Promise.all([yearCloses(all), fred([...FRED.cpi, ...FRED.other], from), facts(held.filter((t) => s.companies?.[t]?.kind !== 'fund')).catch(() => ({}))]);
+    const [world, fr, fa, au] = await Promise.all([yearCloses(all), fred([...FRED.cpi, ...FRED.other], from), facts(held.filter((t) => s.companies?.[t]?.kind !== 'fund')).catch(() => ({})), auctions().catch(() => [])]);
     // an empty answer never replaces a good one
     const old = (k: string) => s.kept?.[k]?.d ?? {};
-    await keep([{ id: 'world', data: { ...old('world'), ...world } }, { id: 'fred', data: { ...old('fred'), ...fr } }, { id: 'facts', data: { ...old('facts'), ...fa } }]);
+    await keep([{ id: 'world', data: { ...old('world'), ...world } }, { id: 'fred', data: { ...old('fred'), ...fr } }, { id: 'facts', data: { ...old('facts'), ...fa } }, ...(au.length ? [{ id: 'auctions', data: au }] : [])]);
     // deno-lint-ignore no-explicit-any
     (globalThis as any).EdgeRuntime?.waitUntil(fetch(`${URL_}/functions/v1/sunny-pages`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-key': CRON }, body: '{"job":"look"}' }).then((r) => r.body?.cancel()).catch(() => null));
     return out({ ok: true, job, world: Object.keys(world).length, fred: Object.keys(fr).length, facts: Object.keys(fa).length, ms: Date.now() - t0 });
@@ -90,8 +99,10 @@ Deno.serve(async (req) => {
   // (29 Dec: the first build after a pause showed Moderna's fall of the day before, because Together's board came a second late)
   const [day, clock] = new Date().toLocaleString('en-CA', { timeZone: 'America/New_York', hour12: false }).split(', ');
   const wait = (k: string) => (age(k) > 600_000 || (trading(day) && clock >= '09:31' && String(kept(k)?.sess ?? kept(k)?.day ?? '') < day) ? 40_000 : 9_000);
-  const [tape, ...boards] = await Promise.all([
-    age('tape') > 50_000 ? dayLines(all) : Promise.resolve({}),
+  // Treasury says the rate a few minutes after an auction: asked again only until it is there
+  const au = (kept('auctions') ?? []) as Auction[], open = au.some((a) => a.d === day && a.y == null && a.t.slice(0, 5) < clock.slice(0, 5)) && age('auctions') > 240_000;
+  const [tape, sold, ...boards] = await Promise.all([
+    age('tape') > 50_000 ? dayLines(all) : Promise.resolve({}), open ? auctions().catch(() => []) : Promise.resolve([] as Auction[]),
     ...ACCTS.flatMap((a) => [sundial(`collar:${a}`, { mode: 'collar', account: SD[a] }, wait(`collar:${a}`)), sundial(`forecast:${a}`, { mode: 'forecast', account: SD[a] }, wait(`forecast:${a}`))]),
   ]);
   const save: { id: string; data: unknown }[] = [];
@@ -99,7 +110,9 @@ Deno.serve(async (req) => {
   const sd = {} as Src['sd'];
   ACCTS.forEach((a, i) => { sd[a] = { collar: last(`collar:${a}`, boards[i * 2]), forecast: last(`forecast:${a}`, boards[i * 2 + 1]) }; });
   const src = { ...s, sd, tape: { ...(kept('tape') ?? {}), ...(last('tape', tape) ?? {}) }, world: kept('world') ?? {}, fred: kept('fred') ?? {}, facts: kept('facts') ?? {} } as Src;
-  hedgeEnds(src);
+  onePrice(src); hedgeEnds(src);
+  src.auctions = sold.length ? sold : au; if (open) save.push({ id: 'auctions', data: src.auctions }); src.factsAt = s.kept?.facts?.at ?? null;
+  src.night = nightNow(src, kept('night')); if (src.night && JSON.stringify(src.night) !== JSON.stringify(kept('night'))) save.push({ id: 'night', data: src.night });
   src.target = targetNow(src, kept('target'));
   if (src.target && JSON.stringify(src.target) !== JSON.stringify(kept('target'))) save.push({ id: 'target', data: src.target });
   const had = new Map<string, string>((await (await rest('pages?select=book_id,page,stamp')).json()).map((r: any) => [`${r.book_id}/${r.page}`, r.stamp]));

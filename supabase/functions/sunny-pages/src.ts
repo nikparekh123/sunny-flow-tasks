@@ -3,6 +3,7 @@
  * trades, the prices and the calendar; `sundial` gives the live board, so Home, Sundial and Performance share one sum;
  * `tape` is the outside world. Builders only read this. They never fetch, and never look at the clock except `src.now`.
  */
+import { prevDay } from './blend-cal.ts';
 export type Acct = 'S' | 'N' | 'T';
 export const ACCTS: Acct[] = ['S', 'N', 'T'];
 /** Sundial's own names for the accounts. */
@@ -26,11 +27,13 @@ export interface Src {
   sd: Record<Acct, { collar: any; forecast: any }>;
   /** Sundial's risk numbers per book. */
   /** The last session's line for every symbol: px, prev, pct, day[]. */
-  tape: Record<string, { px: number | null; prev: number | null; pct: number | null; day: number[]; dayT?: [number, number]; at?: number }>;
+  tape: Record<string, { px: number | null; prev: number | null; pct: number | null; day: number[]; dayT?: [number, number]; at?: number; mi?: number[] }>;
   /** A year of daily closes for funds, rivals and world markets. */
   world: Record<string, [string, number][]>;
   fred: Record<string, [string, number][]>;
   facts: Record<string, any>;
+  /** Treasury's notes and bonds (tape.ts), and what the page Right now wrote down during the day (rightnow.ts). */
+  auctions?: import('./tape.ts').Auction[] | null; night?: import('./rightnow.ts').Night | null; factsAt?: string | null;
 }
 /** A page's builder: a pure function from the source to the page's package. */
 export type Build = (src: Src, acct: Acct) => unknown;
@@ -96,6 +99,13 @@ export function dayOf(s: Src, acct: Acct): Day {
   const usd = a.usd + b.usd, own = a.own != null && b.own != null ? a.own + b.own : null;
   return { day: a.day, usd, hedge: parts.he, parts, names: [...by.values()].sort((p, q) => (at.get(p.t) ?? 999) - (at.get(q.t) ?? 999)), pct: own != null && own > 0 ? (usd / own) * 100 : null, own, closed: a.closed && b.closed };
 }
+/** The day from `holdings_now`, or null when the positions of the last close are not the ones it starts from (a report that came late). */
+function liveDay(s: Src, acct: 'S' | 'N', day: string): Day | null {
+  const L = s.holdings.filter((h) => h.book_id === acct), was = prevDay(day); if (!L.length || L.some((h) => !h.since || h.since < was || h.since >= day)) return null;
+  const A = s.accountDays.filter((d) => d.book_id === acct && d.day < day), own = A.length ? A.reduce((p, q) => (q.day > p.day ? q : p)).value : null, p = zero(), by = new Map<string, NameDay>();
+  for (const h of L) { const k = PART[h.leg], v = Number(h.made) || 0; p[k] += v; if (k === 'he') continue; const n = by.get(h.ticker) ?? { t: h.ticker, sh: 0, cb: 0, cs: 0, pb: 0, ps: 0 }; n[k] += v; by.set(h.ticker, n); }
+  const { usd, parts } = settle(p); return { day, usd, hedge: parts.he, parts, names: [...by.values()], pct: own != null && own > 0 ? (usd / own) * 100 : null, own, closed: false };
+}
 function bookDay(s: Src, acct: 'S' | 'N'): Day {
   const c = s.sd[acct].collar, day = c.sess as string, t = c.today;
   if (closedDay(s, day, [acct])) {
@@ -111,6 +121,10 @@ function bookDay(s: Src, acct: 'S' | 'N'): Day {
     const own = sum(s.accountDays.filter((d) => d.day === day && d.book_id === acct), (d) => d.start_value), { usd, parts } = settle(p);
     return { day, usd, hedge: parts.he, parts, names: [...by.values()], pct: own > 0 ? (usd / own) * 100 : null, own: own || null, closed: true };
   }
+  // the live day: his account's own record. What each position is worth now, less IBKR's own value of it at the last close, plus the cash of the
+  // day's trades, so the day begins exactly at the value IBKR closed with (Nik, 29 December: the same number on every page). Sundial's board
+  // compares options with our own closing prices instead, which was up to one percent of the account off.
+  const mine = liveDay(s, acct, day); if (mine) return mine;
   const held = s.holdings.filter((h) => h.leg === 'hedge' && h.book_id === acct && h.since != null && h.since < day);
   const hedge = Math.round(t.hedge ?? sum(held, (h) => h.made));
   const names: NameDay[] = (c.names as any[]).map((n) => ({ t: n.t as string, sh: +n.day.sh || 0, cb: +n.day.cb || 0, cs: +n.day.cs || 0, pb: +n.day.pb || 0, ps: +n.day.ps || 0 }));

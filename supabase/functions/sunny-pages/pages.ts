@@ -11,4 +11,5 @@ import { activity } from './activity.ts';
 import { research, company } from './research.ts';
 import { letters } from './letters.ts';
 import { phone } from './phone.ts';
-export const PAGES: Record<string, Build> = { home, blend, timevalue, sundial, forecast, performance, perf, perfdays, activity, research, 'company:': company, letters, phone };
+import { rightNow } from './rightnow.ts';
+export const PAGES: Record<string, Build> = { home, blend, timevalue, sundial, forecast, performance, perf, perfdays, activity, research, 'company:': company, letters, phone, now: rightNow };

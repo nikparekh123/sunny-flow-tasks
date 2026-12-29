@@ -151,13 +151,20 @@ export function namePath(s: Src, a: Acct, n: { t: string; sh: number; cb: number
 // ---- calls sold: what the calls open on each day were sold for, and what they were worth that day ----
 export interface Sold { from: string; days: string[]; sold: number[]; worth: number[] }
 const keptSold = new WeakMap<object, Record<string, Sold>>();
+/** One trade more in what is open: a sale adds what he got, a buy-back takes its part away. */
+function onto(pos: Map<string, { q: number; c: number }>, t: Src['trades'][0]) {
+  const k = `${t.ticker}${t.strike}${t.expiry}`, p = pos.get(k) ?? { q: 0, c: 0 }; if (t.opens) { p.q += t.qty; p.c += Math.abs(t.cash) || t.qty * t.price * t.multiplier; } else if (p.q > 0) { const f = Math.min(1, t.qty / p.q); p.c -= p.c * f; p.q = Math.max(0, p.q - t.qty); } pos.set(k, p);
+}
+const soldBy = (s: Src, b: string) => s.trades.filter((t) => t.book_id === b && t.leg === 'calls_sold').sort((p, q) => (p.at < q.at ? -1 : 1));
+/** What he sold each call for that is open now, by company, strike and end date. */
+export function soldEach(s: Src, b: 'S' | 'N') { const pos = new Map<string, { q: number; c: number }>(); for (const t of soldBy(s, b)) onto(pos, t); return (t: string, k: number, e: string) => pos.get(`${t}${k}${e}`)?.c ?? null; }
 export function soldLines(s: Src, a: Acct): Sold | null {
   const c = keptSold.get(s) ?? {}; keptSold.set(s, c); if (c[a]) return c[a];
   const days = [...new Set(s.legDays.filter((l) => (booksOf(a) as string[]).includes(l[0])).map((l) => l[1]))].sort(), S = days.map(() => 0), W = days.map(() => 0), ix = new Map(days.map((d, i) => [d, i]));
   for (const b of booksOf(a)) {
-    const T = s.trades.filter((t) => t.book_id === b && t.leg === 'calls_sold').sort((p, q) => (p.at < q.at ? -1 : 1)), pos = new Map<string, { q: number; c: number }>(); let i = 0;
+    const T = soldBy(s, b), pos = new Map<string, { q: number; c: number }>(); let i = 0;
     days.forEach((d, j) => {
-      for (; i < T.length && T[i].day <= d; i++) { const t = T[i], k = `${t.ticker}${t.strike}${t.expiry}`, p = pos.get(k) ?? { q: 0, c: 0 }; if (t.opens) { p.q += t.qty; p.c += Math.abs(t.cash) || t.qty * t.price * t.multiplier; } else if (p.q > 0) { const f = Math.min(1, t.qty / p.q); p.c -= p.c * f; p.q = Math.max(0, p.q - t.qty); } pos.set(k, p); }
+      for (; i < T.length && T[i].day <= d; i++) onto(pos, T[i]);
       for (const [k, p] of pos) if (p.q > 0 && k.slice(-10) >= d) S[j] += p.c;
     });
     for (const l of s.legDays) if (l[0] === b && l[3] === 'calls_sold') W[ix.get(l[1])!] -= Number(l[5]) || 0;

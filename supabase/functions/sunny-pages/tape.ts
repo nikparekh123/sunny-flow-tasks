@@ -5,7 +5,7 @@
  */
 const UA = { 'User-Agent': 'Mozilla/5.0' };
 const Y = 'https://query2.finance.yahoo.com';
-export interface Line { px: number | null; prev: number | null; pct: number | null; day: number[]; dayT?: [number, number]; at?: number; closes?: [string, number][] }
+export interface Line { px: number | null; prev: number | null; pct: number | null; day: number[]; dayT?: [number, number]; at?: number; /** minutes after the first price, only when prices are missing in between */ mi?: number[]; closes?: [string, number][] }
 export type Tape = Record<string, Line>;
 const chunk = <T>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 async function json(u: string, h: Record<string, string> = UA): Promise<any> {
@@ -22,11 +22,26 @@ export async function dayLines(syms: string[]): Promise<Tape> {
     for (const s of part) {
       const x = d[s]; if (!x) continue;
       const c: number[] = (x.close ?? []).filter((v: number | null) => v != null).map(r4), prev = Number(x.chartPreviousClose ?? x.previousClose) || null, px = c.length ? c[c.length - 1] : Number(x.fulldayPrice) || null;
-      const T: number[] = x.timestamp ?? [];
-      out[s] = { px, prev, pct: px && prev ? r4((px / prev - 1) * 100) : null, day: c, dayT: T.length ? [T[0], T[T.length - 1]] : undefined, at: T.length ? T[T.length - 1] : undefined };
+      const T: number[] = x.timestamp ?? [], mi = T.filter((_, i) => x.close?.[i] != null).map((t) => Math.round((t - T[0]) / 60)), gap = mi.some((m, i) => i < mi.length - 1 && m !== i * 5);
+      out[s] = { px, prev, pct: px && prev ? r4((px / prev - 1) * 100) : null, day: c, dayT: T.length ? [T[0], T[T.length - 1]] : undefined, at: T.length ? T[T.length - 1] : undefined, ...(gap ? { mi } : {}) };
     }
   }));
   return out;
+}
+/** When each price of a day line was: minutes after its first one. */
+export const minutes = (q: { day: number[]; dayT?: [number, number]; mi?: number[] }): number[] => {
+  if (q.mi?.length === q.day.length) return q.mi;
+  const n = q.day.length, all = q.dayT ? (q.dayT[1] - q.dayT[0]) / 60 : (n - 1) * 5, even = Math.abs(all - (n - 1) * 5) <= 5;
+  return q.day.map((_, i) => (i === n - 1 ? all : even ? i * 5 : (i / (n - 1)) * all));
+};
+/** Treasury's own list of the notes and bonds it sells: the day, the time in New York, and the rate once it is sold. Bills and the ones tied to inflation are left out. */
+export interface Auction { d: string; t: string; n: string; y: number | null }
+export async function auctions(): Promise<Auction[]> {
+  const L = (await Promise.all(['Note', 'Bond'].map((k) => json(`https://www.treasurydirect.gov/TA_WS/securities/announced?format=json&days=21&type=${k}`).catch(() => [])))).flat();
+  return L.filter((x: any) => (x.type === 'Note' || x.type === 'Bond') && x.floatingRate !== 'Yes' && x.competitiveAuctionCloseDate).map((x: any): Auction => {
+    const [h, m, p] = String(x.competitiveAuctionCloseTime || '01:00 PM').split(/[: ]/);
+    return { d: String(x.competitiveAuctionCloseDate).slice(0, 10), t: `${String((+h % 12) + (p === 'PM' ? 12 : 0)).padStart(2, '0')}:${m}:00`, n: `${parseInt(x.originalSecurityTerm || x.securityTerm)}-year ${x.type === 'Bond' ? 'bond' : 'note'}`, y: Number(x.highYield) || null };
+  }).sort((a: Auction, b: Auction) => (a.d + a.t < b.d + b.t ? -1 : 1));
 }
 /** Daily closes, a year back, oldest first. */
 export async function yearCloses(syms: string[]): Promise<Record<string, [string, number][]>> {

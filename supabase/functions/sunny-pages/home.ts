@@ -7,12 +7,14 @@ import { stories } from './stories.ts';
 import { paths } from './stories-who.ts';
 import { short } from './stories-phone.ts';
 import { byClock } from './stories-clock.ts';
+import { moneyStories } from './stories-money.ts';
 /** Before the open the clock tells these itself (the futures, Asia and Europe, oil and gold, the day's numbers): only the older apps still take them from the rounds. */
 const PRE = new Set(['24', '25', '27', '28', '29']);
 
 /** What the account is worth, the same figure as today's app: live while the market is open, the after-hours estimate when
- *  it is closed (Nik, 27 December). Without it: IBKR's last record, plus the day it has not reported yet. */
-export const valueOf = (s: Src, a: Acct) => { const v = Number(s.home?.[a]?.p?.account?.value); if (v) return Math.round(v); const d = dayOf(s, a); return Math.round(d.closed || d.own == null ? ownMoney(s, a) : d.own + d.usd); };
+ *  it is closed (Nik, 27 December). While the market is open it is IBKR's last record plus the day, so the value less today's change is
+ *  always what the account closed with. */
+export const valueOf = (s: Src, a: Acct) => { const h = s.home?.[a]?.p?.account, v = Number(h?.value), d = v && h.estimated ? null : dayOf(s, a), live = d && !d.closed && d.own != null; return Math.round(live ? d.own! + d.usd : v || ownMoney(s, a)); };
 
 export const home: Build = (s, a) => {
   const St = stories(s, a); if (!St) return { none: true };
@@ -38,7 +40,7 @@ export const home: Build = (s, a) => {
   // the phone's short words go beside the long ones
   const each = (R: Record<string, { id: string; w: string }[]>, old?: Set<string>) => Object.fromEntries(Object.entries(R).map(([m, L]) => [m, L.map((q) => { const pw = short(q.w); return { ...q, ...(pw ? { pw } : {}), ...(old?.has(q.id) ? { old: 1 } : {}) }; })])), told = byClock(s, a, x), goal = rounds[x.mo]?.[0];
   if (goal?.id === 'goal') told.big.unshift({ ...goal, k: 'goal', day: x.day });   // a goal reached today comes before what moved
-  return { at: s.now, mo: x.mo, sess, accts, line, rest, ...(who ? { who } : {}), stats, ix: row(s, sess, x.today, x.mo), rounds: each(rounds, x.mo === 'pre' && told.clock.pre ? PRE : undefined), clock: each(told.clock), big: each({ big: told.big }).big };
+  return { at: s.now, mo: x.mo, sess, accts, line, rest, ...(who ? { who } : {}), stats, money: moneyStories(s, a, x), ix: row(s, sess, x.today, x.mo), rounds: each(rounds, x.mo === 'pre' && told.clock.pre ? PRE : undefined), clock: each(told.clock), big: each({ big: told.big }).big };
 };
 
 /** Six prices for the part of the day: [name, price, change, kind of change]. The change is a percent, in points for the 10-year rate. */

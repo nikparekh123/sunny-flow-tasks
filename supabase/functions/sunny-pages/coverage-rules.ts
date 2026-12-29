@@ -6,6 +6,8 @@ import type { Out, Step } from './steps-rules.ts';
 
 /** Trading days, the choice, the words in the sentence, the filter, the group. */
 export const TIMES = [[5, '1 week', 'in the next week', 'Next week', 'Could come next week'], [10, '2 weeks', 'in the next 2 weeks', 'Next 2 weeks', 'Could come in 2 weeks'], [21, '1 month', 'in the next month', 'Next month', 'Could come next month']] as const;
+/** How near is "close to", in percent: the same here and on the page Right now. */
+export const CLOSE = 2;
 export type Group = 'now' | 'close' | 'weeks' | 'later' | 'covered';
 /** `soon` = every step inside the usual move, the reached ones too. `amt` and `sh` = their dollars and shares. */
 export interface Line<T> { o: T; g: Group; soon: Step[]; amt: number; sh: number }
@@ -19,7 +21,7 @@ export const nextOf = (o: Out) => o.steps.find((x) => x.st === 'next') ?? null;
 export function sorted<T extends Row>(A: T[], days: number): Line<T>[] {
   return A.filter((o) => o.cs > 0).map((o) => {
     const top = o.px * (1 + (o.iv / 100) * Math.sqrt(days / 252)), soon = o.steps.filter((x) => x.st === 'reached' || x.p <= top), n = nextOf(o);
-    const g: Group = !o.miss ? 'covered' : o.state === 'noview' || o.state === 'past' || hits(o).length ? 'now' : n && o.away! > 0 && o.away! <= 2 ? 'close' : soon.length ? 'weeks' : 'later';
+    const g: Group = !o.miss ? 'covered' : o.state === 'noview' || o.state === 'past' || hits(o).length ? 'now' : n && o.away! > 0 && o.away! <= CLOSE ? 'close' : soon.length ? 'weeks' : 'later';
     const d = g === 'now' ? (o.state === 'past' ? -3 : hits(o).length ? -2 : -1) : g === 'covered' ? 1e9 : o.away ?? 1e8;
     return { z: { o, g, soon, amt: cost(soon), sh: soon.reduce((a, x) => a + x.q, 0) }, d };
   }).sort((a, b) => a.d - b.d || b.z.amt - a.z.amt || a.z.o.nm.localeCompare(b.z.o.nm, 'en')).map((x) => x.z);
