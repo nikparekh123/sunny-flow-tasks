@@ -87,7 +87,7 @@ struct PositionCard: View, Equatable {
 }
 /** The three facts of a card, in the same columns on every card: 78, 92 and the rest, 8 between them. Only when something is wider than
     its column (his larger text) do they share the room by what each needs. */
-private struct Shares3: Layout {
+struct Shares3: Layout {
     let k: CGFloat
     private func cols(_ s: Subviews, _ W: CGFloat) -> [CGFloat] {
         guard s.count == 3 else { return s.map { _ in (W - 8 * CGFloat(max(0, s.count - 1))) / CGFloat(max(1, s.count)) } }

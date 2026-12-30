@@ -124,6 +124,8 @@ struct TodayTab: View, Equatable {
         let w = p.word, sorted = p.by != .size || p.up, at = !sorted ? [:] : ord.of("\(a.rawValue)\(p.by)\(p.up)\(p.f)\(N.map { "\($0.t)\(p.by == .view ? "\(mine.set[$0.t]?.v ?? 9)" : "")" }.sorted().joined())") { p.by.put(N, p.up, view: { mine.set[$0]?.v }, ready: { S1.awake(steps[$0] ?? []) }) }
         let of = N.filter { Picks.has(p.f, $0, mine.set, rich) }.sorted { !sorted || !w.isEmpty ? false : (at[$0.t] ?? 999) < (at[$1.t] ?? 999) }
         let L = (w.isEmpty ? of : of.filter { $0.nm.lowercased().contains(w) || $0.t.lowercased().contains(w) }.enumerated().sorted { (first($0.element, w), $0.offset) < (first($1.element, w), $1.offset) }.map(\.element)).sorted { x, z in p.f == "iv" && w.isEmpty ? rich.firstIndex(of: x.t)! < rich.firstIndex(of: z.t)! : false }
+        // the hedge is always the first card. A filter is about companies, so it stays out of one; the search finds it by its name
+        let hc = p.f == "all" ? d.card.flatMap { $0.found(w) ? $0 : nil } : nil, more = hc == nil ? 0 : 1
         let notes = Dictionary(grouping: mine.notes.filter { books.contains($0.b) }, by: \.t)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 12) {
@@ -139,14 +141,15 @@ struct TodayTab: View, Equatable {
                 if p.find {
                     HStack(spacing: 10) {
                         TextField("", text: $p.q, prompt: Text("Find a position").foregroundStyle(C.mute)).font(Size.text.font()).foregroundStyle(C.ink).tint(C.ink).focused($typing).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityLabel("Find a position by name or ticker")
-                        if !w.isEmpty { Text("\(L.count) of \(of.count)").f(.text, C.mute).oneLine() }
+                        if !w.isEmpty { Text("\(L.count + more) of \(of.count + more)").f(.text, C.mute).oneLine() }
                     }.padding(.horizontal, 18).frame(height: 48).background(C.raised, in: Capsule()).transition(.opacity)
                 }
                 NotesLine(names: N, books: books, hit: N.filter { S1.awake(steps[$0.t] ?? []) }, m: app.moment) { slide($0) }
-                if !w.isEmpty, L.isEmpty { Text("No position matches “\(p.q.trimmingCharacters(in: .whitespaces))”.").f(.text, C.mute).wraps().padding(.top, 6) }
+                if !w.isEmpty, L.isEmpty, hc == nil { Text("No position matches “\(p.q.trimmingCharacters(in: .whitespaces))”.").f(.text, C.mute).wraps().padding(.top, 6) }
             }.padding(.horizontal, 20)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 12) {
+                    if let hc { Button { typing = false; app.sundial = .forecast } label: { HedgeCard(c: hc, lead: lead, when: d.sess == Days.today() ? "today" : Days.weekday(d.sess), hide: app.hide).equatable() }.buttonStyle(Press(to: 0.75)).accessibilityHint("Opens the hedge on Forecast").frame(width: 326).id("-hedge") }
                     ForEach(L) { n in
                         let st = steps[n.t] ?? [], no = notes[n.t] ?? [], book = d.book[n.t] ?? (a == .T ? "S" : a.rawValue), can = mine.own.contains(book), i = CardIn(n: n, m: mine.set[n.t] ?? .none, rg: mine.rg, hz: hz, lead: lead, iv: p.f == "iv", hot: far.contains(n.t), when: when, hide: app.hide)
                         VStack(spacing: 0) {

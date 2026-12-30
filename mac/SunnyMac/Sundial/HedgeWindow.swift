@@ -3,17 +3,25 @@ import SwiftUI
 
 struct HedgeWindow: View {
     @State private var app = AppState.shared
-    @State private var a = 10.0
-    @State private var drawn: CGFloat = Move.less ? 1 : 0
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var on: Bool
     var body: some View {
         let d = Book.model(app.acct), h = d?.hz ?? Book.model(app.every)?.hz
         VStack(alignment: .leading, spacing: 0) {
-            if let h, h.book.count == 9, h.made.count == 9 { inside(h) } else { Text("Hedge").f(.title); Text("No hedge is known right now.").f(.text, C.ink2).padding(.top, 6) }
+            if let h, h.book.count == 9, h.made.count == 9 { HedgeInside(h: h, keys: true) } else { Text("Hedge").f(.title); Text("No hedge is known right now.").f(.text, C.ink2).padding(.top, 6) }
             HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction).controlSize(.large) }.padding(.top, 26)
         }.padding(28).frame(width: 880, alignment: .leading).background(C.card).preferredColorScheme(.dark)
-            .onAppear { on = true; if !Move.less { withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 1.3).delay(0.16)) { drawn = 1 } } }
+    }
+}
+/** What it says, in its window and beside Sundial's list. */
+struct HedgeInside: View {
+    let h: Hedge
+    /** In its window the arrow keys move the fall at once. Beside the list they stay the list's. */
+    var keys = false
+    @State private var a = 10.0
+    @State private var drawn: CGFloat = Move.less ? 1 : 0
+    @FocusState private var on: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { inside(h) }.onAppear { if keys { on = true }; if !Move.less { withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 1.3).delay(0.16)) { drawn = 1 } } }
     }
     private static func at(_ L: [Double], _ a: Double) -> Double { let k = min(7, Int(a / 2.5)), t = a / 2.5 - Double(k); return L[k] + (L[k + 1] - L[k]) * t }
     @ViewBuilder private func inside(_ h: Hedge) -> some View {

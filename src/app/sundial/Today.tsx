@@ -5,11 +5,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { usePage, warm } from '../lib/data';
 import { isoOf, moment, ny, WL } from '../lib/days';
-import type { Acct } from '../lib/state';
+import { set, type Acct } from '../lib/state';
 import { Card } from './Card';
 import { far, type Big, type Data, type Pos } from './CardData';
 import { about, month, useFacts } from './facts';
 import { Filter, inFilter, sorted, type Only, type Sort } from './Filter';
+import { HedgeCard } from './HedgeCard';
 import { kept, type Lead } from './keep';
 import MyViews from './MyViews';
 import { Notes } from './Notes';
@@ -49,7 +50,9 @@ export default function Today({ acct, data, views: open }: { acct: Acct; data: D
 
   const now = useRef(data); now.current = data;
   // the last month of every card, and the few words on top of one that is open
-  const facts = useFacts(useMemo(() => N.map((n) => n.t), [ids])), mo = useMemo(() => new Map(N.map((n) => [n.t, month(facts, n, sess)])), [facts, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hc = data.hedge?.card ?? null, ht = data.hedge?.tk ?? '', facts = useFacts(useMemo(() => [...N.map((n) => n.t), ...(ht ? [ht] : [])], [ids, ht])), mo = useMemo(() => new Map(N.map((n) => [n.t, month(facts, n, sess)])), [facts, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the hedge is always the first card. A filter is about companies, so it stays out of one; the search finds it by its name
+  const hmo = useMemo(() => (hc ? month(facts, { t: ht, px: hc.px, mv: hc.mv }, sess) : null), [facts, hc, ht, sess]), first = !!hc && f === 'all' && (!q || ht.toLowerCase().startsWith(q) || 'hedge'.startsWith(q)), openH = useCallback(() => set({ hedge: true }), []);
   const asked1 = useRef(new Set<string>());   // the words are asked for when the mouse comes to a card, so they are there when it opens
   const [up, setUp] = useState(''), co = usePage(acct, up ? `company:${up}` : null).data, avg = usePage(acct, up ? 'blend' : null).data, say = useRef<(t: string) => ReturnType<typeof about>>(() => null);
   say.current = (t) => { const n = now.current.names.find((x) => x.t === t); return n ? about(n, t === up || !up ? co : null, avg?.RC?.P?.find((x: { t: string }) => x.t === t), facts, now.current.sess === isoOf(ny()), moment(ny()) === 'open') : null; };
@@ -93,11 +96,12 @@ export default function Today({ acct, data, views: open }: { acct: Acct; data: D
     <div style={{ boxSizing: 'border-box', maxWidth: 1440, margin: '0 auto', padding: '4px 48px 112px', display: 'flex', flexDirection: 'column', gap: 44, opacity: away ? 0 : 1, transition: `opacity ${away ? '.14s' : '.32s'} ease` }}>
       <PanelRead data={data} />
       <section ref={sec} aria-label="Every position" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-        <Filter names={N} set={s.set} rich={rich} f={f} onF={(x) => { setF(x); setFl(x === 'neg' || /^w-?\d/.test(x) ? 'delta' : null); }} lead={lead} onLead={choose} q={sq} onQ={setSq} sort={so} onSort={sort} cnt={q ? `${order.L.length} of ${order.of}` : ''} onViews={go} only={only} />
+        <Filter names={N} set={s.set} rich={rich} f={f} onF={(x) => { setF(x); setFl(x === 'neg' || /^w-?\d/.test(x) ? 'delta' : null); }} lead={lead} onLead={choose} q={sq} onQ={setSq} sort={so} onSort={sort} cnt={q ? `${order.L.length + +first} of ${order.of + +first}` : ''} onViews={go} only={only} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><Notes names={N} books={books} steps={steps} onOpen={onOpen} /></div>
-        {!!q && !order.L.length && <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: '20px', color: '#8B8E95' }}>No position matches “{sq.trim()}”.</p>}
+        {!!q && !order.L.length && !first && <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: '20px', color: '#8B8E95' }}>No position matches “{sq.trim()}”.</p>}
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', minWidth: 0 }}>
           <div ref={row} onScroll={(e) => { at.current = e.currentTarget.scrollLeft; if (full.current && was.current === acct) kept.left[acct] = at.current; }} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', gap: 12, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', scrollPaddingLeft: 3, padding: '5px 3px 8px', margin: '-4px -3px 0' }}>
+            {first && <div key="hedge" style={{ flex: 'none', width: 380, scrollSnapAlign: 'start' }}><HedgeCard c={hc} tk={ht} day={when === 'today' ? when : when.slice(3)} lead={lead} mo={hmo} onOpen={openH} /></div>}
             {order.L.map((t) => { const n = N.find((x) => x.t === t); if (!n) return null; const L = s.notes.filter((x) => x.t === t && books.includes(x.b)), b = data.book[t] ?? acct;
               return <div key={t} data-t={t} onPointerEnter={() => { if (!asked1.current.has(t)) { asked1.current.add(t); warm(acct, `company:${t}`); } }} style={{ flex: 'none', width: 380, scrollSnapAlign: 'start' }}><Card mo={mo.get(t) ?? null} steps={steps.get(t) ?? NOSTEPS} acct={acct} n={n} m={mine(s.set, t)} rg={s.rg} hz={data.hedge?.z ?? null} lead={lead} big={big(n)} hot={F3.includes(t)} notes={L.length ? L : NOTE} book={b} can={s.own.includes(b)} edit={s.edit} when={when} onOpen={onOpen} onView={toViews} /></div>; })}
           </div>

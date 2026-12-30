@@ -60,7 +60,7 @@ struct DeltaArrow: View { let off: Double
     var body: some View { if off != 0 { Glyph(d: off > 0 ? "M6 1.800v8.400M2.600 6.800L6 10.200l3.400-3.400" : "M6 10.200V1.800M2.600 5.200L6 1.800l3.400 3.400", box: 12).stroke(C.yellow, style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round)).frame(width: 11, height: 11).accessibilityLabel(off > 0 ? "above your range" : "below your range") } }
 }
 /** The last month, daily closes, as a small line that ends in a dot. */
-private struct MonthLine: View { let L: [Double], up: Bool
+struct MonthLine: View { let L: [Double], up: Bool
     var body: some View {
         Canvas { g, z in
             guard L.count > 1, let lo = L.min(), let hi = L.max() else { return }

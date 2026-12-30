@@ -23,10 +23,10 @@ nonisolated struct Keep: Sendable, Equatable { let lo: Double, hi: Double }
 nonisolated struct Note: Sendable, Equatable, Identifiable { let id: String, b: String, t: String; var x: String; var d = false }
 nonisolated struct Split: Sendable, Equatable { let v: [Double?], tot: Double, ps: Bool, /** what each company made of it */ by: [Made]; init(_ j: J) { v = j["v"].a.map(\.n); tot = j["tot"].d; ps = j["ps"].yes; by = j["by"].a.map { Made($0) } } }
 nonisolated struct SundialModel: PageModel {
-    let sess: String, count: Int, read: String, marks: [(String, String, String)], legs: [String: Split], names: [Pos], hedge: String?, views: [String: Mine], rg: [Int: Keep], notes: [Note], book: [String: String], steps: [String: [StepRow]]
+    let sess: String, count: Int, read: String, marks: [(String, String, String)], legs: [String: Split], names: [Pos], hedge: String?, /** the hedge as a card, nil while nothing is held */ card: HedgeC?, views: [String: Mine], rg: [Int: Keep], notes: [Note], book: [String: String], steps: [String: [StepRow]]
     init(_ j: J) {
         sess = j["sess"].s; count = j["count"].i; read = j["read"].s; marks = j["marks"].a.map { ($0[0].s, $0[1].s, $0[2].s) }
-        legs = j["legs"].o.mapValues { Split($0) }; names = j["names"].a.map { Pos($0) }.sorted { $0.rk < $1.rk }; hedge = j["hedge"]["z"].str
+        legs = j["legs"].o.mapValues { Split($0) }; names = j["names"].a.map { Pos($0) }.sorted { $0.rk < $1.rk }; hedge = j["hedge"]["z"].str; card = HedgeC(j["hedge"])
         views = j["views"].o.mapValues { Mine(v: $0["v"].n.map { Int($0) }, lo: $0["lo"].n, hi: $0["hi"].n) }
         rg = Dictionary(uniqueKeysWithValues: j["rg"].o.compactMap { k, v in Int(k).map { ($0, Keep(lo: v[0].d, hi: v[1].d)) } })
         notes = j["notes"].a.map { Note(id: $0["id"].s, b: $0["b"].s, t: $0["t"].s, x: $0["x"].s) }; book = j["book"].o.mapValues(\.s); steps = j["steps"].o.mapValues { $0.a.map { StepRow($0) } }

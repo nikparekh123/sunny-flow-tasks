@@ -31,7 +31,7 @@ export function useFacts(T: string[]): Got | null {
   return g;
 }
 /** The last 21 trading days. Where the newest close is older than the day of the price, the price itself is the last point. Nothing while there is less than most of a month. */
-export function month(g: Got | null, n: Pos, sess: string): { d: string; y: number; up: boolean; pct: number } | null {
+export function month(g: Got | null, n: Pick<Pos, 't' | 'px' | 'mv'>, sess: string): { d: string; y: number; up: boolean; pct: number } | null {
   const c = g?.c.get(n.t); if (!c) return null;
   const L = (g!.last.get(n.t)! < sess && n.px > 0 ? [...c, n.px] : c).slice(-21); if (L.length < 16) return null;
   const lo = Math.min(...L), hi = Math.max(...L), y = (v: number) => +(3 + ((hi - v) / (hi - lo || 1)) * 16).toFixed(1);

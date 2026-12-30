@@ -49,7 +49,7 @@ enum Copy {
         if a.at.co == nil, a.at.calls { put(SoldModel.lines()) }
         else if a.at.co == nil, a.at.tab == .now { put(NowStore.lines()) }
         else if a.at.co == nil, a.at.tab == .home { put(HomeModel.shared.lines()) }
-        else if a.at.co == nil, a.at.tab == .sundial, a.at.view == .today { if let t = a.pick { company(t) } else { put(Book.lines()) } }
+        else if a.at.co == nil, a.at.tab == .sundial, a.at.view == .today { if let t = a.pick, t != HedgeAt.key { company(t) } else { put(Book.lines()) } }
         else { let p: WebPage = a.at.co != nil ? .company : a.at.tab == .performance ? .performance : a.at.tab == .research ? .research : .sundial; Webs.shared.copy(p) }
     }
     static func company(_ t: String) { put(Book.lines(t)) }

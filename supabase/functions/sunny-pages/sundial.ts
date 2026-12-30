@@ -4,9 +4,9 @@
  * His money inside a sentence stands in braces. A sum that another page shows too comes from src.ts or forecast-sums.ts.
  */
 import { wdl } from './blend-cal.ts';
-import { booksOf, dayOf, money, monthOf, nameOf, nyDate, r2, targetOf, weekOf, type Acct, type Build, type NameDay, type Src } from './src.ts';
+import { booksOf, dayOf, money, monthOf, nameOf, nyDate, r2, spanOf, targetOf, weekOf, type Acct, type Build, type NameDay, type Src } from './src.ts';
 import { steps } from './steps.ts';
-import { bookMove, companies, cover, hedge, hedgeMove, ivOf, mostYouCanLose, optMove, type Opt } from './forecast-sums.ts';
+import { bookMove, companies, cover, hedge, hedgeMove, ivOf, mostYouCanLose, optMove, type Hedge, type Opt } from './forecast-sums.ts';
 import { betsOf } from './bets.ts';
 
 type Row = Record<string, any>;
@@ -102,7 +102,23 @@ function names(s: Src, acct: Acct, today: string) {
 /** `by`: what each company made in the first four, to the cent, for the list of which ones moved. Never scaled: the parts of the positions themselves. */
 function split(p: { usd: number; parts: Row; names: NameDay[] }, has: boolean, ps: boolean) { const x = p.parts, c = (v: number) => Math.round(v * 100) / 100, by = p.names.map((n) => [n.t, c(n.sh), c(n.cb), c(n.cs + n.ps), c(n.pb)]).filter((n) => n.slice(1).some((v) => v)); return { by, v: [x.sh, x.cb, x.cs + x.ps, x.pb, has ? x.he : null], tot: p.usd, ...(ps || x.ps ? { ps: 1 } : {}) }; }
 
-function hedgeOf(s: Src, acct: Acct) {
+/**
+ * The hedge as a card, first among the positions (Nik, 30 Dec 2026). Never a company: it stays out of the count, the bets and the score. Plain numbers, the
+ * page writes the words. null = nothing is held. `up` is the short that is still open; `sum` is the whole hedge since the day it went on, closed parts included.
+ * `cov` = how much of what his companies lose it gives back when the fund falls 10%, in percent, and `loss` = that loss. null = they would not lose.
+ */
+function hedgeCard(s: Src, acct: Acct, h: Hedge, today: number) {
+  const f = s.sd[h.who].forecast.hedge as Row; if (!h.short) return null;
+  const L = (f.held?.legs ?? []) as Row[], avg = Number(f.short?.avg) || 0, row = s.holdings.find((x) => x.book_id === h.who && x.leg === 'hedge' && x.kind === 'share' && x.ticker === h.ticker && x.qty) as Row | undefined, was = row && row.value_before && row.qty ? row.value_before / row.qty : s.tape[h.ticker]?.prev ?? 0;
+  const paid = Number(f.held?.paid) || 0, now = f.held?.now as number | null | undefined, K = L.map((l) => l.K as number), E = [...new Set(L.map((l) => String(l.ex)))].sort(), cv = cover(s, h, acct), at = (m: number) => Math.round(hedgeMove(h, m));
+  return {
+    px: r2(h.S), mv: was > 0 ? r4((h.S / was - 1) * 100) : 0, sh: h.short, avg: r2(avg), up: avg > 0 ? r4((1 - h.S / avg) * 100) : null, upD: avg > 0 ? Math.round((avg - h.S) * h.short) : null,
+    o: L.length ? { n: h.calls + h.puts, k: h.calls && h.puts ? 'b' : h.puts ? 'p' : 'c', lo: Math.min(...K), hi: Math.max(...K), ex: E[0], ...(E.length > 1 ? { more: 1 } : {}), g: now != null && paid > 0 ? [r4((now / paid - 1) * 100), Math.round(now - paid)] : null } : null,
+    day: Math.round(today), d: -Math.round(h.has), f10: at(-0.1), f20: at(-0.2), r10: at(0.1), cov: cv?.pct ?? null, loss: cv?.loss ?? null,
+    since: h.since, sum: h.since ? Math.round(spanOf(s, acct, h.since, s.sd[acct].collar.sess as string).hedge) : null,
+  };
+}
+function hedgeOf(s: Src, acct: Acct, today: number) {
   const h = hedge(s, acct); if (!h || h.state === 'none') return null;
   const f = s.sd[h.who].forecast.hedge as Row, row = (s.hedge ?? []).find((x: any) => x.book_id === h.who && !x.ended_on) as Row | undefined, cs = companies(s, acct), cv = cover(s, h, acct)!, held = (f.held?.legs ?? []) as Row[];
   const at = [0, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20], z = h.state === 'close' ? 'close' : h.state === 'start' ? 'start' : h.drift ? 'drift' : 'on';
@@ -124,6 +140,7 @@ function hedgeOf(s: Src, acct: Acct) {
       : [['Buy back', `${n(h.short)} ${h.ticker}`, `short at $${Number(f.short?.avg ?? 0).toFixed(2)}`], ['The hedge made', row?.made == null ? 'Not in yet' : money(row.made, true), 'over 20 trading days'], F.held, ['It ended', end, '']],
     // the day of the account on screen at QQQ down 0, 2.5, ... 20%: its companies alone, and the hedge alone
     book: at.map((p) => Math.round(bookMove(cs, 'qqq', -p / 100))), made: at.map((p) => Math.round(hedgeMove(h, -p / 100))),
+    card: hedgeCard(s, acct, h, today),
   };
 }
 
@@ -167,7 +184,7 @@ export const sundial: Build = (s, acct) => {
   const nb = new Map(betsOf(s, acct).map((b) => [b.id, b.n])), bets = (c.bets as Row[]).map((b) => { const T = b.names as string[]; return { id: b.id, ...(nb.has(b.id) ? { n: nb.get(b.id) } : {}), now: r4(T.reduce((x, t) => x + of(t, 'value', worth), 0)), was: r4(T.reduce((x, t) => x + of(t, 'cost', cost), 0)), ms: T.map((t) => [called(s, t), r4(of(t, 'value', worth))] as const).sort((x, y) => y[1] - x[1]) }; }).filter((b) => b.now > 0);
   const ps = (from: string) => s.legDays.some((l) => l[3] === 'puts_sold' && books.includes(l[0]) && l[1] >= from && l[1] <= d.day);
   // a hedge closed today still has its part of the day, so the parts add up
-  const hz = hedgeOf(s, acct), has = d.parts.he !== 0 || (!!hz && hd(d.day));
+  const hz = hedgeOf(s, acct, d.parts.he), has = d.parts.he !== 0 || (!!hz && hd(d.day));
   return {
     v: 1, sess: d.day, count: N.length, read: readOf(s, raw, { usd: d.usd, pct: d.pct, on: d.day === today ? 'today' : `on ${wdl(d.day)}` }), marks,
     legs: { d: split(d, has, ps(d.day)), w: { ...split(w, hd(w.from), ps(w.from)), from: w.from }, m: { ...split(mo, hd(mo.from), ps(mo.from)), from: mo.from } },

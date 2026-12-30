@@ -103,19 +103,20 @@ struct Today: View {
     @Environment(\.showing) private var showing
     var body: some View {
         let d = Book.model(app.acct), on = app.moment == .open && live.now?.today ?? false, s = app.moment == .open ? live.now : nil, N = (d?.names ?? []).map { $0.live(s, app.acct) }, by = Dictionary(N.map { ($0.t, $0) }, uniquingKeysWith: { a, _ in a }), at = Shelf.places(N), t = q.trimmingCharacters(in: .whitespaces).lowercased()
-        let hit = { (k: String) in by[k].map { t.isEmpty || $0.nm.lowercased().contains(t) || k.lowercased() == t } ?? false }, S = shelves.map { Shelf(n: $0.n, T: $0.T.filter(hit)) }.filter { !$0.T.isEmpty }, T = S.flatMap(\.T), all = (t.isEmpty ? [String?.none] : []) + T.map { Optional($0) }
+        let hit = { (k: String) in by[k].map { t.isEmpty || $0.nm.lowercased().contains(t) || k.lowercased() == t } ?? false }, S = shelves.map { Shelf(n: $0.n, T: $0.T.filter(hit)) }.filter { !$0.T.isEmpty }, T = S.flatMap(\.T), hc = d?.hz?.card.flatMap { $0.found(t) ? $0.live(s, app.acct) : nil }, all = (t.isEmpty ? [String?.none] : []) + (hc == nil ? [] : [HedgeAt.key]) + T.map { Optional($0) }
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                ListTop(q: $q, tight: tight, focus: $focus) { if let f = T.first { pick(f) } }.padding(EdgeInsets(top: 28, leading: 20, bottom: 14, trailing: 13))
+                ListTop(q: $q, tight: tight, focus: $focus) { if let f = hc != nil && !t.isEmpty ? HedgeAt.key : T.first { pick(f) } }.padding(EdgeInsets(top: 28, leading: 20, bottom: 14, trailing: 13))
                 ScrollViewReader { r in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 0) {
                             if t.isEmpty { Button { pick(nil) } label: { Text("Today\u{2019}s summary").f(.text, nil, .s).padding(.leading, look.rows ? 26 : 20).padding(.trailing, 12).frame(maxWidth: .infinity, alignment: .leading).frame(height: 44).over(14, on: app.pick == nil ? C.picked : nil) }.buttonStyle(Press(to: 1)).id("-").accessibilityAddTraits(app.pick == nil ? .isSelected : []) }
+                            if let hc, let d { heading("Your hedge", nil); hedge(hc, d, on).id(HedgeAt.key) }
                             if let d { ForEach(S) { x in
-                                HStack(spacing: 5) { Text(x.n).f(.note, C.mute); Text("\(x.T.count)").f(.note, C.dim) }.oneLine().padding(EdgeInsets(top: 20, leading: look.rows ? 26 : 20, bottom: look.rows ? 6 : 10, trailing: 12)).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                                heading(x.n, x.T.count)
                                 ForEach(Array(x.T.enumerated()), id: \.element) { i, k in if let n = by[k] { one(CardD(n, d, at[k] ?? 0, today: on)).padding(.top, i > 0 && !look.rows ? 18 : 0).id(k) } }
                             } }
-                            if S.isEmpty, d != nil, !t.isEmpty { Text("No company with that name.").f(.text, C.mute).padding(.horizontal, look.rows ? 26 : 20).padding(.vertical, 20) }
+                            if S.isEmpty, hc == nil, d != nil, !t.isEmpty { Text("No company with that name.").f(.text, C.mute).padding(.horizontal, look.rows ? 26 : 20).padding(.vertical, 20) }
                         }.padding(EdgeInsets(top: 0, leading: 20, bottom: 40, trailing: 12))
                     }.tells("list")
                         .onChange(of: app.pick) { _, k in if Move.less { r.scrollTo(k ?? "-") } else { withAnimation(Move.menu) { r.scrollTo(k ?? "-") } } }
@@ -125,7 +126,7 @@ struct Today: View {
                 // the keys belong to the list. What takes them lies behind it, so that a press always reaches the card itself
                 .background { Color.clear.contentShape(Rectangle()).focusable().focusEffectDisabled().focused($focus, equals: .list).accessibilityHidden(true) }.overlay(alignment: .trailing) { Rectangle().fill(C.hair).frame(width: 1) }
             ZStack(alignment: .topLeading) {
-                if let k = app.pick, let n = by[k], let d { Position(n: n, d: d, at: at[k] ?? 0, of: N.count, tight: tight).id("\(k)\(app.acct.rawValue)").transition(Opened.one) } else if let d { Summary(d: d, tight: tight) { pick($0) }.id("-").transition(Opened.one) }
+                if app.pick == HedgeAt.key, let h = d?.hz, h.book.count == 9, h.made.count == 9 { HedgePane(h: h, tight: tight).id("hedge\(app.acct.rawValue)").transition(Opened.one) } else if let k = app.pick, let n = by[k], let d { Position(n: n, d: d, at: at[k] ?? 0, of: N.count, tight: tight).id("\(k)\(app.acct.rawValue)").transition(Opened.one) } else if let d { Summary(d: d, tight: tight) { pick($0) }.id("-").transition(Opened.one) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
         }.padding(.leading, tight ? Dist.small - 20 : Dist.wide - 20)   // the find field, the summary and the cards stand on the line of the name and the tabs
         .onGeometryChange(for: Bool.self) { $0.size.width < Dist.turn } action: { tight = $0 }
@@ -133,16 +134,24 @@ struct Today: View {
             guard focus != nil else { return .ignored }   // he is writing a note, or on a slider: those keys are theirs
             let i = all.firstIndex(of: app.pick) ?? 0, k = min(all.count - 1, max(0, i + (e.key == .downArrow ? 1 : -1))); guard all.indices.contains(k) else { return .ignored }; pick(all[k], focus: false); return .handled
         }
-        .onKeyPress(.return) { guard focus == .list, let k = app.pick else { return .ignored }; app.company(k); return .handled }
+        .onKeyPress(.return) { guard focus == .list, let k = app.pick, k != HedgeAt.key else { return .ignored }; app.company(k); return .handled }
         .onKeyPress(.escape) { if !q.isEmpty { q = ""; return .handled }; return .ignored }
         .onChange(of: "\(app.acct.rawValue)\(d?.sess ?? "")\(showing)\(d?.names.count ?? 0)", initial: true) { _, k in if showing, let d, made != k { made = k; shelves = Shelf.of(N, d, look.by, look.up); mine.seed(d) }; if showing { focus = .list } }
         .onChange(of: look.key) { if let d { shelves = Shelf.of(N, d, look.by, look.up) } }
-        .onChange(of: app.pick) { if let k = app.pick, by[k] == nil, d != nil { app.pick = nil } }
-        .onChange(of: app.acct) { if let k = app.pick, !(Book.model(app.acct)?.names.contains { $0.t == k } ?? true) { app.pick = nil } }
-        .task(id: "\(showing)\(Days.today())\(N.count)") { if showing { await facts.pull(N.map(\.t)) } }
+        .onChange(of: app.pick) { if let k = app.pick, d != nil, k == HedgeAt.key ? d?.hz?.card == nil : by[k] == nil { app.pick = nil } }
+        .onChange(of: app.acct) { if let k = app.pick, let m = Book.model(app.acct), k == HedgeAt.key ? m.hz?.card == nil : !m.names.contains(where: { $0.t == k }) { app.pick = nil } }
+        .task(id: "\(showing)\(Days.today())\(N.count)\(d?.hz?.card?.tk ?? "")") { if showing { await facts.pull(N.map(\.t) + (d?.hz?.card.map { [$0.tk] } ?? [])) } }
         .keeps(app.acct, "sundial", on: showing)
     }
     private func pick(_ k: String?, focus f: Bool = true) { withAnimation(Move.go(Move.open)) { app.pick = k }; if f { focus = .list } }
+    private func heading(_ n: String, _ many: Int?) -> some View {
+        HStack(spacing: 5) { Text(n).f(.note, C.mute); if let many { Text("\(many)").f(.note, C.dim) } }.oneLine().padding(EdgeInsets(top: 20, leading: look.rows ? 26 : 20, bottom: look.rows ? 6 : 10, trailing: 12)).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+    private func hedge(_ c: HedgeC, _ d: SundialModel, _ now: Bool) -> some View {
+        let w = HedgeSays(c, when: now || d.sess == Days.today() ? "today" : Days.weekday(d.sess)), on = app.pick == HedgeAt.key, M = facts.month(c.tk, c.px, day: now ? Days.today() : d.sess)
+        return Button { pick(HedgeAt.key) } label: { Group { if look.rows { HedgeRow(w: w, on: on).equatable() } else { HedgeCard(w: w, month: M, on: on, tight: tight).equatable() } } }
+            .buttonStyle(Press(to: 1)).accessibilityElement(children: .ignore).accessibilityLabel(w.say).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityAction { pick(HedgeAt.key) }
+    }
     @ViewBuilder private func one(_ c: CardD) -> some View {
         let on = app.pick == c.t
         // one press opens it here, a second one right after it opens its own page

@@ -34,8 +34,8 @@ nonisolated struct Split: Sendable, Equatable { let v: [Double?], tot: Double, p
 /** The hedge, whole: what it says, four facts, and what the book and the hedge make at a fall of 0, 2.5 … 20%. */
 nonisolated struct Hedge: Sendable, Equatable {
     struct Fact: Sendable, Equatable { let l: String, v: String, s: String }
-    let z: String, tk: String, long: String, k: String, gone: Int, stay: Bool, R: [Fact], book: [Double], made: [Double]
-    init?(_ j: J) { guard let z = j["z"].str else { return nil }; self.z = z; tk = j["tk"].s; long = j["long"].s; k = j["k"].s; gone = j["gone"].i; stay = j["stay"].yes; R = j["R"].a.map { Fact(l: $0[0].s, v: $0[1].s, s: $0[2].s) }; book = j["book"].nums; made = j["made"].nums }
+    let z: String, tk: String, long: String, k: String, gone: Int, stay: Bool, R: [Fact], book: [Double], made: [Double], card: HedgeC?
+    init?(_ j: J) { guard let z = j["z"].str else { return nil }; self.z = z; tk = j["tk"].s; long = j["long"].s; k = j["k"].s; gone = j["gone"].i; stay = j["stay"].yes; R = j["R"].a.map { Fact(l: $0[0].s, v: $0[1].s, s: $0[2].s) }; book = j["book"].nums; made = j["made"].nums; card = HedgeC(j) }
     var name: String { ["on": "Hedge on", "drift": "Hedge has drifted", "start": "Put the hedge on", "close": "Close the hedge"][z] ?? "Hedge on" }
 }
 nonisolated struct Metric: Sendable, Equatable { let l: String, v: String }

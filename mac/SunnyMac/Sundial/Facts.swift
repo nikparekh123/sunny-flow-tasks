@@ -38,8 +38,9 @@ nonisolated struct Averages: PageModel {
     }
     func drop() { closes = [:]; last = [:]; next = [:] }
     /** The last 21 trading days. Where the newest close is older than the day of the price (`day`), the price itself is the last point. Nothing while there is less than most of a month. */
-    func month(_ n: Pos, day: String) -> [Double] {
-        guard var L = closes[n.t] else { return [] }; if let d = last[n.t], d < day, n.px > 0 { L.append(n.px) }
+    func month(_ n: Pos, day: String) -> [Double] { month(n.t, n.px, day: day) }
+    func month(_ t: String, _ px: Double, day: String) -> [Double] {
+        guard var L = closes[t] else { return [] }; if let d = last[t], d < day, px > 0 { L.append(px) }
         return L.count < 16 ? [] : Array(L.suffix(21))
     }
     /** Days until the next report, 0 is today. */
