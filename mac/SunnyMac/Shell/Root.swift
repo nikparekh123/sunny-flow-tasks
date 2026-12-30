@@ -5,10 +5,12 @@ struct Root: View {
     @State private var app = AppState.shared
     @State private var ses = Session.shared
     @State private var lock = Lock.shared
+    @State private var start = Start.shared
     @Environment(\.openWindow) private var openWindow
     @Namespace private var ns
     private var on: Bool { ses.step == .on && !lock.shut }
     var body: some View {
+        let home = Pages.shared.slot(app.acct, "home", Raw.self)
         ZStack(alignment: .top) {
             Room()
             if ses.step == .on { Pages5().opacity(lock.shut ? 0 : 1).allowsHitTesting(!lock.shut).accessibilityHidden(lock.shut) }
@@ -19,7 +21,8 @@ struct Root: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).onGeometryChange(for: Bool.self) { $0.size.height < Dist.low } action: { Edge.shared.low = $0 }.ignoresSafeArea()
         .frame(minWidth: 1100, minHeight: 668)   // with macOS's own strip of 32 this is the small window, 1100 by 700
         .overlay { if on { Panels() } }
-        .background(WindowSetup())
+        .overlay { Loading(size: 128, ready: ses.step == .out || ses.step == .on && (lock.shut || home.m != nil || home.missing)) }
+        .background(WindowSetup(bare: start.on))
         .sheet(item: Binding { app.sheet } set: { app.sheet = $0 }) { if $0 == .hedge { HedgeWindow() } else { SheetView(s: $0) } }
         .onChange(of: ses.step, initial: true) { _, s in if s == .on { Heart.shared.on(); Webs.shared.warm() } else if s == .out { Heart.shared.off() } }
         .onAppear { Door.opener = { openWindow(id: "main") } }
@@ -52,17 +55,6 @@ struct BellIcon: View {
             var p = Path(); p.move(to: CGPoint(x: 8, y: 1.5)); p.addCurve(to: CGPoint(x: 3.4, y: 6.3), control1: CGPoint(x: 5.3, y: 1.5), control2: CGPoint(x: 3.4, y: 3.6)); p.addCurve(to: CGPoint(x: 1.7, y: 12.3), control1: CGPoint(x: 3.4, y: 9.8), control2: CGPoint(x: 2.6, y: 11)); p.addLine(to: CGPoint(x: 14.3, y: 12.3)); p.addCurve(to: CGPoint(x: 12.6, y: 6.3), control1: CGPoint(x: 13.4, y: 11), control2: CGPoint(x: 12.6, y: 9.8)); p.addCurve(to: CGPoint(x: 8, y: 1.5), control1: CGPoint(x: 12.6, y: 3.6), control2: CGPoint(x: 10.7, y: 1.5)); p.closeSubpath()
             p.move(to: CGPoint(x: 6.3, y: 14.7)); p.addQuadCurve(to: CGPoint(x: 9.7, y: 14.7), control: CGPoint(x: 8, y: 16.2)); g.stroke(p, with: .color(C.icon), style: Tooth.line)
         }.frame(width: 16, height: 17).accessibilityHidden(true)
-    }
-}
-/** The sun of the logo, as wide as asked. */
-struct SunMark: View {
-    var size: CGFloat = 34, w: CGFloat = 4.6, color = C.ink
-    var body: some View {
-        Canvas { g, z in
-            g.scaleBy(x: z.width / 72, y: z.width / 72); g.translateBy(x: -14, y: -22)
-            g.fill(SVG.path("M28,62 A22,22 0 0 1 72,62 Z"), with: .color(color))
-            g.stroke(SVG.path("M50 33V25M35.500 36.890L31.500 29.960M64.500 36.890L68.500 29.960M24.890 47.500L17.960 43.500M75.110 47.500L82.040 43.500"), with: .color(color), style: StrokeStyle(lineWidth: w, lineCap: .round))
-        }.frame(width: size, height: size * 42 / 72).accessibilityHidden(true)
     }
 }
 /** Right now, Home, Sundial, Performance, Research. A light glides to the picked one. */
@@ -112,7 +104,7 @@ struct Status: View {
 /** The clear glass of macOS under a group of buttons. It lightens the window by itself, more than the design wants, so a little black in it leaves
     4% white (measured: #191A1B on #101113). The quick camera of the tests cannot draw glass, there it is the plain color of it. */
 private struct BarGlass<F: InsettableShape>: ViewModifier { let f: F; func body(content: Content) -> some View { if Debug.flat { content.background(.white.opacity(0.035), in: f).overlay(f.strokeBorder(.white.opacity(0.055), lineWidth: 0.5)) } else { content.glassEffect(.clear.tint(.black.opacity(0.3)), in: f) } } }
-/** The toolbar: the sun and the way back, the five pages, how fresh the numbers are, and three tools. It is ours only because macOS keeps its
+/** The toolbar: the logo and the way back, the five pages, how fresh the numbers are, and three tools. It is ours only because macOS keeps its
     own one 52 high; the glass is macOS's. Anywhere between the buttons it moves the window, as a toolbar does. */
 struct Header: View {
     let ns: Namespace.ID
@@ -125,7 +117,7 @@ struct Header: View {
             Tabs(ns: ns).modifier(BarGlass(f: Capsule()))
             HStack(spacing: 0) {
                 HStack(spacing: 18) {
-                    Button { app.go(.home) } label: { SunMark(size: 34).frame(width: 34, height: 34).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("Sunny, Home")
+                    Button { app.go(.home) } label: { Logo(size: 26).frame(width: 26, height: 34).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("Sunny, Home")
                     if !app.past.isEmpty {
                         Tool(help: "Back  \u{2318}[", say: "Back") { app.back() } icon: { Glyph(d: "M8.500 1.500L2 8l6.500 6.500", box: 16).stroke(C.ink, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).offset(x: 2) }.modifier(BarGlass(f: Capsule()))
                     }
@@ -137,7 +129,7 @@ struct Header: View {
                     Tool(help: (app.hide ? "Show" : "Hide") + " amounts  \u{2318}\u{21E7}H", say: app.hide ? "Show amounts" : "Hide amounts") { app.hide.toggle() } icon: { EyeIcon(off: app.hidden) }
                     Tool(help: "Activity", say: "Activity", dot: Notices.shared.unread) { app.bell() } icon: { BellIcon() }
                 }.padding(2).modifier(BarGlass(f: Capsule()))
-            }.padding(.leading, edge.full ? 24 : 102).padding(.trailing, 20)   // the window's own three buttons stand before the sun
+            }.padding(.leading, edge.full ? 24 : 102).padding(.trailing, 20)   // the window's own three buttons stand before the logo
         }.frame(height: Dist.bar).onGeometryChange(for: Bool.self) { $0.size.width < Dist.turn } action: { small = $0 }
     }
 }
@@ -163,6 +155,7 @@ extension EnvironmentValues { /** Is this page the one on screen? */ var showing
 struct WindowSetup: NSViewRepresentable {
     final class V: NSView {
         private var eyes: [NSObjectProtocol] = [], busy = false
+        var bare = false { didSet { if bare != oldValue { let to: CGFloat = bare ? 0 : 1; NSAnimationContext.runAnimationGroup { $0.duration = bare ? 0 : 0.4; three.forEach { $0.animator().alphaValue = to } } } } }
         private var three: [NSButton] { [.closeButton, .miniaturizeButton, .zoomButton].compactMap { window?.standardWindowButton($0) } }
         override func viewDidMoveToWindow() {
             eyes.forEach(NotificationCenter.default.removeObserver); eyes = []; guard let w = window else { return }; if Debug.drive != nil { w.alphaValue = 0; w.ignoresMouseEvents = true; w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1) }   // a test never catches his mouse
@@ -179,6 +172,8 @@ struct WindowSetup: NSViewRepresentable {
             for (i, b) in three.enumerated() { guard let s = b.superview else { continue }; let o = NSPoint(x: 24 + CGFloat(i) * 23, y: (s.bounds.height - b.frame.height) / 2); if b.frame.origin != o { b.setFrameOrigin(o) } }
         }
     }
+    /** While the app opens there is only the logo: the three buttons come with the page. */
+    let bare: Bool
     func makeNSView(context: Context) -> V { V() }
-    func updateNSView(_ v: V, context: Context) {}
+    func updateNSView(_ v: V, context: Context) { v.bare = bare }
 }

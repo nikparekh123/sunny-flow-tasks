@@ -54,6 +54,8 @@ export default defineConfig(() => ({
         },
       },
     },
+    // the picture on the newsletters page stands inside a letter's own frame, so it travels as text
+    assetsInlineLimit: (file: string) => (file.endsWith('/letters/sun.png') ? true : undefined),
     // Larger chunk warning threshold — we know charts/dnd are inherently big.
     chunkSizeWarningLimit: 600,
   },

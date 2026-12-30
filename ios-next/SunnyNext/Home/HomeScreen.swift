@@ -14,13 +14,13 @@ struct HomeScreen: View, Equatable {
     var body: some View {
         let a = app.every, m = app.moment, home = Pages.shared.slot(a, "home", HomeModel.self), rows = Pages.shared.slot(a, "phone", PhoneModel.self), time = Pages.shared.slot(a, "timevalue", TimeModel.self), now = Pages.shared.slot(a, "marketnow", StoriesModel.self), all = Pages.shared.slot(a, "market", StoriesModel.self)
         GeometryReader { g in
-            let H = g.size.height, st = max(360, min(680, H - 326))
+            let H = g.size.height, st = max(360, min(680, H - 344))
             ZStack(alignment: .top) {
                 ScrollView {
                     VStack(spacing: 0) {
-                        BannerView(b: banner).frame(height: st).background(alignment: .bottom) { Fun(on: on).frame(height: st + 60) }.padding(.top, 104).silent(true)   // a picture; its words are on the button over it
-                            .frame(height: 104 + st + 8, alignment: .top).contentShape(Rectangle())
-                            .onTapGesture { p in if p.y > 104 + st - 36, p.x < 170, let d = Dots.hit(p.x - 20, banner) { banner.go(d) } else { banner.next() } }
+                        BannerView(b: banner).frame(height: st).background(alignment: .bottom) { Fun(on: on).frame(height: st + 60) }.padding(.top, 122).silent(true)   // a picture; its words are on the button over it
+                            .frame(height: 122 + st + 8, alignment: .top).contentShape(Rectangle())
+                            .onTapGesture { p in if p.y > 122 + st - 36, p.x < 170, let d = Dots.hit(p.x - 20, banner) { banner.go(d) } else { banner.next() } }
                             .accessibilityElement().accessibilityLabel(says(home.m, m)).accessibilityAddTraits(.isButton).accessibilityHint("Shows the next story")
                         Rows(p: rows.m, sold: time.m?.line(app.hide) ?? "Time value", m: m, hide: app.hide, w: g.size.width).equatable()
                     }.padding(.bottom, 112).containerRelativeFrame(.horizontal)
@@ -71,7 +71,8 @@ private struct HeadBack: View {
 }
 private struct HeadValue: View {
     let sc: Scrolled, value: String, small: String
-    var body: some View { HeadLine(value: value, small: small).opacity(sc.past ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true) }
+    /** The logo, and once the big value has gone under the bar, the value in its place. */
+    var body: some View { ZStack(alignment: .leading) { HeadLine(value: value, small: small).opacity(sc.past ? 1 : 0); Logo(size: 26).opacity(sc.past ? 0 : 1) }.allowsHitTesting(false).accessibilityHidden(true) }
 }
 /** The value and the day, next to the three buttons: when it is too long the percent goes first, then "this month". */
 private struct HeadLine: View {

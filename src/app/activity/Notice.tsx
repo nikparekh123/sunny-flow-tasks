@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePage } from '../lib/data';
 import { isoOf, ny, type Moment } from '../lib/days';
 import { set, useApp } from '../lib/state';
+import { Tile } from '../ui/Logo';
 import { useCss } from '../ui/style';
 import type { ActivityData, Note } from './ActivityPanel';
 import { allowed, useRead } from './read';
@@ -54,7 +55,7 @@ export default function Notice({ moment }: { moment: Moment }) {
         style={{ position: 'absolute', right: 'max(48px,calc((100% - 1440px) / 2 + 48px))', top: 64, width: 372, maxWidth: 'calc(100% - 96px)', display: 'flex', alignItems: 'center', borderRadius: 22, background: 'rgba(56,57,62,.86)', WebkitBackdropFilter: 'blur(24px)', backdropFilter: 'blur(24px)', boxShadow: '0 18px 48px rgba(0,0,0,.5)', pointerEvents: on ? 'auto' : 'none', visibility: on ? 'visible' : 'hidden', opacity: on ? 1 : 0, transform: `translate(${on ? 0 : 40}px,0)`, transition: `transform .5s cubic-bezier(.2,.8,.2,1),opacity .35s ease,visibility 0s ${on ? '0s' : '.5s'}` }}>
         {n && <>
           <button type="button" onClick={go} aria-label={`${n.t}. ${n.b} Open`} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px' }}>
-            <Mark size={40} />
+            <Tile />
             <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 15, lineHeight: '20px', fontWeight: 600 }}>{n.t}</span><span style={{ display: 'block', marginTop: 1, fontSize: 15, lineHeight: '20px', color: '#C6C8CD' }}>{n.b}</span></span>
           </button>
           <button type="button" aria-label="Close" onClick={shut} style={{ flex: 'none', width: 44, height: 44, marginRight: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -65,10 +66,3 @@ export default function Notice({ moment }: { moment: Moment }) {
     </div>
   );
 }
-
-/** Sunny's app icon, small. */
-export const Mark = ({ size = 40 }: { size?: number }) => (
-  <span aria-hidden="true" style={{ flex: 'none', width: size, height: size, borderRadius: size / 4, background: '#101113', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-    <svg width={size * 0.55} height={size * 0.325} viewBox="14 22 72 42" style={{ display: 'block' }}><path d="M28,62 A22,22 0 0 1 72,62 Z" fill="#E4E5E8" /><g style={{ stroke: '#E4E5E8', strokeWidth: 5, strokeLinecap: 'round' }}><path d="M50 33V25M35.500 36.890L31.500 29.960M64.500 36.890L68.500 29.960M24.890 47.500L17.960 43.500M75.110 47.500L82.040 43.500" /></g></svg>
-  </span>
-);

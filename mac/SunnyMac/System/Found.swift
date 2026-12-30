@@ -33,7 +33,7 @@ enum Focus {
 }
 struct WorkFilter: SetFocusFilterIntent {
     static let title: LocalizedStringResource = "Hide amounts in Sunny"
-    static let description: IntentDescription? = "While this Focus is on, Sunny shows no amounts, and only the sun stands by the clock."
+    static let description: IntentDescription? = "While this Focus is on, Sunny shows no amounts, and only the logo stands by the clock."
     @Parameter(title: "Hide amounts", default: false) var hide: Bool
     var displayRepresentation: DisplayRepresentation { hide ? "Amounts are hidden" : "Amounts are shown" }
     func perform() async throws -> some IntentResult { let h = hide; await MainActor.run { Focus.set(h) }; return .result() }
@@ -59,5 +59,5 @@ struct OpenCompany: AppIntent {
     func perform() async throws -> some IntentResult { let t = company.id; await MainActor.run { Door.front(); AppState.shared.company(t) }; return .result() }
 }
 struct SunnyShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] { AppShortcut(intent: OpenCompany(), phrases: ["Open \(\.$company) in \(.applicationName)"], shortTitle: "Open a company", systemImageName: "sun.horizon") }
+    static var appShortcuts: [AppShortcut] { AppShortcut(intent: OpenCompany(), phrases: ["Open \(\.$company) in \(.applicationName)"], shortTitle: "Open a company", systemImageName: "circle.fill") }
 }

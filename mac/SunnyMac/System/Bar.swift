@@ -1,4 +1,4 @@
-// By the clock: a small sun and what today makes, in percent. A press opens today's line, the change, and what needs him.
+// By the clock: the logo and what today makes, in percent. A press opens today's line, the change, and what needs him.
 import SwiftUI
 import Carbon.HIToolbox
 
@@ -23,24 +23,24 @@ extension Need {
     }
 }
 struct BarLabel: View {
+    @State private var sky = Sky.shared
     @State private var app = AppState.shared
     @State private var lock = Lock.shared
     @State private var ses = Session.shared
     var body: some View {
         let ok = ses.step == .on, n = ok && !app.quiet ? NowLine.it : nil, dot = ok && !Need.all().filter { $0.k != .soon }.isEmpty
-        HStack(spacing: 4) { Image(nsImage: Self.sun(dot)); if let n { Text(Fmt.pct1(n.pct)).monospacedDigit() } }.accessibilityElement(children: .ignore).accessibilityLabel("Sunny" + (n.map { ", today \(Fmt.pct1($0.pct))" } ?? "") + (dot ? ", something needs you" : ""))
+        HStack(spacing: 4) { Image(nsImage: Self.logo(dot, sky.night)); if let n { Text(Fmt.pct1(n.pct)).monospacedDigit() } }.accessibilityElement(children: .ignore).accessibilityLabel("Sunny" + (n.map { ", today \(Fmt.pct1($0.pct))" } ?? "") + (dot ? ", something needs you" : ""))
     }
-    private static var made: [Bool: NSImage] = [:]
-    /** Drawn again for a light or a dark menu bar. The yellow dot keeps its color. */
-    private static func sun(_ dot: Bool) -> NSImage {
-        if let i = made[dot] { return i }
-        let half = SVG.path("M28,62 A22,22 0 0 1 72,62 Z").cgPath, rays = SVG.path("M50 33V25M35.5 36.89L31.5 29.96M64.5 36.89L68.5 29.96M24.89 47.5L17.96 43.5M75.11 47.5L82.04 43.5").cgPath
-        let i = NSImage(size: NSSize(width: dot ? 24 : 20, height: 14), flipped: true) { _ in
-            guard let g = NSGraphicsContext.current?.cgContext else { return false }; let c = NSColor.labelColor.cgColor, k = 20.0 / 72
-            if dot { g.setFillColor(CGColor(srgbRed: 1, green: 0.941, blue: 0, alpha: 1)); g.fillEllipse(in: CGRect(x: 18.5, y: 0.5, width: 5, height: 5)) }
-            g.translateBy(x: 0, y: 1.2); g.scaleBy(x: k, y: k); g.translateBy(x: -14, y: -22); g.setFillColor(c); g.addPath(half); g.fillPath(); g.setStrokeColor(c); g.setLineWidth(5.4); g.setLineCap(.round); g.addPath(rays); g.strokePath(); return true
+    private static var made: [Int: NSImage] = [:]
+    /** One color, drawn again for a light or a dark menu bar: the sun by day, the moon at night. The yellow dot keeps its color. */
+    static func logo(_ dot: Bool, _ night: Bool) -> NSImage {
+        let k = (dot ? 1 : 0) + (night ? 2 : 0); if let i = made[k] { return i }
+        let i = NSImage(size: NSSize(width: dot ? 22 : 16, height: 16), flipped: true) { _ in
+            guard let g = NSGraphicsContext.current?.cgContext else { return false }; g.setFillColor(NSColor.labelColor.cgColor)
+            if dot { g.saveGState(); g.setFillColor(CGColor(srgbRed: 1, green: 0.941, blue: 0, alpha: 1)); g.fillEllipse(in: CGRect(x: 17, y: 0.5, width: 5, height: 5)); g.restoreGState() }
+            g.addPath(Disc.path(CGRect(x: 0.5, y: 0.5, width: 15, height: 15), night)); g.fillPath(); return true
         }
-        i.isTemplate = !dot; made[dot] = i; return i
+        i.isTemplate = !dot; made[k] = i; return i
     }
 }
 struct BarPanel: View {

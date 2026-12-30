@@ -5,7 +5,10 @@ nonisolated enum Debug {
     #if DEBUG
     private static func arg(_ k: String) -> String? { let a = ProcessInfo.processInfo.arguments; guard let i = a.firstIndex(of: k), i + 1 < a.count else { return nil }; return a[i + 1] }
     static let fx: String? = arg("-fx")
+    /** -at 2026-12-29T21:37:30Z stands still; with -run 1 the clock goes on from there */
     static let at: Date? = arg("-at").flatMap { ISO8601DateFormatter().date(from: $0) }
+    private static let began = Date(), run = Double(arg("-run") ?? "") ?? 0
+    static func now() -> Date { at.map { $0.addingTimeInterval(Date().timeIntervalSince(began) * run) } ?? Date() }
     static let open: String? = arg("-open")
     static let hide: Bool = ProcessInfo.processInfo.arguments.contains("-hideAmounts")
     static let login: String? = arg("-login")
@@ -53,6 +56,7 @@ nonisolated enum Debug {
     #else
     static let fx: String? = nil
     static let at: Date? = nil
+    static func now() -> Date { Date() }
     static let open: String? = nil
     static let hide = false
     static let login: String? = nil

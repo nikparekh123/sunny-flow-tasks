@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+	<key>CFBundleIconFile</key><string>Sunny-sun</string>
 	<key>ATSApplicationFontsPath</key><string>.</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>NSFaceIDUsageDescription</key><string>Touch ID opens Sunny, so only you see your numbers.</string>

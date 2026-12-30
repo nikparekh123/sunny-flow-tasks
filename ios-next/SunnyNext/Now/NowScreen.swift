@@ -77,7 +77,7 @@ private struct Hold: UIGestureRecognizerRepresentable {
 private struct NowTop: View {
     let line: Bool
     @State private var app = AppState.shared
-    var body: some View { ZStack(alignment: .top) { TopBack(line: line); HStack { Text(app.every.name).f(.part).oneLine(); Spacer(); Bell() }.frame(height: 44).padding(.leading, 20).padding(.trailing, 10).padding(.top, 60) } }
+    var body: some View { ZStack(alignment: .top) { TopBack(line: line); HStack(spacing: 10) { Logo(size: 26); Text(app.every.name).f(.part).oneLine(); Spacer(); Bell() }.frame(height: 44).padding(.leading, 20).padding(.trailing, 10).padding(.top, 60) } }
 }
 
 /** The sentence and the line under it. They go back in time with the finger, at once. Two lines have room, so the picture never moves. */

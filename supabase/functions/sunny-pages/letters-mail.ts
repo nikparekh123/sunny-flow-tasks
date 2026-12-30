@@ -9,8 +9,8 @@ export interface Letter {
   parts: { title: string; p: string[]; nums: Num[]; means?: string; rowsTitle?: string; rows?: Row[]; groupsTitle?: string; groups?: { name: string; v: string; tone?: 'up' | 'down' }[]; didTitle?: string; did?: string }[];
   one: { v: string; text: string } | null; weekTitle: string; week: [string, string][];
 }
-/** Sunny's own address, and the small sun on it (the only picture in a letter). */
-export const SITE = 'https://sunnyfi.co', SUN = `${SITE}/email/sun-paper.png`;
+/** Sunny's own address, and the logo on it (the only picture in a letter): the sun, because a picture in an email cannot change at night. */
+export const SITE = 'https://sunnyfi.co', SUN = `${SITE}/email/sun.png`;
 
 const HELV = "font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;", GEO = "font-family:Georgia,'Times New Roman',serif;";
 const INK = '#1B1C1F', GREY = '#6F7076', LINE = '#E1DBCE', TONE = { up: '#1B7A54', down: '#B23F48' };
@@ -41,7 +41,7 @@ const page = (title: string, preview: string, card: string, foot: string) => `<!
 
 /** The letter as an email. */
 export function html(l: Letter, sun = SUN, app = SITE, settings = SITE) {
-  const out = [`<tr><td class="px" align="center" style="padding:36px 40px 0"><img src="${sun}" width="48" height="28" alt="Sunny" style="display:block;margin:0 auto;border:0">${txt(14, GEO, 46, 52, '400', '-1px', INK, esc(l.title))}${say(6, 14, 20, GREY, esc(l.date))}</td></tr>`,
+  const out = [`<tr><td class="px" align="center" style="padding:36px 40px 0"><img src="${sun}" width="36" height="36" alt="Sunny" style="display:block;margin:0 auto;border:0">${txt(14, GEO, 46, 52, '400', '-1px', INK, esc(l.title))}${say(6, 14, 20, GREY, esc(l.date))}</td></tr>`,
     `<tr><td class="px" style="padding:26px 40px 0"><table ${FULL}><tr><td style="height:3px;line-height:3px;font-size:1px;border-top:1px solid ${INK};border-bottom:1px solid ${INK}">&nbsp;</td></tr></table></td></tr>`,
     tr(30, 0, txt(0, GEO, 22, 34, '400', '-0.1px', INK, esc(tidy(l.opening))))];
   if (l.watch.length) out.push(RULE, tr(0, 0, `${head('What to watch')}<table ${FULL} style="">${l.watch.map((w, i) => `<tr><td valign="top" width="34" style="padding-top:20px">${say(0, 16, 24, TONE.up, String(i + 1), true)}</td><td style="padding-top:20px">${say(0, 17, 24, INK, esc(w.t), true)}${say(3, 16, 25, '#3A3B40', esc(tidy(w.b)))}</td></tr>`).join('')}</table>`));
@@ -80,7 +80,7 @@ export function plain(l: Letter) {
 export function codeMail(code: string, asked = '', sun = SUN) {
   const p = (top: number, size: number, line: number, color: string, s: string, bottom = 0) => tr(top, bottom, say(0, size, line, color, s));
   return page('Sunny', 'It works for 10 minutes.', [
-    tr(28, 24, `<table ${FULL} style=""><tr><td valign="middle"><table ${NO}><tr><td valign="middle" style="padding-right:12px"><img src="${sun}" width="42" height="25" alt="" style="display:block;border:0"></td><td valign="middle">${txt(0, GEO, 20, 26, '400', '0', INK, 'Sunny')}</td></tr></table></td><td align="right" valign="middle">${say(0, 14, 20, GREY, 'Login')}</td></tr></table>`),
+    tr(28, 24, `<table ${FULL} style=""><tr><td valign="middle"><table ${NO}><tr><td valign="middle" style="padding-right:12px"><img src="${sun}" width="28" height="28" alt="" style="display:block;border:0"></td><td valign="middle">${txt(0, GEO, 20, 26, '400', '0', INK, 'Sunny')}</td></tr></table></td><td align="right" valign="middle">${say(0, 14, 20, GREY, 'Login')}</td></tr></table>`),
     tr(12, 0, txt(0, GEO, 34, 41, '400', '-0.5px', INK, 'Your login code')),
     tr(24, 0, `<table ${FULL}><tr><td align="center" bgcolor="#F2EDE2" style="padding:30px 10px;background-color:#F2EDE2;border-radius:16px;${HELV}font-size:44px;line-height:50px;font-weight:bold;letter-spacing:10px;color:${INK}">${esc(code)}</td></tr></table>`),
     p(24, 16, 25, INK, 'Type it into Sunny. It works for 10 minutes, and only once.'), asked ? p(10, 14, 21, '#5B5D63', esc(asked)) : '', RULE,

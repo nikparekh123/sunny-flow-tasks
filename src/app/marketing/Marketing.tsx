@@ -2,6 +2,7 @@
 // His words, unchanged. No data and no sign-in here; Client login opens its own page.
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Logo } from '../ui/Logo';
 import { useCss } from '../ui/style';
 import { mount } from './lines';
 
@@ -15,7 +16,7 @@ const CSS = `.mk{position:relative;height:100vh;height:100dvh;min-height:520px;o
 .mk-bb{position:absolute;left:0;right:0;bottom:24px}.mk .mk-ag{display:inline-flex;align-items:center;gap:9px;height:44px;padding:0 20px 0 16px;border-radius:22px;background:#25262A;font-size:15px;line-height:20px;font-weight:500;color:#E4E5E8;opacity:0;visibility:hidden;transition:opacity .5s ease,background .2s}.mk .mk-ag:hover{background:#2E2F34}
 .mk-sm{margin-top:16px;font-size:12px;line-height:16px;color:#8B8E95}.mk-sm>div{display:flex;justify-content:space-between;align-items:flex-end;gap:4px 48px}.mk-sm span{flex:0 1 auto;max-width:690px;text-wrap:balance}.mk-sm span+span{max-width:600px;text-align:right}
 @media (max-width:760px){.mk-w{padding:0 24px}.mk-t{padding-top:92px}.mk-g:last-child h2{max-width:196px;font-size:27px}.mk .mk-g p{font-size:16px;line-height:1.45;text-wrap:pretty}.mk .mk-g:last-child p{max-width:186px;font-size:15px}.mk-bb{bottom:16px}.mk-sm{margin-top:12px;font-size:11px;line-height:15px}.mk-sm>div{flex-direction:column;align-items:flex-start}.mk-sm span+span{text-align:left}}
-@media (max-width:385px){.mk .mk-g:last-child p{max-width:calc(100vw - 205px)}}@media (max-width:365px){.mk-g:last-child h2{max-width:170px;font-size:24px}.mk .mk-g:last-child p{max-width:calc(100vw - 212px);font-size:14px}}`;   // the last two rules keep his words off the green line on the narrowest phones
+@media (max-width:385px){.mk .mk-g:last-child p{max-width:calc(100vw - 205px)}}@media (max-width:365px){.mk-g:last-child h2{max-width:170px;font-size:24px}.mk .mk-g:last-child p{max-width:calc(100vw - 212px);font-size:14px}}`;   // the last two rules keep his words off the line that climbs on the narrowest phones
 
 const PARTS: [string, string][] = [
   ['Most lines stay flat.|A few change everything.', 'We don’t pick winners. We make room for them.'],
@@ -47,12 +48,7 @@ export default function Marketing() {
           <header style={{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 5 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 80 }} className="mk-w">
               <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <svg aria-hidden="true" width="46" height="26" viewBox="14 22 72 40" style={{ display: 'block' }}>
-                  <path d="M28,62 A22,22 0 0 1 72,62 Z" fill="currentColor" />
-                  <g style={{ stroke: 'currentColor', strokeWidth: 4.5, strokeLinecap: 'round' }}>
-                    <path d="M50 33V25M35.500 36.890L31.500 29.960M64.500 36.890L68.500 29.960M24.890 47.500L17.960 43.500M75.110 47.500L82.040 43.500" />
-                  </g>
-                </svg>
+                <Logo size={32} />
                 <span style={{ fontSize: 20, lineHeight: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>Sunny</span>
               </span>
               <button type="button" onClick={goIn} onPointerEnter={login} onFocus={login} className="mk-in">Client login</button>

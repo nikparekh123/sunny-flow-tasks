@@ -74,6 +74,13 @@ final class Driver {
         case "windows": return NSApp.windows.map { "\($0.identifier?.rawValue ?? "-") \($0.frame) \($0.isVisible) \($0.className)" }.joined(separator: " | ")
         case "mem": var i = task_vm_info_data_t(), k = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(k)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &k) } }; return "\(i.phys_footprint / 1_048_576) MB"
         case "lock": Lock.shared.close(); return "ok"
+        case "icons": // the icon on the Dock and the one in the menu bar, as they are now
+            for (n, i, z) in [("dock", NSApp.applicationIconImage, 256.0), ("bar", BarLabel.logo(false, Sky.shared.night), 128.0), ("bardot", BarLabel.logo(true, Sky.shared.night), 128.0)] { guard let i else { continue }
+                let k = i.size.width / i.size.height, r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(z * k), pixelsHigh: Int(z), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+                NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: r); if n != "dock" { NSColor.gray.setFill(); NSRect(x: 0, y: 0, width: z * k, height: z).fill() }; i.draw(in: NSRect(x: 0, y: 0, width: z * k, height: z)); NSGraphicsContext.restoreGraphicsState()
+                try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: a[1] + n + ".png")) }
+            return "ok"
+        case "unlock": Lock.shared.test(); return "ok"
         case "quit": NSApp.terminate(nil); return ""
         default: return await Extra.run(c, a, l)
         }

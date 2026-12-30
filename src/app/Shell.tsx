@@ -10,7 +10,7 @@ import { every, set, useApp } from './lib/state';
 import { More } from './ui/More';
 import { Room } from './ui/Room';
 import { Sheet } from './ui/Sheet';
-import { Sun } from './ui/Sun';
+import { Logo } from './ui/Logo';
 import { cx, st } from './ui/style';
 
 const ActivityPanel = lazy(() => import('./activity/ActivityPanel'));
@@ -59,7 +59,7 @@ export default function Shell() {
       {/* solid, always with its line: the page goes under it and is gone (Nik, 29 December: 'keep it clean, clear line') */}
       <header style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, height: 48, background: '#101113', boxShadow: 'inset 0 -1px 0 rgba(255,255,255,.1)' }}>
         <div style={{ maxWidth: 1440, height: '100%', margin: '0 auto', padding: '0 48px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 24 }}>
-          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><button type="button" className="tb-sun" onClick={() => nav('/home')} aria-label="Sunny, Home" style={{ all: 'unset', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center' }}><Sun /></button></span>
+          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><button type="button" onClick={() => nav('/home')} aria-label="Sunny, Home" style={{ all: 'unset', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center' }}><Logo size={28} intro /></button></span>
           <nav aria-label="Pages" style={{ display: 'flex', alignItems: 'center', gap: 29 }}>
             {TABS.map(([to, l, pg, wd]) => { const on = cur === to; return <button key={to} type="button" aria-current={on ? 'page' : undefined} onPointerEnter={() => { warm(pg === 'home' || pg === 'now' ? all : app.acct, pg); if (pg === 'perf') warm(app.acct, 'perfdays'); }} onClick={() => nav(to)} className={st('hover', 'color:#E4E5E8')} style={{ all: 'unset', cursor: 'pointer', boxSizing: 'border-box', width: wd, textAlign: 'center', whiteSpace: 'nowrap', fontSize: 14, lineHeight: '20px', fontWeight: on ? 600 : 400, color: on ? '#F2F2F2' : '#8B8E95', transition: 'color .2s ease' }}>{l}</button>; })}
           </nav>

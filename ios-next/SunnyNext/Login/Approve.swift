@@ -63,7 +63,7 @@ struct ApproveHost: View {
             switch a.step {
             case .q:
                 head("Logging in on the web?", "Tap the number the web shows.")
-                HStack(spacing: 10) { ForEach(x.pick, id: \.self) { n in Button { a.say(n) } label: { Text(String(n)).f(.big).frame(maxWidth: .infinity).frame(height: 120).background(C.raised, in: RoundedRectangle(cornerRadius: 18)) }.buttonStyle(Press()) } }.padding(.top, 24)
+                HStack(spacing: 10) { ForEach(x.pick, id: \.self) { n in Button { a.say(n) } label: { Text(String(n)).f(.big).glowing().frame(maxWidth: .infinity).frame(height: 120).background(C.raised, in: RoundedRectangle(cornerRadius: 18)) }.buttonStyle(Press()) } }.padding(.top, 24)
                 Text(a.bad ? "We can’t reach Sunny. Try again." : "\(x.from) · just now").f(.text, a.bad ? C.loss : C.mute).multilineTextAlignment(.center).padding(.top, 16)
                 Button { a.say(nil) } label: { Text("No, this isn’t me").f(.name, C.loss).frame(maxWidth: .infinity).frame(minHeight: 54) }.buttonStyle(Press()).padding(.top, 20)
             case .yes: head("Approved", "The web is opening your account.").padding(.top, 24).padding(.bottom, 36)

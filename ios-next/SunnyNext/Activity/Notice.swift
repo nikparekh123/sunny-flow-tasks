@@ -54,7 +54,7 @@ struct NoticeHost: View {
     private func card(_ n: ActivityModel.Note) -> some View {
         let shape = RoundedRectangle(cornerRadius: 22)
         return HStack(spacing: 12) {
-            SunTile(size: 40)
+            LogoTile(size: 40)
             VStack(alignment: .leading, spacing: 1) { Text(n.t).f(.name); if !n.b.isEmpty { Text(n.b).f(.text, C.icon) } }.wraps().frame(maxWidth: .infinity, alignment: .leading)
         }.padding(.horizontal, 16).padding(.vertical, 14).background { shape.fill(.ultraThinMaterial).overlay(shape.fill(Color(0x38393E, 0.86))) }.contentShape(shape)
         .opacity(pull == nil ? 1 : 0.85).shadow(color: .black.opacity(0.5), radius: 24, y: 18)
@@ -65,14 +65,4 @@ struct NoticeHost: View {
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction { go(n) }
         .accessibilityAction(named: "Close") { shut() }
     }
-}
-/** Sunny's app icon, small. */
-struct SunTile: View {
-    let size: CGFloat
-    var body: some View { SunMark(w: size * 0.55).frame(width: size, height: size).background(C.page, in: RoundedRectangle(cornerRadius: size / 4)).accessibilityHidden(true) }
-}
-struct SunMark: View {
-    let w: CGFloat; var stroke: CGFloat = 5
-    private static let half = SVG.path("M28 62A22 22 0 0 1 72 62Z"), rays = SVG.path("M50 33V25M35.5 36.89L31.5 29.96M64.5 36.89L68.5 29.96M24.89 47.5L17.96 43.5M75.11 47.5L82.04 43.5")
-    var body: some View { Canvas { g, z in let k = z.width / 72; g.scaleBy(x: k, y: k); g.translateBy(x: -14, y: -22); g.fill(Self.half, with: .color(C.ink)); g.stroke(Self.rays, with: .color(C.ink), style: StrokeStyle(lineWidth: stroke, lineCap: .round)) }.frame(width: w, height: w * 42 / 72).accessibilityHidden(true) }
 }

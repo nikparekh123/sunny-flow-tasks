@@ -22,7 +22,7 @@ export function Approve({ id, no, again, over, say, touch, code }: { id: string;
     <div>
       <h1>Approve on your phone</h1>
       <p>Open Sunny on your phone and tap this number.</p>
-      <div aria-label={`The number is ${no}`} className="lg-no">{no}</div>
+      <div aria-label={`The number is ${no}`} className="lg-no"><b>{no}</b></div>
       <div role="status" className="lg-w">{say || (over ? 'No answer in two minutes. Send it again.' : <><span aria-hidden="true" />Waiting for your phone</>)}</div>
       <div className="lg-r">
         <button type="button" onClick={() => { if (!left) again(); }} className="lg-k">{left ? `Send again in 0:${String(left).padStart(2, '0')}` : 'Send again'}</button>

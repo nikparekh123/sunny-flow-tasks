@@ -7,7 +7,7 @@ struct SunnyNextApp: App {
     var body: some Scene {
         WindowGroup {
             Root().preferredColorScheme(.dark).tint(C.ink)
-                .onChange(of: phase) { _, p in Lock.shared.phase(p); if p == .active { AppState.shared.tick(); Pages.shared.again() } }
+                .onChange(of: phase) { _, p in Lock.shared.phase(p); if p == .active { AppState.shared.tick(); Sky.shared.tick(); Pages.shared.again() } }
         }
     }
 }
@@ -16,6 +16,7 @@ struct Root: View {
     @State private var me = Session.shared
     @State private var lock = Lock.shared
     var body: some View {
+        let home = Pages.shared.slot(AppState.shared.every, "home", HomeModel.self)
         ZStack {
             C.page.ignoresSafeArea()
             switch me.step {
@@ -25,8 +26,9 @@ struct Root: View {
             }
             if me.step == .on { ApproveHost() }
             if lock.shut, me.step == .on { LockPage().transition(.opacity) }
+            Loading(size: 112, ready: me.step == .out || me.step == .on && (lock.shut || home.m != nil || home.missing))
         }
         .task { await me.look() }
-        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1)); AppState.shared.tick() } }
+        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1)); AppState.shared.tick(); Sky.shared.tick() } }
     }
 }

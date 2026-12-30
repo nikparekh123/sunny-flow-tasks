@@ -12,17 +12,20 @@ import { useCss } from '../ui/style';
 import { checkCode, sendCode } from './code';
 import { Approve } from './Later';
 import { askPhone, phoneSaid, type Asked } from './phone';
+import { OpenLogo, shine, useDark } from '../ui/Logo';
 
-const CSS = `.lg *{box-sizing:border-box}.lg button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.lg button:focus-visible{outline:2px solid #E4E5E8;outline-offset:3px;border-radius:8px}
+// the logo's colors, gold by day and white and blue at night, only on what matters: the button, the number, the field he is in, the dot that waits
+const CSS = `.lg{--g:${shine(false)};--l:#FFC421}.lg.nt{--g:${shine(true)};--l:#A9B9FF}
+.lg *{box-sizing:border-box}.lg button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.lg button:focus-visible{outline:2px solid #E4E5E8;outline-offset:3px;border-radius:8px}
 .lg{position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:520px;overflow-y:auto;background:#101113;color:#E4E5E8;font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 .lg-t{flex:none;width:100%;max-width:1440px;height:80px;margin:0 auto;padding:0 48px;display:flex;align-items:center;justify-content:space-between}.lg .lg-bk{display:flex;align-items:center;height:44px;font-size:15px;line-height:20px;color:#AEB1B8;transition:color .2s}.lg .lg-bk:hover{color:#E4E5E8}
-.lg-c{width:calc(100% - 32px);max-width:440px;margin:auto;padding:40px;border-radius:20px;background:#1A1B1E}.lg-c h1{margin:0;font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em}.lg-c h1+p{margin:8px 0 0;font-size:15px;line-height:22px;color:#AEB1B8;text-wrap:balance}
-.lg-l{display:block;margin-top:20px;font-size:14px;line-height:20px;font-weight:500;color:#AEB1B8}.lg-i{display:flex;align-items:center;height:52px;margin-top:8px;border-radius:12px;background:#222327;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:box-shadow .15s}.lg-i:focus-within{box-shadow:inset 0 0 0 1.5px #AEB1B8}.lg-i input{all:unset;box-sizing:border-box;font-family:inherit;font-variant-numeric:tabular-nums}.lg-i input{flex:1;min-width:0;height:52px;padding:0 16px;font-size:16px;color:#E4E5E8}.lg-i input::placeholder{color:#74777E}.lg-i input:-webkit-autofill{-webkit-text-fill-color:#E4E5E8;-webkit-box-shadow:inset 0 0 0 99px #222327;border-radius:12px}.lg .lg-i input:focus-visible,.lg .lg-d input:focus-visible{outline:none!important}
-.lg .lg-g{display:flex;align-items:center;justify-content:center;width:100%;height:52px;margin-top:28px;border-radius:12px;background:#E4E5E8;color:#101113;font-size:16px;font-weight:600;transition:opacity .2s}.lg .lg-g:hover{opacity:.9}.lg .lg-g:focus-visible{border-radius:12px}
-.lg-e{min-height:28px;margin-top:8px;padding-bottom:8px;font-size:14px;line-height:20px;color:#D0868A}.lg-no{margin-top:28px;height:120px;border-radius:16px;background:#222327;display:flex;align-items:center;justify-content:center;font-size:56px;line-height:64px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.lg-w{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;font-size:14px;line-height:20px;color:#AEB1B8}.lg-w span{width:7px;height:7px;border-radius:50%;background:#AEB1B8;animation:lgP 1.8s ease-in-out infinite}@keyframes lgP{0%,100%{opacity:.25}50%{opacity:1}}@media (prefers-reduced-motion:reduce){.lg-w span{animation:none}}
+.lg-c{width:calc(100% - 32px);max-width:440px;margin:max(12px,calc(50vh - 344px)) auto auto;padding:40px;border-radius:20px;background:#1A1B1E}.lg-c h1{margin:0;font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em}.lg-c h1+p{margin:8px 0 0;font-size:15px;line-height:22px;color:#AEB1B8;text-wrap:balance}
+.lg-l{display:block;margin-top:20px;font-size:14px;line-height:20px;font-weight:500;color:#AEB1B8}.lg-i{display:flex;align-items:center;height:52px;margin-top:8px;border-radius:12px;background:#222327;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:box-shadow .15s}.lg-i:focus-within{box-shadow:inset 0 0 0 1.5px var(--l)}.lg-i input{all:unset;box-sizing:border-box;font-family:inherit;font-variant-numeric:tabular-nums}.lg-i input{flex:1;min-width:0;height:52px;padding:0 16px;font-size:16px;color:#E4E5E8}.lg-i input::placeholder{color:#74777E}.lg-i input:-webkit-autofill{-webkit-text-fill-color:#E4E5E8;-webkit-box-shadow:inset 0 0 0 99px #222327;border-radius:12px}.lg .lg-i input:focus-visible,.lg .lg-d input:focus-visible{outline:none!important}
+.lg .lg-g{display:flex;align-items:center;justify-content:center;width:100%;height:52px;margin-top:28px;border-radius:12px;background:var(--g);color:#101113;font-size:16px;font-weight:600;transition:opacity .2s}.lg-no b{font-weight:600;background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}.lg .lg-g:hover{opacity:.9}.lg .lg-g:focus-visible{border-radius:12px}
+.lg-e{min-height:28px;margin-top:8px;padding-bottom:8px;font-size:14px;line-height:20px;color:#D0868A}.lg-no{margin-top:28px;height:120px;border-radius:16px;background:#222327;display:flex;align-items:center;justify-content:center;font-size:56px;line-height:64px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.lg-w{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;font-size:14px;line-height:20px;color:#AEB1B8}.lg-w span{width:7px;height:7px;border-radius:50%;background:var(--l);animation:lgP 1.8s ease-in-out infinite}@keyframes lgP{0%,100%{opacity:.25}50%{opacity:1}}@media (prefers-reduced-motion:reduce){.lg-w span{animation:none}}
 .lg-r{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;margin-top:12px}.lg .lg-k{padding:8px 0;font-size:14px;line-height:20px;color:#AEB1B8;transition:color .2s}.lg .lg-k:hover{color:#E4E5E8}
 .lg-n{margin:24px 0 0;padding-top:20px;border-top:1px solid rgba(255,255,255,.08);font-size:13px;line-height:20px;color:#8B8E95;text-wrap:balance}.lg-f{flex:none;width:100%;max-width:1440px;margin:0 auto;padding:20px 48px 24px;font-size:12px;line-height:16px;color:#8B8E95}
-.lg-d{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:28px}.lg-d span{display:flex;align-items:center;justify-content:center;height:58px;border-radius:14px;background:#222327;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;transition:box-shadow .15s}.lg-d:focus-within .on{box-shadow:inset 0 0 0 1.5px #AEB1B8}.lg-d input{all:unset;position:absolute;inset:0;width:100%;height:100%;font-size:20px;opacity:0;cursor:text}
+.lg-d{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:28px}.lg-d span{display:flex;align-items:center;justify-content:center;height:58px;border-radius:14px;background:#222327;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;transition:box-shadow .15s}.lg-d:focus-within .on{box-shadow:inset 0 0 0 1.5px var(--l)}.lg-d input{all:unset;position:absolute;inset:0;width:100%;height:100%;font-size:20px;opacity:0;cursor:text}
 @media (max-width:760px){.lg-t,.lg-f{padding-left:24px;padding-right:24px}.lg-c{padding:28px 24px;margin:12px auto auto}}`;
 
 const N = 6, WAIT = 30;
@@ -41,12 +44,12 @@ export default function Login() {
   seen.current = who;
   useEffect(() => { live.current = true; const t = setTimeout(() => setLate(true), 1500); return () => { live.current = false; clearTimeout(t); clearTimeout(soon.current); }; }, []);
 
-  // already signed in: straight to Home. Signed in here just now: "You're logged in" stays its 1.3 seconds while Home loads behind it
+  // already signed in: straight to Home. Signed in here just now: "You're logged in" stays 2 seconds, so the logo can open all the way, while Home loads behind it
   useEffect(() => { if (who === 'in' && !mine.current) nav(start(), { replace: true }); }, [who, nav]);
   useEffect(() => {
     if (step !== 'in') return;
     void import('../Shell').catch(() => {}); void import('../home/Home').catch(() => {});
-    const t = setTimeout(() => { if (seen.current !== 'denied') nav(start(), { replace: true }); }, 1300);
+    const t = setTimeout(() => { if (seen.current !== 'denied') nav(start(), { replace: true }); }, 2000);
     return () => clearTimeout(t);
   }, [step, nav]);
   useEffect(() => { if (step === 'in' && who === 'in') warm(every(get()), 'home'); }, [step, who]);
@@ -124,6 +127,8 @@ export default function Login() {
     toEmail(); nav('/login', { replace: true });
   };
 
+  // the logo opens a little more with every step and with every digit, and it is all open when he is in
+  const dark = useDark(), open = card === 'phone' ? 0.3 : card === 'code' ? 0.3 + 0.035 * code.length : card === 'in' ? 1 : 0.14;
   const CARD: Record<string, () => ReactNode> = {
     email: () => (
       <form onSubmit={(e) => { void toPhone(e); }} noValidate>
@@ -173,20 +178,12 @@ export default function Login() {
     ),
   };
   return (
-    <div className="lg">
+    <div className={dark ? 'lg nt' : 'lg'}>
       <header className="lg-t">
-        <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <svg aria-hidden="true" width="46" height="26" viewBox="14 22 72 40" style={{ display: 'block' }}>
-            <path d="M28,62 A22,22 0 0 1 72,62 Z" fill="currentColor" />
-            <g style={{ stroke: 'currentColor', strokeWidth: 4.5, strokeLinecap: 'round' }}>
-              <path d="M50 33V25M35.500 36.890L31.500 29.960M64.500 36.890L68.500 29.960M24.890 47.500L17.960 43.500M75.110 47.500L82.040 43.500" />
-            </g>
-          </svg>
-          <span style={{ fontSize: 20, lineHeight: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>Sunny</span>
-        </span>
+        <span style={{ fontSize: 20, lineHeight: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>Sunny</span>
         <button type="button" onClick={() => nav('/')} className="lg-bk">Back to site</button>
       </header>
-      {card ? <main className="lg-c">{CARD[card]()}</main> : <main style={{ flex: 1 }} />}
+      {card ? <main className="lg-c"><OpenLogo size={64} open={open} style={{ marginBottom: 32 }} />{CARD[card]()}</main> : <main style={{ flex: 1 }} />}
       <footer className="lg-f">© 2026 Sunny</footer>
     </div>
   );

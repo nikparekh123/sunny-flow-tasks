@@ -40,7 +40,7 @@ struct LockPage: View {
     @Environment(\.scenePhase) private var phase
     private let kind = Lock.kind() ?? "Face ID"
     var body: some View {
-        LoginFrame { VStack(alignment: .leading, spacing: 0) { if kind == "Face ID" { FaceMark().padding(.bottom, 28) }; LoginHead(t: "Open with \(kind)"); Spacer(minLength: 24); BigButton(t: "Open Sunny") { Task { await Lock.shared.ask() } } } }
+        LoginFrame(open: 1) { VStack(alignment: .leading, spacing: 0) { LoginHead(t: "Open with \(kind)"); Spacer(minLength: 24); BigButton(t: "Open Sunny", face: kind == "Face ID") { Task { await Lock.shared.ask() } } } }
             .task(id: phase == .active) { if phase == .active { await Lock.shared.ask() } }.accessibilityAddTraits(.isModal)
     }
 }

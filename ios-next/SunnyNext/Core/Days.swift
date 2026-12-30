@@ -100,5 +100,5 @@ nonisolated enum Days {
         return isoA.date(from: iso)
     }
     /** Now, or the fixed time given when the app is started for a test. */
-    static func now() -> Date { Debug.at ?? Date() }
+    static func now() -> Date { Debug.now() }
 }

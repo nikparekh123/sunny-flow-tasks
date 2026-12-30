@@ -6,7 +6,7 @@ import { clock, isoOf, md, moment, ny, wd, type Moment } from '../lib/days';
 import { full, pct1, usd } from '../lib/fmt';
 import { ACCT_NAME, every, useApp } from '../lib/state';
 import { useCss } from '../ui/style';
-import { Mark } from './Notice';
+import { Logo, Tile, shine, useDark } from '../ui/Logo';
 import { allowed, flip, useRead } from './read';
 
 const CSS = `.nt *{box-sizing:border-box}.app .nt-t{all:unset;box-sizing:border-box;cursor:pointer;flex:none;position:relative;width:46px;height:28px;border-radius:14px;transition:background .2s}.app .nt-t:focus-visible{border-radius:14px}.nt-t span{position:absolute;top:4px;width:20px;height:20px;border-radius:50%;transition:left .2s}.nt-f{position:relative;width:402px;height:874px;border-radius:52px;overflow:hidden;background:#101113;box-shadow:0 0 0 1px rgba(255,255,255,.12)}.nt-r{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;border-bottom:1px solid rgba(255,255,255,.07);font-size:16px;line-height:22px}.nt-r:last-child{border-bottom:0}.nt-r small{display:block;font-size:13px;line-height:18px;color:#8B8E95}.nt-l{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px;line-height:21px;color:#C6C8CD}.nt-h{margin-bottom:24px;font-size:20px;line-height:26px;font-weight:600;letter-spacing:-.015em}`;
@@ -17,7 +17,7 @@ interface Seen { move: Msg | null; hedge: Msg | null; book: string | null }
 const when = (d: string) => { const t = isoOf(ny()); return d === t ? 'now' : Date.parse(t) - Date.parse(d) < 6 * 864e5 ? wd(d) : md(d); };
 const Bubble = ({ t, b, w }: { t: string; b: string; w: string }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 22, background: 'rgba(56,57,62,.78)', WebkitBackdropFilter: 'blur(24px)', backdropFilter: 'blur(24px)' }}>
-    <Mark />
+    <Tile />
     <span style={{ flex: 1, minWidth: 0 }}>
       <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 15, lineHeight: '20px' }}><span style={{ fontWeight: 600 }}>{t}</span><span style={{ flex: 'none', fontSize: 13, color: '#AEB1B8' }}>{w}</span></span>
       <span style={{ display: 'block', marginTop: 1, fontSize: 15, lineHeight: '20px', color: '#C6C8CD' }}>{b}</span>
@@ -43,21 +43,21 @@ function PhoneHome({ m, seen }: { m: Moment; seen?: Seen }) {
   // the design's own frame: the chart is 264 wide and its names stand to the right of it
   const g = useMemo(() => {
     if (!P || P.length < 2) return null;
-    const a = Math.min(0, ...P), b = Math.max(0, ...P), s = b - a || 1, h = 390 * Math.max(0.7, Math.min(1, 0.66 + s * 0.06)), t = 124 + (390 - h) * 0.55, Y = (v: number) => t + h - ((v - a) / s) * h;
+    const a = Math.min(0, ...P), b = Math.max(0, ...P), s = b - a || 1, h = 372 * Math.max(0.7, Math.min(1, 0.66 + s * 0.06)), t = 124 + (372 - h) * 0.55, Y = (v: number) => t + h - ((v - a) / s) * h;
     return { p: P.map((v, i) => `${i ? 'L' : 'M'}${((i / (P.length - 1)) * 264).toFixed(1)} ${Y(v).toFixed(1)}`).join(''), z: Math.round(Y(0)) + 0.5, y: Y(P[P.length - 1]), v: P[P.length - 1] };
   }, [P]);
   const rows = [d?.stats?.tv && ['Calls sold', `Time value ${usd(d.stats.tv.v)}`, SOLD], seen?.book && ['Your book', seen.book, BOOK]].filter(Boolean) as string[][], big = seen?.move;
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', fontVariantNumeric: 'tabular-nums' }}>
       <div style={{ position: 'absolute', left: 20, right: 10, top: 60, height: 44, display: 'flex', alignItems: 'center' }}>
-        <span style={{ flex: 1 }} /><span style={{ width: 44, display: 'flex', justifyContent: 'center' }}><svg width="20" height="20" viewBox="0 0 24 24" style={{ flex: 'none', fill: '#C6C8CD' }}><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></span>
+        <Logo size={26} /><span style={{ flex: 1 }} /><span style={{ width: 44, display: 'flex', justifyContent: 'center' }}><svg width="20" height="20" viewBox="0 0 24 24" style={{ flex: 'none', fill: '#C6C8CD' }}><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></span>
         <span style={{ width: 44, display: 'flex', justifyContent: 'center', opacity: 0.8 }}><svg width="20" height="20" viewBox="0 0 24 24" stroke="#8B8E95" strokeWidth="1.8" style={I}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></svg></span>
         <span style={{ width: 44, display: 'flex', justifyContent: 'center' }}><svg width="20" height="20" viewBox="0 0 24 24" stroke="#C6C8CD" strokeWidth="1.8" style={I}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" /></svg></span>
       </div>
-      {d && <div style={{ position: 'absolute', left: 20, top: 104, width: 362, height: 548 }}>
+      {d && <div style={{ position: 'absolute', left: 20, top: 122, width: 362, height: 530 }}>
         <div style={{ fontSize: 50, lineHeight: '60px', fontWeight: 500, letterSpacing: '-1.5px' }}>{full(d.accts?.[acct])}</div>
         {L && <div style={{ fontSize: 16, lineHeight: '24px', color: '#8B8E95', whiteSpace: 'pre' }}><span style={{ marginRight: 8, color: '#C6C8CD' }}>{ACCT_NAME[acct]}</span>{Math.round(L.v) !== 0 && <span style={{ color: L.v < 0 ? '#FF3D52' : '#00ECA0' }}>{L.v < 0 ? '▼' : '▲'} </span>}{usd(Math.abs(L.v))} {lab}</div>}
-        {g && <svg width="362" height="548" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
+        {g && <svg width="362" height="530" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
           <defs><linearGradient id="nt-g" gradientUnits="userSpaceOnUse" x1="0" x2="264" y1="0" y2="0"><stop offset="0" stopColor="#E4E5E8" stopOpacity=".06" /><stop offset=".35" stopColor="#E4E5E8" stopOpacity=".45" /><stop offset="1" stopColor="#E4E5E8" /></linearGradient></defs>
           <path d={`M0 ${g.z}H264`} stroke="rgba(139,142,149,.2)" /><path d={g.p} fill="none" stroke="url(#nt-g)" strokeWidth="2.75" strokeLinejoin="round" strokeLinecap="round" />
           <circle cx="264" cy={g.y} r="10" fill="rgba(228,229,232,.14)" /><circle cx="264" cy={g.y} r="4.5" fill="#E4E5E8" />
@@ -87,6 +87,7 @@ export default function Messages() {
   useCss('messages', CSS);
   useEffect(() => { const t = document.title; document.title = 'Notifications · Sunny'; return () => { document.title = t; }; }, []);
   const app = useApp(), acct = every(app), seen = usePage<{ seen?: Seen }>(acct, 'activity').data?.seen, { notify: n } = useRead(), q = useClock(), m = moment(q);
+  const glow = shine(useDark());
   const mv = seen?.move, hd = seen?.hedge, top = mv ?? hd, L = [mv, hd].filter((x): x is Msg => !!x).sort((a, b) => b.d.localeCompare(a.d)), say = (x?: Msg | null) => (x ? `${x.t}. ${x.b}` : '');
   return (
     <div className="app nt" style={{ height: '100vh', overflow: 'auto', background: '#0C0D0E', color: '#E4E5E8' }}>
@@ -104,9 +105,9 @@ export default function Messages() {
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '12px 24px 40px', borderRadius: '28px 28px 0 0', background: '#1A1B1E', textAlign: 'center' }}>
               <span style={{ display: 'block', width: 36, height: 5, margin: '0 auto 28px', borderRadius: 3, background: 'rgba(255,255,255,.18)' }} />
               <div style={{ fontSize: 22, lineHeight: '28px', fontWeight: 600, letterSpacing: '-.02em' }}>Logging in on the web?</div><div style={{ marginTop: 8, fontSize: 15, lineHeight: '21px', color: '#AEB1B8' }}>Approve only if the web shows this number.</div>
-              <div style={{ marginTop: 24, height: 120, borderRadius: 18, background: '#25262A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 56, lineHeight: '64px', fontWeight: 600, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums' }}>47</div>
+              <div style={{ marginTop: 24, height: 120, borderRadius: 18, background: '#25262A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 56, lineHeight: '64px', fontWeight: 600, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums' }}><span style={{ background: glow, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>47</span></div>
               <div style={{ marginTop: 16, fontSize: 14, lineHeight: '20px', color: '#8B8E95' }}>{browser()} · just now</div>
-              {([['Approve', 24, '#E4E5E8', '#101113'], ['No, this isn’t me', 6, 'transparent', '#D0868A']] as const).map(([t, y, bg, c]) => <div key={t} style={{ marginTop: y, height: 54, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 600, background: bg, color: c }}>{t}</div>)}
+              {([['Approve', 24, glow, '#101113'], ['No, this isn’t me', 6, 'transparent', '#D0868A']] as const).map(([t, y, bg, c]) => <div key={t} style={{ marginTop: y, height: 54, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 600, background: bg, color: c }}>{t}</div>)}
             </div>
           </Frame>
           <Frame foot="While Sunny is open" say={`Home on the phone${top ? ` with a message over it. ${say(top)}` : ''}`}>

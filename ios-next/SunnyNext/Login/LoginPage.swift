@@ -13,13 +13,16 @@ struct LoginPage: View {
     @State private var wrong = 0
     @State private var asked = 0
     @FocusState private var at: Step?
+    @State private var sky = Sky.shared
     private static let N = 6, WAIT = 30
     private static func say(_ a: Answer) -> String { switch a { case .wrong: "That code isn’t right. Try again."; case .network: "We can’t reach Sunny. Check your internet and try again."; case .many: "Too many tries. Wait a few minutes and try again."; default: "Something went wrong on our side. Try again in a few minutes." } }
     var body: some View {
-        LoginFrame { Group { switch step { case .email: first; case .code: second; case .face: face; case .denied: denied; case .new: NewPhone(no: Debug.login == nil ? "" : "82") } }.transition(.opacity) }
+        LoginFrame(open: open) { Group { switch step { case .email: first; case .code: second; case .face: face; case .denied: denied; case .new: NewPhone(no: Debug.login == nil ? "" : "82") } }.transition(.opacity) }
             .onAppear { Lock.shared.drop() }
             .task(id: left) { if left > 0 { try? await Task.sleep(for: .seconds(1)); if !Task.isCancelled { left -= 1 } } }
     }
+    /** The logo opens with every step and with every digit of the code. */
+    private var open: Double { switch step { case .email, .denied: 0.14; case .code: 0.2 + 0.035 * Double(code.count); case .new: 0.52; case .face: 1 } }
     private func to(_ s: Step, _ say: String = "") { code = ""; er = say; withAnimation(Move.go(Move.fade)) { step = s }; at = s == .code ? .code : nil }
 
     // ---- the email ----
@@ -29,7 +32,7 @@ struct LoginPage: View {
             Text("Email").f(.text, C.ink2).padding(.top, 32).accessibilityHidden(true)
             TextField("", text: $email, prompt: Text(verbatim: "name@example.com").foregroundStyle(Color(0x74777E))).font(Size.name.font(.r)).foregroundStyle(C.ink).padding(.horizontal, 16).frame(height: 54)
                 .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.continue).focused($at, equals: .email).onSubmit(send)
-                .background(C.card, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(at == .email ? C.ink2 : .white.opacity(0.1), lineWidth: at == .email ? 1.5 : 1)).contentShape(Rectangle()).onTapGesture { at = .email }
+                .background(C.card, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(at == .email ? Shine.line(sky.night) : .white.opacity(0.1), lineWidth: at == .email ? 1.5 : 1)).contentShape(Rectangle()).onTapGesture { at = .email }
                 .padding(.top, 8).accessibilityLabel("Email").onChange(of: email) { er = "" }
             Oops(t: er); BigButton(t: "Email me a code", go: send).padding(.top, 12)
             Spacer(minLength: 0)
@@ -52,7 +55,7 @@ struct LoginPage: View {
             LoginHead(t: "Enter your code", s: "If this email is a client’s, a 6 digit code is on its way. It works for 10 minutes.")
             ZStack {
                 HStack(spacing: 8) { ForEach(0..<Self.N, id: \.self) { i in let c = Array(code), on = i == min(Self.N - 1, c.count)
-                    Text(i < c.count ? String(c[i]) : "").font(Size.num.font()).foregroundStyle(C.ink).frame(maxWidth: .infinity).frame(height: 58).background(C.card, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(on ? C.ink2 : .white.opacity(0.1), lineWidth: on ? 1.5 : 1))
+                    Text(i < c.count ? String(c[i]) : "").font(Size.num.font()).foregroundStyle(C.ink).frame(maxWidth: .infinity).frame(height: 58).background(C.card, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(on ? Shine.line(sky.night) : .white.opacity(0.1), lineWidth: on ? 1.5 : 1))
                 } }.accessibilityHidden(true)
                 TextField("", text: Binding(get: { code }, set: typed)).keyboardType(.numberPad).textContentType(.oneTimeCode).focused($at, equals: .code).foregroundStyle(.clear).tint(.clear).frame(height: 58).contentShape(Rectangle()).onTapGesture { at = .code }.accessibilityLabel("6 digit code")
             }.padding(.top, 32)
@@ -87,10 +90,9 @@ struct LoginPage: View {
     private var face: some View {
         let k = Lock.kind() ?? "Face ID"
         return VStack(alignment: .leading, spacing: 0) {
-            if k == "Face ID" { FaceMark().padding(.bottom, 28) }
             LoginHead(t: "Open with \(k)", s: "You stay logged in on this phone. We’ll email you a new code every two weeks.")
             Spacer(minLength: 24)
-            BigButton(t: "Turn on \(k)") { guard !busy, Debug.fx == nil else { return }; busy = true; Task { let r = await Lock.shared.turnOn(); busy = false; if r != .no { await Session.shared.look() } } }
+            BigButton(t: "Turn on \(k)", face: k == "Face ID") { guard !busy, Debug.fx == nil else { return }; busy = true; Task { let r = await Lock.shared.turnOn(); busy = false; if r != .no { await Session.shared.look() } } }
         }
     }
     private var denied: some View {
@@ -108,7 +110,7 @@ struct NewPhone: View {
     var body: some View {
         VStack(spacing: 0) {
             LoginHead(t: "This phone is new", s: "Approve it on your old phone, or on your computer with Touch\u{00A0}ID. It shows the same number.")
-            Text(no).f(.big).frame(maxWidth: .infinity).frame(height: 132).background(C.card, in: RoundedRectangle(cornerRadius: 18)).padding(.top, 32).accessibilityLabel("The number is \(no)")
+            Text(no).f(.big).glowing().frame(maxWidth: .infinity).frame(height: 132).background(C.card, in: RoundedRectangle(cornerRadius: 18)).padding(.top, 32).accessibilityLabel("The number is \(no)")
             Text("Waiting for your approval").f(.text, C.ink2).padding(.top, 20)
             Spacer(minLength: 24)
             Quiet(t: "I don’t have either") { withAnimation(Move.go(Move.fade)) { help.toggle() } }
@@ -119,22 +121,24 @@ struct NewPhone: View {
 
 // ---- the parts of these pages ----
 struct LoginFrame<V: View>: View {
+    let open: Double
     @ViewBuilder let v: V
     var body: some View {
         GeometryReader { g in
             let keys = g.safeAreaInsets.bottom > 60
-            ScrollView { VStack(alignment: .leading, spacing: 0) { SunMark(w: 54, stroke: 4.5).frame(height: 30, alignment: .top).padding(.bottom, 44).accessibilityHidden(false).accessibilityLabel("Sunny"); v }.padding(.horizontal, 24).padding(.top, 76 - g.safeAreaInsets.top).padding(.bottom, keys ? 16 : max(0, 48 - g.safeAreaInsets.bottom)).frame(maxWidth: .infinity, minHeight: g.size.height, alignment: .topLeading) }
+            ScrollView { VStack(alignment: .leading, spacing: 0) { OpenLogo(size: 64, open: open).padding(.bottom, 40).accessibilityHidden(false).accessibilityLabel("Sunny"); v }.padding(.horizontal, 24).padding(.top, 76 - g.safeAreaInsets.top).padding(.bottom, keys ? 16 : max(0, 48 - g.safeAreaInsets.bottom)).frame(maxWidth: .infinity, minHeight: g.size.height, alignment: .topLeading) }
                 .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
         }.background(C.page.ignoresSafeArea())
     }
 }
 struct LoginHead: View { let t: String; var s = ""; var body: some View { VStack(alignment: .leading, spacing: 10) { Text(t).f(.title).accessibilityAddTraits(.isHeader); if !s.isEmpty { Even { Text(s).f(.text, C.ink2) } } }.frame(maxWidth: .infinity, alignment: .leading) } }
-struct BigButton: View { let t: String; let go: () -> Void; var body: some View { Button(action: go) { Text(t).f(.name, C.page).frame(maxWidth: .infinity).frame(minHeight: 54).background(C.ink, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press(to: 0.85)) } }
+/** The one button of a step, in the colors of the logo. */
+struct BigButton: View { let t: String; var face = false; let go: () -> Void; var body: some View { Button(action: go) { HStack(spacing: 10) { if face { FaceMark() }; Text(t).f(.name, C.page) }.frame(maxWidth: .infinity).frame(minHeight: 54).background { Gleam().clipShape(RoundedRectangle(cornerRadius: 14)) } }.buttonStyle(Press(to: 0.85)) } }
 private struct Quiet: View { let t: String; let go: () -> Void; var body: some View { Button(action: go) { Text(t).f(.text, C.ink2).frame(minHeight: 44) }.buttonStyle(Press()) } }
 private struct Oops: View { let t: String; var color = C.loss; var body: some View { Text(t).f(.text, color).wraps().frame(maxWidth: .infinity, minHeight: 20, alignment: .leading).padding(.top, 8).accessibilityHidden(t.isEmpty).onChange(of: t) { _, x in if !x.isEmpty { AccessibilityNotification.Announcement(x).post() } } } }
 struct FaceMark: View {
     private static let p = SVG.path("M4 18V10a6 6 0 0 1 6-6h8M46 4h8a6 6 0 0 1 6 6v8M60 46v8a6 6 0 0 1-6 6h-8M18 60h-8a6 6 0 0 1-6-6v-8M21 23v5M43 23v5M33 23v11a3 3 0 0 1-3 3M22 44c5.5 5 14.5 5 20 0")
-    var body: some View { Self.p.stroke(C.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)).frame(width: 64, height: 64).accessibilityHidden(true) }
+    var body: some View { Canvas { g, z in g.scaleBy(x: z.width / 64, y: z.width / 64); g.stroke(Self.p, with: .color(C.page), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)) }.frame(width: 22, height: 22).accessibilityHidden(true) }
 }
 /** Lines of about the same length: the narrowest width that needs no more lines than the full one. */
 struct Even: Layout {

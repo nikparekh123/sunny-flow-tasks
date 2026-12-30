@@ -6,7 +6,7 @@ import { useParams } from 'react-router-dom';
 import { usePage } from '../lib/data';
 import { useApp, type Acct } from '../lib/state';
 import { useCss } from '../ui/style';
-import sun from './sun-paper.png?inline';
+import sun from './sun.png';
 
 const CSS = `body:has(.nl){background:#0C0D0E}
 .nl{min-height:100vh;width:max-content;box-sizing:border-box;padding:40px 48px 80px;background:#0C0D0E;color:#E4E5E8;font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:auto}
@@ -20,7 +20,7 @@ const CSS = `body:has(.nl){background:#0C0D0E}
 interface Mail { id: string; kind: string; at: string; subject: string; html: string }
 const SITE = 'https://sunnyfi.co', tall = new Map<string, number>();   // each letter's own height, so a second look never jumps
 /** The email as it will be sent, with its picture from here and its links to this site, each in a tab of its own. */
-const shown = (h: string) => h.split(`${SITE}/email/sun-paper.png`).join(sun).split(`href="${SITE}"`).join(`href="${location.origin}"`).replace('<head>', '<head><base target="_blank">');
+const shown = (h: string) => h.split(`${SITE}/email/sun.png`).join(sun).split(`href="${SITE}"`).join(`href="${location.origin}"`).replace('<head>', '<head><base target="_blank">');
 
 function Letter({ m, who }: { m: Mail; who: string }) {
   const ref = useRef<HTMLIFrameElement>(null), k = `${who}/${m.id}`, [h, setH] = useState(tall.get(k) ?? (m.kind === 'code' ? 560 : 2600));
