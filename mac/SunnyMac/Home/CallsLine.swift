@@ -1,7 +1,7 @@
 // The chart at the top of Calls sold, the same as on the web (TvChart.ts). So far: what he sold the calls for and what they are worth. The space
 // between is green while buying them back costs less than he got, red where it costs more. Ahead: dotted, because it has not happened yet, what they
 // cost on each later day if the stocks stay where they are (the server's decay.ts, call by call), and under it a bar for what becomes his each month.
-// The switch under it picks one; nothing changes by itself. The mouse on a line reads it at that day. Nothing is drawn while nothing moves.
+// A thin line stands where three quarters of it is his (SoldMost.swift). The switch under it picks one; nothing changes by itself. The mouse on a line reads it at that day. Nothing is drawn while nothing moves.
 import SwiftUI
 
 /** The page "Calls sold": the totals, the two lines, when they end, and every call. */
@@ -122,6 +122,7 @@ nonisolated struct SoldModel: PageModel {
         if m > 0.01, fg > 0 {
             let to = B * fg; var q = Path(); q.addLines((0...N).map { let v = to * Double($0) / Double(N); return CGPoint(x: X(v), y: Y(ahead(v))) }); var k = q; k.addLine(to: CGPoint(x: X(to), y: bot)); k.addLine(to: CGPoint(x: X(0), y: bot)); k.closeSubpath()
             var c = g; c.opacity = m; c.fill(k, with: .color(HI.opacity(0.06))); c.stroke(q, with: .color(HI), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [0.1, 6]))
+            if let h = d.ahead, let b = SoldMost(h.M, h.last, Days.D(Days.now())) { b.paint(g, Ease.cl((to - b.at + 0.5) / 0.5) * m, Ease.cl((m - 0.8) / 0.2), quiet: hand != nil, start: Fmt.usd(h.g[0]), L: L, R: L + wide, top: top, bot: bot, small: .note, X: { Double(X($0)) }, Y: { Double(Y(ahead($0))) }) }
             for (j, o) in (d.ahead?.ends ?? []).enumerated() { let a = Ease.cl((to - o + 0.5) / 0.5) * m, on = mark == j; guard a > 0 else { continue }; if on { g.stroke(Path { $0.move(to: CGPoint(x: X(o), y: top)); $0.addLine(to: CGPoint(x: X(o), y: bot)) }, with: .color(HI.opacity(0.45 * a)), style: StrokeStyle(lineWidth: 1, dash: [3, 4])) }; dot(X(o), Y(ahead(o)), 4.5, a, hollow: !on) }
         }
         if m > 0.5, let h = d.ahead { bars(g, h, m, X, low, wide, Y(ahead(0))) }

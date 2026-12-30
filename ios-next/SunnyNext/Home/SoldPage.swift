@@ -73,7 +73,7 @@ struct SoldPage: View {
             VStack(alignment: .leading, spacing: 0) { HStack(spacing: 12) { Text(a).f(.name).oneLine(); Spacer(minLength: 0); Text(v).f(.name, c).oneLine() }; if !s.isEmpty { Text(s).f(.text, C.mute).wraps() }; Text(day).f(.text, C.mute).wraps() }.padding(.vertical, 8)
         }.accessibilityElement(children: .combine)
     }
-    private func says(_ d: TimeModel) -> String { "You sold calls for \(Fmt.usd(d.sold)). They are worth \(Fmt.usd(d.worth)) now\(d.sold > d.worth ? ", so \(Fmt.usd(d.sold - d.worth)) is yours" : ""). The rest is time value, gone by \(d.ends.last?.l ?? "") if each stock stays under its strike.\(d.ahead.map { " \(Fmt.usd($0.M[0])) of it becomes yours in the next month, if the stocks stay here." } ?? "")" }
+    private func says(_ d: TimeModel) -> String { "You sold calls for \(Fmt.usd(d.sold)). They are worth \(Fmt.usd(d.worth)) now\(d.sold > d.worth ? ", so \(Fmt.usd(d.sold - d.worth)) is yours" : ""). The rest is time value, gone by \(d.ends.last?.l ?? "") if each stock stays under its strike.\(d.ahead.map { " \(Fmt.usd($0.M[0])) of it becomes yours in the next month, if the stocks stay here." } ?? "")\(d.ahead.flatMap { SoldMost($0.M, $0.last, Days.D(Days.now())) }.map { " Three quarters of it by \($0.by)." } ?? "")" }
     private func line(_ t: String, _ s: String, _ v: String, _ c: Color, _ on: Bool, dot: Bool = false, _ go: @escaping () -> Void) -> some View {
         Button { withAnimation(Move.go(Move.fold)) { go() } } label: {
             HStack(spacing: 0) { VStack(alignment: .leading, spacing: 0) { HStack(spacing: 8) { Text(t).f(.name); if dot { Look() } }; Text(s).f(.text, C.mute) }.multilineTextAlignment(.leading).wraps(); Spacer(minLength: 14); Text(v).f(.name, c).oneLine().padding(.trailing, 14); LineIcon(d: "M2.5 4.5 6 8l3.5-3.5", size: 12, w: 1.6, color: C.mute, box: 12).rotationEffect(.degrees(on ? 180 : 0)) }.padding(.vertical, 10).frame(minHeight: 76)
@@ -99,7 +99,7 @@ private struct SoldSwitch: View {
 }
 
 /** Two scenes. Up to now: sold for and worth now, the space between green while buying them back costs less. From now on: dotted, what
-    they cost on each later day if the stocks stay where they are, and under it a bar for what becomes his each month. The switch
+    they cost on each later day if the stocks stay where they are, and under it a bar for what becomes his each month. A thin line stands where three quarters of it is his (SoldMost). The switch
     picks the scene; nothing changes by itself, and nothing is drawn while nothing moves. */
 @Observable final class SoldChart {
     private(set) var pic = 0
@@ -158,6 +158,7 @@ private struct SoldPicture: View {
         if m > 0.01, c.fg > 0 {
             let to = B * c.fg; var q = Path(); for i in 0...N { let z = to * Double(i) / Double(N), pt = P(X(z), Y(ahead(z))); if i > 0 { q.addLine(to: pt) } else { q.move(to: pt) } }
             var un = q; un.addLine(to: P(X(to), bot)); un.addLine(to: P(X(0), bot)); un.closeSubpath(); g.fill(un, with: .color(C.ink.opacity(0.06 * m))); g.stroke(q, with: .color(C.ink.opacity(m)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.1, 6]))
+            if let h = d.ahead, let b = SoldMost(h.M, h.last, Days.D(Days.now())) { b.paint(g, Ease.cl((to - b.at + 0.5) / 0.5) * m, Ease.cl((m - 0.8) / 0.2), start: Fmt.usd(h.g[0]), L: L, R: L + wide, top: top, bot: bot, small: .chart, X: X, Y: { Y(ahead($0)) }) }
             for (j, em) in (d.ahead?.ends ?? []).enumerated() { let k = Ease.cl((to - em + 0.5) / 0.5) * m, on = c.mark == j; if k <= 0 { continue }; if on { var v = Path(); v.move(to: P(X(em), top)); v.addLine(to: P(X(em), bot)); g.stroke(v, with: .color(C.ink.opacity(0.45 * k)), style: StrokeStyle(lineWidth: 1, dash: [3, 4])) }; let o = Ink.disc(X(em), Y(ahead(em)), 4.5); if on { g.fill(o, with: .color(C.ink.opacity(k))) } else { g.fill(o, with: .color(C.page.opacity(k))); g.stroke(o, with: .color(C.ink.opacity(k)), lineWidth: 2) } }
         }
         if m > 0.5, let h = d.ahead { bars(g, h, m, X, low, L, wide, Y(ahead(0))) }

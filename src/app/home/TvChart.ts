@@ -2,9 +2,12 @@
 // Scene 0, up to now: what the calls were sold for and what they are worth. The space between is green while buying them
 // back costs less than he got, red where it costs more. Scene 1, from now on: dotted because it has not happened yet, what
 // the calls cost on each later day if the stocks stay where they are (decay.ts), and under it one bar for what becomes his each
-// month. The switch under the chart picks the scene; nothing changes by itself. The lines up to now are one real point a day.
+// month. A thin line stands where three quarters of it is his (most.ts). The switch under the chart picks the scene; nothing changes by itself.
+// The lines up to now are one real point a day.
 import { less } from '../lib/motion';
 import { usd } from '../lib/fmt';
+import { ny as today } from '../lib/days';
+import { mostOf, wordsOf } from './most';
 
 export interface TvData { sold: number; worth: number; since: string; back: number; x: number[]; ls: number[]; lw: number[]; ends: { l: string; m: number; tv: number }[]; ahead?: Ahead }
 /** Worked out on the server, call by call: months until the last end, the end dates in months, the line at even steps, a bar a month, the month under the first bar, and how many calls had no price. */
@@ -52,6 +55,14 @@ export function mountTv(box: HTMLElement, get: () => TvFeed): TvBox {
     if (m > 0.01 && fg > 0) {
       const to = B * fg; p = new Path2D(); for (let i = 0; i <= N; i++) { const q = (to * i) / N; if (i) p.lineTo(X(q), Y(ahead(q))); else p.moveTo(X(q), Y(ahead(q))); } g = new Path2D(p); g.lineTo(X(to), bot); g.lineTo(X(0), bot); g.closePath();
       c.globalAlpha = m; c.fillStyle = 'rgba(228,229,232,.06)'; c.fill(g); c.setLineDash([0.1, 6]); c.strokeStyle = HI; c.lineWidth = 2.5; c.stroke(p); c.setLineDash([]); c.globalAlpha = 1;
+      const b = F1 && mostOf(F1.M, F1.last, today()), k = b ? cl((to - b.at + 0.5) / 0.5) * m : 0;
+      if (b && k > 0) {
+        const x = X(b.at); g = new Path2D(); g.moveTo(X(0), bot); for (let i = 0; i <= N; i++) { const q = (b.at * i) / N; g.lineTo(X(q), Y(ahead(q))); } g.lineTo(x, bot); g.closePath(); c.globalAlpha = k; c.fillStyle = 'rgba(228,229,232,.07)'; c.fill(g);
+        c.font = `500 15px ${F}`; let far = X(0) + 22 + c.measureText(usd(F1!.g[0])).width; c.font = `400 13px ${F}`; far += c.measureText('to buy them all back now').width; const head = x < far + 14 ? Y(ahead(0)) - 10 : null;   // under the words over the start
+        c.globalAlpha = 0.45 * k; c.strokeStyle = HI; c.lineWidth = 1; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(x, head === null ? top + 6 : Math.max(top + 6, head + 14)); c.lineTo(x, bot); c.stroke(); c.setLineDash([]); dot(x, Y(ahead(b.at)), 4.5, k);
+        const font = (big: boolean) => { c.font = `${big ? '500 15' : '400 13'}px ${F}`; }, W2 = wordsOf(b, usd(b.v), x, L, L + wide, top, bot, head, (v) => Y(ahead(((v - L) / xr) * B)), (v, big) => { font(big); return c.measureText(v).width; });
+        c.globalAlpha = k * cl((m - 0.8) / 0.2); c.textAlign = W2?.side ? 'right' : 'left'; W2?.T.forEach((w) => { font(w.big); c.fillStyle = w.big ? HI : LO; c.fillText(w.s, W2.x, w.y); }); c.globalAlpha = 1;
+      }
       END.forEach((d, j) => { const k = cl((to - d + 0.5) / 0.5) * m, on = mk === j; if (k <= 0) return; if (on) { c.globalAlpha = 0.45 * k; c.strokeStyle = HI; c.lineWidth = 1; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(X(d), top); c.lineTo(X(d), bot); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; } dot(X(d), Y(ahead(d)), 4.5, k, !on); });
     }
     if (m > 0.5 && F1) bars(F1.M, F1.m0, B, m, X, low, wide, Y(ahead(0)));

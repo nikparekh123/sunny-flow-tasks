@@ -6,6 +6,8 @@ import { usePage } from '../lib/data';
 import { useApp, type Acct } from '../lib/state';
 import { useCss } from '../ui/style';
 import { SoldList, type SoldCo } from './SoldList';
+import { ny } from '../lib/days';
+import { mostOf } from './most';
 import { mountTv, type TvBox, type TvData, type TvFeed } from './TvChart';
 
 const CSS = `
@@ -63,7 +65,7 @@ export default function TimeValue({ acct, onClose }: { acct: Acct; onClose: () =
   // a call sold that got dearer costs him, one that got cheaper helps him
   const up = d?.day?.r.filter((r) => r.v < 0) ?? [], dn = d?.day?.r.filter((r) => r.v > 0) ?? [], sum = (R: Row[]) => R.reduce((a, r) => a + r.v, 0);
   const then = d?.day?.l === 'Today' ? 'today' : `on ${d?.day?.l}`;
-  const say = ok ? `You sold calls for ${usd(d!.sold)}. They are worth ${usd(d!.worth)} now${d!.sold > d!.worth ? `, so ${usd(d!.sold - d!.worth)} is yours` : ''}. The rest is time value, gone by ${d!.ends[d!.ends.length - 1]?.l} if each stock stays under its strike.${F ? ` ${usd(F.M[0])} of it becomes yours in the next month, if the stocks stay here.` : ''}` : '';
+  const most = F && mostOf(F.M, F.last, ny()), say = ok ? `You sold calls for ${usd(d!.sold)}. They are worth ${usd(d!.worth)} now${d!.sold > d!.worth ? `, so ${usd(d!.sold - d!.worth)} is yours` : ''}. The rest is time value, gone by ${d!.ends[d!.ends.length - 1]?.l} if each stock stays under its strike.${F ? ` ${usd(F.M[0])} of it becomes yours in the next month, if the stocks stay here.${most ? ` Three quarters of it by ${most.by}.` : ''}` : ''}` : '';
   return (
     <div data-no-motion="" className="csc csc-w" style={{ position: 'relative', width: '100%', height: '100%', overflowY: 'auto', padding: '0 max(48px,calc(50% - 720px)) 40px' }}>
       <div style={{ position: 'sticky', top: 0, zIndex: 2, padding: '28px 0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#1A1B1E' }}>

@@ -44,13 +44,14 @@ struct CallsScreen: View {
         if d.ahead != nil { SoldSwitch(v: way.view) { way.turn($0) }.frame(maxWidth: .infinity).padding(.top, 26).padding(.bottom, 24) } else { Color.clear.frame(height: 14) }
         Text("All of it becomes yours if each stock stays under its strike." + left(d)).f(.text, C.ink2).wraps()
     }
+    private func by(_ d: SoldModel) -> String { d.ahead.flatMap { SoldMost($0.M, $0.last, Days.D(Days.now())) }.map { " Three quarters of it by \($0.by)." } ?? "" }
     private func left(_ d: SoldModel) -> String { let n = d.ahead?.miss ?? 0; return n == 0 ? "" : " \(n) \(n == 1 ? "call has" : "calls have") no price now and \(n == 1 ? "is" : "are") left out of Ahead." }
     private func chart(_ d: SoldModel, _ H: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 0) { Text(line.big).f(.big).oneLine().frame(height: 36).padding(.bottom, 20); Text(line.small).f(.part, C.ink2, .r).oneLine() }.allowsHitTesting(false)
             Apart(v: SoldPicture(b: line)).overlay { SoldHands(b: line, stir: line.stir, on: showing) }.frame(height: H - 92).padding(.horizontal, -SoldLine.L).padding(.top, 92)
         }.frame(height: H, alignment: .top).padding(.top, 12).accessibilityElement(children: .ignore)
-            .accessibilityLabel("You sold calls for \(Fmt.usd(d.sold)). They are worth \(Fmt.usd(d.worth)) now\(d.sold > d.worth ? ", so \(Fmt.usd(d.sold - d.worth)) is yours" : "").\(d.ahead.map { " \(Fmt.usd($0.M[0])) becomes yours in the next month, if the stocks stay here." } ?? "")")
+            .accessibilityLabel("You sold calls for \(Fmt.usd(d.sold)). They are worth \(Fmt.usd(d.worth)) now\(d.sold > d.worth ? ", so \(Fmt.usd(d.sold - d.worth)) is yours" : "").\(d.ahead.map { " \(Fmt.usd($0.M[0])) becomes yours in the next month, if the stocks stay here." } ?? "")\(by(d))")
     }
 }
 /** So far or Ahead, under the chart. The left and right keys do the same (Shortcuts). */
