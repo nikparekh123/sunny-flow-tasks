@@ -38,17 +38,16 @@ struct Shelf: Equatable, Identifiable { let n: String; var T: [String]; var id: 
 
 /** Everything one card says, worked out once, so a card is only drawn again when one of its own words changed. */
 struct CardD: Equatable, Identifiable {
-    let t: String, nm: String, at: Int, px: String, mv: String, up: Bool, view: Int?, since: Double?, month: [Double], fair: Say.Fair, /** the next step in percent, and whether a close reached it */ step: Double?, hit: Bool, delta: String, off: Double, hedge: String, report: String?, foot: Say.Foot
+    let t: String, nm: String, at: Int, px: String, mv: String, up: Bool, view: Int?, since: Double?, month: [Double], fair: Say.Fair, /** the next step in percent, and whether a close reached it */ step: Double?, hit: Bool, delta: String, off: Double, /** what a fall of 20% makes or costs him, with his calls and puts, without the hedge */ fall: String?, /** how big a drop the open calls make up for, and the price it ends at: the same as on its page */ calls: String?, callsTo: String, hedge: String, report: String?, foot: Say.Foot
     var id: String { t }
-    /** The last month in percent, from the first point of its line to the last. */
-    var moved: Double? { guard let a = month.first, let z = month.last, a > 0 else { return nil }; return (z / a - 1) * 100 }
     init(_ n: Pos, _ d: SundialModel, _ at: Int, today: Bool) {
         let m = MineStore.shared.set[n.t] ?? d.views[n.t] ?? .none, g = Cards.gap(n, m, MineStore.shared.rg.isEmpty ? d.rg : MineStore.shared.rg), S = Book.steps(d, n.t, n.nm, px: today ? n.px : nil), h = S.flatMap(\.hit).max { $0.p < $1.p }, x = h ?? S.filter { $0.o.miss > 0 }.compactMap(\.next).min { $0.p < $1.p }, F = Facts.shared
         t = n.t; nm = n.nm; self.at = at; px = Fmt.price(n.px); mv = Fmt.fix(abs(n.mv), 1) + "%"; up = n.mv >= 0; view = m.v; since = n.up ?? n.cbG?.p; month = F.month(n, day: today ? Days.today() : d.sess); fair = Say.Fair(m, n.px); step = x.map { ($0.p / n.px - 1) * 100 }; hit = h != nil
-        delta = Fmt.num(n.d); off = g?.off ?? 0; hedge = Say.hedge(n); report = Say.report(F.days(n.t) ?? n.eD); foot = Say.foot(S)
+        delta = Fmt.num(n.d); off = g?.off ?? 0; hedge = Say.hedge(n); fall = n.fall.map { Fmt.usd($0, plus: true) }
+        let p = n.prot ?? 0; calls = n.sh == 0 ? nil : p != 0 ? Fmt.pct1(p, plus: false) : "None"; callsTo = n.sh != 0 && p != 0 && p < 100 ? "to \(Fmt.strike((n.px * (1 - p / 100)).rounded()))" : ""; report = Say.report(F.days(n.t) ?? n.eD); foot = Say.foot(S)
     }
     var said: String {
-        "\(nm), number \(at) by size. \(View5.name(view) ?? "No view set"). \(px), \(up ? "up" : "down") \(mv) today." + (since.map { " All time \(Fmt.pct1($0))." } ?? "") + (moved.map { " Last month \(Fmt.pct1($0))." } ?? "") + " \(fair.row). Delta \(delta)\(off > 0 ? ", too high" : off < 0 ? ", too low" : ""). Hedge: \(hedge)." + (report.map { " Reports \(Say.low($0))." } ?? "")
+        "\(nm), number \(at) by size. \(View5.name(view) ?? "No view set"). \(px), \(up ? "up" : "down") \(mv) today." + (since.map { " All time \(Fmt.pct1($0))." } ?? "") + " \(fair.row). Delta \(delta)\(off > 0 ? ", too high" : off < 0 ? ", too low" : "")." + (fall.map { " If it falls 20%, \($0)." } ?? "") + (calls.map { " Calls protect: \($0)\(callsTo.isEmpty ? "" : ", \(callsTo)")." } ?? "") + " Hedge: \(hedge)." + (report.map { " Reports \(Say.low($0))." } ?? "")
             + { switch foot { case .ready(let q): " Step ready, buy \(Fmt.com(q)) shares."; case .next(let a, let b): " \(a), \(b)."; case .still(let a): " \(a)." } }()
     }
 }
@@ -96,9 +95,10 @@ struct CompanyCard: View, Equatable {
             }.oneLine().padding(.top, 11)
             VStack(spacing: 0) {
                 if let s = c.since { row("All time") { Text(Fmt.pct1(s)).f(.note, C.pop(s), .m) } }
-                if let m = c.moved { row("Last month") { Text(Fmt.pct1(m)).f(.note, nil, .m) } }
                 HStack(spacing: 14) { Text("Fair value").f(.note, C.mute).oneLine().frame(width: 70, alignment: .leading); Track(go: c.fair.go, step: c.step, hit: c.hit, ground: ground); Text(c.fair.card).f(.note, nil, .m).oneLine().frame(width: 82, alignment: .trailing) }.frame(height: 27)
                 row("Delta") { HStack(spacing: 5) { Text(c.delta).f(.note, nil, .m); DeltaArrow(off: c.off) } }
+                if let v = c.fall { row("If it falls 20%") { Text(v).f(.note, nil, .m) } }
+                if let v = c.calls { row("Calls protect") { HStack(spacing: 6) { Text(v).f(.note, nil, .m); if !c.callsTo.isEmpty { Text(c.callsTo).f(.note, C.mute) } } } }
                 row("Hedge") { Text(c.hedge).f(.note, nil, .m) }
                 if let r = c.report { row("Report") { HStack(spacing: 7) { Circle().fill(C.yellow).frame(width: 6, height: 6); Text(r).f(.note, nil, .m) } } }
             }.padding(.top, 16).padding(.bottom, 14)
