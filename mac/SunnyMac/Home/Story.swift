@@ -1,4 +1,4 @@
-// A story on Home, as the server tells it: one sentence, two to four real lines, what it is about, and the page that has the rest.
+// A story on Home, as the server tells it: up to four ways to tell it (a headline and a second sentence), one to four real lines, and what it is about.
 import SwiftUI
 
 nonisolated struct Series: Sendable {
@@ -32,18 +32,20 @@ nonisolated struct Series: Sendable {
         }
     }
 }
+/** One way to tell a story: its letter (R read, T trend, B behind it, Y your book, S beside, N next), the headline and the second sentence. */
+nonisolated struct Way: Sendable { let by: String, h: String, s: String }
 nonisolated struct Story: Sendable, Identifiable {
     var id: String, w: String, c = "w", l: [Series], o: String? = nil, t = "", sp = 0.0, mk: String? = nil, usd = false, till: Date? = nil
     /** The finder's: its subject, its company, the session it is about; `sig` changes when it counts as a new story. */
     var k = false, g: String? = nil, co: String? = nil, day: Days.D? = nil, sig = ""
-    /** The small word above it (Earnings), and why it matters to him (you own it). */
-    var a = "", y = ""
+    /** What it is about (Earnings): its mark says so. The ways to tell it and the one Deck took. Just happened (now), the morning after (yest), coming up (next) with its day and time. */
+    var a = "", v: [Way] = [], h = "", s = "", by = "", j = "", nx: (String, String)? = nil, open = false
     /** when its package was made: the last reading of a story about today */ var made: Date? = nil
     var en: (String, String)? = nil, band: (Double, String)? = nil, stop = 0.0
-    var odd: Bool { en != nil }
+    var odd: Bool { en != nil && !open }
 }
 
-/** The page a story is about. */
+/** The page a story is about, for the menu of a right click. */
 enum Lead { case calls, page(Tab), forecast, company(String)
     static func of(_ m: Mark, _ s: Story?) -> Lead? { [Mark.index, Mark.accounts].contains(m.id) ? .page(.performance) : m.id == Mark.time ? .calls : s.flatMap(of) }
     static func of(_ s: Story) -> Lead? {

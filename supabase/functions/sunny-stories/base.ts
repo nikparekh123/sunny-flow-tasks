@@ -5,7 +5,7 @@ import { NAMES } from './names.ts';
 export interface Quote { px: number; /** change since the close before, percent */ d: number; hi: number; lo: number; cap: number; /** change over 52 weeks, percent */ y: number | null; rep?: string; est?: boolean }
 export type Closes = Record<string, [string, number][]>;
 /** `o`: the words beside the first line's end. `k` kind, `g` subject (two stories of one subject never follow each other), `n` its number rounded: when it changes the story counts as new. */
-export interface Story { id: string; w: string; c: 'g' | 'r' | 'w'; l: { n: string; p: number[]; u?: '$' | 'n' | 1 | 2 }[]; o?: string; t?: 'g' | 'r'; k: string; g: string; n: number; till?: string; /** the session a one-day story is about */ day?: string; /** the company it is about */ co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string }
+export interface Story { id: string; w: string; c: 'g' | 'r' | 'w'; l: { n: string; p: number[]; u?: '$' | 'n' | 1 | 2 }[]; o?: string; t?: 'g' | 'r'; k: string; g: string; n: number; till?: string; /** the session a one-day story is about */ day?: string; /** the company it is about */ co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string; /** the same story in two sentences, up to four ways (say.ts): the new screens tell only these */ v?: [lab: 'R' | 'T' | 'B' | 'Y' | 'S' | 'N', a: string, b: string][] }
 /** Midnight in New York before the next Monday: "this week" is over then. */
 export const weekEnd = (day: string) => `${plus(day, ((8 - new Date(day).getUTCDay()) % 7) || 7)}T05:00:00Z`;
 export type Span = 'd' | 'w' | 'm' | 'q' | 'y';
@@ -24,7 +24,7 @@ export const months = (d: string, n: number) => { const [y, m, z] = d.split('-')
 export const from = (day: string, sp: Span) => sp === 'y' ? months(day, -12) : sp === 'q' ? months(day, -3) : sp === 'm' ? months(day, -1) : plus(day, -((new Date(day).getUTCDay() + 6) % 7) - 3);
 export const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 export const sum = (a: number[]) => a.reduce((p, v) => p + v, 0), mean = (a: number[]) => (a.length ? sum(a) / a.length : NaN), median = (a: number[]) => { const s = [...a].sort((p, q) => p - q), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : NaN; };
-export const thin = (a: number[], n = 26) => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))])).map((v) => (Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100));
+export const thin = (a: number[], n = 26) => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))])).map((v, i, z) => (i === z.length - 1 ? Math.round(v * 1e4) / 1e4 : Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100));   // the last one is read off the chart: it says what the sentence says
 export const step = (v: number, sp: Span) => Math.round(v / STEP[sp]);
 const LEGAL = /,? (Inc\.?|Incorporated|Corp\.?|Corporation|Company|Co\.?|Ltd\.?|Limited|PLC|plc|N\.V\.|S\.A\.|SA|AG|SE|Holdings?|Group|Trust|The|L\.P\.|LP|Technologies|International|Class [A-C]|Common Stock|ADR|& Co\.?)$/;
 export const short = (s: string) => { let t = s.replace(/^The /, ''); for (let i = 0; i < 5; i++) t = t.replace(LEGAL, ''); return t.trim(); };

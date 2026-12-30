@@ -6,29 +6,42 @@
  * The site and the apps choose by their own clock (lib/days.ts `phase`); this only writes the sentences, each true at this minute.
  * The next part's stories are in the package three minutes early, so nobody waits for them.
  */
-import { dayOf, type Acct, type Src } from './src.ts';
+import { dayOf, sum, type Acct, type Src } from './src.ts';
 import { quote, type Ctx } from './blend-base.ts';
 import { early, trading } from './blend-cal.ts';
+import type { Voice } from './stories-words.ts';
+import { coming, happened, mine, weave } from './stories-now.ts';
 import { dayPath, dayPts, fundOf, G, legPaths, morning, namePath, nm, rd, rivals, SECTORS, thin, two, type Line, type Story } from './stories.ts';
 
-export type Phase = 'pre' | 'open' | 'day' | 'mid' | 'close';
-export interface Clock { clock: Partial<Record<Phase, Story[]>>; big: Story[] }
-const A: Record<Phase, string> = { pre: 'Before the open', open: 'The open', day: '', mid: 'Half the day', close: 'The close' };
+export type Phase = 'pre' | 'open' | 'day' | 'mid' | 'late' | 'close';
+/** `soon` what is coming up, `now` what just happened, `yest` the same the next morning */
+export interface Clock { clock: Partial<Record<Phase | 'soon' | 'now' | 'yest', Story[]>>; big: Story[] }
+const A: Record<Phase, string> = { pre: 'Before the open', open: 'The open', day: '', mid: 'Half the day', late: 'Near the close', close: 'The close' };
 /** Between those moments the small word says what the story is about. */
-const KIND: Record<string, string> = { you: 'Your account', parts: 'Your account', names: 'Your account', market: 'Markets', sectors: 'Sectors', movers: 'Your companies', up: 'Your companies', down: 'Your companies', many: 'Your companies' };
+const KIND: Record<string, string> = { you: 'Your account', parts: 'Your account', names: 'Your account', market: 'Markets', sectors: 'Sectors', movers: 'Your companies', up: 'Your companies', down: 'Your companies', many: 'Your companies', N1: 'Your account', N2: 'Your account', N3: 'Your companies', N4: 'Your companies', N5: 'Your companies', N6: 'Your companies', N6b: 'Your companies', N7: 'Your account', N8: 'Calls sold', N9: 'Outside your book', N10: 'Your companies', N10b: 'Your companies', N11: 'Your account', N12: 'Your account' };
 /** From how much two numbers differ, in points of a percent, and from when something moved at all. */
 const APART = 0.15, MOVED = 0.1, BIG = 5;
 const cap = (t: string) => t.replace(/^./, (c) => c.toUpperCase()), last = (a: number[]) => a[a.length - 1], way = (v: number, by = MOVED) => (v > by ? 1 : v < -by ? -1 : 0);
 const and = (L: string[]) => (L.length > 1 ? `${L.slice(0, -1).join(', ')} and ${L[L.length - 1]}` : L[0]);
 
-export function byClock(s: Src, a: Acct, x: Ctx): Clock {
+export function byClock(s: Src, a: Acct, x: Ctx, V: Voice | null = null): Clock {
   const { day, min } = x, none: Clock = { clock: {}, big: [] }; if (!trading(day) || min < 240) return none;
   const end = early(day) ? 780 : 960, half = (570 + end) / 2, soon = 3, P: Phase[] = [];
-  if (min < 570) P.push('pre'); if (min >= 572 && min < 600) P.push('open'); if (min >= 600 - soon && min < end) P.push('day'); if (min >= half - 15 - soon && min < half) P.push('mid'); if (min >= end - soon && min < end + 20) P.push('close');
+  if (min < 570) P.push('pre'); if (min >= 572 && min < 600) P.push('open'); if (min >= 600 - soon && min < end) P.push('day'); if (min >= half - 15 - soon && min < half) P.push('mid'); if (V && min >= end - 30 - soon && min < end - 15) P.push('late'); if (min >= end - soon && min < end + 20) P.push('close');
   const on = min >= 570 && x.sess === day, D = on ? dayOf(s, a) : null, out: Clock = { clock: {}, big: on ? big(s, x, min >= end) : [] };
-  for (const p of P) { const L = p === 'pre' ? before(s, x) : D ? session(s, a, x, D, p) : []; if (L.length) out.clock[p] = L.filter(two).map((z) => ({ ...z, id: `${p}:${z.id}`, k: 'clock', a: A[p] || KIND[z.id], day })); }
+  const named = (p: Phase, z: Story): Story => ({ ...z, id: `${p}:${z.id}`, k: 'clock', a: A[p] || KIND[z.id], day }), worth = (z: Story) => { const id = z.id.split(':')[1]; return !D ? 0 : id === 'parts' ? Math.max(...Object.values(D.parts).map(Math.abs)) : id === 'names' ? sum(D.names.map((n) => Math.abs(n.sh + n.cb + n.cs + n.pb + n.ps)).sort((q, r) => r - q).slice(0, 2), (v) => v) : 0; };
+  for (const p of P) {
+    const R = p === 'pre' ? before(s, x) : D ? session(s, a, x, D, p) : [], L = R.filter(two), Z = L.map((z) => named(p, z)).map((z) => { const v = V?.ways(z, p); return v ? { ...z, v } : z; });
+    const own = V && D && p !== 'pre' ? safe(() => mine(V, p, new Set(L.map((z) => z.id)))).map((z) => ({ ...named(p, z), m: z.m })) : [], all = own.length ? weave(Z, own, worth) : Z; if (R.length || all.length) out.clock[p] = all;
+  }
+  if (V) {
+    const add = (k: 'soon' | 'now' | 'yest', L: Story[]) => { if (L.length) out.clock[k] = L; }; if (min >= end - 15 - soon && min < end) add('soon', safe(() => coming(V))); add('now', safe(() => happened(V, false))); add('yest', safe(() => happened(V, true)));
+    out.big = out.big.map((z) => { const v = V.ways(z, min >= end ? 'close' : 'day'); return v ? { ...z, v } : z; });
+  }
   return out;
 }
+/** A new kind of story that cannot be made is left out; the others go on. */
+const safe = <T,>(f: () => T[]): T[] => { try { return f(); } catch (e) { console.error('words', e); return []; } };
 const line = (n: string, p: number[] | null): Line | null => (p && p.length > 1 ? { n, p } : null), ok = (L: (Line | null)[]) => L.filter((l): l is Line => !!l);
 const tone = (v: number): Story['c'] => (way(v) > 0 ? 'g' : way(v) < 0 ? 'r' : 'w');
 

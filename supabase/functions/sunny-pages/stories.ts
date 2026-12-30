@@ -5,6 +5,7 @@
  * They are about the stock market and his companies, not about his account (Nik, 28 December): of his own, only the calls he sold,
  * once a day. The many stories about every other company and group are made by the function sunny-stories.
  */
+import type { Way } from './say.ts';
 import { booksOf, dayOf, money, nameOf, nyDate, nyParts, spanOf, sum, type Acct, type Leg, type Src } from './src.ts';
 import { ownMoney } from './forecast-sums.ts';
 import { closeOn, closes, context, num as word, quote, weekMove, type Ctx } from './blend-base.ts';
@@ -21,7 +22,7 @@ export interface Line { n: string; p: number[]; /** the number beside its end, w
 /** Two or three lines, never one: a number says little without another one beside it (Nik, 27 December). A flat level is not a second line.
     w = the words, c = the colour of the first line's end, o = the small label under its name, t = the tint between the first two lines,
     sp = where today is when the line goes on (dotted), mk = the word there, usd = cannot be told without his money, till = true only until then, n = its number rounded: only when that changes is it a new story, co = the company. */
-export interface Story { id: string; w: string; n?: number; co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; /** the kind of the clock's own stories, and the session it is about: on another day it says which, and the open tells only today's */ k?: string; day?: string }
+export interface Story { id: string; w: string; n?: number; co?: string; /** the small word above it, and why it matters to him */ a?: string; y?: string; c: 'g' | 'r' | 'y' | 'w'; l: Line[]; o?: string; t?: 1 | 'g' | 'r'; sp?: number; mk?: string; usd?: 1; till?: string; /** the kind of the clock's own stories, and the session it is about: on another day it says which, and the open tells only today's */ k?: string; day?: string; /** up to four ways to say it: [kind, headline, second sentence] */ v?: Way[]; /** just happened, yesterday, or coming up; and when it comes: [day, time] */ j?: 'now' | 'yest' | 'next'; nx?: [string, string] }
 export type Q = Story & { co2?: string; big?: number };
 /** The small word above a story: what it is about (Nik, 29 Dec 2026). The finder's stories get theirs in sunny-stories/above.ts, with the same words. These are about companies he owns, which is not said. */
 const KIND: Record<string, string> = Object.fromEntries(([['Fair value', '10 11 fair'], ['Earnings', '13 14 33 goal est sales'], ['Calls sold', '36 37'], ['Sectors', '17 30'], ['Volatility', '19'], ['Oil and gold', '27'], ['Overseas', '29'], ['Markets', '15 16 18 20 28 average dollar high'], ['Prices', '21 22 38 prices'], ['Interest rates', '23 25 26 mortgage'], ['Economy', '24 hired jobless late mood shops']] as const).flatMap(([a, L]) => L.split(' ').map((id) => [id, a])));

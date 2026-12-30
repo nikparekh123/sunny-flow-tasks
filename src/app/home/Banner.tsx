@@ -1,7 +1,7 @@
 // The first screen of Home: the big chart and the headline.
 import { useEffect, useMemo, useRef } from 'react';
 import { MINUS, full, usd } from '../lib/fmt';
-import { dayStory, isoOf, left, ny, phase, type Moment } from '../lib/days';
+import { dayStory, isoOf, left, next, ny, phase, W, WL, type Moment } from '../lib/days';
 import { ACCT_NAME, type Acct } from '../lib/state';
 import { NONE, type Heaps } from './deck';
 import { mountBanner, UP, type Banner as B, type Feed, type Line, type Story, type Turn } from './BannerChart';
@@ -27,11 +27,11 @@ function turns(d: any, acct: Acct, k: Part, now: Part, hide: boolean): Turn[] {
 /** The day is not normal: a holiday, an early close, or closed tomorrow. His own line stops at now and the rest stays empty. */
 function odd(d: any, m: Moment): Story | null {
   const s = dayStory(m); if (!s) return null;
-  const { k, di } = s, wk = d?.rest?.weekend ?? [0, 0], P: number[] = m === 'pre' ? [0, 0] : k === 'hol' ? wk : d?.rest?.day ?? wk, sp = m === 'pre' ? 0.04 : k === 'hol' ? 0.6 : k === 'early' ? 0.28 : m === 'post' ? 0.5 : 0.3;
+  const { k, di } = s, back = di.op ? `${WL[W.indexOf(di.op.slice(0, 3))]} at ${di.op.slice(4)}` : `${WL[next(ny()).getDay()]} at 9:30`, wk = d?.rest?.weekend ?? [0, 0], P: number[] = m === 'pre' ? [0, 0] : k === 'hol' ? wk : d?.rest?.day ?? wk, sp = m === 'pre' ? 0.04 : k === 'hol' ? 0.6 : k === 'early' ? 0.28 : m === 'post' ? 0.5 : 0.3;
   const l: Line = { n: 'You', p: [...P, P[P.length - 1]], x: [...P.map((_, i) => (i / (P.length - 1)) * sp), 1] }, op = di.op ?? '';
-  if (k === 'early') return { id: 'day', a: 'Market hours', w: 'Markets close early today, at 1:00 PM', c: 'w', l: [l], sp, mk: 'now', xd: { en: ['1:00 PM', 'closes'], band: [0.54, ''], stop: 0.54 } };
-  if (k === 'hol') return { id: 'day', a: 'Market hours', w: `Markets are closed today, ${di.n}`, c: 'w', l: [l], sp, mk: di.last, xd: { en: [op, 'opens again'], band: [0.6, 'Closed'] } };
-  return { id: 'day', a: 'Market hours', w: `Markets are closed ${di.w}, ${di.n}`, c: 'w', l: [l], sp, mk: m === 'post' ? 'close' : 'now', xd: { en: [op, 'opens again'], band: [0.5, 'Closed'] } };
+  if (k === 'early') return { id: 'day', a: 'Market hours', w: '', h: 'Markets close early today, at 1:00 PM', s: `They open again on ${back}.`, c: 'w', l: [l], sp, mk: 'now', xd: { en: ['1:00 PM', 'closes'], band: [0.54, ''], stop: 0.54 } };
+  if (k === 'hol') return { id: 'day', a: 'Market hours', w: '', h: `Markets are closed today, ${di.n}`, s: `They open again on ${back}.`, c: 'w', l: [l], sp, mk: di.last, xd: { en: [op, 'opens again'], band: [0.6, 'Closed'] } };
+  return { id: 'day', a: 'Market hours', w: '', h: `Markets are closed ${di.w}, ${di.n}`, s: `They open again on ${back}.`, c: 'w', l: [l], sp, mk: m === 'post' ? 'close' : 'now', xd: { en: [op, 'opens again'], band: [0.5, 'Closed'] } };
 }
 
 type Pack = { S?: Story[] } | null;
@@ -43,7 +43,7 @@ export default function Banner({ d, now, all, acct, m, at, hide }: { d: any; now
   const who = turns(d, acct, part(d, m), key(m), hide), heaps: Heaps = d ? { odd: day, home: ((d.rounds?.[m] as Story[]) ?? []).filter((s) => !s.old), now: now?.S ?? [], all: all?.S ?? [], clock: d.clock ?? {}, big: (d.big as Story[]) ?? [], at: d.at } : NONE;
   // a new part of the day starts with his account again
   feed.current = { key: `${m}${phase()}${acct}${hide ? 'h' : ''}${d ? '' : '-'}`, moment: m, turns: who, cd: m === 'open' ? left() : '', heaps };
-  useEffect(() => { const b = (mb.current = mountBanner(el.current!, () => feed.current!)); return () => { mb.current = null; b.stop(); }; }, []);
+  useEffect(() => { const b = (mb.current = mountBanner(el.current!, () => feed.current!)); if (import.meta.env.DEV) (el.current as any).banner = b; /* a check can jump to any moment */ return () => { mb.current = null; b.stop(); }; }, []);
   useEffect(() => { mb.current?.redraw(); });
   // the last ten minutes count down by the second
   useEffect(() => { if (m !== 'open') return; const id = setInterval(() => { const t = left(); if (feed.current && feed.current.cd !== t) { feed.current.cd = t; mb.current?.redraw(); } }, 1000); return () => clearInterval(id); }, [m]);
@@ -55,7 +55,7 @@ export default function Banner({ d, now, all, acct, m, at, hide }: { d: any; now
     sc.addEventListener('scroll', at, { passive: true }); at(); return () => sc.removeEventListener('scroll', at);
   }, []);
 
-  const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${[...(heaps.clock[phase()] ?? []).slice(0, 5), ...heaps.home.slice(0, 5), ...heaps.now.slice(0, 5)].filter((s) => !hide || !s.usd).map((s) => s.w.replace(/[{}]/g, '')).join('. ')}`;
-  // a click anywhere brings the next story; the dots under the chart are buttons of their own, so this is a group, not a button
-  return <div ref={el} role="group" aria-label={say} title="Click for the next one" onClick={() => mb.current?.next()} style={{ position: 'relative', width: '100%', height: `calc(100% + ${UP}px)`, marginTop: -UP, cursor: 'pointer', fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />;
+  const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${[...(heaps.clock[phase()] ?? []).slice(0, 5), ...heaps.home.slice(0, 5), ...heaps.now.slice(0, 5)].filter((s) => !hide || !s.usd).map((s) => (s.v?.[0] ?? ['', s.w, '']).slice(1).join(' ').replace(/[{}]/g, '')).join(' ')}`;
+  // nothing in a story can be pressed, only the dots under the chart (the design of 30 December)
+  return <div ref={el} role="group" aria-label={say} style={{ position: 'relative', width: '100%', height: `calc(100% + ${UP}px)`, marginTop: -UP, fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />;
 }

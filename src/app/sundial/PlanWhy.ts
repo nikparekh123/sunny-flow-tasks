@@ -6,10 +6,10 @@ import { cm } from './CalcModel';
 export const LIMIT = { low: 2, drop: 20, above: 15, under: 1, rise: 20 };
 /** As the package holds it: the last close, the year's low and high, the price 3 months ago, the 20, 50, 100 and 200‑day averages, analysts on average. */
 export type Look = [px: number, lo: number | null, hi: number | null, was: number | null, a20: number | null, a50: number | null, a100: number | null, a200: number | null, an: number | null];
-/** What $25,000 in each would do to his score, worked out once a day with the facts (supabase/functions/sunny-pages/score.ts): `d` in hundredths,
+/** What 100 shares of each would do to his score, worked out once a day with the facts (supabase/functions/sunny-pages/score.ts): `d` in hundredths,
  *  the twenty that help most, the twenty of those that dropped, and what all of a list do together. */
 export interface Score { d: Record<string, number>; top: string[]; drop: string[]; all: [number, number] }
-export interface LookPack { day: string; d: Record<string, Look>; sc?: Score }
+export interface LookPack { day: string; d: Record<string, Look>; s1?: Score }
 export interface Facts { px: number; lo: number | null; hi: number | null; m3: number | null; a: (number | null)[]; avg: (number | null)[]; an: number | null; up: number | null }
 
 const off = (px: number, v: number | null) => (v ? Math.round((px / v - 1) * 100) + 0 : null);

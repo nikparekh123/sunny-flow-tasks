@@ -106,21 +106,23 @@ function liveDay(s: Src, acct: 'S' | 'N', day: string): Day | null {
   for (const h of L) { const k = PART[h.leg], v = Number(h.made) || 0; p[k] += v; if (k === 'he') continue; const n = by.get(h.ticker) ?? { t: h.ticker, sh: 0, cb: 0, cs: 0, pb: 0, ps: 0 }; n[k] += v; by.set(h.ticker, n); }
   const { usd, parts } = settle(p); return { day, usd, hedge: parts.he, parts, names: [...by.values()], pct: own != null && own > 0 ? (usd / own) * 100 : null, own, closed: false };
 }
+/** A day of one account from IBKR's own record. Only asked for a day that is in it (`closedDay`). */
+export function reported(s: Src, acct: 'S' | 'N', day: string): Day {
+  const p = zero(), by = new Map<string, NameDay>();
+  for (const l of s.legDays) {
+    if (l[1] !== day || l[0] !== acct) continue;
+    const k = PART[l[3]], v = Number(l[8]) || 0;
+    p[k] += v;
+    if (k === 'he') continue;
+    const n = by.get(l[2]) ?? { t: l[2], sh: 0, cb: 0, cs: 0, pb: 0, ps: 0 };
+    n[k] += v; by.set(l[2], n);
+  }
+  const own = sum(s.accountDays.filter((d) => d.day === day && d.book_id === acct), (d) => d.start_value), { usd, parts } = settle(p);
+  return { day, usd, hedge: parts.he, parts, names: [...by.values()], pct: own > 0 ? (usd / own) * 100 : null, own: own || null, closed: true };
+}
 function bookDay(s: Src, acct: 'S' | 'N'): Day {
   const c = s.sd[acct].collar, day = c.sess as string, t = c.today;
-  if (closedDay(s, day, [acct])) {
-    const p = zero(), by = new Map<string, NameDay>();
-    for (const l of s.legDays) {
-      if (l[1] !== day || l[0] !== acct) continue;
-      const k = PART[l[3]], v = Number(l[8]) || 0;
-      p[k] += v;
-      if (k === 'he') continue;
-      const n = by.get(l[2]) ?? { t: l[2], sh: 0, cb: 0, cs: 0, pb: 0, ps: 0 };
-      n[k] += v; by.set(l[2], n);
-    }
-    const own = sum(s.accountDays.filter((d) => d.day === day && d.book_id === acct), (d) => d.start_value), { usd, parts } = settle(p);
-    return { day, usd, hedge: parts.he, parts, names: [...by.values()], pct: own > 0 ? (usd / own) * 100 : null, own: own || null, closed: true };
-  }
+  if (closedDay(s, day, [acct])) return reported(s, acct, day);
   // the live day: his account's own record. What each position is worth now, less IBKR's own value of it at the last close, plus the cash of the
   // day's trades, so the day begins exactly at the value IBKR closed with (Nik, 29 December: the same number on every page). Sundial's board
   // compares options with our own closing prices instead, which was up to one percent of the account off.

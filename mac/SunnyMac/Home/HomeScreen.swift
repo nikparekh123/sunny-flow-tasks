@@ -32,18 +32,19 @@ struct HomeScreen: View {
 }
 private struct Stage: View {
     let side: CGFloat, small: Bool
-    /** From the top of this part: the small word is the first text of the page, the chart begins 108 under it. */
-    private static let word = Dist.first - Dist.bar, pic = word + 108
+    /** From the top of this part: the account line is the first text of the page, the chart begins 115 under it. Neither ever moves (Nik, 30 December: Together on top, no title over a story). */
+    private static let word = Dist.first - Dist.bar, pic = word + 115
     @State private var h = HomeModel.shared
     @Environment(\.showing) private var showing
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
             // the chart is redrawn up to 120 times a second, in a part of the window of its own
-            Apart(v: DayChart(side: side, on: showing)).padding(.top, Self.pic).padding(.bottom, small ? 158 : 92).opacity(h.shown ? 1 : 0)
-            Head(side: side).padding(.top, Self.word).opacity(h.shown ? 1 : 0)
-            Marks().padding(.top, Self.word - 5).padding(.trailing, side).frame(maxWidth: .infinity, alignment: .trailing)
-            FootRow(cols: small ? 3 : 6).opacity(h.shown ? 1 : 0).padding(.horizontal, side).padding(.bottom, 28).frame(maxHeight: .infinity, alignment: .bottom)
+            Apart(v: DayChart(side: side, on: showing)).padding(.top, Self.pic).padding(.bottom, small ? 158 : 92).modifier(Fades())
+            AcctLine().padding(.top, Self.word).padding(.horizontal, side)
+            Head().padding(.top, Self.word + 34).padding(.horizontal, side)
+            Marks().padding(.top, Self.word - 3.5).padding(.trailing, side).frame(maxWidth: .infinity, alignment: .trailing)
+            FootRow(cols: small ? 3 : 6).modifier(Fades()).padding(.horizontal, side).padding(.bottom, 28).frame(maxHeight: .infinity, alignment: .bottom)
             Fresh(on: showing)
         }
         .accessibilityElement(children: .contain).accessibilityLabel("Your stories. Use the up and down arrow keys for the next one, left and right to move through it")
@@ -51,35 +52,30 @@ private struct Stage: View {
 }
 /** Listens for new numbers, by itself: nothing else is worked out again when they come. */
 private struct Fresh: View { let on: Bool; var body: some View { let s = Feeds.sig; Color.clear.frame(width: 0, height: 0).onChange(of: s, initial: true) { if on { HomeModel.shared.fresh() } }.onChange(of: on) { _, y in if y { HomeModel.shared.fresh() } } } }
-/** What it is about, the sentence and the line under it. They change with the hand, at once. */
-private struct Head: View {
-    let side: CGFloat
+/** Goes and comes with the story. */
+private struct Fades: ViewModifier {
     @State private var h = HomeModel.shared
-    @State private var over = false
+    func body(content: Content) -> some View { content.opacity(h.shown ? 1 : 0).animation(Move.go(.easeOut(duration: 0.22)), value: h.shown) }
+}
+/** The account and its day. It stays where it is from one story to the next; with the hand it says the time he went back to. */
+private struct AcctLine: View {
+    @State private var h = HomeModel.shared
     var body: some View {
-        let u = h.under, lead = h.lead, say = h.say
-        VStack(alignment: .leading, spacing: 6) {
-            Text(h.word.isEmpty ? " " : h.word).f(.note, C.mute).oneLine().frame(height: 18)
-            HStack(alignment: .center, spacing: 15) {
-                Text(Self.named(say)).f(.big).tint(C.ink).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
-                if lead != nil { Button { lead?.go() } label: { Glyph(d: "M1.500 1.500L7 7l-5.500 5.500", box: 14).stroke(over ? C.ink : C.mute, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 14, height: 14).offset(x: over ? 3 : 0).frame(width: 14, height: 36).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("Open what it is about") }
-            }.frame(height: 36).contentShape(Rectangle()).onTapGesture { lead?.go() }.onHover { over = $0 && lead != nil }.animation(Move.go(Move.ease(0.22)), value: over)
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(u.a).f(.text, u.then ? C.ink : C.mute); if !u.v.isEmpty { Text(u.v).f(.text, C.mute).rolls(u.v, by: u.n, on: !u.then && h.shown).padding(.leading, 9) }
-                if !u.made.isEmpty { Triangle(up: u.up).fill(u.up ? C.green : C.red).frame(width: 13, height: 11).padding(.leading, 9).alignmentGuide(.firstTextBaseline) { $0[.bottom] }; Text(u.made).f(.text, C.mute).rolls(u.made, on: !u.then && h.shown).padding(.leading, 5) }
-            }.oneLine().frame(height: 21)
-        }.padding(.horizontal, side)
+        let u = h.under
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(u.a).f(.text, u.then ? C.ink : C.mute); if !u.v.isEmpty { Text(u.v).f(.text, C.mute).rolls(u.v, by: u.n, on: !u.then).padding(.leading, 9) }
+            if !u.made.isEmpty { Triangle(up: u.up).fill(u.up ? C.green : C.red).frame(width: 13, height: 11).padding(.leading, 9).alignmentGuide(.firstTextBaseline) { $0[.bottom] }; Text(u.made).f(.text, C.mute).rolls(u.made, on: !u.then).padding(.leading, 5) }
+        }.oneLine().frame(height: 21)
     }
-    /** The names of his companies in the sentence open their pages. */
-    private static func named(_ s: String) -> AttributedString {
-        var a = AttributedString(s); guard let N = Book.model(AppState.shared.every)?.names else { return a }
-        for n in N where s.contains(n.nm) {
-            var from = a.startIndex; while from < a.endIndex, let r = a[from...].range(of: n.nm) {
-                let c = a.characters, before = r.lowerBound == a.startIndex ? nil : c[c.index(before: r.lowerBound)], after = r.upperBound == a.endIndex ? nil : c[r.upperBound]
-                if !(before?.isLetter ?? false), !(after?.isLetter ?? false) { a[r].link = URL(string: "sunny://company/\(n.t)") }; from = r.upperBound
-            }
+}
+/** The headline and the second sentence, or the account value between the stories. They change with the hand, at once. Nothing here opens anything. */
+private struct Head: View {
+    @State private var h = HomeModel.shared
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Group { if h.rest { Text(h.value > 0 ? Fmt.full(h.value) : " ").f(.big).rolls(Fmt.full(h.value), by: h.value) } else { Text(h.say).f(.big) } }.oneLine().frame(height: 36).modifier(Fades()).accessibilityAddTraits(.isHeader)
+            Text(h.also.isEmpty ? " " : h.also).f(.part, C.ink2, .r).oneLine().frame(height: 24).opacity(h.shown && h.more && !h.also.isEmpty ? 1 : 0).animation(Move.go(.easeInOut(duration: h.more ? 0.4 : 0.2)), value: h.more)
         }
-        return a
     }
 }
 /** One small mark for each story, in groups. Resting on one says what it is, a press shows it. */

@@ -7,6 +7,8 @@ import SwiftUI
 nonisolated enum Span: Equatable, Sendable {
     case day(Days.D), months(Int), days(Int), quarters(Int), since(Days.D), plain
     static func of(_ s: Story) -> Span {
+        // what just came out, or comes out soon: a year of its own readings, or the time its line really covers
+        if !s.j.isEmpty { let n = s.l.first?.p.count ?? 0; return [12, 13, 52, 53].contains(n) || (240...262).contains(n) ? .months(12) : .plain }
         if let d = s.day { return .day(d) }; let n = s.l.first { $0.p.count > 1 }?.p.count ?? 0
         guard let o = s.o else { return ["21", "22"].contains(s.id) ? .months(12) : ["23", "26"].contains(s.id) ? .months(3) : .plain }
         switch o {
@@ -48,10 +50,10 @@ struct Tale {
     struct Line {
         let n: String, c: Color, w: CGFloat; var dots = false, pop: Color? = nil, step = false; let v: [Double]
         /** a few real points: the number said is one of them, never one in between */ var real: [Double]? = nil
-        /** the words of its last number, where they are its own */ var last: String? = nil; var under = ""
+        /** the words of its last number, where they are its own */ var last: String? = nil; var under = ""; /** how far its real points go */ var upTo = 1.0
         let say: (Double) -> String
         func at(_ t: Double) -> Double { let x = min(1, max(0, t)) * Double(v.count - 1), i = min(v.count - 2, Int(x)); return step ? v[min(v.count - 1, Int(x + 1e-6))] : v[i] + (v[i + 1] - v[i]) * (x - Double(i)) }
-        func said(_ t: Double) -> String { if t > 0.995, let last { return last }; if let r = real { return say(r[min(r.count - 1, Int((min(1, max(0, t)) * Double(r.count - 1)).rounded()))]) }; return say(at(t)) }
+        func said(_ t: Double) -> String { if t > 0.995, let last { return last }; if let r = real { return say(r[min(r.count - 1, Int((min(1, max(0, t) / upTo) * Double(r.count - 1)).rounded()))]) }; return say(at(t)) }
     }
     static let n = 220
     var L: [Line] = [], end = 0.86, start = "", now = "", at: (Double) -> String = { _ in "" }
@@ -62,6 +64,8 @@ struct Tale {
     var soon: [(x: Double, n: String, t: String, c: Color)] = []
     // an unusual day: the hours that are cut off, and his own line up to now
     var cut = 0.0, cutName = "", stop = 1.0, band: (Double, String)? = nil, still = false
+    /** The day and the time it comes out: an open dot at the end. A thin ring on the point that just came out. */
+    var due: (String, String)? = nil, ring = false
 
     static func grid(_ f: (Double) -> Double) -> [Double] { (0...n).map { f(Double($0) / Double(n)) } }
     /** Readings five minutes apart meet without a corner. The first and the last stay exact. */
@@ -75,15 +79,16 @@ struct Tale {
         let pop: Color? = s.c == "g" ? C.green : s.c == "r" ? C.red : s.c == "y" ? C.yellow : nil
         let time = if case .day = sp { true } else { false }, plain = s.o.map { !["today", "now"].contains($0) && !$0.hasPrefix("in ") && !$0.hasPrefix("since ") && !$0.hasPrefix("past ") } ?? false
         L = few.enumerated().map { j, x in
-            Line(n: s.en != nil ? s.en!.1 : x.n, c: j == 0 ? C.ink : x.lev ? C.dim : C.ink2, w: j == 0 ? 2.25 : 1.25, dots: x.lev, pop: j == 0 ? pop : nil, v: Self.grid { x.at($0) },
-              real: x.p.count > 1 && x.p.count <= 14 && x.x == nil ? x.p : nil, last: s.en?.0 ?? (s.usd ? nil : x.v), under: j == 0 && plain ? s.o! : "",
+            Line(n: s.odd ? s.en!.1 : x.n, c: j == 0 ? C.ink : x.lev ? C.dim : C.ink2, w: j == 0 ? 2.25 : 1.25, dots: x.lev, pop: j == 0 ? pop : nil, v: Self.grid { x.at($0) },
+              real: s.open ? (x.p.count <= 15 ? Array(x.p.dropLast()) : nil) : x.p.count > 1 && x.p.count <= 14 && x.x == nil ? x.p : nil, last: s.odd ? s.en!.0 : s.usd ? nil : x.v, under: j == 0 && plain && s.j.isEmpty ? s.o! : "", upTo: s.open ? s.sp : 1,
               say: { v in s.usd && x.u == "K" ? Fmt.usd(v * 1000, plus: s.day != nil) : x.label(v) })
         }
         fill = s.t.isEmpty || few.count < 2 ? 0 : s.t == "1" ? -1 : 1; close = !unit.isEmpty && !(unit == "K" && (fill != 0 || s.day != nil))
         let last = s.day.map { d in d == Days.D(Days.now()) ? min(Days.length(d), max(1, Days.since(s.made ?? Days.now()))) : Days.length(d) } ?? 0
         start = sp.start; now = sp.now(last); at = { sp.at($0, last) }
+        if s.j == "now" { ring = true; now = "Today, \((s.o ?? "").split(separator: " ").first ?? "")" }; if s.j == "yest" { now = "Yesterday" }
         if time { let d = DayStore.shared.d; if let q = s.day, q == d.day, !d.over, last < Days.length(q) { end = 0.8; soon = Self.ahead(d) } }
-        if s.odd { cut = s.sp; cutName = s.mk ?? ""; stop = s.stop > 0 ? s.stop : 1; band = s.band; still = true; start = ""; now = ""; end = 0.86 } else if s.sp > 0 { cut = s.sp; cutName = s.mk ?? "today" }
+        if s.odd { cut = s.sp; cutName = s.mk ?? ""; stop = s.stop > 0 ? s.stop : 1; band = s.band; still = true; start = ""; now = ""; end = 0.86 } else if s.open { cut = s.sp; due = s.en; now = "Now" } else if s.sp > 0 { cut = s.sp; cutName = s.mk ?? "today" }
     }
 }
 
@@ -94,7 +99,7 @@ struct Mark: Identifiable {
 }
 enum Rack {
     /** The subjects of the world, in this order. */
-    private static let world = ["Markets", "Sectors", "Interest rates", "Prices", "Economy", "Oil and gold", "Overseas"]
+    private static let world = ["Just happened", "Yesterday", "Coming up", "Markets", "Sectors", "Interest rates", "Prices", "Economy", "Oil and gold", "Overseas"]
     private static let mine = ["Your account", "Your companies", "Your book", "Your goal", "This year", "Income", "Market hours"], calls = ["Calls sold", "The hedge", "Your hedge", "Delta", "Your bets"], money = ["Margin", "Interest", "Fees"]
     /** Which mark a story belongs to, and its group. The server's own words for the three charts that Sunny draws itself lead to those. */
     static func of(_ s: Story) -> (id: String, g: Int) {
@@ -106,7 +111,8 @@ enum Rack {
     }
     /** All the marks of this moment. The order never depends on what he has seen. */
     static func make(_ H: Heaps, _ a: Acct) -> [Mark] {
-        let own = (H.clock[AppState.shared.phase.rawValue] ?? []).filter { $0.day == Days.D(Days.now()) }, all = ((H.odd.map { [$0] } ?? []) + own + H.big + H.home + H.money + H.now + H.all).filter(Deck.holds).map(Deck.dated), day = DayStore.shared.d
+        let own = (H.clock[AppState.shared.phase.rawValue] ?? []).filter { !$0.j.isEmpty || $0.day == Days.D(Days.now()) }, news = ((H.clock["now"] ?? []) + (H.clock["yest"] ?? [])).filter { $0.till.map { $0 > Days.now() } ?? true }
+        let told = (news + own + H.big + H.home + H.money + H.now + H.all).filter { !$0.v.isEmpty }, all = ((H.odd.map { [$0] } ?? []) + told).filter(Deck.holds).map(Deck.dated), day = DayStore.shared.d
         var M: [String: Mark] = [:], order: [String] = []
         func put(_ id: String, _ g: Int, _ k: String, _ s: Story? = nil) { if M[id] == nil { M[id] = Mark(id: id, g: g, kind: k, pool: []); order.append(id) }; if let s, !M[id]!.pool.contains(where: { $0.id == s.id }) { M[id]!.pool.append(s) } }
         if day.ticks.count > 1 { put(Mark.index, 0, "The indexes") }
@@ -125,7 +131,7 @@ enum Rack {
         guard let s = line(spy, "SPY") else { return [] }; let b = s.p.last!
         return m.names.compactMap { p in
             guard !has.contains("co:" + p.t), !["SPY", "TLT", "QQQ", "IWM"].contains(p.t), let l = line(p, p.nm) else { return nil }; let v = l.p.last!, w = { (x: Double) in abs(x) < 0.5 ? "barely moved" : "\(x > 0 ? "rose" : "fell") \(Int(abs(x).rounded()) == 0 ? "a little" : "\(Int(abs(x).rounded()))%")" }
-            return Story(id: "month:" + p.t, w: "\(p.nm) \(w(v)) in a month, SPY \(w(b))", c: v < 0 ? "r" : "g", l: [l, s], o: "in a month", k: true, co: p.t, sig: "\(Int(v.rounded()))", a: "Your company")
+            let one = "\(p.nm) \(w(v)) in a month"; return Story(id: "month:" + p.t, w: one, c: v < 0 ? "r" : "g", l: [l, s], o: "in a month", k: true, co: p.t, sig: "\(Int(v.rounded()))", a: "Your company", v: [Way(by: "S", h: one, s: "SPY \(w(b)) in the same time.")])
         }
     }
 }

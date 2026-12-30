@@ -1,7 +1,9 @@
-// The big chart at the top of Home and the headline over it, as on the web: the same timing and the phone's own sizes.
-// The value rests with the account's own line. Then it is erased, a story is typed in its place, the value moves to the small
-// line and the lines grow. Ten stories run one into the next, then the value comes back, each time the next one's: Together,
-// Sunny, Nicolay. It never runs out: Deck picks the next story when one is needed. Every line is a real series.
+// The big chart at the top of Home and the words over it, as on the web: the same timing and the phone's own sizes. From top to
+// bottom: the account line, the headline, the second sentence, the chart. The account line, the first line of a story and the chart
+// never move: their places do not come from the story (Space). The value rests under the account line with
+// the account's own line in the chart. Then a story is typed, the value moves into the account line and the lines grow. Ten stories
+// run one into the next, then the value comes back, each time the next one's: Together, Sunny, Nicolay. Nothing in a story opens
+// anything; only the dots under the chart go to another one. Deck picks the next story when one is needed. Every line is a real series.
 // The clock only runs at full speed while something really moves: while a story is being read it looks a few times a second.
 import SwiftUI
 
@@ -36,13 +38,15 @@ nonisolated struct Series: Sendable {
         }
     }
 }
+/** One way to tell a story: its letter (R read, T trend, B behind it, Y your book, S beside, N next), the headline and the second sentence. */
+nonisolated struct Way: Sendable { let by: String, h: String, s: String }
 nonisolated struct Story: Sendable, Identifiable {
-    var id: String, w: String, c = "w", l: [Series], o: String? = nil, t = "", sp = 0.0, mk: String? = nil, usd = false, till: Date? = nil
+    var id: String, w: String, /** the way Deck took */ h = "", s = "", by = "", c = "w", l: [Series], o: String? = nil, t = "", sp = 0.0, mk: String? = nil, usd = false, till: Date? = nil
     /** The finder's: its subject, its company, the session it is about; `sig` changes when it counts as a new story. */
     var k = false, g: String? = nil, co: String? = nil, day: Days.D? = nil, sig = ""
-    /** The small word above it (Earnings), and that the company is on his list. */
-    var a = "", y = ""
-    var en: (String, String)? = nil, band: (Double, String)? = nil, stop = 0.0
+    /** The small word above it (Earnings), the ways to tell it, and: just happened (now), the morning after (yest), coming up (next) with its day and time. */
+    var a = "", v: [Way] = [], j = "", nx: (String, String)? = nil
+    var en: (String, String)? = nil, band: (Double, String)? = nil, stop = 0.0, open = false
     var odd: Bool { en != nil }
 }
 /** One account's turn at the top: its name, value, small line and own line. */
@@ -52,13 +56,13 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
 @Observable final class Banner {
     // what the words over the chart show
     private(set) var head = ""
+    /** The whole headline, and the second sentence. */
+    private(set) var says = ""
+    private(set) var also = ""
+    private(set) var alsoOn = false
     private(set) var headStory = false
     private(set) var caret = false
     private(set) var rolls = false
-    /** The kind of story over the headline, and how much of it is there. */
-    private(set) var kind = ""
-    private(set) var why = ""
-    private(set) var kindOn = false
     private(set) var wheel = "$0"
     private(set) var spin = 0
     private(set) var who = ""
@@ -72,13 +76,13 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
     private(set) var pic = 0
 
     @ObservationIgnored var feed = Feed() { didSet { if feed.key != was { start(); return }; if u < 2.9 { list = [] }   // the first story is picked anew until it starts: the numbers of now may just have come in
-        if list.isEmpty { u = min(u, 2); wake() } else if resting || Move.less { wake() } } }
+        if list.isEmpty { u = min(u, 2); wake() } else if resting || Move.less { pic += 1; wake() } } }
+    @ObservationIgnored var room = Space.at(362, 1) { didSet { if room != oldValue { cut = [:]; wake() } } }
     @ObservationIgnored private var was = "-"
     @ObservationIgnored private var list: [Story] = []
     @ObservationIgnored private var heard = -1
     @ObservationIgnored private var u = 0.0
     @ObservationIgnored private var last: CFTimeInterval = 0
-    @ObservationIgnored private var still = 0
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var held = false
     @ObservationIgnored private var resting = false
@@ -97,11 +101,9 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
         while t >= len(n) { t -= len(n); n += 1 }
         return (n, t + (first(n) ? 0 : S0))
     }
-    private func start() { was = feed.key; u = Debug.story == nil ? 0 : 10; still = 0; list = []; heard = -1; shownWheel = true; wake() }
+    private func start() { was = feed.key; u = Debug.story == nil ? 0 : 10; list = []; heard = -1; shownWheel = true; wake() }
     /** A story is chosen when it starts, so it always has the newest numbers. It stays in its place, so a press on a dot goes back to it. */
     private func story(_ n: Int) -> Story? { while list.count <= n { guard let s = Deck.next(feed.heaps, after: list, hide: feed.hide) else { return nil }; list.append(s) }; return list[n] }
-    /* less motion: each press shows the next thing as it stands. A value, ten stories, the next value, and so on */
-    private func stands() -> Int { let r = still % (Self.GR + 1); return still / (Self.GR + 1) * Self.GR + max(0, r - 1) }
 
     // ---- the clock ----
     func hold(_ on: Bool) { guard held != on else { return }; held = on; if on { link?.invalidate(); link = nil; last = 0 } else { wake() } }
@@ -110,44 +112,43 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
     private func tick(_ l: CADisplayLink) {
         let t = l.timestamp, dt = last > 0 ? min(0.4, t - last) : 0; last = t; u += dt
         let rm = Move.less, done = step(rm)
-        if rm || done { l.invalidate(); link = nil; resting = done; last = 0; return }
+        if done { l.invalidate(); link = nil; resting = done; last = 0; return }
         // 60 pictures a second while words are typed or lines grow, 12 while a story is read
         let q = st.q, moving = q < 9.4 && !(st.F1 && q < 2.9) || q > 13.9
-        let want: Float = moving ? 60 : 12
+        let want: Float = rm ? 4 : moving ? 60 : 12   // with less movement nothing is typed, so a few looks a second are enough
         if l.preferredFrameRateRange.preferred != want { l.preferredFrameRateRange = CAFrameRateRange(minimum: want, maximum: want, preferred: want) }
     }
     private func set<T: Equatable>(_ k: ReferenceWritableKeyPath<Banner, T>, _ v: T) { if self[keyPath: k] != v { self[keyPath: k] = v } }
     static func cash(_ v: Double) -> String { "$" + Fmt.com(v) }
-    /** How wide the small line may be on this phone. */
-    static var room: CGFloat = 362 { didSet { if room != oldValue { cut = [:] } } }
-    private static var cut: [String: String] = [:]
+    @ObservationIgnored private var cut: [String: String] = [:]
     /** The small line in one line: when it is too long the percent goes, never the account or a number. */
-    private static func fits(_ who: String, _ s: String) -> String {
+    private func fits(_ who: String, _ s: String) -> String {
         let k = who + "|" + s; if let c = cut[k] { return c }; if cut.count > 60 { cut = [:] }
-        let c = Type.width((who.isEmpty ? "" : who + "  ") + s, 16, .r) + 6 <= room ? s : s.noShare; cut[k] = c; return c
+        let c = Type.width((who.isEmpty ? "" : who + "  ") + s, room.line, .r) + 6 <= room.w ? s : s.noShare; cut[k] = c; return c
     }
 
     /** One moment of the story. True when nothing will move until the next press or a new number. */
     private func step(_ rm: Bool) -> Bool {
-        let S = feed, pos = Self.at(u), n = rm ? stands() : pos.0, GR = Self.GR, now = story(n)
-        let none = now == nil, over = none, q = rm ? (still % (GR + 1) != 0 && !none ? 11 : 1) : over ? 1 : pos.1, F1 = Self.first(n), F2 = Self.lastOf(n)
+        let S = feed, pos = Self.at(u), n = pos.0, GR = Self.GR, now = story(n), none = now == nil, over = none, F1 = Self.first(n), F2 = Self.lastOf(n)
+        // less movement: nothing is typed and nothing fades, everything is simply there or gone
+        let q = over ? 1 : !rm ? pos.1 : pos.1 < 3.35 ? (F1 ? 1 : 10) : pos.1 < 15.1 ? 10 : F2 ? 17 : 10
         let who0 = S.turns, T0 = who0[0], VG = who0[over ? 0 : (n / GR) % who0.count], VH = who0[(n / GR + 1) % who0.count], rests = F1 ? VG : F2 ? VH : T0
         if let now, q > 9.4, heard != n { heard = n; Deck.told(now) }   // the lines are there and the sentence is written: he has seen it
-        let N = now ?? Story(id: "", w: "", l: []), says = Self.full(Fmt.words(N.w)), num = S.hide ? nil : T0.value
+        let N = now ?? Story(id: "", w: "", l: []), says = Self.full(Fmt.words(N.h.isEmpty ? N.w : N.h)), num = S.hide ? nil : T0.value
         func worth(_ t: Turn) -> String { t.value.map { S.hide ? Fmt.dots : Self.cash($0) } ?? "" }
         // the headline: the value goes, the story is typed, and later the other way round
         let (words, isStory) = Self.swap(worth(VG), says, F2 ? worth(VH) : "", q, (3, 3.7, 14, 15.1, 14, 19)), tx = isStory || (!F2 && q > 14)
-        set(\.head, !tx && num != nil ? "" : words); set(\.headStory, tx)
-        // the kind of story comes with its first words and is gone before the next one starts. It never moves
-        let there = !over && !N.a.isEmpty && (rm ? tx : q > 3.7 && q < 14.1); if there { set(\.kind, N.a); set(\.why, N.y) }; set(\.kindOn, there)
+        set(\.says, says); set(\.head, !tx && num != nil ? "" : words); set(\.headStory, tx)
+        // the second sentence is there all at once, softly, when the headline is written. It leaves a little before the headline does
+        let more = !over && !N.s.isEmpty && tx && q < 13.9 && (q == 10 || q > 3.9 + Double(says.count) / 19); if tx, !alsoOn || more { set(\.also, Fmt.words(N.s)) }; set(\.alsoOn, more)
         let busy = !over && ((q > 3 && q < 6.4) || (q > 14 && q < 15.8)); set(\.caret, !(over || rm || q < 2.6 || q > 16.3) && (busy || q.truncatingRemainder(dividingBy: 1.1) < 0.6) && (tx || num == nil))
         let on = !tx && num != nil && (q < 3.35 || q > 14.9); if num != nil { let w = q < 9 ? worth(VG) : worth(VH); if on, !shownWheel, !rm { spin += 1 }; set(\.wheel, w) }; set(\.rolls, on); shownWheel = on
         set(\.who, T0.name.isEmpty ? "" : F1 && q < 3.35 ? VG.name : F2 && q > 14.6 ? VH.name : T0.name)
-        let small = Self.swap(VG.today, Self.fits(T0.name, "\(worth(T0))  \(T0.today)"), VH.today, F1 || q > 9 ? (F2 || q < 14 ? q : 9) : 9, (3, 3.7, 14.3, 15.1, 60, 40)).0
+        let small = Self.swap(VG.today, fits(T0.name, "\(worth(T0))  \(T0.today)"), VH.today, F1 || q > 9 ? (F2 || q < 14 ? q : 9) : 9, (3, 3.7, 14.3, 15.1, 60, 40)).0
         if let i = small.firstIndex(where: { $0 == "▲" || $0 == "▼" }) { set(\.before, String(small[..<i])); set(\.arrow, small[i] == "▲" ? 1 : -1); set(\.after, String(small[small.index(after: i)...])) } else { set(\.before, small); set(\.arrow, 0); set(\.after, "") }
         // the picture: only when it differs from the last one
         let prev = st; st = State(n: n, q: q, over: over, none: none, F1: F1, F2: F2, story: N, rests: rests, moment: S.moment)
-        let quiet = prev.n == n && prev.over == over && !rm && ((q > 9.35 && q < 13.95 && prev.q > 9.35) || (F1 && q < 3.35 && prev.q < 3.35 && prev.q > 0)); if !quiet { pic += 1 }
+        let quiet = prev.n == n && prev.over == over && (rm ? prev.q == q : (q > 9.35 && q < 13.95 && prev.q > 9.35) || (F1 && q < 3.35 && prev.q < 3.35 && prev.q > 0)); if !quiet { pic += 1 }
         set(\.dot, over ? -1 : n); let a = F1 ? 0 : Self.S0; set(\.fill, rm ? (q > 9 ? 1 : 0) : Ease.cl((q - a) / ((F2 ? Self.CY : Self.S1) - a)))
         return over || none
     }
@@ -160,22 +161,18 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
         func del(_ s: String, _ a: Double, _ cps: Double) -> String { String(s.prefix(max(0, s.count - max(0, Int((q - a) * cps))))) }
         if q < A.0 { return (o, false) }; if q < A.1 { return (del(o, A.0, A.4), false) }; if q < A.2 { return (add(nw, A.1, A.5), true) }; if q < A.3 { return (del(nw, A.2, 46), true) }; return (add(z, A.3, A.4), false)
     }
-    func next() {
-        guard !list.isEmpty else { return }; let (n, q) = Self.at(u)
-        if Move.less { still += 1 } else if Self.first(n), q < 2.9 { u += 2.9 - q } else if q < 14, !Self.lastOf(n) { u += 14 - q } else if Self.lastOf(n) { u += Self.CY - q + 2.4 }
-        wake()
-    }
-    func go(_ m: Int) { if Move.less { still = m / Self.GR * (Self.GR + 1) + m % Self.GR + 1 } else { u = Self.begin(m) + (Self.first(m) ? Self.S0 : 0) }; wake() }
+    /** A press on a dot goes to that story. */
+    func go(_ m: Int) { guard m >= 0, !list.isEmpty else { return }; u = Self.begin(m) + (Self.first(m) ? Self.S0 : 0); last = 0; wake() }
 
     // ---- the picture ----
-    private struct Tag { var x: CGFloat, y: CGFloat, a: Double, da: Double, n: String, v: String, q = "", old = false, cmp = false, dim = false, pop: Color? = nil, lit = 0.0, lx: CGFloat = 0, l: CGFloat = 0, rows: [String] = []; /** its number and every row under it */ var tall: CGFloat { 28 + 18 * CGFloat(rows.count) } }
-    static let TOP: CGFloat = 128, SIDE: CGFloat = 98
-    func paint(_ g: GraphicsContext, _ size: CGSize) {
+    private struct Tag { var x: CGFloat, y: CGFloat, a: Double, da: Double, n: String, v: String, q = "", old = false, cmp = false, dim = false, pop: Color? = nil, lit = 0.0, lx: CGFloat = 0, open = false, ring = false, l: CGFloat = 0, rows: [String] = []; /** its number and every row under it */ var tall: CGFloat { 28 + 18 * CGFloat(rows.count) } }
+    static let SIDE: CGFloat = 98
+    func paint(_ g: GraphicsContext, _ size: CGSize, top TOP: CGFloat) {
         let S = st, N = S.story, q = S.q, W = size.width, H = size.height, io = Ease.io, HI = C.ink; guard W > 100, H > 200 else { return }
         let all = N.l, few = Array(all.prefix(3)), cmp = all.count > 2 || !N.t.isEmpty || all.contains { $0.lev }, unit = all.first?.u ?? "", own = !unit.isEmpty || cmp || N.odd || N.k || N.o != nil
         let over = ["open": "today", "post": "today", "pre": "overnight", "weekend": "this week"][S.moment.rawValue]!
         let m = (S.F1 ? io((q - 3.4) / 1.9) : 1) * (S.F2 ? 1 - io((q - 14.1) / 1.5) : 1), k2 = (S.F1 ? 1 : io((q - 3.6) / 0.4)) * (S.F2 ? 1 : 1 - io((q - 14.1) / 0.9)), M2 = S.none ? 0 : m * k2, grow = q < 14 ? io((q - 3.7) / 5.6) : 1
-        let x0: CGFloat = 0, x1 = W - Self.SIDE, TOP = Self.TOP, bot = H - 34, tall = Double(bot - TOP), you = S.rests.you, f = Frame2(x0: x0, x1: x1, top: TOP - 20, bot: H)
+        let x0: CGFloat = 0, x1 = W - Self.SIDE, bot = H - 34, tall = Double(bot - TOP), you = S.rests.you, f = Frame2(x0: x0, x1: x1, top: TOP - 20, bot: H)
         func range(_ A: [Series], _ zero: Bool) -> (Double, Double) { var a = zero ? 0 : 1e12, b = zero ? 0 : -1e12; for s in A { for v in s.p { a = min(a, v); b = max(b, v) } }; return a > b ? (0, 0) : (a, b) }
         func fr(_ s: Double, _ un: Bool = false) -> Double { un ? 0.98 : max(0.7, min(1, 0.66 + s * 0.06)) }
         let R0 = range(you.map { [$0] } ?? [], true), R1 = own || you == nil ? R0 : range([you!] + few, true), a = Ease.mix(R0.0, R1.0, m), b = { $0 == 0 ? 0.01 : $0 }(Ease.mix(R0.1, R1.1, m)), h1 = tall * fr(b - a), t1 = Double(TOP) + (tall - h1) * 0.55
@@ -203,17 +200,22 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
             let old = s.lev, lit = io((grow - 0.8) / 0.2) * M2, pop: Color? = j > 0 ? nil : N.c == "g" ? C.green : N.c == "r" ? C.red : N.c == "y" ? C.yellow : nil, to = old ? 1 : min(N.stop > 0 ? N.stop : 1, max(0.002, grow)), sp = old ? 0 : N.sp
             var al = M2 * (j > 0 ? (old ? 0.5 : cmp ? [1, 0.7, 0.5][j] : 0.66) : 1); if old { al *= io(grow / 0.35) }
             let Yy = own ? YO : Y; var p = line(s, sp > 0 ? min(to, sp) : to, Yy, al: al, w: j > 0 && cmp ? 2 : 2.75, fill: old || !N.t.isEmpty || (cmp && j > 0) ? 0 : (j > 0 ? 0.03 : 0.1) * M2, neon: sp > 0 ? nil : pop, tail: lit, dots: old)
-            if sp > 0 { let nx = X(sp), ny = YO(s.at(sp)); if to > sp { p = line(s, to, YO, al: al * 0.9, w: 2.5, fill: 0, neon: nil, tail: 0, dots: true, from: sp) }; let na = io((grow - sp) / 0.12) * M2; if na > 0.01, j == 0 { g.fill(Ink.disc(nx, ny, 4), with: .color(HI.opacity(na))); var c = g; c.opacity = na; Ink.text(c, N.mk ?? "today", 15, .r, C.mute, x: nx + 9, y: ny + 22) } }
-            tags.append(Tag(x: p.x, y: p.y, a: M2 * io((grow - 0.86) / 0.14), da: al, n: N.en?.1 ?? (cmp ? s.n : "\(s.n), \(N.o ?? over)"), v: N.en?.0 ?? s.v ?? s.label(s.at(grow)), q: cmp && j == 0 && N.t.isEmpty ? N.o ?? (unit.isEmpty ? over : "now") : "", old: old, cmp: cmp, dim: cmp && j > 0, pop: pop, lit: lit, lx: N.stop > 0 ? p.x + 14 : 0))
+            if sp > 0 { let nx = X(sp), ny = YO(s.at(sp)); if to > sp { p = line(s, to, YO, al: al * 0.9, w: 2.5, fill: 0, neon: nil, tail: 0, dots: true, from: sp) }; let na = io((grow - sp) / 0.12) * M2; if na > 0.01, j == 0 { g.fill(Ink.disc(nx, ny, 4), with: .color(HI.opacity(na))); var c = g; c.opacity = na; Ink.text(c, N.mk ?? "today", 15, .r, C.mute, x: nx + 9, y: ny + 22); if N.open { let vt = s.v ?? s.label(s.at(sp)), hw = Type.width(vt, 18, .m) / 2, hit = stride(from: sp - 0.004, to: 0, by: -0.004).prefix { X($0) > nx - hw - 5 }.contains { q in let y = YO(s.at(q)); return y < ny - 8 && y > ny - 36 }; Ink.text(c, vt, 18, .m, HI, x: hit ? nx + 2 : nx, y: ny - 16, align: hit ? 0 : 0.5) /* never on the line: where it runs through that place the number begins at the dot */ } } }
+            tags.append(Tag(x: p.x, y: p.y, a: M2 * io((grow - 0.86) / 0.14), da: al, n: N.en?.1 ?? (cmp ? s.n : "\(s.n), \(N.o ?? over)"), v: N.en?.0 ?? s.v ?? s.label(s.at(grow)), q: cmp && j == 0 && N.t.isEmpty ? N.o ?? (unit.isEmpty ? over : "now") : "", old: old, cmp: cmp, dim: cmp && j > 0, pop: pop, lit: lit, lx: N.stop > 0 ? p.x + 14 : 0, open: N.open, ring: j == 0 && N.j == "now"))
         } }
-        for t in tags where t.da >= 0.01 && !t.old { Ink.dot(g, t.x, t.y, HI, al: t.da, neon: t.pop, lit: t.lit) }
+        for t in tags where t.da >= 0.01 && !t.old {
+            // the day it comes out: nothing is known yet
+            if t.open { if t.a > 0.01 { var c = g; c.opacity = t.a; c.fill(Ink.disc(t.x, t.y, 5.5), with: .color(C.page)); c.stroke(Ink.disc(t.x, t.y, 5.5), with: .color(HI), lineWidth: 1.75) }; continue }
+            if t.ring, t.lit > 0.01 { g.stroke(Ink.disc(t.x, t.y, 11), with: .color(HI.opacity(0.7 * t.lit)), lineWidth: 1.5) }   // the point that just came out
+            Ink.dot(g, t.x, t.y, HI, al: t.da, neon: t.pop, lit: t.lit)
+        }
         // the names at the ends of the lines keep clear of each other
         var P = tags.filter { $0.a > 0.01 }.sorted { $0.y < $1.y }
-        for i in P.indices { let t = P[i]; P[i].l = t.y; P[i].rows = Array((t.cmp ? [t.n, t.q] : t.n.components(separatedBy: ", ")).filter { !$0.isEmpty }.flatMap { Self.fold($0, W + 14 - (t.lx > 0 ? t.lx : x1 + 14)) }.prefix(4)) }   // a long name goes on in the next line, it is never cut
+        for i in P.indices { let t = P[i]; P[i].l = t.y; P[i].rows = Array((t.cmp ? [t.n, t.q] : t.n.components(separatedBy: ", ")).filter { !$0.isEmpty }.flatMap { Self.fold($0, W + 18 - (t.lx > 0 ? t.lx : x1 + 14)) }.prefix(4)) }   // a long name goes on in the next line, it is never cut
         if P.count > 1 { for _ in 0..<60 { for j in 1..<P.count { let ov = P[j - 1].tall * CGFloat(min(1, P[j].a * 1.6, P[j - 1].a * 1.6)) - (P[j].l - P[j - 1].l); if ov > 0 { P[j].l += ov / 2; P[j - 1].l -= ov / 2 } } } }
         if let z = P.last { let lo = z.l + z.tall - 22 - (H - 2); if lo > 0 { for i in P.indices { P[i].l -= lo } } }
         for t in P {
-            let lx = t.lx > 0 ? t.lx : x1 + 14; var c = g; c.opacity = t.a; Ink.text(c, t.v, 18, .m, t.dim ? C.ink2 : HI, x: lx, y: t.l + 1)
+            let lx = t.lx > 0 ? t.lx : x1 + 14; var c = g; c.opacity = t.a; Ink.text(c, t.v, t.open ? 15 : 18, .m, t.dim ? C.ink2 : HI, x: lx, y: t.l + 1)
             if let p = t.pop, t.lit > 0.01 { var d = g; d.opacity = t.a * t.lit; Ink.text(d, t.v, 18, .m, p, x: lx, y: t.l + 1) }
             for (i, s) in t.rows.enumerated() { Ink.text(c, s, 15, .r, C.mute, x: lx, y: t.l + 20 + CGFloat(i) * 18) }
         }

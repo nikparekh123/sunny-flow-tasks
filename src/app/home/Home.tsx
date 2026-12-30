@@ -11,7 +11,7 @@ export default function Home() {
   return (
     <div style={{ maxWidth: 1440, margin: '0 auto', padding: '104px 48px 112px', boxSizing: 'border-box' }}>
       <main style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <div data-stage="" style={{ marginTop: 8, marginBottom: 26, zIndex: 0, height: 'clamp(360px,calc(100vh - 236px),850px)' }}><Banner d={d} now={now} all={all} acct={acct} m={m} at={at} hide={hide} /></div>
+        <div data-stage="" style={{ marginTop: 8, marginBottom: 26, zIndex: 0, height: 'clamp(420px,calc(100vh - 236px),850px)' }}><Banner d={d} now={now} all={all} acct={acct} m={m} at={at} hide={hide} /></div>
         <SixNumbers d={d} acct={acct} />
         <SixPrices d={d} m={m} />
         <div style={{ position: 'relative', zIndex: 1, paddingTop: 40 }}><Blend acct={acct} moment={m} key={acct} /></div>

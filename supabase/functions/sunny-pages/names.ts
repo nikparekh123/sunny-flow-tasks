@@ -1,0 +1,1 @@
+../sunny-stories/names.ts

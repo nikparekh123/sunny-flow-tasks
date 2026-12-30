@@ -147,6 +147,7 @@ enum Extra {
             guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") ?? false }), let up = w.contentView?.superview else { return "?" }; var o: [String] = []
             func go(_ v: NSView, _ d: Int) { let f = v.convert(v.bounds, to: nil), y = w.frame.height - f.maxY; if d < 9, y < 80, v !== w.contentView { o.append(String(repeating: ".", count: d) + v.className.prefix(44) + " \(Int(f.minX)),\(Int(y)) \(Int(f.width))x\(Int(f.height))"); v.subviews.forEach { go($0, d + 1) } } }
             go(up, 0); return o.joined(separator: "\n")
+        case "home": let h = HomeModel.shared; return "more \(h.more) shown \(h.shown) rest \(h.rest) cur \(h.cur) t \(h.t) lines \(h.tale.L.map(\.n)) also [\(h.also)]"
         case "tall": return "\(Webs.shared.tall)"
         default: return "unknown"
         }

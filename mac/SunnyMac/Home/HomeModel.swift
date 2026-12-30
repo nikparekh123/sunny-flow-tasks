@@ -1,5 +1,6 @@
-// Home's big chart: which story stands there, the sentence over it, the numbers under it, and the hand that goes back in time through it. The stories
-// take turns by themselves, by the clock (Deck): never while the mouse is on the chart, and not for half a minute after he picked one.
+// Home's big chart: which story stands there, its two sentences, the numbers under it, and the hand that goes back in time through it. The stories
+// take turns by themselves, by the clock (Deck): never while the mouse is on the chart, and not for half a minute after he picked one. After every
+// five of them the account value stands there for four seconds, with the account's own day.
 import SwiftUI
 
 struct Foot: Equatable { let n: String, v: String, c: Color }
@@ -15,6 +16,11 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
     private(set) var tale = Tale()
     /** The old one fades before the new one draws itself. */
     private(set) var shown = true
+    /** The second sentence is there: a little after the first. */
+    private(set) var more = true
+    /** The account value stands in place of a story. */
+    private(set) var rest = false
+    @ObservationIgnored private var round = 0
     /** Where the hand is, 0 to 1. */
     private(set) var t = 1.0
     private(set) var g = 0.0
@@ -53,29 +59,32 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
         heaps = Feeds.make() ?? Heaps(); marks = Rack.make(heaps, app.acct); let other = acct != app.acct; acct = app.acct; if other { told = [] }
         guard let m = marks.first(where: { $0.id == cur }) else { if let f = marks.first { on = f.id; put(f, best(f)) }; return }
         if other { return put(m, m.pool.first { $0.id == s?.id } ?? best(m)) }
-        if let n = m.pool.first(where: { $0.id == s?.id }) { s = n }; tale = chart(m.id, s); stir += 1
+        if let n = m.pool.first(where: { $0.id == s?.id }) { s = Deck.tell(n, after: told, keep: s?.by) }; tale = chart(m.id, s); stir += 1
     }
     /** Of the stories of one company or one subject: one he has not seen, else the first. */
     private func best(_ m: Mark) -> Story? { m.pool.first { Deck.fresh($0) } ?? m.pool.first }
     /** A mark he pressed. Pressed again it goes on to the next story about the same. */
     func pick(_ id: String) {
-        guard let m = marks.first(where: { $0.id == id }) else { return }; hold(Self.picked)
-        if id != on { return show(m, best(m)) }; guard m.pool.count > 1, let i = m.pool.firstIndex(where: { $0.id == s?.id }) else { return }
+        guard let m = marks.first(where: { $0.id == id }) else { return }; hold(Self.picked); round = 0
+        if id != on || rest { return show(m, best(m)) }; guard m.pool.count > 1, let i = m.pool.firstIndex(where: { $0.id == s?.id }) else { return }
         let L = m.pool[(i + 1)...] + m.pool[..<i]; show(m, L.first { Deck.fresh($0) } ?? L.first)
     }
     /** The mark before or after. */
     func step(_ k: Int) { guard !marks.isEmpty else { return }; let i = marks.firstIndex { $0.id == on } ?? 0; pick(marks[(i + k + marks.count) % marks.count].id) }
     /** Margin, Interest and Fees further down the page. False when there is no such story. */
     func ask(_ kind: String) -> Bool { guard let m = marks.first(where: { $0.id == "money:" + kind }) else { return false }; up += 1; hold(Self.picked); if m.id != on { show(m, best(m)) }; return true }
-    private func show(_ m: Mark, _ st: Story?) {
-        on = m.id; turn += 1; let k = turn; if Move.less { return put(m, st) }
-        withAnimation(.easeOut(duration: 0.22)) { shown = false }
-        Task { try? await Task.sleep(for: .seconds(0.2)); guard k == turn else { return }; put(m, st); withAnimation(.easeOut(duration: 0.22)) { shown = true } }
+    private func show(_ m: Mark, _ st: Story?, value: Bool = false) {
+        on = m.id; turn += 1; let k = turn; if Move.less { return put(m, st, value: value) }
+        shown = false   // every part fades by itself (Fades); it is gone before the next one comes, so no fade is ever turned around halfway
+        Task { try? await Task.sleep(for: .seconds(0.24)); guard k == turn else { return }; put(m, st, value: value); try? await Task.sleep(for: .seconds(0.02)); if k == turn { shown = true } }
     }
-    private func put(_ m: Mark, _ st: Story?) {
-        cur = m.id; s = st; tale = chart(m.id, st); t = 1; to = 1; g = Move.less ? 1 : 0; hot = nil; ring = nil; hand = false; stir += 1
-        let x = st ?? Story(id: m.id, w: "", l: [], a: m.kind); told.append(x); if told.count > 200 { told.removeFirst(80) }; if st != nil { Deck.told(x) }
+    private func put(_ m: Mark, _ st0: Story?, value: Bool = false) {
+        let st = st0.map { Deck.tell($0, after: told) }
+        cur = m.id; s = st; rest = value; tale = chart(m.id, st); t = 1; to = 1; g = Move.less ? 1 : 0; hot = nil; ring = nil; hand = false; stir += 1
+        soon?.cancel(); more = Move.less; if !Move.less { soon = Task { try? await Task.sleep(for: .seconds(0.52)); if !Task.isCancelled { more = true } } }
+        if value { return }; let x = st ?? Story(id: m.id, w: "", l: [], a: m.kind); told.append(x); if told.count > 200 { told.removeFirst(80) }; if st != nil { Deck.told(x) }
     }
+    @ObservationIgnored private var soon: Task<Void, Never>?
     func hold(_ sec: Double) { next = Date().addingTimeInterval(sec) }
     /** While Home is on screen: a look a second whether it is time for the next one. */
     func run() async {
@@ -83,7 +92,8 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1), tolerance: .milliseconds(200)); if Task.isCancelled || Move.less { continue }
             guard Date() >= next else { continue }; if here || !(Debug.url != nil || NSApp.occlusionState.contains(.visible)) || far { hold(4); continue }
-            later(); hold(Self.each)
+            round += 1; if round % 5 == 0, !rest, let m = marks.first(where: { $0.id == Mark.index }) { show(m, nil, value: true); hold(4); continue }
+            if rest { round = 0 }; later(); hold(Self.each)
         }
     }
     private func later() {
@@ -92,7 +102,7 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
         if let m = marks.first(where: { $0.id == Mark.accounts }) { let w = words(m.id, 1); H.home.insert(Story(id: m.id, w: w, l: [], k: true, day: d.day, sig: w, a: m.kind), at: 0) }
         H.home += marks.filter { $0.g == 3 }.flatMap(\.pool)
         if let f = L.first, f.id == Mark.index, let y = (H.clock[P.rawValue] ?? []).first(where: { $0.id.hasSuffix(":you") }) { L[0] = y }   // the day begins with the indexes: that was his account's own story
-        for _ in 0..<6 { guard let n = Deck.next(H, after: L, hide: app.hidden, phase: P) else { return }; let k = Rack.of(n).id; if k != cur || n.id != s?.id, let m = marks.first(where: { $0.id == k }), k != cur || m.pool.count > 1 { return show(m, [Mark.index, Mark.accounts, Mark.time].contains(k) ? nil : n) }; L.append(n) }
+        for _ in 0..<6 { guard let n = Deck.next(H, after: L, hide: app.hidden, phase: P) else { return }; let k = Rack.of(n).id; if rest || k != cur || n.id != s?.id, let m = marks.first(where: { $0.id == k }), rest || k != cur || m.pool.count > 1 { return show(m, [Mark.index, Mark.accounts, Mark.time].contains(k) ? nil : n) }; L.append(n) }
     }
 
     // ---- moving ----
@@ -104,13 +114,13 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
         return mv
     }
     /** The mouse goes back in time with the chart. */
-    func set(_ x: Double) { if tale.still || tale.L.isEmpty { return }; hand = true; lit(nil); if ring != nil { ring = nil }; let x = min(1, max(0, x)), y = x > 0.985 ? 1 : x; if y != to { to = y; stir += 1 } }
+    func set(_ x: Double) { if tale.still || tale.L.isEmpty { return }; hand = true; lit(nil); if ring != nil { ring = nil }; let x = min(1, max(0, x)), y = x > (tale.due != nil ? tale.cut - 0.008 : 0.985) ? 1 : x; if y != to { to = y; stir += 1 } }
     /** On the right of the line: back to now, and what is there lights up. */
     func right(_ line: Int?, _ r: String?) { if to != 1 { to = 1; stir += 1 }; lit(line); if ring != r { ring = r; stir += 1 } }
     func leave() { hand = false; right(nil, nil); here = false; if next < Date().addingTimeInterval(4) { hold(4) } }
     func lit(_ j: Int?) { if hot != j { hot = j; stir += 1 } }
     /** With the arrow keys, 4% at a time. */
-    func key(_ dir: Int) { if tale.still { return }; hand = false; hold(Self.picked); let x = min(1, max(0, to + Double(dir) * 0.04)); to = x > 0.985 ? 1 : x; stir += 1 }
+    func key(_ dir: Int) { if tale.still { return }; hand = false; hold(Self.picked); let top = tale.due != nil ? tale.cut : 1, x = min(1, max(0, min(to, top) + Double(dir) * 0.04)); to = x > (top < 1 ? top - 0.008 : 0.985) ? 1 : x; stir += 1 }
 
     // ---- the three charts from his own numbers ----
     private func chart(_ id: String, _ st: Story?) -> Tale {
@@ -147,10 +157,9 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
     /** "today", or "on Monday" while the last full day stands there. */
     private var when: String { past ? "on \(Days.wlong[d.day.w])" : "today" }
     private var past: Bool { d.day != Days.D(Days.now()) }
-    var word: String { if let s { return s.a + (s.y.isEmpty ? "" : " · " + s.y) }; return marks.first { $0.id == cur }?.kind ?? "" }
     private static func one(_ v: Double) -> Double { let x = (v * 10).rounded() / 10; return x == 0 ? 0 : x }
     static func full(_ s: String) -> String { s.isEmpty || ".!?".contains(s.last!) ? s : s + "." }
-    var say: String { if let s { return Self.full(Fmt.words(s.w)) }; return marks.isEmpty ? (DayStore.shared.none ? "The day shows here from the next open." : " ") : words(cur, t) }
+    var say: String { if let s { return Self.full(Fmt.words(s.h.isEmpty ? s.w : s.h)) }; return marks.isEmpty ? (DayStore.shared.none ? "The day shows here from the next open." : " ") : words(cur, t) }
     /** The sentence of one of the three, at a moment. */
     private func words(_ id: String, _ t: Double) -> String {
         let T = id == cur ? tale : chart(id, nil), live = t > 0.995, were = past || !live; guard T.L.count > 1 else { return " " }
@@ -165,7 +174,7 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
             if t < 0.02 { return "Both start at zero." }
             let x = Self.one(T.L[0].at(t)), y = Self.one(T.L[1].at(t)), a = x >= y, hi = T.L[a ? 0 : 1].n, lo = T.L[a ? 1 : 0].n, u = max(x, y), z = min(x, y), be = were ? "was" : "is", end = live && past ? " \(when)." : "."
             if x == y { return "\(T.L[0].n) and \(T.L[1].n) \(were ? "were" : "are") level" + end }
-            return (u > 0 && z < 0 ? "\(hi) \(be) up while \(lo) \(be) down" : z >= 0 ? "\(hi) \(be) up more than \(lo)" : "\(lo) \(be) down more than \(hi)") + end
+            return (u > 0 && z < 0 ? "\(hi) \(be) up, \(lo) \(be) down" : z >= 0 ? "\(hi) \(be) up more than \(lo)" : "\(lo) \(be) down more than \(hi)") + end
         default:
             let s = T.L[0].at(t), y = s - T.L[1].at(t), mon = Days.mlong[date(t).m - 1]
             if s <= 0 { return "The first calls were just sold." }
@@ -173,11 +182,27 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
             return y >= 0 ? "By \(mon), \(Fmt.usd(y)) of the \(Fmt.usd(s)) was yours." : "In \(mon), the calls cost \(Fmt.usd(-y)) more than you sold them for."
         }
     }
-    /** Under the sentence: the account and today, or the time he went back to. */
+    /** The second sentence. For the three charts Sunny draws itself it is about now, so it steps back while the hand is at another moment. */
+    var also: String {
+        if rest { return "" }; if let s { return Fmt.words(s.s) }; guard live, tale.L.count > 1 else { return "" }; let H = heaps
+        func does(_ l: Tale.Line) -> String { let v = Self.one(l.at(1)); return "\(l.n == "You" ? past ? "You were" : "You are" : "\(l.n) \(past ? "was" : "is")") \(v == 0 ? "level" : "\(v > 0 ? "up" : "down") \(Fmt.fix(abs(v), 1))%")" }
+        switch cur {
+        case Mark.index:
+            if !past, let t = H.at, Days.now().timeIntervalSince(t) < 600, let w = (H.clock[app.phase.rawValue] ?? []).first(where: { $0.id.hasSuffix(":you") })?.v.first(where: { $0.by == "B" }) { return Fmt.words(w.s) }
+            return tale.L.first { $0.n == "QQQ" }.map { "\(does(tale.L[0])), \(does($0))." } ?? ""
+        case Mark.accounts: return "\(does(tale.L[0])), \(does(tale.L[1]))."
+        case Mark.time:
+            let s = tale.L[0].at(1), y = s - tale.L[1].at(1); if s <= 0 { return "" }
+            if let w = H.home.first(where: { $0.id == "36" })?.v.first(where: { $0.by == "T" }), w.h.contains("against") == (y < 0) { return Fmt.words(w.s) }
+            return y >= 0 ? "They are worth \(Fmt.usd(s - y)) now." : "You sold them for \(Fmt.usd(s))."
+        default: return ""
+        }
+    }
+    /** Over the sentence: the account and today, or the time he went back to. */
     struct Under: Equatable { let a: String, v: String, n: Double, up: Bool, made: String, then: Bool }
     var under: Under {
         let who = app.acct.name
-        if live { let v = made, x = value; return Under(a: who, v: x > 0 ? Fmt.full(x) : "", n: x, up: v >= 0, made: d.ticks.count < 2 ? "" : "\(Fmt.usd(abs(v))) \(when)", then: false) }
+        if live { let v = made, x = value; return Under(a: who, v: x > 0 && !rest ? Fmt.full(x) : "", n: x, up: v >= 0, made: d.ticks.count < 2 ? "" : "\(Fmt.usd(abs(v))) \(when)", then: false) }
         if cur == Mark.index { let v = d.made(t * d.last); return Under(a: tale.at(t), v: Fmt.full(d.base + v), n: 0, up: v >= 0, made: "\(Fmt.usd(abs(v))) at that moment", then: true) }
         return Under(a: tale.at(t).isEmpty ? " " : tale.at(t), v: "", n: 0, up: true, made: "", then: true)
     }
@@ -192,9 +217,9 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
     }
     var lead: Lead? { marks.first { $0.id == cur }.flatMap { Lead.of($0, s) } }
     /** What a mark says when the mouse rests on it. */
-    func tip(_ m: Mark) -> (String, String) { if let x = m.id == cur ? s : best(m) { return (x.a, Self.full(Fmt.words(x.w))) }; return (m.kind, words(m.id, 1)) }
+    func tip(_ m: Mark) -> (String, String) { if let x = m.id == cur ? s : best(m) { return (x.a, Self.full(Fmt.words(!x.h.isEmpty ? x.h : x.v.first?.h ?? x.w))) }; return (m.kind, words(m.id, 1)) }
     /** What "Copy the numbers" takes. */
-    func lines() -> [[String]] { [[say], [under.a, under.v, (under.up ? "+" : Fmt.minus) + under.made]] + foot.map { [$0.n, $0.v] } + Six.rows(home, app.acct).map { [$0.0, $0.1, $0.2] } }
+    func lines() -> [[String]] { [[say, also], [under.a, under.v, (under.up ? "+" : Fmt.minus) + under.made]] + foot.map { [$0.n, $0.v] } + Six.rows(home, app.acct).map { [$0.0, $0.1, $0.2] } }
     /** For the menu bar's small line: today at 81 even points. */
     var spark: [Double] { let d = DayStore.shared.all, c = Curve(d.ticks.map { ($0.m, $0.made) }); return (0...80).map { c.at(Double($0) / 80 * d.last) } }
 }

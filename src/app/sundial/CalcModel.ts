@@ -82,8 +82,8 @@ export const needOf = (h: Hedge, P: number[], q: Row, Q: number) => {
   if (top < -25_000) for (let n = 100; n <= 5000 && top < -24_000; n += 100) for (const v of n <= h.short ? [n, -n] : [n]) { const y = at(v); if (y > top && (top < -25_000 || y >= -24_000)) { top = y; x = v; } }
   return x;
 };
-/** The shares $25,000 buys: whole ones, from 100 on in tens. The list of Planner is worked out with the same number (score.ts on the server). */
-export const EACH = 25_000, sharesFor = (px: number) => { const n = EACH / px; return n >= 100 ? Math.round(n / 10) * 10 : Math.max(1, Math.round(n)); };
+/** What a pick starts with (Nik, 30 December 2026). The numbers beside the companies stand for the same 100 shares (score.ts on the server, `lot`). */
+export const LOT = 100;
 export interface Pick { t: string; n: string; S: number; r: Row; put: Put | null; none: boolean; sh: number; pu: number }
 export function planBook(p: Pack, rows: Pick[]) {
   const P = p.plan!, I = new Map(P.ts.map((t, i) => [t, i])), N = P.ts.length, q = unpack(P.q), base = new Map(P.rb), extra = new Map(rows.map((r) => [r.t, r.r])), kept = new Map<string, number>();

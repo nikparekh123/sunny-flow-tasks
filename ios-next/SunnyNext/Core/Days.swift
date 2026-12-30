@@ -2,7 +2,7 @@
 import Foundation
 
 nonisolated enum Moment: String, Sendable { case pre, open, post, weekend }
-nonisolated enum Phase: String, Sendable { case pre, first, open, day, mid, close, rest }
+nonisolated enum Phase: String, Sendable { case pre, first, open, day, mid, late, soon, close, rest }
 
 nonisolated enum Days {
     static let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/New_York")!; c.locale = Locale(identifier: "en_US_POSIX"); return c }()
@@ -67,7 +67,7 @@ nonisolated enum Days {
     static func phase(_ t: Date = now()) -> Phase {
         let m = moment(t), n = mins(t), end = early(D(t)) ? 780 : 960, half = (570 + end) / 2
         switch m { case .pre: return .pre; case .weekend: return .rest; case .post: return n >= end && n < end + 20 ? .close : .rest
-        case .open: return n < 575 ? .first : n < 600 ? .open : n >= half - 15 && n < half ? .mid : .day }
+        case .open: return n < 575 ? .first : n < 600 ? .open : n >= half - 15 && n < half ? .mid : n >= end - 15 ? .soon : n >= end - 30 ? .late : .day }
     }
     /** "closes in 9:42" in the last ten minutes, else nothing. */
     static func left(_ t: Date = now()) -> String {

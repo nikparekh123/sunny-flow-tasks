@@ -8,6 +8,7 @@ import { paths } from './stories-who.ts';
 import { short } from './stories-phone.ts';
 import { byClock } from './stories-clock.ts';
 import { moneyStories } from './stories-money.ts';
+import { voice } from './stories-words.ts';
 /** Before the open the clock tells these itself (the futures, Asia and Europe, oil and gold, the day's numbers): only the older apps still take them from the rounds. */
 const PRE = new Set(['24', '25', '27', '28', '29']);
 
@@ -37,10 +38,12 @@ export const home: Build = (s, a) => {
   const B = books.map(of), cell = (f: (r: ReturnType<typeof of>) => number | null, all?: (r: ReturnType<typeof of>) => number) => ({ v: Math.round(sum(B, f as any)), ...(two ? { S: Math.round(f(B[0]) ?? 0), N: Math.round(f(B[1]) ?? 0) } : all ? { all: Math.round(all(B[0])) } : {}) });
   const stats = { since: md(B[0].start), realized: cell((r) => r.realized[0], (r) => r.realized[1]), open: cell((r) => r.open), tv: cell((r) => r.tv), margin: cell((r) => r.margin), interest: cell((r) => r.interest[0], (r) => r.interest[1]), fees: cell((r) => r.fees[0], (r) => r.fees[1]) };
 
+  // the sentences in two parts (`v`). When they cannot be made the stories go out as they were
+  const V = (() => { try { return voice(s, a, x); } catch (e) { console.error('words', e); return null; } })(), words = <T,>(f: (v: typeof V) => T): T => { try { return f(V); } catch (e) { console.error('words', e); return f(null); } };
   // the phone's short words go beside the long ones
-  const each = (R: Record<string, { id: string; w: string }[]>, old?: Set<string>) => Object.fromEntries(Object.entries(R).map(([m, L]) => [m, L.map((q) => { const pw = short(q.w); return { ...q, ...(pw ? { pw } : {}), ...(old?.has(q.id) ? { old: 1 } : {}) }; })])), told = byClock(s, a, x), goal = rounds[x.mo]?.[0];
+  const each = (R: Record<string, { id: string; w: string }[]>, old?: Set<string>) => Object.fromEntries(Object.entries(R).map(([m, L]) => [m, L.map((q) => { const pw = short(q.w); return { ...q, ...(pw ? { pw } : {}), ...(old?.has(q.id) ? { old: 1 } : {}) }; })])), told = words((V) => byClock(s, a, x, V)), goal = rounds[x.mo]?.[0];
   if (goal?.id === 'goal') told.big.unshift({ ...goal, k: 'goal', day: x.day });   // a goal reached today comes before what moved
-  return { at: s.now, mo: x.mo, sess, accts, line, rest, ...(who ? { who } : {}), stats, money: moneyStories(s, a, x), ix: row(s, sess, x.today, x.mo), rounds: each(rounds, x.mo === 'pre' && told.clock.pre ? PRE : undefined), clock: each(told.clock), big: each({ big: told.big }).big };
+  return { at: s.now, mo: x.mo, sess, accts, line, rest, ...(who ? { who } : {}), stats, money: moneyStories(s, a, x), ix: row(s, sess, x.today, x.mo), rounds: each(words((V) => (V ? Object.fromEntries(Object.entries(rounds).map(([m, L]) => [m, L.map((q) => { const v = V.ways(q); return v ? { ...q, v } : q; })])) : rounds)), x.mo === 'pre' && told.clock.pre ? PRE : undefined), clock: each(told.clock), big: each({ big: told.big }).big };
 };
 
 /** Six prices for the part of the day: [name, price, change, kind of change]. The change is a percent, in points for the 10-year rate. */

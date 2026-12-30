@@ -8,7 +8,7 @@ import { price, strike, usd } from '../lib/fmt';
 import { useApp, type Acct } from '../lib/state';
 import { st, useCss } from '../ui/style';
 import { C } from '../ui/tokens';
-import { and, cm, EACH, planBook, sharesFor, unpack, type Pack, type Pick, type Plan, type Put } from './CalcModel';
+import { and, cm, LOT, planBook, unpack, type Pack, type Pick, type Plan, type Put } from './CalcModel';
 import { FOOT, HAIR, RING } from './FcHedge';
 import { Head, Pm } from './FcWhatIf';
 import { CSS, Shape, inner, wrap } from './Forecast';
@@ -18,6 +18,7 @@ import { at, beside, dollars, facts, GROUPS, said as whySaid, short, upper, why 
 
 const TRK = 'rgba(255,255,255,.1)', HI = 'rgba(255,255,255,.06)', VEIL = 'rgba(255,255,255,.08)', bare: CSSProperties = { all: 'unset', cursor: 'pointer', boxSizing: 'border-box' };
 const col = (n: number): CSSProperties => ({ display: 'flex', flexDirection: 'column', gap: n }), t13 = { fontSize: 13, lineHeight: '18px' } as const, t12 = { fontSize: 12, lineHeight: '16px' } as const;
+const BIG: CSSProperties = { fontSize: 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em' };
 interface Row { t: string; n: string; sh: number; pu: number }
 interface Item { t: string; n: string; ind: string; px?: number; y?: Why | null; /** what it does to the score, in hundredths */ d?: number }
 /** Two funds he looks at beside the companies: they are not on the list in the database. */
@@ -28,12 +29,13 @@ const WIDE = `.cq-hz{container-type:inline-size}
 .cq-hs{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:32px;row-gap:22px;padding:20px 30px 22px}
 .cq-hi{display:grid;grid-template-columns:124px 124px;gap:8px}
 .cq-hf{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:16px}
+.cq-sh{transition:opacity .3s ease,box-shadow .2s ease}.cq-sh:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}.cq-sh:focus-within{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}.cq-sh input:focus-visible{outline:none!important}
 @container (max-width:880px){.cq-ht{grid-template-columns:minmax(0,1fr) 250px;column-gap:40px}.cq-hs{grid-template-columns:auto auto;justify-content:space-between}.cq-hf{grid-row:2;grid-column:1/-1}}`;
 /** What the market data answered for a ticker: its price, a put, and a year of moves by date. */
 interface Live { s: 'busy' | 'ok' | 'gone' | 'down'; S?: number; put?: Put | null; note?: string | null; r?: Record<string, number> }
 
 // ---- what stays while the site is open ----
-const KEEP = 'sunny.planner', MINE = 'sunny.planner.added', live = new Map<string, Live>(), subs = new Set<() => void>();
+const KEEP = 'sunny.planner.100', MINE = 'sunny.planner.added', live = new Map<string, Live>(), subs = new Set<() => void>();
 const load = <T,>(k: string, s: Storage): T[] => { try { return JSON.parse(s.getItem(k) ?? '[]'); } catch { return []; } }, save = (k: string, v: unknown, s: Storage) => { try { s.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 const put = (t: string, v: Live) => { live.set(t, v); subs.forEach((f) => f()); };
 const call = async (body: Record<string, unknown>) => { const { data, error } = await supabase.functions.invoke('sundial', { body }); if (error) throw error; return data as any; };
@@ -84,12 +86,12 @@ function Body({ p, plan, extra, look, now }: { p: Pack; plan: Plan; extra: [stri
   const items = useMemo(() => { const L = plan.list.map(([t, n, ind]) => ({ t, n: said(t, n, ind), ind })), has = new Set(L.map((x) => x.t)); for (const [t, n, ind] of [...extra, ...(look ? FUNDS.map(([t, n, i]) => [t, said(t, n, i), i]) : [])]) if (!has.has(t)) { has.add(t); L.push({ t, n, ind }); } return [...L, ...mine.filter((x) => !has.has(x[0])).map(([t, n]) => ({ t, n, ind: 'Added by you' }))].sort((a, b) => (a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1)); }, [plan, mine, extra, look]);
   // why to look at each: worked out once for the day's facts and kept while he looks, so a new price never moves a row
   const kept = useRef<{ k: LookPack | null; m: Map<string, Why | null> }>({ k: null, m: new Map() }); if (kept.current.k?.day !== look?.day || kept.current.k == null) kept.current = { k: look, m: new Map() };
-  const list = useMemo(() => (look ? items.map((x): Item => { const m = kept.current.m, L = look.d[x.t]; if (!m.has(x.t)) m.set(x.t, whyOf(facts(L, plan.px[x.t]))); return { ...x, px: plan.px[x.t] ?? L?.[0], y: m.get(x.t), d: look.sc?.d[x.t] }; }) : items), [items, look, plan]);
+  const list = useMemo(() => (look ? items.map((x): Item => { const m = kept.current.m, L = look.d[x.t]; if (!m.has(x.t)) m.set(x.t, whyOf(facts(L, plan.px[x.t]))); return { ...x, px: plan.px[x.t] ?? L?.[0], y: m.get(x.t), d: look.s1?.d[x.t] }; }) : items), [items, look, plan]);
   // a pick asks for a live price and a put; the score itself is ready at once when its year of prices is here
   const need = rows.map((r) => r.t).join(' ');
   useEffect(() => { for (const r of rows) if (!FX || !plan.r[r.t] || !plan.put[r.t]) void ask(r.t, r.n); }, [need, plan]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pick = useRef((x: Item, fresh?: boolean) => {
-    setRows((R) => (R.some((r) => r.t === x.t) ? R.filter((r) => r.t !== x.t) : [x.d != null && x.px ? { t: x.t, n: x.n, sh: sharesFor(x.px), pu: Math.floor(sharesFor(x.px) / 100) } : { t: x.t, n: x.n, sh: 100, pu: 1 }, ...R]));
+    setRows((R) => (R.some((r) => r.t === x.t) ? R.filter((r) => r.t !== x.t) : [{ t: x.t, n: x.n, sh: LOT, pu: 1 }, ...R]));
     if (fresh) { setMine((M) => { const N: [string, string][] = M.some((m) => m[0] === x.t) ? M : [...M, [x.t, x.n]]; save(MINE, N, localStorage); return N; }); say(x.t); }
   }).current;
 
@@ -104,7 +106,7 @@ function Body({ p, plan, extra, look, now }: { p: Pack; plan: Plan; extra: [stri
   const who = good.length > 3 ? `${good.slice(0, 2).map((x) => x.n).join(', ')} and ${good.length - 2} more` : and(good.map((x) => x.n)), more = 'Higher is better: more bets that don’t move together.', one = good.length < 2;
   const words = !good.length ? `${n ? 'Working it out. ' : 'Nothing picked yet. '}${more}` : d >= 0.02 ? `${one ? 'It helps' : 'Together they help'}. It was ${was}. ${more}` : d <= -0.02 ? `${one ? 'It hurts' : 'Together they hurt'}. It was ${was}. ${more}` : `Barely moves it. It was ${was}.`;
   const size = (m: number) => ({ v: B.asked + m > 0 ? `${cm(B.asked + m)} delta` : 'None', s: B.asked + m > 0 ? (m ? `of QQQ, now ${B.asked ? cm(B.asked) : 'none'}` : 'of QQQ, no change') : 'needed, no change' });
-  const upd = (t: string, k: 'sh' | 'pu', by: number) => setRows((R) => R.map((r) => (r.t === t ? { ...r, [k]: k === 'pu' ? Math.max(0, r.pu + by) : Math.max(-(Math.round(held.get(t)?.sh ?? 0)), r.sh + by) } : r)));
+  const upd = (t: string, by: number) => setRows((R) => R.map((r) => (r.t === t ? { ...r, pu: Math.max(0, r.pu + by) } : r))), type = (t: string, sh: number) => setRows((R) => R.map((r) => (r.t === t ? { ...r, sh } : r)));
   const top = Math.max(...p.drivers.filter((x) => x.k === 'bet' && !x.own).map((x) => x.w ?? 0)), nm = (t: string) => held.get(t)?.n ?? t;
 
   const card = ({ r, k, w, days }: (typeof ready)[number]) => {
@@ -118,11 +120,10 @@ function Body({ p, plan, extra, look, now }: { p: Pack; plan: Plan; extra: [stri
       { l: 'Cost', v: usd(c.cost), s: P ? `${usd(c.puts)} of it puts` : k!.none ? 'no put listed' : w?.s === 'busy' ? 'looking up the put' : 'put price not in yet' },
       { l: 'Most it can lose', v: usd(c.most), s: P && r.pu > 0 && cov < 1 && r.sh > 0 ? `${Math.round(cov * 100)}% has a put` : P && r.pu > 0 ? `no put: ${usd(bareUsd)}` : 'with no put' },
       { l: 'Worst day', v: usd(c.worst, true), s: `now ${usd(B.worst0, true)}` }, { l: 'Hedge size', v: z!.v, s: z!.s }];
-    const step = (l: string, v: string, key: 'sh' | 'pu', by: number, off: boolean, tip?: string) => <span title={tip} style={{ ...col(4), minWidth: 0, padding: 10, borderRadius: 14, background: VEIL, opacity: off ? 0.5 : 1, transition: 'opacity .3s ease' }}>
-      <span style={{ ...t12, whiteSpace: 'nowrap', color: C.mute }}>{l}</span>
-      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        {[-1, 1].map((s) => { const b = <button key={s} type="button" disabled={off} aria-label={`${s < 0 ? 'Fewer' : 'More'} ${l.toLowerCase()} of ${r.n}`} onClick={() => upd(r.t, key, s * by)} style={{ ...bare, flex: 'none', width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: VEIL, cursor: off ? 'default' : 'pointer' }}><Pm up={s > 0} /></button>; return s < 0 ? [b, <span key="v" aria-live="polite" style={{ fontSize: v.length > 5 ? 15 : 18, lineHeight: '24px', fontWeight: 600, letterSpacing: '-.015em' }}>{v}</span>] : b; })}
-      </span></span>;
+    const box = (l: string, off: boolean, x: ReactNode, tip?: string) => <span title={tip} style={{ ...col(4), minWidth: 0, padding: 10, borderRadius: 14, background: VEIL, opacity: off ? 0.5 : 1, transition: 'opacity .3s ease' }}><span style={{ ...t12, whiteSpace: 'nowrap', color: C.mute }}>{l}</span>{x}</span>;
+    const puts = wait && k ? '0' : String(k ? k.pu : r.pu), putBox = box('Puts', !P, <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      {[-1, 1].map((s) => { const b = <button key={s} type="button" disabled={!P} aria-label={`${s < 0 ? 'Fewer' : 'More'} puts of ${r.n}`} onClick={() => upd(r.t, s)} style={{ ...bare, flex: 'none', width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: VEIL, cursor: P ? 'pointer' : 'default' }}><Pm up={s > 0} /></button>; return s < 0 ? [b, <span key="v" aria-live="polite" style={BIG}>{puts}</span>] : b; })}
+    </span>, P ? `${strike(P.K)} put, ${mdy(P.ex)}, ${price(P.mid)} a share` : undefined);
     // the company itself: its year, its last 3 months, analysts and averages, at the price on this card
     const y = whyOf(facts(look?.d[r.t], k?.S)), f = y?.f, year = f && f.lo != null && f.hi != null ? f : null, px = k?.S ?? f?.px;
     const W: [string, string, string, string?][] = !f ? [] : [...(f.m3 == null ? [] : [['Last 3 months', pct0(f.m3), tone0(f.m3)] as [string, string, string]]), ...(f.an == null ? [] : [['Analysts, on average', `${f.an >= 100 ? `$${cm(Math.round(f.an))}` : `$${f.an.toFixed(f.an < 20 ? 2 : 0)}`}, ${pct0(f.up!)}`, tone0(f.up!), C.gain] as [string, string, string, string]]), ...[20, 50, 100, 200].flatMap((d, i) => (f.a[i] == null ? [] : [[`${d}-day average`, upper(beside(f.a[i]!)), C.ink, d === 200 ? C.mute : undefined] as [string, string, string, string?]]))];
@@ -149,7 +150,7 @@ function Body({ p, plan, extra, look, now }: { p: Pack; plan: Plan; extra: [stri
         </div>
       </div>
       <div className="cq-hs" style={{ background: FOOT }}>
-        <span className="cq-hi">{step('Shares', `${r.sh > 0 ? '+' : r.sh < 0 ? '−' : ''}${cm(Math.abs(r.sh))}`, 'sh', 100, !k)}{step('Puts', wait && k ? '0' : String(k ? k.pu : r.pu), 'pu', 1, !P, P ? `${strike(P.K)} put, ${mdy(P.ex)}, ${price(P.mid)} a share` : undefined)}</span>
+        <span className="cq-hi"><Shares n={r.n} sh={r.sh} off={!k} low={-Math.round(H?.sh ?? 0)} set={(v) => type(r.t, v)} />{putBox}</span>
         <span className="cq-hf">{F.map((x) => small(x.l, x.v, x.s))}</span>
         {small('Real bets after', c ? c.rb.toFixed(2) : '', `now ${was}${c ? ` · ${dd < 0 ? '−' : '+'}${Math.abs(dd).toFixed(2)}` : ''}`)}
       </div>
@@ -158,7 +159,7 @@ function Body({ p, plan, extra, look, now }: { p: Pack; plan: Plan; extra: [stri
 
   const S = B.all ? size(B.all.more) : null;
   return <div style={{ display: 'flex', gap: 40, alignItems: 'stretch' }}>
-    <List items={list} look={!!look} sc={look?.sc} now={B.now} held={held} on={need} pick={pick} note={added} />
+    <List items={list} look={!!look} sc={look?.s1} now={B.now} held={held} on={need} pick={pick} note={added} />
     <div style={{ flex: 1, minWidth: 0, ...col(24), paddingTop: 12 }}>
       <div aria-hidden="true" style={{ display: n ? 'block' : 'none', opacity: stuck ? 1 : 0, visibility: stuck ? 'visible' : 'hidden', transition: 'opacity .22s ease', position: 'sticky', top: 48, zIndex: 2, height: 0, marginBottom: -24 }}>
         <div style={{ boxSizing: 'border-box', height: 60, display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px 0 0', background: C.page, borderBottom: `1px solid ${HAIR}`, whiteSpace: 'nowrap' }}>
@@ -184,6 +185,17 @@ const sg = (v: number) => `${v >= 0.005 ? '+' : v <= -0.005 ? '−' : ''}${Math.
 const X = ({ size, w }: { size: number; w: number }) => <svg width={size} height={size} viewBox="0 0 10 10" aria-hidden="true" style={{ display: 'block' }}><path d="M1 1l8 8M9 1L1 9" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: w, strokeLinecap: 'round' }} /></svg>;
 
 /** The list: find by name, ticker or industry. What it does not hold is looked up in the market by itself. */
+/** How many shares: he types it. The score follows while he types; Return or leaving the field ends it, and an empty field goes back to 100. Less than none only for a company he holds. */
+function Shares({ n, sh, off, low, set }: { n: string; sh: number; off: boolean; low: number; set: (v: number) => void }) {
+  const [x, setX] = useState<string | null>(null), read = (s: string) => Math.min(999_999, Math.max(low, Math.round(Number(s)) || 0));
+  return <label className="cq-sh" style={{ ...col(4), minWidth: 0, padding: 10, borderRadius: 14, background: VEIL, opacity: off ? 0.5 : 1, cursor: off ? 'default' : 'text' }}>
+    <span style={{ ...t12, whiteSpace: 'nowrap', color: C.mute }}>Shares</span>
+    <input type="text" inputMode={low < 0 ? 'text' : 'numeric'} autoComplete="off" disabled={off} aria-label={`Shares of ${n}`} value={x ?? `${sh < 0 ? '−' : ''}${cm(Math.abs(sh))}`} style={{ all: 'unset', ...BIG, display: 'block', width: '100%', minWidth: 0, boxSizing: 'border-box' }}
+      onFocus={(e) => { setX(String(sh)); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
+      onChange={(e) => { const s = e.target.value.replace('−', '-').replace(low < 0 ? /(?!^-)[^0-9]/g : /[^0-9]/g, '').slice(0, 7); setX(s); if (/\d/.test(s)) set(read(s)); }}
+      onBlur={() => { if (!/\d/.test(x ?? '')) set(LOT); setX(null); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
+  </label>;
+}
 const List = memo(function List({ items, look, sc, now, held, on, pick, note }: { items: Item[]; look: boolean; sc?: Score; now: number; held: Map<string, unknown>; on: string; pick: (x: Item, fresh?: boolean) => void; note: string }) {
   const [q, setQ] = useState(''), [own, setBy] = useState<Order | null>(null), by: Order = own ?? (look ? 'why' : 'az'), [far, setFar] = useState<{ q: string; s: 'busy' | 'ok' | 'down'; L: Item[] } | null>(null), box = useRef<HTMLDivElement>(null), [drop, setDrop] = useState(false);
   const k = plain(q).trim(), set = new Set(on ? on.split(' ') : []), H = useMemo(() => items.map((x) => plain(`${x.n} ${x.t} ${x.ind}`)), [items]);
@@ -222,7 +234,7 @@ const List = memo(function List({ items, look, sc, now, held, on, pick, note }: 
     <div ref={box} onKeyDown={(e) => move(e)} style={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'none', paddingBottom: 28, WebkitMaskImage: 'linear-gradient(#000 calc(100% - 44px),transparent)', maskImage: 'linear-gradient(#000 calc(100% - 44px),transparent)' }}>
       {H20 && <div role="group" aria-label="Helps your score">{head('Helps your score', H20.length)}
         <div style={{ ...col(12), padding: '0 24px 10px', ...t13, color: C.mute }}>
-          <span style={{ textWrap: 'pretty' }}>What ${cm(EACH)} of each adds to your {now.toFixed(2)}.{H20.length > 1 ? ` All ${H20.length} together: ${(now + gain / 100).toFixed(2)}.` : ''}</span>
+          <span style={{ textWrap: 'pretty' }}>What {LOT} shares of each adds to your {now.toFixed(2)}.{H20.length > 1 ? ` All ${H20.length} together: ${(now + gain / 100).toFixed(2)}.` : ''}</span>
           {!!help?.[1].length && <button type="button" aria-pressed={drop} onClick={() => setDrop(!drop)} style={{ ...bare, alignSelf: 'flex-start', height: 30, display: 'flex', alignItems: 'center', padding: '0 14px', borderRadius: 999, background: drop ? C.ink : VEIL, color: drop ? C.page : C.ink, transition: 'background .2s ease,color .2s ease' }}>Dropped 20% or more</button>}
         </div>{H20.map((x) => line(x, false, true, drop))}</div>}
       {groups.map(([h, L], g) => <div key={`${by}${h}`} role="group" aria-label={h}>{head(h, by === 'why' ? L.length : undefined)}{Array.from({ length: Math.ceil(L.length / FEW) }, (_, i) => <Some key={L[i * FEW].t} high={Math.min(FEW, L.length - i * FEW) * (look ? ROW : 42)} first={g + i < 2} box={box}>{() => L.slice(i * FEW, i * FEW + FEW).map((x) => line(x, false, !(by === 'why' && h === GROUPS[3])))}</Some>)}</div>)}

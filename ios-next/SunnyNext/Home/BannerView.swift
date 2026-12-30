@@ -2,52 +2,78 @@
 // of the engine, so a moving line never redraws the words and a blinking caret never redraws the lines.
 import SwiftUI
 
+/** Where the words over the chart stand, at this width and his text size (Nik, 30 December: the account line on top, no title over the
+    story). Together stands first, under it the story in two lines and two lines at every text size (66 and 90 letters at the normal one),
+    then the chart. All three have one place for every story. With larger text Deck takes a way to tell it that fits (`fits`). */
+struct Space: Equatable {
+    let w: CGFloat, ts: CGFloat, line: CGFloat, lineH: CGFloat, yHead: CGFloat, yValue: CGFloat, top: CGFloat
+    static let yLine: CGFloat = -9, HEAD: CGFloat = 20, SAY: CGFloat = 15, tHead: CGFloat = -0.015, tSay: CGFloat = -0.005
+    static func size(_ s: CGFloat, _ ts: CGFloat) -> CGFloat { (s * ts * 2).rounded() / 2 }
+    private static var made: [String: Space] = [:]
+    static func at(_ w: CGFloat, _ ts: CGFloat) -> Space {
+        let k = "\(w)|\(ts)"; if let r = made[k] { return r }
+        let h = (24 * ts).rounded(), y = yLine + h + 14, a = y + 2 * (26 * ts).rounded() + 8 + 2 * (21 * ts).rounded()
+        let r = Space(w: w, ts: ts, line: size(15, ts), lineH: h, yHead: y, yValue: yLine + h + 6, top: a + 40); made[k] = r; return r
+    }
+    /** The places on Home right now. */
+    static var now = Space.at(362, 1)
+    /** This headline with this second sentence stands in the room there is. */
+    func fits(_ h: String, _ s: String) -> Bool {
+        func n(_ t: String, _ z: CGFloat, _ wt: Type.W, _ tr: CGFloat) -> CGFloat { t.isEmpty ? 0 : CGFloat(Self.fold(Banner.full(t), Self.size(z, ts), wt, tr, w).components(separatedBy: "\n").count) }
+        let a = (26 * ts).rounded(), b = (21 * ts).rounded(); return n(h, Self.HEAD, .m, Self.tHead) * a + n(s, Self.SAY, .r, Self.tSay) * b <= 2 * a + 2 * b
+    }
+    /** The text in its lines, all about as long: a new line stands in place of a space, so every letter keeps its number. */
+    private static var folds: [String: String] = [:]
+    static func fold(_ t: String, _ s: CGFloat, _ wt: Type.W, _ tr: CGFloat, _ w: CGFloat) -> String {
+        let k = "\(w)|\(s)|\(t)"; if let f = folds[k] { return f }; if folds.count > 300 { folds = [:] }
+        let W = t.components(separatedBy: " ")
+        func wrap(_ w: CGFloat) -> [String] { var r: [String] = [], cur = ""; for x in W { let n = cur.isEmpty ? x : cur + " " + x; if cur.isEmpty || Type.width(n, s, wt, track: tr) <= w { cur = n } else { r.append(cur); cur = x } }; r.append(cur); return r }
+        var best = wrap(w); if best.count > 1 { let n = best.count; var lo = w * 0.3, hi = w; for _ in 0..<9 { let m = (lo + hi) / 2, L = wrap(m); if L.count <= n, L.allSatisfy({ Type.width($0, s, wt, track: tr) <= m }) { hi = m; best = L } else { lo = m } } }
+        let f = best.joined(separator: "\n"); folds[k] = f; return f
+    }
+}
 struct BannerView: View {
-    let b: Banner
+    let b: Banner, r: Space
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Picture(b: b)
-            Kind(b: b).padding(.leading, 20).offset(y: -18)   // clear of a headline in two lines too
-            VStack(alignment: .leading, spacing: 0) { Headline(b: b); SmallLine(b: b) }.padding(.horizontal, 20)
+            Picture(b: b, top: r.top)
+            Words(b: b, r: r).padding(.leading, 20).offset(y: r.yHead)
+            Value(b: b).padding(.leading, 20).offset(y: r.yValue)
+            SmallLine(b: b, r: r).padding(.horizontal, 20).offset(y: Space.yLine)
             Dots(b: b).padding(.leading, 20).frame(maxHeight: .infinity, alignment: .bottomLeading)
         }
     }
 }
 private struct Picture: View {
-    let b: Banner
-    var body: some View { let k = b.pic; Canvas(rendersAsynchronously: false) { g, z in _ = k; var c = g; c.translateBy(x: 20, y: 0); b.paint(c, CGSize(width: z.width - 40, height: z.height)) }.accessibilityHidden(true) }
+    let b: Banner, top: CGFloat
+    var body: some View { let k = b.pic; Canvas(rendersAsynchronously: false) { g, z in _ = k; var c = g; c.translateBy(x: 20, y: 0); b.paint(c, CGSize(width: z.width - 40, height: z.height), top: top) }.accessibilityHidden(true) }
 }
-/** What the story is about, over the headline: "Earnings · on your list". Always in the same place. */
-private struct Kind: View {
-    let b: Banner
+/** The headline as it is typed, and under it the second sentence. What is not typed yet stands there unseen, so no word ever jumps to the next line. */
+private struct Words: View {
+    let b: Banner, r: Space
     var body: some View {
-        Text(b.kind + (b.why.isEmpty ? "" : " · " + b.why)).font(Type.font(15, .r)).foregroundStyle(C.mute)
-            .oneLine().frame(height: 20).opacity(b.kindOn ? 1 : 0).animation(Move.go(.easeOut(duration: 0.35)), value: b.kindOn).accessibilityHidden(true)
+        let s = Space.size(Space.HEAD, r.ts), h = (26 * r.ts).rounded(), full = Space.fold(b.says, s, .m, Space.tHead, r.w), n = b.headStory ? b.head.count : 0, typed = full.prefix(n)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Self.part(typed, full.dropFirst(n))).home(Space.HEAD, .m, 26, tr: Space.tHead).fixedSize().overlay(alignment: .topLeading) { Caret(b: b, typed: String(typed), s: s, h: h) }
+            if !b.also.isEmpty { Text(Space.fold(b.also, Space.size(Space.SAY, r.ts), .r, Space.tSay, r.w)).home(Space.SAY, .r, 21, tr: Space.tSay, C.ink2).fixedSize().opacity(b.alsoOn ? 1 : 0).animation(Move.go(.easeInOut(duration: b.alsoOn ? 0.6 : 0.35)), value: b.alsoOn) }
+        }.frame(width: r.w, alignment: .leading).accessibilityHidden(true)
+    }
+    private static func part(_ a: Substring, _ z: Substring) -> AttributedString { var r = AttributedString(String(z)); r.foregroundColor = .clear; return AttributedString(String(a)) + r }
+}
+private struct Caret: View {
+    let b: Banner, typed: String, s: CGFloat, h: CGFloat
+    var body: some View {
+        let L = (typed.hasSuffix("\n") ? String(typed.dropLast()) : typed).components(separatedBy: "\n")
+        Rectangle().fill(C.mute).frame(width: 1.5, height: (s * 0.92).rounded()).offset(x: Type.width(L.last ?? "", s, .m, track: Space.tHead) + 4, y: CGFloat(L.count - 1) * h + h / 2 - s * 0.436).opacity(b.caret && b.headStory ? 1 : 0)
     }
 }
-/** The account value on its wheels, or the story as it is typed. Long words get smaller, then go on in a second line. */
-private struct Headline: View {
+/** The account value on its wheels, right under the account line. Dots when the amounts are hidden. */
+private struct Value: View {
     let b: Banner
-    private static var fits: [String: CGFloat] = [:]
-    /** The size for the whole sentence, so it does not shrink while it is typed. */
-    static func size(_ full: String, _ w: CGFloat) -> CGFloat {
-        let k = "\(Int(w))|\(full)"; if let s = fits[k] { return s }
-        let one = Type.width(full, 30, .m, track: -0.02), s = min(30, (30 * (w - 8) / max(1, one)).rounded(.down)); fits[k] = s; return s
-    }
     var body: some View {
-        GeometryReader { g in
-            let w = g.size.width, full = b.st.none ? b.head : Banner.full(Fmt.words(b.st.story.w)), z = b.headStory ? Self.size(full, w) : 50
-            ZStack(alignment: .leading) {
-                if b.headStory && z < 22 {
-                    (Text(b.head) + Text(b.caret ? "\u{2009}|" : "").foregroundStyle(C.mute)).font(Type.font(22, .m)).tracking(-0.44).lineHeight(.exact(points: 27)).foregroundStyle(C.ink).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                } else {
-                    HStack(spacing: 4) {
-                        Text(b.head).font(Type.font(z, .m)).tracking(-(b.headStory ? 0.02 : 0.03) * z).foregroundStyle(C.ink).lineLimit(1).fixedSize()
-                        Rectangle().fill(C.mute).frame(width: 1.5, height: b.headStory ? 30 : 36).opacity(b.caret ? 1 : 0)
-                    }
-                }
-                Wheels(text: b.wheel, spin: b.spin).opacity(b.rolls ? 1 : 0)
-            }.frame(width: w, height: 60, alignment: .leading)
+        ZStack(alignment: .leading) {
+            if !b.headStory, !b.rolls { Text(b.head).font(Type.font(50, .m)).tracking(-1.5).foregroundStyle(C.ink).oneLine() }
+            Wheels(text: b.wheel, spin: b.spin).opacity(b.rolls ? 1 : 0).animation(Move.go(.easeOut(duration: 0.35)), value: b.rolls)
         }.frame(height: 60).accessibilityHidden(true)
     }
 }
@@ -90,15 +116,19 @@ private struct Wheel: View, Animatable {
 }
 /** "Together  $1,192,665 ▼ $1.8K today": only the arrow is bright. */
 private struct SmallLine: View {
-    let b: Banner
+    let b: Banner, r: Space
     var body: some View {
+        // where there is no room for all of it, "closes in" goes: the account and today always stand whole
+        ViewThatFits(in: .horizontal) { row(true); row(false) }
+            .font(Type.font(r.line, .r)).foregroundStyle(C.mute).frame(maxWidth: .infinity, alignment: .leading).frame(height: r.lineH).animation(Move.go(.easeOut(duration: 0.25)), value: b.who).accessibilityHidden(true)
+    }
+    private func row(_ count: Bool) -> some View {
         HStack(spacing: 0) {
             if !b.who.isEmpty { Text(b.who + "  ").foregroundStyle(C.icon).id(b.who).transition(.opacity) }
             Text(b.before)
-            if b.arrow != 0 { Triangle(up: b.arrow > 0).fill(b.arrow > 0 ? C.green : C.red).frame(width: 13, height: 11).padding(.trailing, 1); Text(b.after) }
-            if !b.count.isEmpty { Text("  " + b.count).foregroundStyle(C.ink) }
-        }
-        .font(Type.font(16, .r)).foregroundStyle(C.mute).oneLine().frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).frame(height: 24).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { Banner.room = $0 }.animation(Move.go(.easeOut(duration: 0.25)), value: b.who).accessibilityHidden(true)
+            if b.arrow != 0 { Triangle(up: b.arrow > 0).fill(b.arrow > 0 ? C.green : C.red).frame(width: 13 * r.ts, height: 11 * r.ts).padding(.trailing, 1); Text(b.after) }
+            if count, !b.count.isEmpty { Text("  " + b.count).foregroundStyle(C.ink) }
+        }.oneLine().fixedSize()
     }
 }
 nonisolated struct Triangle: Shape { var up = true; func path(in r: CGRect) -> Path { var p = Path(); if up { p.move(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)) } else { p.move(to: r.origin); p.addLine(to: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)) }; p.closeSubpath(); return p } }

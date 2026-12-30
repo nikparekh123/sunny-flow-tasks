@@ -48,7 +48,7 @@ struct DayChart: View {
             for (j, l) in s.L.enumerated() {
                 let w = hot == j && j > 0 ? 2 : l.w, st = StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round, dash: l.dots ? [0.1, 5] : []); c.opacity = al * (hot == nil || hot == j ? 1 : 0.22)
                 c.stroke(P[j].0, with: across([(0, l.c.opacity(0.08)), (0.3, l.c.opacity(l.dots ? 0.4 : 0.7)), (1, l.c.opacity(l.dots ? 0.7 : 1))]), style: st)
-                if s.cut > 0 { c.stroke(P[j].1, with: .color(l.c.opacity(0.8)), style: StrokeStyle(lineWidth: w, lineCap: .round, dash: [0.1, 6])) }
+                if s.cut > 0 { c.stroke(P[j].1, with: .color(l.c.opacity(s.due != nil ? 0.75 : 0.8)), style: StrokeStyle(lineWidth: w, lineCap: .round, dash: [0.1, 6])) }
                 if let q = l.pop, live, s.cut == 0 { c.stroke(P[j].0, with: across([(0.8, q.opacity(0)), (1, q.opacity(ge))]), style: st) }
             }
         }
@@ -65,14 +65,20 @@ struct DayChart: View {
                 if hx - tw > tl + 12 { text(o.t, .note, .r, C.mute, hx, H - 14, 0.5); tl = hx + tw }
             }
         }
-        if s.cut > 0, ge >= s.cut { let x = X(s.cut), y = Y(s.L[0].at(s.cut)); g.fill(Ink.disc(x, y, 4), with: .color(C.ink)); if !s.cutName.isEmpty { text(s.cutName, .note, .r, C.mute, x + 9, y + 22) } }
+        if s.cut > 0, s.due == nil, ge >= s.cut { let x = X(s.cut), y = Y(s.L[0].at(s.cut)); g.fill(Ink.disc(x, y, 4), with: .color(C.ink)); if !s.cutName.isEmpty { text(s.cutName, .note, .r, C.mute, x + 9, y + 22) } }
         // where he is
         if lx - lw > x0 + ws + 14 { text(s.start, .note, .r, C.mute, x0, H - 14) }
         if !live { g.fill(Path(CGRect(x: px.rounded(), y: 0, width: 1, height: H - 32)), with: .color(C.ink.opacity(0.3))) }
-        text(lb, .note, .m, C.ink, lx, H - 14, 0.5)
+        text(lb, .note, .m, C.ink, live && s.due != nil ? X(s.cut) : lx, H - 14, 0.5)
         guard full else { h.ends = []; return }; h.ends = zip(E, Q).map { ($0.j, $1) }
         for (i, e) in E.enumerated() {
             let l = e.l, ka = hot == nil || hot == e.j ? 1 : 0.3, c = l.pop ?? l.c
+            if live, let d = s.due {   // now: a filled dot with its value. Then the dotted line, always flat, to the day it comes out: an open dot
+                let x = X(s.cut), o = Ink.disc(px, e.y, 5); g.fill(Ink.disc(x, e.y, 4.5), with: .color(C.ink)); let vt = l.said(s.cut), hw = Size.text.width(vt, .m) / 2, hit = stride(from: s.cut - 0.004, to: 0, by: -0.004).prefix { X($0) > x - hw - 5 }.contains { q in let y = Y(l.at(q)); return y < e.y - 8 && y > e.y - 32 }
+                text(vt, .text, .m, C.ink, hit ? x + 2 : x, e.y - 14, hit ? 0 : 0.5)   // never on the line: where it runs through that place the number begins at the dot
+                g.fill(o, with: .color(C.page)); g.stroke(o, with: .color(C.ink), lineWidth: 1.75); text(d.0, .text, .m, C.ink, tx, e.y - 1); text(d.1, .note, .r, C.mute, tx, e.y + 15); continue
+            }
+            if live, s.ring, e.j == 0 { g.stroke(Ink.disc(px, e.y, 11), with: .color(C.ink.opacity(0.7)), lineWidth: 1.5) }   // the point that just came out
             if l.pop != nil { g.fill(Ink.disc(px, e.y, 22), with: .radialGradient(Gradient(colors: [c.opacity(0.38 * ka), c.opacity(0)]), center: CGPoint(x: px, y: e.y), startRadius: 0, endRadius: 22)) }
             g.fill(Ink.disc(px, e.y, l.pop != nil ? 4.5 : 3.5), with: .color(c.opacity(ka)))
             text(l.said(h.t), .text, .m, l.pop ?? (e.j == 0 ? C.ink : C.ink2), tx, Q[i] + (R[i].isEmpty ? 5 : -1), al, ka); for (k, r) in R[i].enumerated() { text(r, .note, .r, C.mute, tx, Q[i] + 15 + 18 * CGFloat(k), al, ka) }
@@ -114,7 +120,7 @@ struct Hands: NSViewRepresentable {
         override func updateTrackingAreas() { trackingAreas.forEach(removeTrackingArea); addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self)); super.updateTrackingAreas() }
         override func mouseEntered(with e: NSEvent) { mouseMoved(with: e) }
         override func mouseMoved(with e: NSEvent) {
-            guard on else { return }; let p = convert(e.locationInWindow, from: nil), s = h.tale, (a, b, z) = DayChart.ends(bounds.width, side, s.end); h.here = true; (h.lead == nil ? NSCursor.arrow : .pointingHand).set()
+            guard on else { return }; let p = convert(e.locationInWindow, from: nil), s = h.tale, (a, b, z) = DayChart.ends(bounds.width, side, s.end); h.here = true; NSCursor.arrow.set()
             if p.x > b + 12 {
                 let r = s.soon.first { abs(a + (z - a) * $0.x - p.x) < 26 }.flatMap { o in (h.ends.isEmpty ? false : true) ? o : nil }
                 let l = r != nil || s.L.count < 2 || p.x > b + 150 ? nil : h.ends.min { abs($0.y + 6 - p.y) < abs($1.y + 6 - p.y) }.flatMap { abs($0.y + 6 - p.y) < 19 ? $0.j : nil }; h.right(l, r?.n)
@@ -122,7 +128,6 @@ struct Hands: NSViewRepresentable {
         }
         override func mouseExited(with e: NSEvent) { NSCursor.arrow.set(); h.leave(); wake() }
         override func mouseDown(with e: NSEvent) { window?.makeFirstResponder(self) }
-        override func mouseUp(with e: NSEvent) { if e.clickCount == 1, bounds.contains(convert(e.locationInWindow, from: nil)) { h.lead?.go() } }
         /** Two fingers sideways: the next story, one at a time. */
         override func scrollWheel(with e: NSEvent) {
             if abs(e.scrollingDeltaX) <= abs(e.scrollingDeltaY) { if !slid || e.scrollingDeltaY != 0 { nextResponder?.scrollWheel(with: e) }; return }

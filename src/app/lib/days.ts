@@ -38,13 +38,14 @@ export function moment(q: Date = ny()): Moment {
 /** Where the site opens by itself: Right now while the market is open, Home at any other time. */
 export const start = () => (moment(ny()) === 'open' ? '/now' : '/home');
 /** What Home's big chart is about at this minute (Nik, 29 December 2026). `pre` where the market points · `first` the first five minutes, only
- *  his account · `open` until 10:00, only this morning · `day` today's stories · `mid` 12:30 to 12:45, the last quarter of an hour of the first half ·
- *  `close` twenty minutes after the bell, how the day went · `rest` the evening, the night, weekends and holidays. On a short day 11:00 to 11:15. */
-export type Phase = 'pre' | 'first' | 'open' | 'day' | 'mid' | 'close' | 'rest';
+ *  his account · `open` until 10:00, only this morning · `day` today's stories · `mid` 12:30 to 12:45, his account against this morning ·
+ *  `late` 3:30 to 3:45, his account again · `soon` the last quarter of an hour, what is coming up · `close` twenty minutes after the bell, how the
+ *  day went · `rest` the evening, the night, weekends and holidays. On a short day 11:00 to 11:15 and the last half hour before 1:00. */
+export type Phase = 'pre' | 'first' | 'open' | 'day' | 'mid' | 'late' | 'soon' | 'close' | 'rest';
 export function phase(q: Date = ny()): Phase {
   const m = moment(q), t = mins(q), end = today(q).early ? 780 : 960, half = (570 + end) / 2;
   if (m === 'pre') return 'pre'; if (m === 'post') return t >= end && t < end + 20 ? 'close' : 'rest'; if (m !== 'open') return 'rest';
-  return t < 575 ? 'first' : t < 600 ? 'open' : t >= half - 15 && t < half ? 'mid' : 'day';
+  return t < 575 ? 'first' : t < 600 ? 'open' : t >= half - 15 && t < half ? 'mid' : t >= end - 15 ? 'soon' : t >= end - 30 ? 'late' : 'day';
 }
 /** The story of an unusual day: a holiday, an early close, or closed tomorrow. */
 export function dayStory(m: Moment, q: Date = ny()): { k: 'hol' | 'early' | 'tom'; di: { n: string; s: string; op?: string; last?: string; w?: string } } | null {

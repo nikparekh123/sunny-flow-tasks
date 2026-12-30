@@ -3,7 +3,7 @@
  * Only what touches the account gets in: a big move, an average crossed, a new high or low of the year, a step, the hedge, a report, a number
  * or an auction that moves rates. Nothing here is drawn that was not measured: a market with no prices is left out.
  */
-import { booksOf, dayOf, money, nameOf, nyDate, nyParts, sum, type Acct, type NameDay, type Src } from './src.ts';
+import { booksOf, dayOf, money, nameOf, nyDate, nyParts, sum, type Acct, type Day, type NameDay, type Src } from './src.ts';
 import { closes, context, few, pc, plans, quote, r1, r2, type Ctx, type Name } from './blend-base.ts';
 import { early, holiday, md, nextDay, plus, trading, wdl } from './blend-cal.ts';
 import { canBuy, canSell } from './blend-book.ts';
@@ -16,9 +16,9 @@ import { valueOf } from './home.ts';
 
 /** The markets of the night: the symbol, its name, its gray. China's futures have no free source: FXI, the American fund of big Chinese companies, stands in, from 4:00 (Nik, 29 December 2026). */
 const NIGHT: [string, string, string][] = [['NQ=F', 'Nasdaq futures', '#C6C8CD'], ['ES=F', 'S&P futures', '#A3A6AD'], ['^GDAXI', 'Germany', '#8B8E95'], ['^FTSE', 'UK', '#777A82'], ['FXI', 'China, FXI', '#6C6F77'], ['^NSEI', 'India', '#6C6F77']];
-const FROM = 180, BELL = 570;   // 3:00 and 9:30 in New York, in minutes of the day
+export const FROM = 180, BELL = 570;   // 3:00 and 9:30 in New York, in minutes of the day
 /** What made the day: how many companies have a row of their own, and from how many dollars up. How many the row of the others opens to, and how many stand under Also today. */
-const ROWS = 5, LEAST = 500, MORE = 10, ALSO = 3;
+export const ROWS = 5, LEAST = 500, MORE = 10, ALSO = 3;
 /** What is written down during the day because the sources forget it: the night's lines, last night's highs and lows of the year, and the minute something was first seen. */
 export interface Night { d: string; M: Record<string, [number, number][]>; hl: Record<string, [number, number]>; pm: Record<string, { m: number; l: number }>; hg: number | null }
 
@@ -41,7 +41,7 @@ export function nightNow(s: Src, was: Night | null): Night | null {
 }
 
 /** `g` good for him: his whole position is up today. `x` what happened, in the few words of a row, and `r` how rare that is (1 the rarest). */
-interface Ev { m: number; k: string; n: string; t: string; s: string; v: number | null; p: number | null; tc?: 1; w?: string; g?: 0 | 1; x?: string; r?: number }
+export interface Ev { m: number; k: string; n: string; t: string; s: string; v: number | null; p: number | null; tc?: 1; w?: string; g?: 0 | 1; x?: string; r?: number }
 const hm = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
 const EVN: Record<string, [string, string]> = { inflation: ['Inflation numbers', 'Inflation'], jobs: ['The jobs report', 'Jobs'], rates: ['The Fed decides', 'The Fed'], pce: ['Inflation numbers', 'Inflation'], gdp: ['Growth numbers', 'Growth'], retail: ['Shops report sales', 'Shops'], producer: ['Producer prices', 'Prices'] };
 const $K = (k: number) => `$${k.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
@@ -70,31 +70,40 @@ export function rightNow(s: Src, acct: Acct) {
   };
 }
 const whole = (n: NameDay) => n.sh + n.cb + n.cs + n.pb + n.ps;
-/**
- * What made the day: every row is the whole position (shares, calls and puts), and all rows together are exactly the account's change. Nothing is
- * scaled: what is lost by rounding to whole dollars (one or two) goes to the smallest ones. Biggest first, up or down.
- */
-function madeOf(x: Ctx, d: ReturnType<typeof dayOf>, E: Ev[], ready: Set<string>) {
-  const nm = (t: string) => x.by.get(t)?.nm ?? nameOf(x.s, t), mv = (t: string) => { const m = x.by.get(t)?.mv.d; return m == null ? null : r1(m); }, good = (v: number, t: string): 0 | 1 => ((v || (mv(t) ?? 0)) > 0 ? 1 : 0);
-  const A = d.names.map((n) => ({ k: n.t, n: nm(n.t), sh: Math.round(n.sh), op: Math.round(whole(n)) - Math.round(n.sh), v: Math.round(whole(n)) })).filter((n) => n.v || n.sh || x.by.has(n.k)).sort((p, q) => Math.abs(q.v) - Math.abs(p.v) || (p.n < q.n ? -1 : 1));
-  /** One thing a row, the rarest first: a step ready, a year's high or low, its 200-day average, enough to sell or buy calls, its 50-day average. A big move needs no words where the move itself stands. */
-  const ev = (t: string, big: boolean) => {
-    const n = x.by.get(t), L = E.filter((e) => e.k === t && e.x && (big || e.r !== 6)).map((e) => ({ x: e.x!, r: e.r! })); if (ready.has(t)) L.push({ x: 'Step ready', r: 1 });
-    if (n && canSell(n, 'd')) L.push({ x: 'Enough to sell calls', r: 4 }); else if (n && canBuy(n, 'd')) L.push({ x: 'Enough to buy calls', r: 4 }); return L.sort((p, q) => p.r - q.r)[0] ?? null;
-  };
-  const top = A.filter((n) => Math.abs(n.v) >= LEAST).slice(0, ROWS), has = new Set(top.map((n) => n.k)), rest = A.filter((n) => !has.has(n.k)), L = rest.filter((n) => Math.abs(n.v) >= LEAST).slice(0, MORE), he = d.hedge;
-  let left = d.usd - he - sum(top, (n) => n.v); if (!rest.length && left && top.length) { top[0].v += left; top[0][top[0].op ? 'op' : 'sh'] += left; left = 0; }
+/** Every company of a day: its shares, its options and both together, in whole dollars, biggest first, up or down. */
+export interface One { k: string; n: string; sh: number; op: number; v: number; /** its move, in percent */ p: number | null; only: string }
+const good = (v: number, p: number | null): 0 | 1 => ((v || (p ?? 0)) > 0 ? 1 : 0);
+export function allOf(x: Ctx, d: Day): One[] {
+  const only = (t: string, op: number, sh: number) => { const H = (x.by.get(t)?.H ?? []).filter((h) => h.qty), c = H.some((h) => h.kind === 'call'), p = H.some((h) => h.kind === 'put'); return !(op || c || p) ? 'Shares only' : sh || H.some((h) => h.kind === 'share') ? '' : p ? 'Options only' : 'Calls only'; };
+  return d.names.map((n) => { const m = x.by.get(n.t)?.mv.d, sh = Math.round(n.sh), v = Math.round(whole(n)), op = v - sh; return { k: n.t, n: x.by.get(n.t)?.nm ?? nameOf(x.s, n.t), sh, op, v, p: m == null ? null : r1(m), only: only(n.t, op, sh) }; })
+    .filter((n) => n.v || n.sh || x.by.has(n.k)).sort(first5);
+}
+export const first5 = (p: One, q: One) => Math.abs(q.v) - Math.abs(p.v) || (p.n < q.n ? -1 : 1);
+/** Which companies get a row, and what stays for the row of the others. Nothing is scaled: what is lost by rounding to whole dollars (one or two) goes to the smallest ones. */
+export function rowsOf(A: One[], usd: number, he: number) {
+  const top = A.filter((n) => Math.abs(n.v) >= LEAST).slice(0, ROWS).map((n) => ({ ...n })), has = new Set(top.map((n) => n.k)), rest = A.filter((n) => !has.has(n.k)), L = rest.filter((n) => Math.abs(n.v) >= LEAST).slice(0, MORE);
+  let left = usd - he - sum(top, (n) => n.v); if (!rest.length && left && top.length) { top[0].v += left; top[0][top[0].op ? 'op' : 'sh'] += left; left = 0; }
   if (rest.length === L.length && L.length) L[0] = { ...L[0], v: L[0].v + left - sum(L, (n) => n.v) };
+  return { top, has, rest: { c: rest.length, v: left, L: L.map((n) => ({ k: n.k, n: n.n, v: n.v })), few: rest.length - L.length, fv: rest.length > L.length ? left - sum(L, (n) => n.v) : 0 } };
+}
+/** One thing a row, the rarest first. A big move needs no words where the move itself stands (`big`). */
+export const evOf = (E: Ev[], t: string, big: boolean, more: { x: string; r: number }[] = []) => [...E.filter((e) => e.k === t && e.x && (big || e.r !== 6)).map((e) => ({ x: e.x!, r: e.r! })), ...more].sort((p, q) => p.r - q.r)[0] ?? null;
+/** Companies without a row where something happened, the rarest first. */
+export const alsoOf = (E: Ev[], A: One[], has: Set<string>, ev: (t: string) => { x: string; r: number } | null) => [...new Set(E.map((e) => e.k))].filter((k) => !has.has(k) && A.some((n) => n.k === k)).map((k) => ({ o: A.find((n) => n.k === k)!, e: ev(k)! })).sort((p, q) => p.e.r - q.e.r || Math.abs(q.o.p ?? 0) - Math.abs(p.o.p ?? 0)).slice(0, ALSO).map(({ o, e }) => ({ k: o.k, n: o.n, p: o.p, g: good(o.v, o.p), t: e.x }));
+export const hedged = (s: Src, a: Acct, he: number) => !!he || s.holdings.some((h) => h.leg === 'hedge' && h.qty && (booksOf(a) as string[]).includes(h.book_id));
+/** What made the day: every row is the whole position (shares, calls and puts), and all rows together are exactly the account's change. */
+function madeOf(x: Ctx, d: Day, E: Ev[], ready: Set<string>) {
+  const A = allOf(x, d), he = d.hedge, { top, has, rest } = rowsOf(A, d.usd, he);
+  /** The rarest first: a step ready, a year's high or low, its 200-day average, enough to sell or buy calls, its 50-day average. */
+  const ev = (t: string, big: boolean) => {
+    const n = x.by.get(t), L: { x: string; r: number }[] = []; if (ready.has(t)) L.push({ x: 'Step ready', r: 1 });
+    if (n && canSell(n, 'd')) L.push({ x: 'Enough to sell calls', r: 4 }); else if (n && canBuy(n, 'd')) L.push({ x: 'Enough to buy calls', r: 4 }); return evOf(E, t, big, L);
+  };
   // who did it: the biggest ones that went the way of the day, two when the second one did at least half as much
   const way = Math.sign(d.usd), P = [...A.map((n) => ({ n: n.n, v: n.v })), { n: 'the hedge', v: he }].filter((n) => Math.sign(n.v) === way && Math.abs(n.v) >= LEAST).sort((p, q) => Math.abs(q.v) - Math.abs(p.v)), by = P.slice(0, P[1] && Math.abs(P[1].v) >= Math.abs(P[0].v) / 2 ? 2 : 1).map((n) => n.n).join(' and ');
-  // companies without a row where something happened, the rarest first
-  const also = [...new Set(E.map((e) => e.k))].filter((k) => x.by.has(k) && !has.has(k)).map((k) => ({ k, n: nm(k), e: ev(k, true)!, p: mv(k), g: good(A.find((n) => n.k === k)?.v ?? 0, k) })).sort((p, q) => p.e.r - q.e.r || Math.abs(q.p ?? 0) - Math.abs(p.p ?? 0)).slice(0, ALSO).map(({ e, ...o }) => ({ ...o, t: e.x }));
-  const kinds = (t: string) => { const H = (x.by.get(t)?.H ?? []).filter((h) => h.qty); return { s: H.some((h) => h.kind === 'share'), c: H.some((h) => h.kind === 'call'), p: H.some((h) => h.kind === 'put') }; };
-  const hedged = !!he || x.s.holdings.some((h) => h.leg === 'hedge' && h.qty && (booksOf(x.a) as string[]).includes(h.book_id));
   return {
-    by, rows: top.map((n) => { const e = ev(n.k, false), h = kinds(n.k), opt = !!n.op || h.c || h.p; return { ...n, p: mv(n.k), only: !opt ? 'Shares only' : n.sh || h.s ? '' : h.p ? 'Options only' : 'Calls only', ev: e ? { t: e.x, g: good(n.v, n.k) } : null }; }),
-    hedge: hedged ? { v: he, ev: E.some((e) => e.k === 'hedge') ? { t: 'It has drifted', g: 0 } : null } : null,
-    rest: { c: rest.length, v: left, L: L.map((n) => ({ k: n.k, n: n.n, v: n.v })), few: rest.length - L.length, fv: rest.length > L.length ? left - sum(L, (n) => n.v) : 0 }, also,
+    by, rows: top.map((n) => { const e = ev(n.k, false); return { ...n, ev: e ? { t: e.x, g: good(n.v, n.p) } : null }; }),
+    hedge: hedged(x.s, x.a, he) ? { v: he, ev: E.some((e) => e.k === 'hedge') ? { t: 'It has drifted', g: 0 } : null } : null, rest, also: alsoOf(E, A, has, (k) => ev(k, true)),
   };
 }
 /** The account's change since the last close, reading by reading (every five minutes). It starts at nothing, which is last night's close, and ends on the same number every page shows. */
