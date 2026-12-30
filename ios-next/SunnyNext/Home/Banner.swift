@@ -65,10 +65,7 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
     private(set) var rolls = false
     private(set) var wheel = "$0"
     private(set) var spin = 0
-    private(set) var who = ""
-    private(set) var before = ""
-    private(set) var arrow = 0
-    private(set) var after = ""
+    private(set) var today = ""
     private(set) var count = ""
     private(set) var dot = -1
     private(set) var fill = 0.0
@@ -77,7 +74,6 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
 
     @ObservationIgnored var feed = Feed() { didSet { if feed.key != was { start(); return }; if u < 2.9 { list = [] }   // the first story is picked anew until it starts: the numbers of now may just have come in
         if list.isEmpty { u = min(u, 2); wake() } else if resting || Move.less { pic += 1; wake() } } }
-    @ObservationIgnored var room = Space.at(362, 1) { didSet { if room != oldValue { cut = [:]; wake() } } }
     @ObservationIgnored private var was = "-"
     @ObservationIgnored private var list: [Story] = []
     @ObservationIgnored private var heard = -1
@@ -120,12 +116,6 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
     }
     private func set<T: Equatable>(_ k: ReferenceWritableKeyPath<Banner, T>, _ v: T) { if self[keyPath: k] != v { self[keyPath: k] = v } }
     static func cash(_ v: Double) -> String { "$" + Fmt.com(v) }
-    @ObservationIgnored private var cut: [String: String] = [:]
-    /** The small line in one line: when it is too long the percent goes, never the account or a number. */
-    private func fits(_ who: String, _ s: String) -> String {
-        let k = who + "|" + s; if let c = cut[k] { return c }; if cut.count > 60 { cut = [:] }
-        let c = Type.width((who.isEmpty ? "" : who + "  ") + s, room.line, .r) + 6 <= room.w ? s : s.noShare; cut[k] = c; return c
-    }
 
     /** One moment of the story. True when nothing will move until the next press or a new number. */
     private func step(_ rm: Bool) -> Bool {
@@ -143,9 +133,7 @@ nonisolated struct Feed: Sendable { var key = "", moment = Moment.open, turns = 
         let more = !over && !N.s.isEmpty && tx && q < 13.9 && (q == 10 || q > 3.9 + Double(says.count) / 19); if tx, !alsoOn || more { set(\.also, Fmt.words(N.s)) }; set(\.alsoOn, more)
         let busy = !over && ((q > 3 && q < 6.4) || (q > 14 && q < 15.8)); set(\.caret, !(over || rm || q < 2.6 || q > 16.3) && (busy || q.truncatingRemainder(dividingBy: 1.1) < 0.6) && (tx || num == nil))
         let on = !tx && num != nil && (q < 3.35 || q > 14.9); if num != nil { let w = q < 9 ? worth(VG) : worth(VH); if on, !shownWheel, !rm { spin += 1 }; set(\.wheel, w) }; set(\.rolls, on); shownWheel = on
-        set(\.who, T0.name.isEmpty ? "" : F1 && q < 3.35 ? VG.name : F2 && q > 14.6 ? VH.name : T0.name)
-        let small = Self.swap(VG.today, fits(T0.name, "\(worth(T0))  \(T0.today)"), VH.today, F1 || q > 9 ? (F2 || q < 14 ? q : 9) : 9, (3, 3.7, 14.3, 15.1, 60, 40)).0
-        if let i = small.firstIndex(where: { $0 == "▲" || $0 == "▼" }) { set(\.before, String(small[..<i])); set(\.arrow, small[i] == "▲" ? 1 : -1); set(\.after, String(small[small.index(after: i)...])) } else { set(\.before, small); set(\.arrow, 0); set(\.after, "") }
+        set(\.today, (q < 9 ? VG : VH).today)
         // the picture: only when it differs from the last one
         let prev = st; st = State(n: n, q: q, over: over, none: none, F1: F1, F2: F2, story: N, rests: rests, moment: S.moment)
         let quiet = prev.n == n && prev.over == over && (rm ? prev.q == q : (q > 9.35 && q < 13.95 && prev.q > 9.35) || (F1 && q < 3.35 && prev.q < 3.35 && prev.q > 0)); if !quiet { pic += 1 }

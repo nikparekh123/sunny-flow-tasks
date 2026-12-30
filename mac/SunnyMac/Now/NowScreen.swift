@@ -94,30 +94,15 @@ private struct Late: View {
     @State private var on = false
     var body: some View { Text("\(what) could not be loaded. It tries again by itself.").f(.text, C.ink2).opacity(on || !wait ? 1 : 0).task { try? await Task.sleep(for: .seconds(4)); on = true } }
 }
-/** His account, and the sentence under it (Nik, 30 Dec: the account on top, as on Home). They go back in time with the mouse, at once. */
+/** The sentence, and one plain line under it only for another day or while the mouse is at another moment. Together they keep one height, so the chart never moves. */
 private struct NowHead: View {
     let r: NowRun
-    @State private var app = AppState.shared
     var body: some View {
         TimelineView(.periodic(from: .now, by: 5)) { _ in
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 0) { under }.oneLine().frame(minHeight: 21, alignment: .leading)
-                Text(r.title(Days.since(Days.now()))).f(.big).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
-            }
-        }
-    }
-    @ViewBuilder private var under: some View {
-        if let d = r.d {
-            let l = r.look
-            if r.early, let q = d.M.first { Text(NowModel.clock(l.m)).f(.text); Text(q.n).f(.text, C.mute).padding(.leading, 9); NowPct(v: d.market(0, l.m), c: C.mute, w: .r).padding(.leading, 9) }
-            else if l.live {
-                if app.accts.count > 1 { Text(NowStore.acct.name).f(.text, C.icon).padding(.trailing, 9) }
-                Text(Fmt.full(d.value)).f(.text, C.mute).rolls(Fmt.full(d.value), by: d.value)
-                if let u = d.usd, d.when != .pre, d.when != .weekend { NowTri(v: u, flat: 0.5).padding(.leading, 9); Text("\(Fmt.usd(abs(u))) \(d.dl)").f(.text, C.mute).rolls(Fmt.usd(abs(u)), by: abs(u)).padding(.leading, abs(u) < 0.5 ? 0 : 5) }
-            } else {
-                let v = d.made(l.m); Text(NowModel.clock(l.m)).f(.text); if let o = d.own { Text(Fmt.full(o + v)).f(.text, C.mute).padding(.leading, 9) }
-                NowTri(v: v, flat: 0.5).padding(.leading, 9); Text("\(Fmt.usd(abs(v))) at that moment").f(.text, C.mute).padding(.leading, abs(v) < 0.5 ? 0 : 5)
-            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(r.title(Days.since(Days.now()))).f(.big).lineLimit(1).fixedSize().frame(height: 36).accessibilityAddTraits(.isHeader)
+                Text(r.under(phone: false)).f(.text, C.ink2).oneLine().frame(height: 21)
+            }.padding(.top, 6).frame(height: 69, alignment: .top)
         }
     }
 }

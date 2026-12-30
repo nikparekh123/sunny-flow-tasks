@@ -29,17 +29,17 @@ nonisolated struct HomeModel: PageModel {
         if k == "pre", let d = Days.D(iso: sess), sess.prefix(7) != Days.D(Days.now()).iso.prefix(7) { return "in \(Days.mlong[d.m - 1])" }
         return k == "pre" ? "this month" : k == "day" ? "today" : "this week"
     }
-    private static func tri(_ v: Double) -> String { v.rounded() == 0 ? "" : v < 0 ? "▼ " : "▲ " }
-    func small(_ w: Who?, _ k: String, _ hide: Bool) -> String {
+    /** "Down $1.8K today", with a name "Sunny, up $1.6K today". */
+    func small(_ w: Who?, _ k: String, _ hide: Bool, _ name: String) -> String {
         guard let l = w?.line[k] else { return "" }
-        return Self.tri(l.v) + (hide ? Fmt.dots : Fmt.short(abs(l.v.rounded()))) + (k == "pre" ? l.p.map { " · \(Fmt.fix(abs($0), 1))%" } ?? "" : "") + " " + lab(k)
+        let s = (l.v.rounded() == 0 ? "flat" : "\(l.v < 0 ? "down" : "up") \(hide ? Fmt.dots : Fmt.short(abs(l.v.rounded())))") + " " + lab(k); return name.isEmpty || name == Acct.T.name ? s.prefix(1).uppercased() + s.dropFirst() : "\(name), \(s)"
     }
     /** Whose number it is, one after the other: Together, Sunny, Nicolay. One account alone has no name. */
     func turns(_ m: Moment, _ acct: Acct, _ hide: Bool) -> [Turn] {
         let now = Self.part(m), me = of[""], k = me?.line[now] != nil && (me?.rest[now]?.count ?? 0) > 1 ? now : "pre"
         func one(_ a: Acct, _ w: Who?, _ name: String) -> Turn {
             let p = w?.rest[k] ?? []
-            return Turn(name: name, value: accts[a.rawValue], today: w?.line[now] != nil ? small(w, now, hide) : small(w, k, hide), you: p.count > 1 ? Series(n: "You", p: p) : nil, youName: "\(name.isEmpty ? "You" : name), \(lab(k))")
+            return Turn(name: name, value: accts[a.rawValue], today: w?.line[now] != nil ? small(w, now, hide, name) : small(w, k, hide, name), you: p.count > 1 ? Series(n: "You", p: p) : nil, youName: "\(name.isEmpty ? "You" : name), \(lab(k))")
         }
         guard acct == .T else { return [one(acct, me, "")] }
         return [one(.T, me, Acct.T.name)] + [Acct.S, .N].map { one($0, of[$0.rawValue], $0.name) }.filter { $0.value != nil && $0.you != nil && !$0.today.isEmpty }

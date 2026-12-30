@@ -13,7 +13,7 @@ struct CallsScreen: View {
     @State private var high: (l: CGFloat, r: CGFloat) = (0, 0)
     @Environment(\.showing) private var showing
     var body: some View {
-        let slot = Pages.shared.slot(app.acct, "timevalue", SoldModel.self), d = slot.m, side = Dist.side(W), small = W < Dist.turn, gap: CGFloat = small ? 48 : 88, left = max(200, (W - side * 2 - gap) * 1.3 / 2.3)
+        let slot = Pages.shared.slot(app.every, "timevalue", SoldModel.self), d = slot.m, side = Dist.side(W), small = W < Dist.turn, gap: CGFloat = small ? 48 : 88, left = max(200, (W - side * 2 - gap) * 1.3 / 2.3)
         Color.clear.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { W = $0 }.overlay { ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Calls sold").f(.title).oneLine().accessibilityAddTraits(.isHeader).padding(.bottom, 20)
@@ -31,15 +31,15 @@ struct CallsScreen: View {
                             if let p = d.puts { if !d.none { Hair() }; HStack(spacing: 14) { Text("Puts you bought for \(Fmt.usd(p.paid))").f(.text, C.mute).oneLine(); Spacer(minLength: 0); Text("\(Fmt.usd(p.worth)) now").f(.part, nil, .m).oneLine() }.padding(.trailing, 26).frame(height: 56) }
                         }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { high.r = $0 }
                     }
-                    if !d.none, d.list { SoldList(d: d, key: "\(app.acct.rawValue)\(showing)", small: small, W: W - side * 2).padding(.top, 48) }
+                    if !d.none, d.list { SoldList(d: d, key: "\(app.every.rawValue)\(showing)", small: small, W: W - side * 2).padding(.top, 48) }
                 } else if slot.missing { Text("No calls sold right now.").f(.text, C.ink2) }
             }.frame(maxWidth: .infinity, alignment: .topLeading).padding(EdgeInsets(top: Dist.first, leading: side, bottom: 96, trailing: side))
         }
         .tells("calls").contentMargins(.top, Dist.bar, for: .scrollIndicators) }
-        .onChange(of: "\(app.acct.rawValue)\(end ?? -1)\(slot.at?.timeIntervalSince1970 ?? 0)\(app.hidden)", initial: true) { line.set(d, app.acct.rawValue, mark: end) }
-        .onChange(of: app.acct) { end = nil; today = false }
-        .onChange(of: showing) { _, s in if s { line.again(); line.set(d, app.acct.rawValue, mark: end) } else { end = nil; today = false } }   // it opens clean
-        .keeps(app.acct, "timevalue", on: showing)
+        .onChange(of: "\(app.every.rawValue)\(end ?? -1)\(slot.at?.timeIntervalSince1970 ?? 0)\(app.hidden)", initial: true) { line.set(d, app.every.rawValue, mark: end) }
+        .onChange(of: app.every) { end = nil; today = false }
+        .onChange(of: showing) { _, s in if s { line.again(); line.set(d, app.every.rawValue, mark: end) } else { end = nil; today = false } }   // it opens clean
+        .keeps(app.every, "timevalue", on: showing)
     }
     private func chart(_ d: SoldModel, _ H: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
@@ -231,7 +231,7 @@ private struct Company: View {
 extension SoldModel {
     /** What "Copy the Numbers" takes here. */
     @MainActor static func lines() -> [[String]] {
-        guard let d = Pages.shared.slot(AppState.shared.acct, "timevalue", SoldModel.self).m, !d.none else { return [["No calls sold right now."]] }
+        guard let d = Pages.shared.slot(AppState.shared.every, "timevalue", SoldModel.self).m, !d.none else { return [["No calls sold right now."]] }
         let sum = ["All together", "", "", Fmt.num(d.co.reduce(0) { $0 + $1.n }), Fmt.usd(d.sold), Fmt.usd(d.worth), Fmt.usd(d.sold - d.worth, plus: true), Fmt.usd(d.made, plus: true)]
         return [["Company", "Strike", "Ends", "Calls", "Sold for", "Worth now", "Your gain", d.day]] + d.co.flatMap { c in c.L.map { [c.nm, Fmt.strike($0.k), $0.e, Fmt.num($0.n), Fmt.usd($0.sold), Fmt.usd($0.now), Fmt.usd($0.gain, plus: true), $0.day.map { Fmt.usd($0, plus: true) } ?? ""] } } + [sum]
     }

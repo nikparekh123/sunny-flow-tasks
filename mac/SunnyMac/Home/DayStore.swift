@@ -31,8 +31,8 @@ nonisolated struct DayModel: Sendable, Equatable {
 @Observable final class DayStore {
     static let shared = DayStore()
     private var days: [Acct: DayModel] = [:]
-    /** The day of the account on screen, and the day of everything together (the menu bar's). */
-    var d: DayModel { days[AppState.shared.acct] ?? DayModel() }
+    /** The day of everything together: Home is always both accounts. */
+    var d: DayModel { all }
     func of(_ a: Acct) -> DayModel { days[a] ?? DayModel() }
     var all: DayModel { days[AppState.shared.every] ?? DayModel() }
     /** Nothing was ever read, so there is no line to draw. */

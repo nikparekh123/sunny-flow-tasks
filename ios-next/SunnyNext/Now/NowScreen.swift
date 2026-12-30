@@ -96,37 +96,23 @@ private struct Hold: UIGestureRecognizerRepresentable {
 private struct NowTop: View {
     let line: Bool
     @State private var app = AppState.shared
-    var body: some View { ZStack(alignment: .top) { TopBack(line: line); HStack(spacing: 10) { Logo(size: 26); Text(app.every.name).f(.part).oneLine(); Spacer(); Bell() }.frame(height: 44).padding(.leading, 20).padding(.trailing, 10).padding(.top, 60) } }
+    var body: some View { ZStack(alignment: .top) { TopBack(line: line); HStack(spacing: 0) { Brand(a: app.every); Spacer(minLength: 0); Bell() }.frame(height: 44).padding(.leading, 20).padding(.trailing, 10).padding(.top, 60) } }
 }
 
-/** His account, and the sentence under it (Nik, 30 Dec: the account on top, as on Home). They go back in time with the finger, at once. Two lines have room, so the picture never moves. */
+/** The sentence. Under it one plain line, only for another day or while the finger is on the line: the moment, the account then, and the day until then
+    (30 December: the account itself stands next to the logo). The room for two lines and this one is always kept, so the picture never moves. */
 private struct NowHead: View {
     let r: NowRun
-    @State private var app = AppState.shared
     var body: some View {
         TimelineView(.periodic(from: .now, by: 5)) { _ in
-            VStack(alignment: .leading, spacing: 0) {
-                ViewThatFits(in: .horizontal) { under(true); under(false) }
-                Text(r.title(Days.since(Days.now()))).f(.title).wraps().frame(minHeight: 58, alignment: .topLeading).padding(.top, 8).accessibilityAddTraits(.isHeader)
+            ZStack(alignment: .topLeading) {
+                stack("A\nA", " ").hidden().accessibilityHidden(true)
+                stack(r.title(Days.since(Days.now())), r.under(phone: true))
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
-    /** With his largest text the name of the accounts, which stands on top already, makes room first. */
-    private func under(_ name: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            if let d = r.d {
-                let l = r.look
-                if r.early, let q = d.M.first { Text(NowModel.clock(l.m)).f(.name, nil, .r); Text(q.n).f(.name, C.mute, .r).padding(.leading, 9); NowPct(v: d.market(0, l.m), z: .name, c: C.mute, w: .r).padding(.leading, 9) }
-                else if l.live {
-                    if name, app.accts.count > 1 { Text(NowStore.acct.name).f(.name, C.icon, .r).padding(.trailing, 9) }
-                    Text(Fmt.full(d.value)).f(.name, C.mute, .r)
-                    if let u = d.usd, d.when != .pre, d.when != .weekend { NowTri(v: u, flat: 0.5).padding(.leading, 9); Text("\(Fmt.usd(abs(u))) \(d.dl)").f(.name, C.mute, .r).padding(.leading, abs(u) < 0.5 ? 0 : 5) }
-                } else {
-                    let v = d.made(l.m); Text(NowModel.clock(l.m)).f(.name, nil, .r); if let o = d.own { Text(Fmt.full(o + v)).f(.name, C.mute, .r).padding(.leading, 9) }
-                    NowTri(v: v, flat: 0.5).padding(.leading, 9); Text(Fmt.usd(abs(v))).f(.name, C.mute, .r).padding(.leading, abs(v) < 0.5 ? 0 : 5)
-                }
-            }
-        }.oneLine().frame(minHeight: 22, alignment: .leading)
+    private func stack(_ t: String, _ u: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) { Text(t).f(.title).wraps().accessibilityAddTraits(.isHeader); if !u.isEmpty { Text(u).f(.name, C.ink2, .r).oneLine() } }.padding(.top, 4)
     }
 }
 private struct NowTri: View { let v: Double, flat: Double; var body: some View { if abs(v) >= flat { Triangle(up: v > 0).fill(v > 0 ? C.green : C.red).frame(width: 13, height: 11).alignmentGuide(.firstTextBaseline) { $0[.bottom] } } } }

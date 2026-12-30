@@ -50,13 +50,13 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
     private var app: AppState { .shared }
     var live: Bool { t > 0.995 }
     private var d: DayModel { DayStore.shared.d }
-    private var home: J? { Pages.shared.slot(app.acct, "home", Raw.self).m?.j }
+    private var home: J? { Pages.shared.slot(app.every, "home", Raw.self).m?.j }
 
     // ---- which story ----
     /** New numbers, another account or another part of the day. What he is looking at stays; only its numbers are new. */
     func fresh() {
         if !DayStore.shared.ready, marks.isEmpty, DayStore.shared.d.ticks.isEmpty { return }   // the first chart is his day, so it waits for it
-        heaps = Feeds.make() ?? Heaps(); marks = Rack.make(heaps, app.acct); let other = acct != app.acct; acct = app.acct; if other { told = [] }
+        heaps = Feeds.make() ?? Heaps(); marks = Rack.make(heaps, app.every); let other = acct != app.every; acct = app.every; if other { told = [] }
         guard let m = marks.first(where: { $0.id == cur }) else { if let f = marks.first { on = f.id; put(f, best(f)) }; return }
         if other { return put(m, m.pool.first { $0.id == s?.id } ?? best(m)) }
         if let n = m.pool.first(where: { $0.id == s?.id }) { s = Deck.tell(n, after: told, keep: s?.by) }; tale = chart(m.id, s); stir += 1
@@ -142,7 +142,7 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
     }
     /** What he sold his calls for, and what their time is worth, since the first one. */
     private var time: Tale {
-        guard let j = Pages.shared.slot(app.acct, "timevalue", Raw.self).m?.j, j["x"].a.count > 1 else { return Tale() }
+        guard let j = Pages.shared.slot(app.every, "timevalue", Raw.self).m?.j, j["x"].a.count > 1 else { return Tale() }
         let x = j["x"].nums, s = j["ls"].nums, w = j["lw"].nums, c = Curve(zip(x, w).map { ($0, $1) }), say = { (v: Double) in Fmt.usd(v) }
         func step(_ t: Double) -> Double { var v = 0.0; for (k, a) in x.enumerated() where a <= t + 1e-9 && k < s.count { v = s[k] }; return v }
         var T = Tale(); T.L = [.init(n: "Sold for", c: C.ink2, w: 1.5, step: true, v: Tale.grid(step), say: say), .init(n: "Worth now", c: C.ink, w: 2.25, v: Tale.grid { c.at($0) }, say: say)]
@@ -150,7 +150,7 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
     }
     /** The day of the time value's axis at `t`. */
     private func date(_ t: Double) -> Days.D {
-        let j = Pages.shared.slot(app.acct, "timevalue", Raw.self).m?.j, p = (j?["since"].s ?? "").split(separator: " "), a = p.count == 2 ? Days.D(Int(p[1]) ?? 2026, (Days.months.firstIndex(of: String(p[0])) ?? 8) + 1, 1) : Days.D(Days.now()), z = Days.D(Days.now()); return a.plus(whole(Double(z.n - a.n) * t))
+        let j = Pages.shared.slot(app.every, "timevalue", Raw.self).m?.j, p = (j?["since"].s ?? "").split(separator: " "), a = p.count == 2 ? Days.D(Int(p[1]) ?? 2026, (Days.months.firstIndex(of: String(p[0])) ?? 8) + 1, 1) : Days.D(Days.now()), z = Days.D(Days.now()); return a.plus(whole(Double(z.n - a.n) * t))
     }
 
     // ---- the words ----
@@ -198,16 +198,14 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
         default: return ""
         }
     }
-    /** Over the sentence: the account and today, or the time he went back to. */
-    struct Under: Equatable { let a: String, v: String, n: Double, up: Bool, made: String, then: Bool }
-    var under: Under {
-        let who = app.acct.name
-        if live { let v = made, x = value; return Under(a: who, v: x > 0 && !rest ? Fmt.full(x) : "", n: x, up: v >= 0, made: d.ticks.count < 2 ? "" : "\(Fmt.usd(abs(v))) \(when)", then: false) }
-        if cur == Mark.index { let v = d.made(t * d.last); return Under(a: tale.at(t), v: Fmt.full(d.base + v), n: 0, up: v >= 0, made: "\(Fmt.usd(abs(v))) at that moment", then: true) }
-        return Under(a: tale.at(t).isEmpty ? " " : tale.at(t), v: "", n: 0, up: true, made: "", then: true)
+    /** Under the big value between the stories: "Down $1.8K today". With the hand at another moment of his day: "10:05 AM, $1,195,300, up $830". Else nothing. */
+    var line: String {
+        func way(_ v: Double) -> String { abs(v) < 0.5 ? "flat" : "\(v > 0 ? "up" : "down") \(Fmt.usd(abs(v)))" }
+        if live { guard rest, d.ticks.count > 1 else { return "" }; let s = "\(way(made)) \(when)"; return s.prefix(1).uppercased() + s.dropFirst() }
+        guard cur == Mark.index else { return "" }; let v = d.made(t * d.last); return "\(tale.at(t)), \(Fmt.full(d.base + v)), \(way(v))"
     }
     /** The account now: live while the market is open, else the page's own number, with the prices after hours in it. */
-    var value: Double { if let s = Live.shared.now, s.today, app.moment == .open { return s.value(app.acct) }; return home?["accts"][app.acct.rawValue].n ?? (d.base + made) }
+    var value: Double { Worth.of(app.every).v ?? (d.base + made) }
     var made: Double { d.made(d.last) }
     /** Under the chart: every line by name, with its number at the hand. */
     var foot: [Foot] {
@@ -219,7 +217,11 @@ struct Foot: Equatable { let n: String, v: String, c: Color }
     /** What a mark says when the mouse rests on it. */
     func tip(_ m: Mark) -> (String, String) { if let x = m.id == cur ? s : best(m) { return (x.a, Self.full(Fmt.words(!x.h.isEmpty ? x.h : x.v.first?.h ?? x.w))) }; return (m.kind, words(m.id, 1)) }
     /** What "Copy the numbers" takes. */
-    func lines() -> [[String]] { [[say, also], [under.a, under.v, (under.up ? "+" : Fmt.minus) + under.made]] + foot.map { [$0.n, $0.v] } + Six.rows(home, app.acct).map { [$0.0, $0.1, $0.2] } }
+    func lines() -> [[String]] { [[say, also], [app.every.name, Fmt.full(value), (made < 0 ? Fmt.minus : "+") + "\(Fmt.usd(abs(made))) \(when)"]] + foot.map { [$0.n, $0.v] } + Six.rows(home, app.every).map { [$0.0, $0.1, $0.2] } }
+    #if DEBUG
+    /** For the test pictures: the big value, now. */
+    func big() { if let m = marks.first(where: { $0.id == Mark.index }) { show(m, nil, value: true); hold(20) } }
+    #endif
     /** For the menu bar's small line: today at 81 even points. */
     var spark: [Double] { let d = DayStore.shared.all, c = Curve(d.ticks.map { ($0.m, $0.made) }); return (0...80).map { c.at(Double($0) / 80 * d.last) } }
 }

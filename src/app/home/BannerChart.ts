@@ -25,7 +25,7 @@ export interface Banner { redraw(): void; hold(on: boolean): void; stop(): void;
 
 /** Room over the words. */
 export const UP = 24;
-const HI = '#E4E5E8', I2 = '#AEB1B8', LO = '#8B8E95', MID = '#C6C8CD', CY = 17, F = "'Inter', system-ui, sans-serif", GR = 10, S0 = 3.7, S1 = 15.1, B0 = 60, HB = 68, SIDE = 150, STEP = 15, LONG = 28, LONG_H = 66, LONG_S = 90;
+const HI = '#E4E5E8', I2 = '#AEB1B8', LO = '#8B8E95', CY = 17, F = "'Inter', system-ui, sans-serif", GR = 10, S0 = 3.7, S1 = 15.1, B0 = 60, HB = 68, SIDE = 150, STEP = 15, LONG = 28, LONG_H = 66, LONG_S = 90;
 const NEON = { g: '0,236,160', r: '255,61,82', y: '255,240,0' } as Record<string, string>, OVER: Record<Moment, string> = { open: 'today', post: 'today', pre: 'overnight', weekend: 'this week' };
 const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x), mix = (a: number, z: number, t: number) => a + (z - a) * t, io = (x: number) => { x = cl(x); return x * x * x * (x * (x * 6 - 15) + 10); };
 const cash = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`, rgb = (a: number) => `rgba(228,229,232,${a.toFixed(3)})`;
@@ -58,14 +58,14 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
   // the whole headline has its place from the first letter: what is not typed yet stands there unseen
   const r1 = el('div', `color:${HI};font-weight:500;letter-spacing:-.025em;text-wrap:balance`, fw), big = el('span', '', r1), c1 = el('span', `position:absolute;left:4px;width:1.5px;border-radius:1px;background:${LO}`, el('span', 'position:relative;display:inline-block;width:0;height:0', r1)), rest = el('span', 'visibility:hidden', r1), sec = el('div', `color:${I2};margin-top:8px;font-size:20px;line-height:28px;letter-spacing:-.005em;text-wrap:balance;opacity:0`, fw);
   const vd = el('div', `position:absolute;left:0;height:${HB}px;font-size:${B0}px;line-height:${HB}px;color:${HI};font-weight:500;letter-spacing:-.035em;white-space:pre`, w), vt = el('span', '', vd), od = el('div', `position:absolute;left:0;top:0;height:${HB}px;display:flex;letter-spacing:-.03em;-webkit-mask-image:linear-gradient(transparent 0,#000 22%,#000 78%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 22%,#000 78%,transparent 100%)`, vd);
-  const r2 = el('div', `position:absolute;left:0;right:0;display:flex;align-items:center;height:24px;line-height:24px;font-size:17px;color:${LO};white-space:pre`, w), whom = el('span', `flex:none;color:${MID};transition:opacity .25s ease`, r2), sm = el('span', 'flex:none', r2), ar = el('span', 'flex:none', r2), s2 = el('span', 'overflow:hidden', r2), cd = el('span', `flex:none;color:${HI}`, r2);
+  const r2 = el('div', `position:absolute;left:0;right:0;height:24px;line-height:24px;font-size:17px;color:${I2};white-space:pre`, w), sm = el('span', '', r2), cd = el('span', `color:${HI}`, r2);
 
   /* where we are: story n and its own clock q. The first of ten starts from the account value (q 0), the others start typing
      at once (S0). The last one goes back to it (q 17), the others stop when their words are gone (S1) */
   const first = (n: number) => n % GR === 0, lastOf = (n: number) => n % GR === GR - 1, len = (n: number) => (lastOf(n) ? CY : S1) - (first(n) ? 0 : S0), LAP = Array.from({ length: GR }, (_, i) => len(i)).reduce((a, b) => a + b, 0);
   const begin = (n: number) => { let t = Math.floor(n / GR) * LAP; for (let i = 0; i < n % GR; i++) t += len(i); return t; };
   const at = (u: number): [number, number] => { let n = Math.floor(u / LAP) * GR, t = u - Math.floor(u / LAP) * LAP; while (t >= len(n)) { t -= len(n); n++; } return [n, t + (first(n) ? 0 : S0)]; };
-  let pos: [number, number] = [0, 0], u = 0, last = 0, dt = 0, vis = false, raf = 0, dead = false, held = false, z = 1, W = 0, H = 0, was = '', rm = less(), turn = 0, TOP = 0, laid = 0;
+  let pos: [number, number] = [0, 0], u = 0, last = 0, dt = 0, vis = false, raf = 0, dead = false, held = false, z = 1, W = 0, H = 0, was = '', rm = less(), TOP = 0, laid = 0;
   /* a story is chosen when it starts, so it always has the newest numbers. It stays in its place, so a press on a dot goes back to it */
   let list: Story[] = [], heard = -1;
   const story = (S: Feed, n: number): Story | undefined => { while (list.length <= n) { const s = pick(S.heaps, list, S.turns[0].num == null); if (!s) return undefined; list.push(s); } return list[n]; };
@@ -88,9 +88,9 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
   function lay() {
     if (laid === W || !W) return; laid = W;
     const h = W >= 1300 ? 40 : 34, hl = W >= 1300 ? 48 : 42, need = (n: number, px: number, wt: number, ls: number) => { c.font = `${wt} ${px}px ${F}`; const t = n * (c.measureText('Security stocks beat the market by 22 points').width / 44 + ls * px); return t <= W ? 1 : Math.max(2, Math.ceil((t * 1.06) / W)); };
-    const top = -10, y = top + 24 + 16, a = y + need(LONG_H, h, 500, -0.025) * hl + 8 + need(LONG_S, 20, 400, -0.005) * 28;
+    const y = -6, a = y + need(LONG_H, h, 500, -0.025) * hl + 8 + need(LONG_S, 20, 400, -0.005) * 28;
     fw.style.top = `${y}px`; r1.style.fontSize = `${h}px`; r1.style.lineHeight = `${hl}px`; c1.style.height = `${Math.round(h * 0.92)}px`; c1.style.top = `${-Math.round(h * 0.8)}px`;
-    vd.style.top = `${top + 24 + 4}px`; r2.style.top = `${top}px`; TOP = a + 44;
+    const v = y - Math.round((HB - hl) / 2) + 2; vd.style.top = `${v}px`; r2.style.top = `${v + HB + 6}px`; TOP = a + 40;   // the big value stands where the headline stands, its line right under it
   }
   /* a long name goes on in the next line, it is never cut */
   const folds: Record<string, string[]> = {}, fold = (t: string, room: number) => { const k = `${Math.round(room)}|${t}`; if (folds[k]) return folds[k]; c.font = `400 14px ${F}`; const R: string[] = []; let cur = ''; for (const w of t.split(' ')) { const n = cur ? `${cur} ${w}` : w; if (!cur || c.measureText(n).width <= room) cur = n; else { R.push(cur); cur = w; } } if (cur) R.push(cur); return (folds[k] = R); };
@@ -121,11 +121,8 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
     op(c1, tx ? ca : 0);
     /* the second sentence is there all at once, softly, when the headline is written. It leaves a little before the headline does */
     if (q > 3.7) put(sec, also); op(sec, over || !also || !tx ? 0 : q === 10 ? 1 : Math.round(io((q - 3.9 - says.length / 19) / 0.6) * (1 - io((q - 13.9) / 0.35)) * 1000) / 1000);
-    /* the name stands first in the small line and is not typed again: it only fades when the person changes */
-    if (T0.name || whom._t) { const wn = F1 && q < 3.35 ? VG.name : F2 && q > 14.6 ? VH.name : T0.name; if (whom._t !== wn) { if (!whom._t || !wn || rm) { put(whom, wn); whom.style.marginRight = wn ? '8px' : '0'; op(whom, 1); turn = 0; } else if (!turn) { turn = 1; op(whom, 0); } else if ((turn += dt * 4) > 2) { put(whom, wn); op(whom, 1); turn = 0; } } else if (turn) { turn = 0; op(whom, 1); } }
-    /* only the arrow of the small line is bright: which way the book is going */
-    const tl = swap(VG.today, `${worth(T0)}  ${T0.today}`, VH.today, F1 || q > 9 ? (F2 || q < 14 ? q : 9) : 9, [3, 3.7, 14.3, 15.1, 60, 40])[0], ai = tl.search(/[▲▼]/); put(sm, ai < 0 ? tl : tl.slice(0, ai)); put(ar, ai < 0 ? '' : tl.charAt(ai)); put(s2, ai < 0 ? '' : tl.slice(ai + 1)); put(cd, S.cd ? `   ${S.cd}` : ''); ar.style.color = ai >= 0 && tl.charAt(ai) === '▼' ? `rgb(${NEON.r})` : `rgb(${NEON.g})`;
-
+    /* the line under the big value is there only as long as the value */
+    put(sm, (q < 9 ? VG : VH).today); put(cd, S.cd ? `   ${S.cd}` : ''); r2.style.transition = rm ? 'none' : 'opacity .3s ease'; op(r2, tx ? 0 : 1);
     const m = (F1 ? io((q - 3.4) / 1.9) : 1) * (F2 ? 1 - io((q - 14.1) / 1.5) : 1), k2 = (F1 ? 1 : io((q - 3.6) / 0.4)) * (F2 ? 1 : 1 - io((q - 14.1) / 0.9)), M2 = none ? 0 : m * k2, grow = q < 14 ? io((q - 3.7) / 5.6) : 1, x0 = 0; x1 = W - SIDE;
     const bot = H - 34, X = (x: number) => mix(x0, x1, x), you = rests.you, R0 = range(you ? [you] : [], true), R1 = own || !you ? R0 : range([you, ...few], true), a = mix(R0[0], R1[0], m), b = mix(R0[1], R1[1], m) || 0.01, fr = (s: number, un?: unknown) => (un ? 0.98 : Math.max(0.7, Math.min(1, 0.66 + s * 0.06))), tall = bot - TOP, h1 = tall * fr(b - a), t1 = TOP + (tall - h1) * 0.55, Y = (y: number) => t1 + h1 - ((y - a) / (b - a || 1)) * h1;
     const RO = range(few, !unit || (unit === 'K' && !!N.t)), sz = RO[1] - RO[0] || 1, pd = unit && !N.t ? sz * 0.12 : 0, h2 = tall * fr(sz, unit), t2 = TOP + (tall - h2) * 0.55, YO = (y: number) => t2 + h2 - ((y - RO[0] + pd) / (sz + pd * 2)) * h2;
@@ -166,7 +163,7 @@ export function mountBanner(box: HTMLElement, get: () => Feed): Banner {
       c.fillStyle = LO; c.font = `400 14px ${F}`; g.rows!.forEach((t, i) => c.fillText(t, lx, g.l + 18 + i * 16)); c.globalAlpha = 1;
     }
     dots(over ? -1 : n, rm ? (q > 9 ? 1 : 0) : (q - (F1 ? 0 : S0)) / ((F2 ? CY : S1) - (F1 ? 0 : S0)));
-    return (over || none) && !roll && !turn;
+    return (over || none) && !roll;
   }
   /* the row never says how many there are. The short line is the story playing, it fills. Up to two behind it and three ahead,
      smaller and fainter to the edges. The row slides one step with each story. A press on a dot goes to that story */

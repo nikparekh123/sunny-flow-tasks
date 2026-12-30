@@ -6,7 +6,8 @@ import { useUnread } from './activity/read';
 import { usePage, warm, updated } from './lib/data';
 import { useFresh } from './lib/fresh';
 import { useMotion } from './lib/motion';
-import { every, set, useApp } from './lib/state';
+import { ACCT_NAME, every, set, useApp, type Acct } from './lib/state';
+import { full } from './lib/fmt';
 import { More } from './ui/More';
 import { Room } from './ui/Room';
 import { Sheet } from './ui/Sheet';
@@ -28,6 +29,15 @@ export function useMoment(): { m: Moment; at: string } {
     return () => clearInterval(id);
   }, []);
   return v;
+}
+
+/** What the account is worth, and today's arrow and percent: small and gray next to the logo, at the same place on every page (30 December). Sundial and
+    Performance show the account he picked there, with its name; every other page both. Today is only there from the open until midnight. On Home the numbers
+    are Home's own, so the big one between the stories and this one are always the same. */
+function Worth({ acct, all, home, m }: { acct: Acct; all: Acct; home: boolean; m: Moment }) {
+  const { hide } = useApp(), n = usePage(acct, 'now').data, h = usePage(all, home ? 'home' : null).data, on = home && h?.accts?.[acct] != null, v = on ? h.accts[acct] : n?.value, day = m === 'open' || m === 'post', p0 = !day ? null : on ? h.line?.day?.p : ['open', 'post', 'quiet'].includes(n?.when) ? n.pct : null, p = p0 == null ? null : Math.round(p0 * 10) / 10;
+  if (v == null) return null; void hide;
+  return <span className="wo">{acct !== all && <span className="wo-n">{ACCT_NAME[acct]}</span>}<span data-worth="">{full(v)}</span>{p != null && <span className="wo-p">{p !== 0 && <span aria-hidden="true" style={{ color: p > 0 ? '#00ECA0' : '#FF3D52' }}>{p > 0 ? '▲' : '▼'}</span>}<span aria-label={p === 0 ? 'flat today' : `${p > 0 ? 'up' : 'down'} ${Math.abs(p).toFixed(1)}% today`}>{Math.abs(p).toFixed(1)}%</span></span>}</span>;
 }
 
 /** Going from one page to another is the moment for a newer version; a tab inside a page is not. */
@@ -58,8 +68,8 @@ export default function Shell() {
       </div>
       {/* solid, always with its line: the page goes under it and is gone (Nik, 29 December: 'keep it clean, clear line') */}
       <header style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, height: 48, background: '#101113', boxShadow: 'inset 0 -1px 0 rgba(255,255,255,.1)' }}>
-        <div style={{ maxWidth: 1440, height: '100%', margin: '0 auto', padding: '0 48px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 24 }}>
-          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><button type="button" onClick={() => nav('/home')} aria-label="Sunny, Home" style={{ all: 'unset', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center' }}><Logo size={28} intro /></button></span>
+        <div className="hd" style={{ maxWidth: 1440, height: '100%', margin: '0 auto', padding: '0 48px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 24 }}>
+          <span style={{ flex: 1, display: 'flex', alignItems: 'center' }}><button type="button" onClick={() => nav('/home')} aria-label="Sunny, Home" style={{ all: 'unset', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center' }}><Logo size={28} intro /></button><Worth acct={cur === '/sundial' || cur === '/performance' ? app.acct : all} all={all} home={cur === '/home'} m={m} /></span>
           <nav aria-label="Pages" style={{ display: 'flex', alignItems: 'center', gap: 29 }}>
             {TABS.map(([to, l, pg, wd]) => { const on = cur === to; return <button key={to} type="button" aria-current={on ? 'page' : undefined} onPointerEnter={() => { warm(pg === 'home' || pg === 'now' ? all : app.acct, pg); if (pg === 'perf') warm(app.acct, 'perfdays'); }} onClick={() => nav(to)} className={st('hover', 'color:#E4E5E8')} style={{ all: 'unset', cursor: 'pointer', boxSizing: 'border-box', width: wd, textAlign: 'center', whiteSpace: 'nowrap', fontSize: 14, lineHeight: '20px', fontWeight: on ? 600 : 400, color: on ? '#F2F2F2' : '#8B8E95', transition: 'color .2s ease' }}>{l}</button>; })}
           </nav>

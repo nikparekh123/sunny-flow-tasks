@@ -28,7 +28,7 @@ struct HomeScreen: View, Equatable {
                 }
                 .scrollIndicators(.hidden).scrollPosition($pos)
                 .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in sc.y = max(0, y); hold() }
-                HomeHead(sc: sc, home: home, a: a, m: m, menu: $menu).onChange(of: st, initial: true) { sc.gone = st }.onChange(of: room, initial: true) { Space.now = room; banner.room = room; sc.value = Space.yLine + room.lineH - 4 }
+                HomeHead(sc: sc, home: home, a: a, m: m, menu: $menu).onChange(of: st, initial: true) { sc.gone = st }.onChange(of: room, initial: true) { Space.now = room }
             }
         }
         .ignoresSafeArea()
@@ -42,7 +42,7 @@ struct HomeScreen: View, Equatable {
     private func hold() { banner.hold(!on || Start.shared.on || sc.y > sc.gone || !nav.pile.isEmpty || phase == .background) }
     private func says(_ h: HomeModel?, _ m: Moment) -> String {
         guard let h else { return "Home" }; let f = h.feed(m, app.every, app.hide, now: Pages.shared.slot(app.every, "marketnow", StoriesModel.self).m?.S ?? [])
-        return (f.turns.map { t in [t.name, app.hide ? "amounts hidden" : Fmt.full(t.value), t.today.replacingOccurrences(of: "▲ ", with: "up ").replacingOccurrences(of: "▼ ", with: "down ")].filter { !$0.isEmpty }.joined(separator: ", ") } + ([f.heaps.odd].compactMap { $0 } + (f.heaps.clock[app.phase.rawValue] ?? []).prefix(5) + f.heaps.home.prefix(5) + f.heaps.now.prefix(5)).filter { !app.hide || !$0.usd }.map { s in let w = s.v.first; return Fmt.words([w?.h ?? s.h, w?.s ?? s.s].filter { !$0.isEmpty }.joined(separator: " ")) }).joined(separator: ". ")
+        return (f.turns.map { t in [t.name == Acct.T.name ? t.name : "", app.hide ? "amounts hidden" : Fmt.full(t.value), t.today].filter { !$0.isEmpty }.joined(separator: ", ") } + ([f.heaps.odd].compactMap { $0 } + (f.heaps.clock[app.phase.rawValue] ?? []).prefix(5) + f.heaps.home.prefix(5) + f.heaps.now.prefix(5)).filter { !app.hide || !$0.usd }.map { s in let w = s.v.first; return Fmt.words([w?.h ?? s.h, w?.s ?? s.s].filter { !$0.isEmpty }.joined(separator: " ")) }).joined(separator: ". ")
     }
 }
 private struct HomeHead: View {
@@ -50,12 +50,11 @@ private struct HomeHead: View {
     @Binding var menu: Bool
     @State private var app = AppState.shared
     var body: some View {
-        let h = home.m, k = HomeModel.part(m)
         ZStack(alignment: .top) {
             HeadBack(sc: sc)
             if menu { Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture { shut() }.accessibilityHidden(true) }
             HStack(spacing: 0) {
-                HeadValue(sc: sc, value: h?.accts[a.rawValue].map { app.hide ? Fmt.dots : Banner.cash($0) } ?? "", small: h.map { $0.small($0.of[""], $0.of[""]?.line[k] != nil ? k : "pre", app.hide) } ?? "")
+                Brand(a: a, home: true); Spacer(minLength: 0)
                 Button { withAnimation(Move.go(.timingCurve(0.22, 1, 0.36, 1, duration: 0.28))) { menu.toggle() } } label: { Glyph(d: Ic.dots).fill(C.icon).frame(width: 20, height: 20).frame(width: 44, height: 44) }.buttonStyle(Press()).accessibilityLabel("More")
                 Button { app.hide.toggle() } label: { ZStack { LineIcon(d: Ic.eye, size: 20, w: 1.8, color: C.mute); if app.hide { LineIcon(d: Ic.slash, size: 20, w: 1.8, color: C.mute) } }.opacity(app.hide ? 1 : 0.8).frame(width: 44, height: 44) }.buttonStyle(Press()).accessibilityLabel(app.hide ? "Show numbers" : "Hide numbers")
                 Bell()
@@ -69,23 +68,6 @@ private struct HeadBack: View {
     let sc: Scrolled
     /** The bar and its line are there as soon as something is under them. */
     var body: some View { TopBack(line: true).opacity(sc.moved ? 1 : 0).allowsHitTesting(sc.moved) }
-}
-private struct HeadValue: View {
-    let sc: Scrolled, value: String, small: String
-    /** The logo, and once the big value has gone under the bar, the value in its place. */
-    var body: some View { ZStack(alignment: .leading) { HeadLine(value: value, small: small).opacity(sc.past ? 1 : 0); Logo(size: 26).opacity(sc.past ? 0 : 1) }.allowsHitTesting(false).accessibilityHidden(true) }
-}
-/** The value and the day, next to the three buttons: when it is too long the percent goes first, then "this month". */
-private struct HeadLine: View {
-    let value: String, small: String
-    var body: some View { ViewThatFits(in: .horizontal) { line(small); line(small.noShare); line(small.split(separator: " ").prefix(2).joined(separator: " ")) }.frame(maxWidth: .infinity, alignment: .leading) }
-    private func line(_ small: String) -> some View {
-        let up = small.hasPrefix("▲"), dn = small.hasPrefix("▼")
-        return HStack(spacing: 0) {
-            Text(value); if up || dn { Triangle(up: up).fill(up ? C.green : C.red).frame(width: 9, height: 8).padding(.leading, 8) }
-            Text(" " + (up || dn ? String(small.dropFirst(2)) : small))
-        }.font(Size.text.font(fixed: true)).foregroundStyle(C.ink2).oneLine()
-    }
 }
 /** The bell stands at the same spot on every page. Its dot says there is something new. */
 struct Bell: View {

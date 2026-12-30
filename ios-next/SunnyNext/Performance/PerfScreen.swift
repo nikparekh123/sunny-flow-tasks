@@ -77,7 +77,7 @@ struct PerfScreen: View, Equatable {
             }
             .scrollIndicators(.hidden).scrollPosition($pos)
             .onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in roll.at(y) }
-            Over(roll: roll)
+            Over(roll: roll, on: on)
         }
         .ignoresSafeArea()
         .task { Pages.shared.warm(a, "perfdays", PerfDays.self); Pages.shared.warm(a, "perf", PerfNow.self) }   // ready before he opens it
@@ -99,7 +99,7 @@ struct PerfScreen: View, Equatable {
         Task { withAnimation(Move.go(.timingCurve(0.22, 0.61, 0.36, 1, duration: 0.42))) { pos.scrollTo(y: max(0, roll.chart - TopBack.HIGH)) } }; roll.moved = { pos.scrollTo(y: max(0, roll.chart - TopBack.HIGH)) }
     }
     private func down() { roll.moved = nil; withAnimation(Move.go(.timingCurve(0.22, 0.61, 0.36, 1, duration: 0.42))) { pos.scrollTo(y: back) }; Task { try? await Task.sleep(for: .seconds(0.45)); if perf.panel == nil { lift = false } } }
-    private struct Over: View { let roll: PerfRoll; var body: some View { PhoneTop(line: roll.line) } }
+    private struct Over: View { let roll: PerfRoll, on: Bool; var body: some View { PhoneTop(line: roll.line, on: on) } }
 }
 
 private struct PerfBookPage: View {

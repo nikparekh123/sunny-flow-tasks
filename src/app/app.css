@@ -32,3 +32,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[r
 }
 /* Allocation in a narrow window: a low block has room for its name only, its percent stands under the column */
 @container (max-width:104px){.al-b{padding-left:6px!important;padding-right:6px!important;font-size:12px!important}.al-1 .al-v{display:none}}
+/* the account's value next to the logo, on every page */
+.wo { margin-left: 12px; font-size: 14px; line-height: 20px; font-weight: 400; color: #8B8E95; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wo-n { margin-right: .5em; }
+.wo-p { margin-left: 9px; }
+.wo-p > span + span { margin-left: 4px; }
+/* a narrow window: first the person's name goes, then the pages move closer, last the percent goes */
+@media (max-width:1180px){.wo-n{display:none}}
+@media (max-width:1060px){.hd{padding:0 24px!important}.hd nav{gap:14px!important}}
+@media (max-width:920px){.wo-p{display:none}.hd{gap:16px!important}.hd nav{gap:6px!important}}

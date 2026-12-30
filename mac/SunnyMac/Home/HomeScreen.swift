@@ -23,17 +23,17 @@ struct HomeScreen: View {
                 HomeModel.shared.far = CGFloat(z[0]) > stage * 0.6; let top = CGFloat(z[0]) - stage - Dist.bar - (small ? 190 : 106); Webs.shared.seen(top, CGFloat(z[1]))
             }
         }
-        .keeps(app.acct, "timevalue", on: showing)
-        .keeps(app.acct, "home", on: showing)
-        .keeps(app.acct, "market", on: showing)
-        .keeps(app.acct, "marketnow", on: showing)
+        .keeps(app.every, "timevalue", on: showing)
+        .keeps(app.every, "home", on: showing)
+        .keeps(app.every, "market", on: showing)
+        .keeps(app.every, "marketnow", on: showing)
         .task(id: showing) { if showing { await HomeModel.shared.run() } }
     }
 }
 private struct Stage: View {
     let side: CGFloat, small: Bool
-    /** From the top of this part: the account line is the first text of the page, the chart begins 115 under it. Neither ever moves (Nik, 30 December: Together on top, no title over a story). */
-    private static let word = Dist.first - Dist.bar, pic = word + 115
+    /** From the top of this part: the headline is the first text of the page, the chart begins 88 under its top. Neither ever moves (Nik, 30 December: no title over a story; what the account is worth stands next to the logo). */
+    private static let word = Dist.first - Dist.bar, pic = word + 88
     @State private var h = HomeModel.shared
     @Environment(\.showing) private var showing
     var body: some View {
@@ -41,9 +41,8 @@ private struct Stage: View {
             Color.clear
             // the chart is redrawn up to 120 times a second, in a part of the window of its own
             Apart(v: DayChart(side: side, on: showing)).padding(.top, Self.pic).padding(.bottom, small ? 158 : 92).modifier(Fades())
-            AcctLine().padding(.top, Self.word).padding(.horizontal, side)
-            Head().padding(.top, Self.word + 34).padding(.horizontal, side)
-            Marks().padding(.top, Self.word - 3.5).padding(.trailing, side).frame(maxWidth: .infinity, alignment: .trailing)
+            Head().padding(.top, Self.word).padding(.horizontal, side)
+            Marks().padding(.trailing, side).frame(maxWidth: .infinity, alignment: .trailing)
             FootRow(cols: small ? 3 : 6).modifier(Fades()).padding(.horizontal, side).padding(.bottom, 28).frame(maxHeight: .infinity, alignment: .bottom)
             Fresh(on: showing)
         }
@@ -57,24 +56,17 @@ private struct Fades: ViewModifier {
     @State private var h = HomeModel.shared
     func body(content: Content) -> some View { content.opacity(h.shown ? 1 : 0).animation(Move.go(.easeOut(duration: 0.22)), value: h.shown) }
 }
-/** The account and its day. It stays where it is from one story to the next; with the hand it says the time he went back to. */
-private struct AcctLine: View {
-    @State private var h = HomeModel.shared
-    var body: some View {
-        let u = h.under
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(u.a).f(.text, u.then ? C.ink : C.mute); if !u.v.isEmpty { Text(u.v).f(.text, C.mute).rolls(u.v, by: u.n, on: !u.then).padding(.leading, 9) }
-            if !u.made.isEmpty { Triangle(up: u.up).fill(u.up ? C.green : C.red).frame(width: 13, height: 11).padding(.leading, 9).alignmentGuide(.firstTextBaseline) { $0[.bottom] }; Text(u.made).f(.text, C.mute).rolls(u.made, on: !u.then).padding(.leading, 5) }
-        }.oneLine().frame(height: 21)
-    }
-}
-/** The headline and the second sentence, or the account value between the stories. They change with the hand, at once. Nothing here opens anything. */
+/** The headline and the second sentence, or the account value between the stories and how the day goes. They change with the hand, at once. Nothing here opens anything. */
 private struct Head: View {
     @State private var h = HomeModel.shared
     var body: some View {
+        let u = h.line
         VStack(alignment: .leading, spacing: 6) {
             Group { if h.rest { Text(h.value > 0 ? Fmt.full(h.value) : " ").f(.big).rolls(Fmt.full(h.value), by: h.value) } else { Text(h.say).f(.big) } }.oneLine().frame(height: 36).modifier(Fades()).accessibilityAddTraits(.isHeader)
-            Text(h.also.isEmpty ? " " : h.also).f(.part, C.ink2, .r).oneLine().frame(height: 24).opacity(h.shown && h.more && !h.also.isEmpty ? 1 : 0).animation(Move.go(.easeInOut(duration: h.more ? 0.4 : 0.2)), value: h.more)
+            ZStack(alignment: .topLeading) {
+                Text(h.also.isEmpty ? " " : h.also).f(.part, C.ink2, .r).oneLine().frame(height: 24).opacity(h.shown && h.more && !h.also.isEmpty ? 1 : 0).animation(Move.go(.easeInOut(duration: h.more ? 0.4 : 0.2)), value: h.more)
+                if !u.isEmpty { Text(u).f(.text, C.ink2).oneLine().frame(height: 24).modifier(Fades()) }
+            }
         }
     }
 }
@@ -136,7 +128,7 @@ struct Six: View {
         }
     }
     var body: some View {
-        let R = Self.rows(Pages.shared.slot(app.acct, "home", Raw.self).m?.j, app.acct), small = W < 1200
+        let R = Self.rows(Pages.shared.slot(app.every, "home", Raw.self).m?.j, app.every), small = W < 1200
         VStack(spacing: 0) {
             Hair()
             Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 20) { if small { GridRow { cells(R[0..<3]) }; GridRow { cells(R[3..<6]) } } else { GridRow { cells(R[0..<6]) } } }.padding(.vertical, 24)

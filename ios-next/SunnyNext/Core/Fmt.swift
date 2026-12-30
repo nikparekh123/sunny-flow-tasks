@@ -77,7 +77,3 @@ enum Fmt {
 /** A number as a whole one. Something that cannot be worked out (nothing to divide by) is 0, never a crash. */
 nonisolated func whole(_ x: Double) -> Int { x.isFinite && abs(x) < 9e15 ? Int(x) : 0 }
 nonisolated func whole(_ x: CGFloat) -> Int { whole(Double(x)) }
-nonisolated extension String {
-    /** "$8.2K · 3.8% this month" without its percent: "$8.2K this month". */
-    var noShare: String { guard let a = range(of: " · "), let b = self[a.upperBound...].firstIndex(of: " ") else { return self }; return String(self[..<a.lowerBound] + self[b...]) }
-}

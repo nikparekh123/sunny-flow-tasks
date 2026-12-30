@@ -126,7 +126,7 @@ enum Rack {
     }
     /** A company of his that no story is about: its last month beside SPY. */
     private static func months(_ has: Set<String>) -> [Story] {
-        guard let m = Book.model(AppState.shared.acct), let spy = Book.model(AppState.shared.every)?.names.first(where: { $0.t == "SPY" }) else { return [] }
+        guard let m = Book.model(AppState.shared.every), let spy = Book.model(AppState.shared.every)?.names.first(where: { $0.t == "SPY" }) else { return [] }
         func line(_ p: Pos, _ n: String) -> Series? { let c = Facts.shared.month(p, day: m.sess); guard c.count > 15, let f = c.first, f > 0 else { return nil }; return Series(n: n, p: c.map { ($0 / f - 1) * 100 }) }
         guard let s = line(spy, "SPY") else { return [] }; let b = s.p.last!
         return m.names.compactMap { p in

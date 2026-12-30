@@ -19,7 +19,7 @@ struct SundialScreen: View, Equatable {
             tab(.forecast) { ForecastTab(a: a, y: move(.forecast)).equatable() }
             tab(.planner) { PlannerTab(a: a, y: move(.planner)).equatable() }
             tab(.coverage) { CoverageTab(a: a, y: move(.coverage)).equatable() }
-            SundialTop(sc: sc)
+            SundialTop(sc: sc, on: on)
         }
         .ignoresSafeArea()
         .keeps(a, "sundial", SundialModel.self, on: on).keeps(a, "forecast", ForecastModel.self, on: on && t != .coverage).keeps(a, "activity", SyncModel.self, on: on && t == .today).keeps(a, "look", LookModel.self, on: on && t == .planner)
@@ -49,7 +49,7 @@ private struct TodayCheck: View {
     }
 }
 /** Only this small view asks whether the page is scrolled. */
-private struct SundialTop: View { let sc: Scrolled; var body: some View { PhoneTop(line: sc.line) } }
+private struct SundialTop: View { let sc: Scrolled, on: Bool; var body: some View { PhoneTop(line: sc.line, on: on) } }
 
 /** A page of Sundial: 120 down, 20 at the sides, and room for the bar. */
 struct TabScroll<V: View>: View {

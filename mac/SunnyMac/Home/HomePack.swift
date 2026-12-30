@@ -36,12 +36,12 @@ nonisolated struct HomePack: PageModel {
 /** Everything the stories need at this moment. */
 enum Feeds {
     struct Sig: Equatable { let m: Moment, p: Phase, a: Acct, hide: Bool, at: [Date?], day: Int, last: Double, ready: Bool, names: Int, closes: Int }
-    private static func pack(_ p: String) -> Slot<StoriesModel> { Pages.shared.slot(AppState.shared.acct, p, StoriesModel.self) }
-    static var home: Slot<HomePack> { Pages.shared.slot(AppState.shared.acct, "home", HomePack.self) }
+    private static func pack(_ p: String) -> Slot<StoriesModel> { Pages.shared.slot(AppState.shared.every, p, StoriesModel.self) }
+    static var home: Slot<HomePack> { Pages.shared.slot(AppState.shared.every, "home", HomePack.self) }
     /** Changes when there is something new to show, and only then. */
     static var sig: Sig {
         let a = AppState.shared, d = DayStore.shared.d
-        return Sig(m: a.moment, p: a.phase, a: a.acct, hide: a.hidden, at: [home.at, pack("market").at, pack("marketnow").at, Pages.shared.slot(a.acct, "timevalue", Raw.self).at], day: d.ticks.count, last: d.ticks.last?.made ?? 0, ready: DayStore.shared.ready, names: Book.model(a.acct)?.names.count ?? 0, closes: Facts.shared.closes.count)
+        return Sig(m: a.moment, p: a.phase, a: a.every, hide: a.hidden, at: [home.at, pack("market").at, pack("marketnow").at, Pages.shared.slot(a.every, "timevalue", Raw.self).at], day: d.ticks.count, last: d.ticks.last?.made ?? 0, ready: DayStore.shared.ready, names: Book.model(a.every)?.names.count ?? 0, closes: Facts.shared.closes.count)
     }
     /** Kept from earlier in the day: this session's stories come every fifteen minutes, so an older copy waits for the new one. */
     private static func late(_ t: Date?) -> Bool { ![.pre, .rest].contains(AppState.shared.phase) && (t.map { Days.now().timeIntervalSince($0) > 2700 } ?? false) }

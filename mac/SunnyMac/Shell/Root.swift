@@ -10,7 +10,7 @@ struct Root: View {
     @Namespace private var ns
     private var on: Bool { ses.step == .on && !lock.shut }
     var body: some View {
-        let home = Pages.shared.slot(app.acct, "home", Raw.self)
+        let home = Pages.shared.slot(app.every, "home", Raw.self)
         ZStack(alignment: .top) {
             Room()
             if ses.step == .on { Pages5().opacity(lock.shut ? 0 : 1).allowsHitTesting(!lock.shut).accessibilityHidden(lock.shut) }
@@ -111,17 +111,22 @@ struct Header: View {
     @State private var app = AppState.shared
     @State private var edge = Edge.shared
     @State private var small = false
+    /** The width of the window and of the five pages: the value next to the logo may never reach them. */
+    @State private var W: CGFloat = 1470
+    @State private var mid: CGFloat = 450
     var body: some View {
+        let lead: CGFloat = edge.full ? 24 : 102, back = !app.past.isEmpty
         ZStack {
             Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture()).accessibilityHidden(true)
-            Tabs(ns: ns).modifier(BarGlass(f: Capsule()))
+            Tabs(ns: ns).modifier(BarGlass(f: Capsule())).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { mid = $0 }
             HStack(spacing: 0) {
                 HStack(spacing: 18) {
                     Button { app.go(.home) } label: { Logo(size: 26).frame(width: 26, height: 34).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("Sunny, Home")
-                    if !app.past.isEmpty {
+                    if back {
                         Tool(help: "Back  \u{2318}[", say: "Back") { app.back() } icon: { Glyph(d: "M8.500 1.500L2 8l6.500 6.500", box: 16).stroke(C.ink, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)).frame(width: 16, height: 16).offset(x: 2) }.modifier(BarGlass(f: Capsule()))
                     }
                 }
+                Worth(small: small).frame(maxWidth: max(0, (W - mid) / 2 - lead - 26 - (back ? 52 : 0) - 12 - 14), alignment: .leading).padding(.leading, 12)
                 Spacer(minLength: 0)
                 Status(small: small).padding(.trailing, 16)
                 HStack(spacing: 0) {
@@ -129,8 +134,35 @@ struct Header: View {
                     Tool(help: (app.hide ? "Show" : "Hide") + " amounts  \u{2318}\u{21E7}H", say: app.hide ? "Show amounts" : "Hide amounts") { app.hide.toggle() } icon: { EyeIcon(off: app.hidden) }
                     Tool(help: "Activity", say: "Activity", dot: Notices.shared.unread) { app.bell() } icon: { BellIcon() }
                 }.padding(2).modifier(BarGlass(f: Capsule()))
-            }.padding(.leading, edge.full ? 24 : 102).padding(.trailing, 20)   // the window's own three buttons stand before the logo
-        }.frame(height: Dist.bar).onGeometryChange(for: Bool.self) { $0.size.width < Dist.turn } action: { small = $0 }
+            }.padding(.leading, lead).padding(.trailing, 20)   // the window's own three buttons stand before the logo
+        }.frame(height: Dist.bar).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { W = $0; small = $0 < Dist.turn }
+    }
+}
+/** What the account is worth, and today's arrow and percent: small and gray after the logo (and after the way back), at the same place on every page
+    (Nik, 30 December). Sundial and Performance show the account he picked there, with its name; every other page both. Today is only there from the open
+    until midnight. In a small window the name goes first, then the percent. */
+struct Worth: View {
+    var small = false
+    @State private var app = AppState.shared
+    /** The account now: live while the market is open, else the page's own number, with the prices after hours in it. */
+    static func of(_ a: Acct) -> (v: Double?, p: Double?) {
+        let app = AppState.shared, j = Pages.shared.slot(app.every, "home", Raw.self).m?.j
+        if app.moment == .open, let s = Live.shared.now, s.today { let v = s.value(a), m = s.made(a); return (v, v - m > 0 ? m / (v - m) * 100 : nil) }
+        let L = a == app.every ? j?["line"] : j?["who"][a.rawValue]["line"]; return (j?["accts"][a.rawValue].n, [.open, .post].contains(app.moment) ? L?["day"]["p"].n : nil)
+    }
+    var body: some View {
+        let a = app.at.co == nil && !app.at.calls && [.sundial, .performance].contains(app.at.tab) ? app.acct : app.every, w = Self.of(a), p = w.p.map { ($0 * 10).rounded() / 10 }, name = a == app.every || small ? "" : a.name + "\u{2002}"
+        if let v = w.v {
+            ViewThatFits(in: .horizontal) { line(name, v, p); line("", v, p); line("", v, nil) }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(a.name), \(app.hidden ? "amounts hidden" : Fmt.full(v))\(p.map { $0 == 0 ? ", flat today" : ", \($0 > 0 ? "up" : "down") \(Fmt.fix(abs($0), 1))% today" } ?? "")")
+        }
+    }
+    private func line(_ name: String, _ v: Double, _ p: Double?) -> some View {
+        HStack(spacing: 0) {
+            if !name.isEmpty { Text(name).f(.note, C.mute, .r) }
+            Text(Fmt.full(v)).f(.note, C.mute, .r).rolls(Fmt.full(v), by: v)
+            if let p { if p != 0 { Triangle(up: p > 0).fill(p > 0 ? C.green : C.red).frame(width: 8, height: 7).padding(.leading, 8).padding(.trailing, 4) }; Text(Fmt.fix(abs(p), 1) + "%").f(.note, C.mute, .r).padding(.leading, p == 0 ? 8 : 0) }
+        }.oneLine()
     }
 }
 

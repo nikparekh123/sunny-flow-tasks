@@ -2,18 +2,19 @@
 // of the engine, so a moving line never redraws the words and a blinking caret never redraws the lines.
 import SwiftUI
 
-/** Where the words over the chart stand, at this width and his text size (Nik, 30 December: the account line on top, no title over the
-    story). Together stands first, under it the story in two lines and two lines at every text size (66 and 90 letters at the normal one),
-    then the chart. All three have one place for every story. With larger text Deck takes a way to tell it that fits (`fits`). */
+/** Where the words over the chart stand, at this width and his text size (30 December: the account's value stands next to the logo, no title over
+    the story). The story comes first, in two lines and two lines at every text size (66 and 90 letters at the normal one), then the chart. Both
+    have one place for every story. Between the stories the big value stands where the headline stands, with one line right under it. With larger
+    text Deck takes a way to tell it that fits (`fits`). */
 struct Space: Equatable {
-    let w: CGFloat, ts: CGFloat, line: CGFloat, lineH: CGFloat, yHead: CGFloat, yValue: CGFloat, top: CGFloat
-    static let yLine: CGFloat = -9, HEAD: CGFloat = 20, SAY: CGFloat = 15, tHead: CGFloat = -0.015, tSay: CGFloat = -0.005
+    let w: CGFloat, ts: CGFloat, line: CGFloat, lineH: CGFloat, yValue: CGFloat, yLine: CGFloat, top: CGFloat
+    static let yHead: CGFloat = 0, HEAD: CGFloat = 20, SAY: CGFloat = 15, tHead: CGFloat = -0.015, tSay: CGFloat = -0.005
     static func size(_ s: CGFloat, _ ts: CGFloat) -> CGFloat { (s * ts * 2).rounded() / 2 }
     private static var made: [String: Space] = [:]
     static func at(_ w: CGFloat, _ ts: CGFloat) -> Space {
         let k = "\(w)|\(ts)"; if let r = made[k] { return r }
-        let h = (24 * ts).rounded(), y = yLine + h + 14, a = y + 2 * (26 * ts).rounded() + 8 + 2 * (21 * ts).rounded()
-        let r = Space(w: w, ts: ts, line: size(15, ts), lineH: h, yHead: y, yValue: yLine + h + 6, top: a + 40); made[k] = r; return r
+        let h = (26 * ts).rounded(), v = yHead - ((60 - h) / 2).rounded() + 4, a = yHead + 2 * h + 8 + 2 * (21 * ts).rounded()
+        let r = Space(w: w, ts: ts, line: size(15, ts), lineH: (24 * ts).rounded(), yValue: v, yLine: v + 60 + 6, top: a + 34); made[k] = r; return r
     }
     /** The places on Home right now. */
     static var now = Space.at(362, 1)
@@ -37,9 +38,9 @@ struct BannerView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Picture(b: b, top: r.top)
-            Words(b: b, r: r).padding(.leading, 20).offset(y: r.yHead)
+            Words(b: b, r: r).padding(.leading, 20).offset(y: Space.yHead)
             Value(b: b).padding(.leading, 20).offset(y: r.yValue)
-            SmallLine(b: b, r: r).padding(.horizontal, 20).offset(y: Space.yLine)
+            Today(b: b, r: r).padding(.horizontal, 20).offset(y: r.yLine)
             Dots(b: b).padding(.leading, 20).frame(maxHeight: .infinity, alignment: .bottomLeading)
         }
     }
@@ -67,7 +68,7 @@ private struct Caret: View {
         Rectangle().fill(C.mute).frame(width: 1.5, height: (s * 0.92).rounded()).offset(x: Type.width(L.last ?? "", s, .m, track: Space.tHead) + 4, y: CGFloat(L.count - 1) * h + h / 2 - s * 0.436).opacity(b.caret && b.headStory ? 1 : 0)
     }
 }
-/** The account value on its wheels, right under the account line. Dots when the amounts are hidden. */
+/** The account value on its wheels, where the headline stands. Dots when the amounts are hidden. */
 private struct Value: View {
     let b: Banner
     var body: some View {
@@ -114,21 +115,12 @@ private struct Wheel: View, Animatable {
         ZStack { Text("0").hidden(); Text("\(o % 10)").offset(y: -r * 60); if r > 0.001 { Text("\((o + 1) % 10)").offset(y: (1 - r) * 60) } }.font(Type.font(50, .m)).foregroundStyle(C.ink).frame(height: 60).clipped()
     }
 }
-/** "Together  $1,192,665 ▼ $1.8K today": only the arrow is bright. */
-private struct SmallLine: View {
+/** Right under the big value and only as long as it is there: "Down $1.8K today", or with one person's turn "Sunny, up $1.6K today". */
+private struct Today: View {
     let b: Banner, r: Space
     var body: some View {
-        // where there is no room for all of it, "closes in" goes: the account and today always stand whole
-        ViewThatFits(in: .horizontal) { row(true); row(false) }
-            .font(Type.font(r.line, .r)).foregroundStyle(C.mute).frame(maxWidth: .infinity, alignment: .leading).frame(height: r.lineH).animation(Move.go(.easeOut(duration: 0.25)), value: b.who).accessibilityHidden(true)
-    }
-    private func row(_ count: Bool) -> some View {
-        HStack(spacing: 0) {
-            if !b.who.isEmpty { Text(b.who + "  ").foregroundStyle(C.icon).id(b.who).transition(.opacity) }
-            Text(b.before)
-            if b.arrow != 0 { Triangle(up: b.arrow > 0).fill(b.arrow > 0 ? C.green : C.red).frame(width: 13 * r.ts, height: 11 * r.ts).padding(.trailing, 1); Text(b.after) }
-            if count, !b.count.isEmpty { Text("  " + b.count).foregroundStyle(C.ink) }
-        }.oneLine().fixedSize()
+        HStack(spacing: 0) { Text(b.today); if !b.count.isEmpty { Text("  " + b.count).foregroundStyle(C.ink) } }.font(Type.font(r.line, .r)).foregroundStyle(C.ink2).oneLine()
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: r.lineH).opacity(b.headStory ? 0 : 1).animation(Move.go(.easeOut(duration: 0.3)), value: b.headStory).accessibilityHidden(true)
     }
 }
 nonisolated struct Triangle: Shape { var up = true; func path(in r: CGRect) -> Path { var p = Path(); if up { p.move(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)) } else { p.move(to: r.origin); p.addLine(to: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)) }; p.closeSubpath(); return p } }

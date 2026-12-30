@@ -1,6 +1,6 @@
 // The first screen of Home: the big chart and the headline.
 import { useEffect, useMemo, useRef } from 'react';
-import { MINUS, full, usd } from '../lib/fmt';
+import { full, usd } from '../lib/fmt';
 import { dayStory, isoOf, left, next, ny, phase, W, WL, type Moment } from '../lib/days';
 import { ACCT_NAME, type Acct } from '../lib/state';
 import { NONE, type Heaps } from './deck';
@@ -12,14 +12,14 @@ const LAB = { pre: 'this month', day: 'today', weekend: 'this week' };
 const lab = (d: any, k: 'pre' | 'day' | 'weekend') => (k === 'pre' && d?.sess && d.sess.slice(0, 7) !== isoOf(ny()).slice(0, 7) ? `in ${new Date(`${d.sess}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })}` : LAB[k]);
 /** Which stretch the resting line is about. Until the day has two readings to draw, it is the month. The small line says today's number at once. */
 const part = (d: any, m: Moment) => { const k = key(m); return d?.line?.[k] && d.rest?.[k]?.length > 1 ? k : 'pre'; };
-const tri = (v: number) => (Math.round(v) ? `${v < 0 ? '▼' : '▲'} ` : ''), amt = (v: number) => tri(v) + usd(Math.abs(v));
 type Part = ReturnType<typeof key>;
-const smallLine = (L: { v: number; p: number | null } | null | undefined, k: Part, d: any) => (L ? `${amt(L.v)}${k === 'pre' && L.p != null ? ` · ${Math.abs(L.p).toFixed(1)}%` : ''} ${lab(d, k)}` : '');
-/** Whose number it is: Together, Sunny, Nicolay, each with their own value, small line and line in the chart. One account: that one, with no name. */
+/** Under the big value: "Down $1.8K today", and with one person's turn "Sunny, up $1.6K today". */
+const smallLine = (L: { v: number; p: number | null } | null | undefined, k: Part, d: any, name: string) => { if (!L) return ''; const s = `${Math.round(L.v) ? `${L.v < 0 ? 'down' : 'up'} ${usd(Math.abs(L.v))}` : 'flat'} ${lab(d, k)}`; return name && name !== ACCT_NAME.T ? `${name}, ${s}` : s[0].toUpperCase() + s.slice(1); };
+/** Whose number it is: Together, Sunny, Nicolay, each with their own value, line under it and line in the chart. One account: that one, with no name. */
 function turns(d: any, acct: Acct, k: Part, now: Part, hide: boolean): Turn[] {
   const one = (a: Acct, x: any, name: string): Turn => {
     const v = d?.accts?.[a] as number | undefined, p = x?.rest?.[k] as number[] | undefined;
-    return { name, value: v == null ? '' : full(v), num: v == null || hide || v < 0 ? null : v, today: x?.line?.[now] ? smallLine(x.line[now], now, d) : smallLine(x?.line?.[k], k, d), you: p && p.length > 1 ? { n: 'You', p } : null, youName: `${name || 'You'}, ${lab(d, k)}` };
+    return { name, value: v == null ? '' : full(v), num: v == null || hide || v < 0 ? null : v, today: x?.line?.[now] ? smallLine(x.line[now], now, d, name) : smallLine(x?.line?.[k], k, d, name), you: p && p.length > 1 ? { n: 'You', p } : null, youName: `${name || 'You'}, ${lab(d, k)}` };
   };
   if (acct !== 'T') return [one(acct, d, '')];
   return [one('T', d, ACCT_NAME.T), ...(['S', 'N'] as const).map((a) => one(a, d?.who?.[a], ACCT_NAME[a])).filter((t) => t.value && t.you && t.today)];
@@ -55,7 +55,7 @@ export default function Banner({ d, now, all, acct, m, at, hide }: { d: any; now
     sc.addEventListener('scroll', at, { passive: true }); at(); return () => sc.removeEventListener('scroll', at);
   }, []);
 
-  const say = `${who.map((t) => `${[t.name, hide ? 'amounts hidden' : t.value].filter(Boolean).join(' ')}, ${t.today.replace(/▲ /g, 'up ').replace(/▼ /g, 'down ').replace(new RegExp(MINUS, 'g'), 'minus ')}`).join('. ')}. ${[...(heaps.clock[phase()] ?? []).slice(0, 5), ...heaps.home.slice(0, 5), ...heaps.now.slice(0, 5)].filter((s) => !hide || !s.usd).map((s) => (s.v?.[0] ?? ['', s.w, '']).slice(1).join(' ').replace(/[{}]/g, '')).join(' ')}`;
+  const say = `${who.map((t) => `${t.name === ACCT_NAME.T ? 'Together, ' : ''}${hide ? 'amounts hidden' : t.value}, ${t.today}`).join('. ')}. ${[...(heaps.clock[phase()] ?? []).slice(0, 5), ...heaps.home.slice(0, 5), ...heaps.now.slice(0, 5)].filter((s) => !hide || !s.usd).map((s) => (s.v?.[0] ?? ['', s.w, '']).slice(1).join(' ').replace(/[{}]/g, '')).join(' ')}`;
   // nothing in a story can be pressed, only the dots under the chart (the design of 30 December)
   return <div ref={el} role="group" aria-label={say} style={{ position: 'relative', width: '100%', height: `calc(100% + ${UP}px)`, marginTop: -UP, fontFamily: "'Inter',system-ui,-apple-system,sans-serif", WebkitFontSmoothing: 'antialiased' }} />;
 }

@@ -162,6 +162,13 @@ nonisolated struct NowModel: PageModel {
         if let e = d.E.last(where: { $0.m >= 0 && look.m >= $0.m - 0.4 }) { return e.t + "." }
         let p = d.made(look.m) / max(1, d.own ?? 0) * 100; return "The market opened and you were \(abs(p) < 0.05 || d.own == nil ? "flat" : "\(p > 0 ? "up" : "down") \(Fmt.fix(abs(p), 1))%")."
     }
+    /** The one line under the sentence. Today by itself has none: "Dec 18, $1,194,470, up $1.2K", "10:05 AM, $1,195,300, up $830", "7:40 AM, Nasdaq futures up 0.4%". */
+    func under(phone: Bool) -> String {
+        guard let d else { return "" }; let way = { (v: Double, flat: Double, t: String) in abs(v) < flat ? "flat" : "\(v > 0 ? "up" : "down") \(t)" }
+        if early, let q = d.M.first { let v = d.market(0, look.m); return "\(NowModel.clock(look.m)), \(q.n) \(way(v, 0.05, Fmt.fix(abs(v), 1) + "%"))" }
+        if look.live { guard d.when == .past, let u = d.usd, let D = Days.D(iso: d.day) else { return "" }; return "\(phone ? D.md : D.wmd), \(Fmt.full(d.value)), \(way(u, 0.5, Fmt.usd(abs(u))))" }
+        let v = d.made(look.m); return ([NowModel.clock(look.m)] + (d.own.map { [Fmt.full($0 + v)] } ?? []) + [way(v, 0.5, Fmt.usd(abs(v)))]).joined(separator: ", ")
+    }
     /** He looks at the time before 9:30. */
     var early: Bool { !look.live && look.m < 0 && d?.night ?? false }
 
