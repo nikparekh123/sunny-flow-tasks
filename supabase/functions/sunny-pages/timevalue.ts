@@ -2,6 +2,7 @@
 import { booksOf, dayOf, sum, type Acct, type Build, type Src } from './src.ts';
 import { context, words } from './blend-base.ts';
 import { md, prevDay } from './blend-cal.ts';
+import { ahead, rateOf } from './decay.ts';
 import { alongDates, soldEach, soldLines } from './stories.ts';
 
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], my = (d: string) => `${MO[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
@@ -10,7 +11,7 @@ const st = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits:
 const strikes = (K: number[]) => (K.length === 1 ? st(K[0]) : K.length === 2 ? `${st(K[0])} and ${st(K[1])}` : `${st(K[0])} to ${st(K[K.length - 1])}`);
 
 /** One call position: strike, end date, how many, what he sold them for, what they cost now, and what it made him since the last close (null = not known call by call). */
-interface One { t: string; k: number; e: string; n: number; sold: number; now: number; day: number | null }
+interface One { t: string; k: number; e: string; n: number; sold: number; now: number; day: number | null; /** shares behind it, and whether it has a price now */ sh: number; ok: boolean }
 /**
  * Every call sold that is open, one by one. They add up to the page's own two totals to the dollar: sold for comes from the
  * trades, worth now from the prices of Sundial's board, and what rounding leaves over goes to the biggest one. The day is the
@@ -26,8 +27,8 @@ function each(s: Src, a: Acct, sold: number, worth: number): { one: One[]; day: 
     if (fresh) for (const h of H) day.set(h.ticker, (day.get(h.ticker) ?? 0) + h.made); else for (const n of D.names) if (n.cs) day.set(n.t, (day.get(n.t) ?? 0) + n.cs);
     const open = H.filter((h) => h.qty < 0), alone = (t: string) => open.filter((h) => h.ticker === t).length === 1;
     for (const h of open) {
-      const l = L.get(`${h.ticker}|${Number(h.strike)}|${h.expiry}`), n = -h.qty, now = l?.now != null ? n * h.multiplier * l.now : -h.value, c = got(h.ticker, h.strike!, h.expiry!) ?? (l?.paid ? n * h.multiplier * l.paid : now), d = fresh ? h.made : alone(h.ticker) ? D.names.find((z) => z.t === h.ticker)?.cs ?? null : null;
-      const k = `${h.ticker}|${h.strike}|${h.expiry}`, o = by.get(k); if (o) { o.n += n; o.sold += c; o.now += now; o.day = o.day == null || d == null ? null : o.day + d; } else by.set(k, { t: h.ticker, k: Number(h.strike), e: h.expiry!, n, sold: c, now, day: d });
+      const l = L.get(`${h.ticker}|${Number(h.strike)}|${h.expiry}`), n = -h.qty, ok = l?.now > 0 || Number(h.price) > 0, now = l?.now != null ? n * h.multiplier * l.now : -h.value, c = got(h.ticker, h.strike!, h.expiry!) ?? (l?.paid ? n * h.multiplier * l.paid : now), d = fresh ? h.made : alone(h.ticker) ? D.names.find((z) => z.t === h.ticker)?.cs ?? null : null;
+      const k = `${h.ticker}|${h.strike}|${h.expiry}`, o = by.get(k); if (o) { o.n += n; o.sold += c; o.now += now; o.sh += n * h.multiplier; o.ok &&= ok; o.day = o.day == null || d == null ? null : o.day + d; } else by.set(k, { t: h.ticker, k: Number(h.strike), e: h.expiry!, n, sold: c, now, day: d, sh: n * h.multiplier, ok });
     }
   }
   const one = [...by.values()], fit = (f: 'sold' | 'now', all: number) => { const big = one.reduce((p, q) => (q[f] > p[f] ? q : p), one[0]); for (const o of one) o[f] = Math.round(o[f]); if (big) big[f] += all - sum(one, (o) => o[f]); };
@@ -76,6 +77,8 @@ export const timevalue: Build = (s, a) => {
     for (const o of L) if (o.day != null) o.day = Math.round(o.day);
     return { t, nm: name(t), px: px(t) ?? null, mv: x.by.get(t)?.mv.d ?? null, day: d, L: L.map((o) => [o.k, lab(o.e), o.n, o.sold, o.now, o.day]) };
   });
-  return { at: s.now, sold, worth, since: my(S.from), back: Math.max(0.2, Math.round((-mo2(S.from, x.sess)) * 100) / 100), x: alongDates(S.days), ls: S.sold, lw: S.worth, ends, day: { l: words(x, 'd').Day, v: day, r: T }, puts, co };
+  // what comes: every call worked out day by day (add-only: the new Ahead)
+  const go = ahead(E1.one.map((o) => ({ px: px(o.t) ?? null, k: o.k, e: o.e, n: o.sh, now: o.ok ? o.now : null })), E, s.now, rateOf(s));
+  return { at: s.now, sold, worth, since: my(S.from), back: Math.max(0.2, Math.round((-mo2(S.from, x.sess)) * 100) / 100), x: alongDates(S.days), ls: S.sold, lw: S.worth, ends, day: { l: words(x, 'd').Day, v: day, r: T }, puts, co, ...(go ? { ahead: go } : {}) };
 };
 const mo2 = (from: string, to: string) => (Date.parse(from) - Date.parse(to)) / 864e5 / 30.44;

@@ -1,7 +1,7 @@
-// The chart at the top of Calls sold, the same as on the web (TvChart.ts). First, up to now: what he sold the calls for and what they are worth. The
-// space between is green while buying them back costs less than he got, red where it costs more. Then, from now on: dotted, because it has not happened
-// yet, the time value melting to nothing at the last end date. They take turns every nine seconds, a press brings the other one, and an open end date
-// keeps the second one there. Both lines are one real point a day. The mouse on a line reads it at that day. Nothing is drawn while nothing moves.
+// The chart at the top of Calls sold, the same as on the web (TvChart.ts). So far: what he sold the calls for and what they are worth. The space
+// between is green while buying them back costs less than he got, red where it costs more. Ahead: dotted, because it has not happened yet, what they
+// cost on each later day if the stocks stay where they are (the server's decay.ts, call by call), and under it a bar for what becomes his each month.
+// The switch under it picks one; nothing changes by itself. The mouse on a line reads it at that day. Nothing is drawn while nothing moves.
 import SwiftUI
 
 /** The page "Calls sold": the totals, the two lines, when they end, and every call. */
@@ -12,8 +12,14 @@ nonisolated struct SoldModel: PageModel {
         var n: Double { L.reduce(0) { $0 + $1.n } }; var sold: Double { L.reduce(0) { $0 + $1.sold } }; var now: Double { L.reduce(0) { $0 + $1.now } }; var gain: Double { sold - now }
     }
     struct End: Sendable { let l: String, m: Double, v: Double, tv: Double, s: String, r: [(n: String, k: String, v: Double)], look: [String], why: [String] }
+    /** What comes if the stocks stay where they are: months until the last one ends, the end dates in months, the line at even steps, what becomes his each month, the month under the first bar, and how many calls had no price. */
+    struct Ahead: Sendable { let last: Double, ends: [Double], g: [Double], M: [Double], m0: Int, miss: Int
+        func at(_ m: Double) -> Double { let x = Ease.cl(m / last) * Double(g.count - 1), j = min(g.count - 2, whole(x.rounded(.down))); return Ease.mix(g[j], g[j + 1], x - Double(j)) }
+    }
+    let ahead: Ahead?
     let none: Bool, sold: Double, worth: Double, since: String, back: Double, x: [Double], ls: [Double], lw: [Double], ends: [End], day: String, co: [Co], /** a copy kept from before the list was there has only the day of each company */ list: Bool, puts: (paid: Double, worth: Double)?
     init(_ j: J) {
+        let h = j["ahead"], g = h["g"].nums, M = h["M"].nums; ahead = g.count > 1 && !M.isEmpty && h["last"].d > 0 ? Ahead(last: h["last"].d, ends: h["ends"].nums, g: g, M: M, m0: whole(h["m0"].d), miss: whole(h["miss"].d)) : nil
         none = j["none"].yes; sold = j["sold"].d; worth = j["worth"].d; since = j["since"].s; back = j["back"].d; x = j["x"].nums; ls = j["ls"].nums; lw = j["lw"].nums; day = j["day"]["l"].str ?? "Today"
         ends = j["ends"].a.map { e in End(l: e["l"].s, m: e["m"].d, v: e["v"].d, tv: e["tv"].d, s: e["s"].s, r: e["r"].a.map { ($0["n"].s, $0["k"].s, $0["v"].d) }, look: e["look"]["t"].a.map(\.s), why: e["look"]["w"].a.map(\.s)) }
         list = j["co"].some
@@ -21,6 +27,16 @@ nonisolated struct SoldModel: PageModel {
         puts = j["puts"].some ? (j["puts"]["paid"].d, j["puts"]["worth"].d) : nil
     }
     var made: Double { co.reduce(0) { $0 + $1.day } }
+}
+
+/** So far (0) or Ahead (1), and the end date that is open. It stays where he puts it; an end date is something ahead. */
+@Observable final class SoldView {
+    static let shared = SoldView()
+    private(set) var view = 0
+    private(set) var end: Int?
+    func turn(_ i: Int) { view = i; if i == 0 { end = nil } }
+    func open(_ i: Int) { end = end == i ? nil : i; view = 1 }
+    func clean() { view = 0; end = nil }
 }
 
 @Observable final class SoldLine {
@@ -36,22 +52,21 @@ nonisolated struct SoldModel: PageModel {
     @ObservationIgnored private var t = 99.0
     @ObservationIgnored private var fg = 0.0
     @ObservationIgnored private var scene = 0
-    @ObservationIgnored private var kept = false
+    @ObservationIgnored private var view = 0
     @ObservationIgnored private var mark: Int?
     /** Where the mouse is on the line, 0 to 1. The clock waits for it. */
     @ObservationIgnored private var hand: Double?
     static let L: CGFloat = 10
 
-    /** New numbers, or an end date that was opened or closed. Another account starts from the beginning. */
-    func set(_ m: SoldModel?, _ k: String, mark i: Int?) {
-        d = m; mark = i
+    /** New numbers, the other side of the switch, or an end date that was opened or closed. Another account starts from the beginning. */
+    func set(_ m: SoldModel?, _ k: String, view v: Int, mark i: Int?) {
+        d = m; mark = i; view = m?.ahead == nil ? 0 : v
         if k != key { key = k; again() }
-        if i != nil { kept = true; hand = nil; go(1) } else if kept { kept = false; t = max(t, 2) }
+        if view != scene { hand = nil; u = max(u, 5); go(view) }
         words(); pic += 1; stir += 1
     }
     /** The page comes on screen: the lines are drawn anew. */
     func again() { u = Move.less ? 99 : 0; scene = 0; t = 99; fg = 0; hand = nil }
-    func next() { guard mark == nil else { return }; hand = nil; u = max(u, 5); go(1 - scene); words(); pic += 1; stir += 1 }
     private func go(_ s: Int) { guard s != scene else { return }; scene = s; t = Move.less ? 99 : 0; fg = s == 1 && Move.less ? 1 : 0 }
     func at(_ x: Double?) { guard x != hand else { return }; hand = ready ? x : nil; pic += 1; if x == nil { stir += 1 } }
     /** The mouse reads a line only when it stands still. */
@@ -62,16 +77,15 @@ nonisolated struct SoldModel: PageModel {
         guard d != nil, hand == nil else { return nil }
         if Move.less { u = 99; t = 99; if scene == 1 { fg = 1 }; words(); pic += 1; return nil }
         let was = moving; u += dt; if t < 99 { t += dt }; if scene == 1, t > 0.8 { fg = min(1, fg + dt / 2.6) }
-        if mark == nil { if scene == 0, u > 9, t > 9 { go(1) } else if scene == 1, t > 10, t < 98 { go(0); u = 9 } }
         if was || moving { words(); pic += 1 }
-        return moving ? 60 : 6
+        return moving ? 60 : nil   // it stands: nothing runs until something new comes
     }
     private var moving: Bool { u < 4.1 || t < 2.8 || (scene == 1 && fg < 1) }
     private func words() {
         func put<T: Equatable>(_ k: ReferenceWritableKeyPath<SoldLine, T>, _ v: T) { if self[keyPath: k] != v { self[keyPath: k] = v } }
         guard let d, !d.none else { put(\.big, " "); put(\.small, " "); return }
-        let left = d.ends.reduce(0) { $0 + $1.tv }, up = d.sold >= d.worth
-        let T = [[Fmt.usd(up ? d.sold - d.worth : d.worth - d.sold), up ? "yours so far, of the \(Fmt.usd(d.sold)) you sold" : "more than the \(Fmt.usd(d.sold)) you sold them for"], [Fmt.usd(left), "of time value left, gone by \(d.ends.last?.l ?? "")"]]
+        let up = d.sold >= d.worth
+        let T = [[Fmt.usd(up ? d.sold - d.worth : d.worth - d.sold), up ? "yours so far, of the \(Fmt.usd(d.sold)) you sold" : "more than the \(Fmt.usd(d.sold)) you sold them for"], [Fmt.usd(d.ahead?.M[0] ?? 0), "yours in the next month, if the stocks stay here"]]
         func swap(_ i: Int, _ r: Double) -> String { let n = T[scene][i], o = T[1 - scene][i]; return t > 90 ? n : t < 0.3 ? String(o.prefix(max(0, Int((Double(o.count) * (1 - t / 0.3)).rounded(.up))))) : String(n.prefix(max(0, Int((t - 0.3) * r)))) }
         let a = swap(0, 16), b = swap(1, 46); put(\.big, a.isEmpty ? " " : a); put(\.small, b.isEmpty ? " " : b)
     }
@@ -86,10 +100,10 @@ nonisolated struct SoldModel: PageModel {
     }
     func paint(_ g: GraphicsContext, _ z: CGSize) {
         guard let d, !d.none, z.width > 200, z.height > 100 else { return }
-        let W = z.width, H = z.height, L = Self.L, HI = C.ink, LO = C.mute, wide = W - 2 * L, bot = H - 34, top: CGFloat = 14
-        let A = max(0.2, d.back), B = max(0.2, d.ends.map(\.m).max() ?? 0.2), left = d.ends.reduce(0) { $0 + $1.tv }, TOPV = max(d.ls.max() ?? 0, d.lw.max() ?? 0, left, 1) * 1.04
-        let sold = { (m: Double) in Self.along(d.x, d.ls, 1 + m / A) }, worth = { (m: Double) in Self.along(d.x, d.lw, 1 + m / A) }, ahead = { (m: Double) in d.ends.reduce(0.0) { $0 + (m >= $1.m ? 0 : $1.tv * (($1.m - m) / $1.m).squareRoot()) } }
-        let e = Ease.io(t / 1.7), m = scene == 1 ? e : 1 - e, grow = Ease.io((u - 0.45) / 3.6), n = Ease.mix(-A, 0, grow), v0 = Ease.mix(-A, 0, m), v1 = Ease.mix(0, B, m), xr = wide - CGFloat(Ease.mix(104, 6, m)), N = 300, past = 1 - m
+        let W = z.width, H = z.height, L = Self.L, HI = C.ink, LO = C.mute, wide = W - 2 * L, low = H - 34
+        let A = max(0.2, d.back), B = max(0.2, d.ahead?.last ?? 1), TOPV = max(d.ls.max() ?? 0, d.lw.max() ?? 0, 1) * 1.04
+        let sold = { (m: Double) in Self.along(d.x, d.ls, 1 + m / A) }, worth = { (m: Double) in Self.along(d.x, d.lw, 1 + m / A) }, ahead = { (m: Double) in d.ahead?.at(m) ?? 0 }
+        let e = Ease.io(t / 1.7), m = scene == 1 ? e : 1 - e, grow = Ease.io((u - 0.45) / 3.6), n = Ease.mix(-A, 0, grow), v0 = Ease.mix(-A, 0, m), v1 = Ease.mix(0, B, m), xr = wide - CGFloat(Ease.mix(104, 6, m)), N = 300, past = 1 - m, bot = low - 126 * CGFloat(m), top = CGFloat(Ease.mix(14, 40, m))
         let X = { (q: Double) in L + CGFloat((q - v0) / (v1 - v0)) * xr }, Y = { (v: Double) in bot - CGFloat(v / TOPV) * (bot - top) }
         func text(_ s: String, _ k: Size, _ w: Type.W, _ c: Color, _ x: CGFloat, _ y: CGFloat, _ al: Double, _ a: CGFloat = 0) { guard al > 0.01 else { return }; var h = g; h.opacity = al; Ink.text(h, s, k, w, c, x: x, y: y, align: a) }
         func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ a: Double, hollow: Bool = false) { let p = Ink.disc(x, y, r); if hollow { g.fill(p, with: .color(C.page.opacity(a))); g.stroke(p, with: .color(HI.opacity(a)), lineWidth: 2) } else { g.fill(p, with: .color(HI.opacity(a))) } }
@@ -108,11 +122,12 @@ nonisolated struct SoldModel: PageModel {
         if m > 0.01, fg > 0 {
             let to = B * fg; var q = Path(); q.addLines((0...N).map { let v = to * Double($0) / Double(N); return CGPoint(x: X(v), y: Y(ahead(v))) }); var k = q; k.addLine(to: CGPoint(x: X(to), y: bot)); k.addLine(to: CGPoint(x: X(0), y: bot)); k.closeSubpath()
             var c = g; c.opacity = m; c.fill(k, with: .color(HI.opacity(0.06))); c.stroke(q, with: .color(HI), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [0.1, 6]))
-            for (j, o) in d.ends.enumerated() { let a = Ease.cl((to - o.m + 0.5) / 0.5) * m, on = mark == j; guard a > 0 else { continue }; if on { g.stroke(Path { $0.move(to: CGPoint(x: X(o.m), y: top)); $0.addLine(to: CGPoint(x: X(o.m), y: bot)) }, with: .color(HI.opacity(0.45 * a)), style: StrokeStyle(lineWidth: 1, dash: [3, 4])) }; dot(X(o.m), Y(ahead(o.m)), on ? 6 : 4.5, a, hollow: !on) }
+            for (j, o) in (d.ahead?.ends ?? []).enumerated() { let a = Ease.cl((to - o + 0.5) / 0.5) * m, on = mark == j; guard a > 0 else { continue }; if on { g.stroke(Path { $0.move(to: CGPoint(x: X(o), y: top)); $0.addLine(to: CGPoint(x: X(o), y: bot)) }, with: .color(HI.opacity(0.45 * a)), style: StrokeStyle(lineWidth: 1, dash: [3, 4])) }; dot(X(o), Y(ahead(o)), 4.5, a, hollow: !on) }
         }
-        // what can melt is a little less than what they are worth when a stock stands over its strike, so the dot moves to it
+        if m > 0.5, let h = d.ahead { bars(g, h, m, X, low, wide, Y(ahead(0))) }
+        // the line ahead leaves out a call without a price, so the dot moves to where it starts
         let ey = V[N].y, sy = S[N].y, sx = X(n), done = grow > 0.999, read = hand != nil
-        if past > 0.01 { dot(sx, sy, 3.5, past * (read ? 0.25 : 0.6)) }; dot(sx, n > -1e-6 ? CGFloat(Ease.mix(Double(ey), Double(Y(left)), m)) : ey, 4.5, read ? 0.35 : 1)
+        if past > 0.01 { dot(sx, sy, 3.5, past * (read ? 0.25 : 0.6)) }; dot(sx, n > -1e-6 ? CGFloat(Ease.mix(Double(ey), Double(Y(ahead(0))), m)) : ey, 4.5, read ? 0.35 : 1)
         // the mouse on the line: that day
         let hq = hand.map { scene == 0 ? -A * (1 - $0) : B * $0 }
         if past > 0.01 {
@@ -129,10 +144,28 @@ nonisolated struct SoldModel: PageModel {
             }
             let s = scene == 0 ? Self.day(-q) : Self.months(q), w = Size.note.width(s, .m) / 2, c = min(L + (scene == 0 ? xr : wide) - w, max(L + w, hand > 0.995 && scene == 0 ? L + xr : x)); hx = (c - w - 14, c + w + 14); text(s, .note, .m, HI, c, bot + 24, 1, 0.5)
         }
-        // the dates: the last end always, the others only where there is room
-        func say(_ s: String, _ x: CGFloat, _ a: CGFloat, _ al: Double) { let w = Size.note.width(s), l = x - w * a; if let hx, l < hx.1, l + w > hx.0 { return }; text(s, .note, .r, LO, x, bot + 24, al, a) }
-        say(d.since, L, 0, past); say("Now", L + xr, 1, past); say("Now", L, 0, m); if let z = d.ends.last { say(z.l, L + wide, 1, m) }
-        if m > 0.99 { var from = L + 44; let till = L + wide - Size.note.width(d.ends.last?.l ?? "") - 16; for o in d.ends.dropLast() { let x = X(o.m), w = Size.note.width(o.l) / 2; if x - w > from, x + w < till { say(o.l, x, 0.5, m); from = x + w + 16 } } }
+        // up to now: the first day and now. What is ahead has its months under the bars
+        func say(_ s: String, _ x: CGFloat, _ a: CGFloat, _ al: Double) { let w = Size.note.width(s), l = x - w * a; if let hx, l < hx.1, l + w > hx.0 { return }; text(s, .note, .r, LO, x, low + 24, al, a) }
+        say(d.since, L, 0, past); say("Now", L + xr, 1, past)
+    }
+    /** What becomes his each month. The next one is bright, the others are quiet. A bar comes when the line has passed it, and an amount never touches a bar. */
+    private func bars(_ g: GraphicsContext, _ h: SoldModel.Ahead, _ m: Double, _ X: @escaping (Double) -> CGFloat, _ low: CGFloat, _ wide: CGFloat, _ y1: CGFloat) {
+        let B = h.last, L = Self.L, mx = max(1, h.M.max() ?? 1), pw = X(1) - X(0), bw = min(30, pw * 0.5), at = { (j: Int) in X(min(Double(j) + 0.5, (Double(j) + B) / 2)) }, up = { (j: Int) in CGFloat(h.M[j] / mx) * 66 }
+        let all = pw >= max(44, (h.M.map { Size.note.width(Fmt.usd($0), .m) }.max() ?? 0) + 8)
+        for (j, v) in h.M.enumerated() {
+            let a = Ease.cl((B * fg - min(Double(j) + 0.5, B - 0.7)) / 0.7) * Ease.cl((m - 0.5) / 0.5), x = at(j), y = up(j); guard a > 0 else { continue }
+            if y > 0.6 { let r = min(4, y); g.fill(UnevenRoundedRectangle(topLeadingRadius: r, topTrailingRadius: r).path(in: CGRect(x: x - bw / 2, y: low - y, width: bw, height: y)), with: .color(C.green.opacity(j == 0 ? a : 0.34 * a))) }
+            if v >= 50, all || j % 2 == 0 {
+                let s = Fmt.usd(v), w = Size.note.width(s, j == 0 ? .m : .r) / 2, cx = max(x, L + w); var top: CGFloat = 0
+                for i in h.M.indices where abs(at(i) - cx) < w + bw / 2 + 4 { top = max(top, up(i)) }
+                Ink.text(g, s, .note, j == 0 ? .m : .r, (j == 0 ? C.ink : C.ink2).opacity(a), x: cx, y: low - top - 8, align: 0.5)
+            }
+            Ink.text(g, Days.months[(h.m0 + j) % 12], .note, .r, (j == 0 ? C.ink : C.mute).opacity(a), x: x, y: low + 24, align: 0.5)
+        }
+        g.stroke(Path { $0.move(to: CGPoint(x: L, y: low + 0.5)); $0.addLine(to: CGPoint(x: L + wide, y: low + 0.5)) }, with: .color(.white.opacity(0.12 * m)), lineWidth: 1)
+        // the mouse on the line says its own amount
+        let s = Fmt.usd(h.g[0]), a = Ease.cl((m - 0.8) / 0.2) * Ease.cl(fg * 4) * (hand == nil ? 1 : 0), x = X(0) + 14; guard a > 0 else { return }
+        Ink.text(g, s, .text, .m, C.ink.opacity(a), x: x, y: y1 - 10); Ink.text(g, "to buy them all back now", .note, .r, C.mute.opacity(a), x: x + Size.text.width(s, .m) + 8, y: y1 - 10)
     }
     /** The day so many months ago. */
     private static func day(_ m: Double) -> String { let n = whole((m * 30.44).rounded()); if n < 1 { return "Now" }; let q = Days.D(Days.now()).plus(-n); return "\(Days.months[q.m - 1]) \(q.d)" }
@@ -142,7 +175,7 @@ struct SoldPicture: View {
     let b: SoldLine
     var body: some View { let k = b.pic; Canvas(rendersAsynchronously: false) { g, z in _ = k; b.paint(g, z) }.accessibilityHidden(true) }
 }
-/** The clock of the chart, the press, and the mouse. */
+/** The clock of the chart, and the mouse. */
 struct SoldHands: NSViewRepresentable {
     let b: SoldLine, stir: Int, on: Bool
     func makeNSView(context: Context) -> V { let v = V(); v.b = b; v.on = on; return v }
@@ -177,10 +210,10 @@ struct SoldHands: NSViewRepresentable {
             want = b?.reads(convert(e.locationInWindow, from: nil).x, bounds.width); guard want != nil else { return gone() }
             if reads { b?.at(want) } else if soon == nil { soon = Task { [weak self] in try? await Task.sleep(for: .seconds(0.7)); guard !Task.isCancelled, let self else { return }; soon = nil; reads = true; b?.at(want) } }
         }
-        override func mouseEntered(with e: NSEvent) { NSCursor.pointingHand.set(); mouseMoved(with: e) }
-        override func mouseExited(with e: NSEvent) { NSCursor.arrow.set(); gone() }
+        override func mouseEntered(with e: NSEvent) { mouseMoved(with: e) }
+        override func mouseExited(with e: NSEvent) { gone() }
         private func gone() { soon?.cancel(); soon = nil; reads = false; b?.at(nil) }
-        override func mouseDown(with e: NSEvent) { gone(); b?.next() }
+        override func mouseDown(with e: NSEvent) {}   // the switch under it changes it
         override func scrollWheel(with e: NSEvent) { nextResponder?.scrollWheel(with: e) }
         override func isAccessibilityElement() -> Bool { false }
     }

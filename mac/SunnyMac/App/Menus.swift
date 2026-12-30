@@ -60,8 +60,9 @@ enum Shortcuts {
     static func start() { ear = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in take(e) ? nil : e } }
     static func take(_ e: NSEvent) -> Bool {
         let f = e.modifierFlags.intersection([.command, .option, .shift, .control]), a = AppState.shared, k = e.charactersIgnoringModifiers?.lowercased() ?? ""
-        // Right now: the left and right keys go one day, when nothing else has the keyboard
-        if f.isEmpty, e.keyCode == 123 || e.keyCode == 124, a.at.top, a.at.tab == .now, !a.find, !a.activity, a.sheet == nil, !Copy.typing, Session.shared.step == .on, !Lock.shared.shut, let w = NSApp.keyWindow ?? (Debug.url != nil ? e.window : nil), w.identifier?.rawValue.hasPrefix("main") ?? false, w.attachedSheet == nil { DaysRun.shared.key(e.keyCode == 123 ? -1 : 1); return true }
+        // the left and right keys, when nothing else has the keyboard: Right now goes one day, Calls sold turns to So far or Ahead
+        let calls = a.at.co == nil && a.at.calls
+        if f.isEmpty, e.keyCode == 123 || e.keyCode == 124, calls || (a.at.top && a.at.tab == .now), !a.find, !a.activity, a.sheet == nil, !Copy.typing, Session.shared.step == .on, !Lock.shared.shut, let w = NSApp.keyWindow ?? (Debug.url != nil ? e.window : nil), w.identifier?.rawValue.hasPrefix("main") ?? false, w.attachedSheet == nil { if calls { SoldView.shared.turn(e.keyCode == 123 ? 0 : 1) } else { DaysRun.shared.key(e.keyCode == 123 ? -1 : 1) }; return true }
         guard f.contains(.command) || f == .option, let w = NSApp.keyWindow ?? NSApp.mainWindow ?? (Debug.url != nil ? e.window : nil), w.identifier?.rawValue.hasPrefix("main") ?? false, w.attachedSheet == nil, Session.shared.step == .on, !Lock.shared.shut else { return false }
         if f == .command {
             switch k {

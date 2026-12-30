@@ -6,8 +6,7 @@ struct CallsScreen: View {
     @State private var app = AppState.shared
     @State private var line = SoldLine()
     @State private var W: CGFloat = 1470
-    /** The end date that is open, and today. */
-    @State private var end: Int?
+    @State private var way = SoldView.shared
     @State private var today = false
     /** The right side can be higher than the chart: then the chart stays in sight while he scrolls. */
     @State private var high: (l: CGFloat, r: CGFloat) = (0, 0)
@@ -21,13 +20,12 @@ struct CallsScreen: View {
                     HStack(alignment: .top, spacing: gap) {
                         VStack(alignment: .leading, spacing: 0) {
                             if d.none { Text("No calls sold right now.").f(.text, C.ink2).padding(.top, 12) } else {
-                                chart(d, small ? 380 : 388)
-                                Text("All of it becomes yours if each stock stays under its strike.").f(.text, C.ink2).wraps().padding(.top, 14)
+                                story(d, small ? 440 : 448)
                             }
                         }.frame(width: left, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { high.l = $0 }
                             .visualEffect { [high] c, g in c.offset(y: max(0, min(high.r - high.l, 112 - g.frame(in: .scrollView).minY))) }
                         VStack(alignment: .leading, spacing: 0) {
-                            if !d.none { SoldDay(d: d, on: $today); Text("When they end").f(.text, C.mute, .m).oneLine().frame(height: 20).padding(.top, 26).padding(.bottom, 10); ForEach(Array(d.ends.enumerated()), id: \.element.l) { i, e in Hair(); SoldEnd(e: e, d: d, on: end == i) { withAnimation(Move.go(Move.ease(0.32))) { end = end == i ? nil : i } } } }
+                            if !d.none { SoldDay(d: d, on: $today); Text("When they end").f(.text, C.mute, .m).oneLine().frame(height: 20).padding(.top, 26).padding(.bottom, 10); ForEach(Array(d.ends.enumerated()), id: \.element.l) { i, e in Hair(); SoldEnd(e: e, d: d, on: way.end == i) { withAnimation(Move.go(Move.ease(0.32))) { way.open(i) } } } }
                             if let p = d.puts { if !d.none { Hair() }; HStack(spacing: 14) { Text("Puts you bought for \(Fmt.usd(p.paid))").f(.text, C.mute).oneLine(); Spacer(minLength: 0); Text("\(Fmt.usd(p.worth)) now").f(.part, nil, .m).oneLine() }.padding(.trailing, 26).frame(height: 56) }
                         }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { high.r = $0 }
                     }
@@ -36,17 +34,36 @@ struct CallsScreen: View {
             }.frame(maxWidth: .infinity, alignment: .topLeading).padding(EdgeInsets(top: Dist.first, leading: side, bottom: 96, trailing: side))
         }
         .tells("calls").contentMargins(.top, Dist.bar, for: .scrollIndicators) }
-        .onChange(of: "\(app.every.rawValue)\(end ?? -1)\(slot.at?.timeIntervalSince1970 ?? 0)\(app.hidden)", initial: true) { line.set(d, app.every.rawValue, mark: end) }
-        .onChange(of: app.every) { end = nil; today = false }
-        .onChange(of: showing) { _, s in if s { line.again(); line.set(d, app.every.rawValue, mark: end) } else { end = nil; today = false } }   // it opens clean
+        .onChange(of: "\(app.every.rawValue)\(way.view)\(way.end ?? -1)\(slot.at?.timeIntervalSince1970 ?? 0)\(app.hidden)", initial: true) { line.set(d, app.every.rawValue, view: way.view, mark: way.end) }
+        .onChange(of: app.every) { way.clean(); today = false }
+        .onChange(of: showing) { _, s in if s { line.again(); line.set(d, app.every.rawValue, view: way.view, mark: way.end) } else { way.clean(); today = false } }   // it opens clean
         .keeps(app.every, "timevalue", on: showing)
     }
+    @ViewBuilder private func story(_ d: SoldModel, _ H: CGFloat) -> some View {
+        chart(d, H)
+        if d.ahead != nil { SoldSwitch(v: way.view) { way.turn($0) }.frame(maxWidth: .infinity).padding(.top, 26).padding(.bottom, 24) } else { Color.clear.frame(height: 14) }
+        Text("All of it becomes yours if each stock stays under its strike." + left(d)).f(.text, C.ink2).wraps()
+    }
+    private func left(_ d: SoldModel) -> String { let n = d.ahead?.miss ?? 0; return n == 0 ? "" : " \(n) \(n == 1 ? "call has" : "calls have") no price now and \(n == 1 ? "is" : "are") left out of Ahead." }
     private func chart(_ d: SoldModel, _ H: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 0) { Text(line.big).f(.big).oneLine().frame(height: 36).padding(.bottom, 20); Text(line.small).f(.part, C.ink2, .r).oneLine() }.allowsHitTesting(false)
             Apart(v: SoldPicture(b: line)).overlay { SoldHands(b: line, stir: line.stir, on: showing) }.frame(height: H - 92).padding(.horizontal, -SoldLine.L).padding(.top, 92)
-        }.frame(height: H, alignment: .top).padding(.top, 12).accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityAction { line.next() }
-            .accessibilityLabel("You sold calls for \(Fmt.usd(d.sold)). They are worth \(Fmt.usd(d.worth)) now\(d.sold > d.worth ? ", so \(Fmt.usd(d.sold - d.worth)) is yours" : "").")
+        }.frame(height: H, alignment: .top).padding(.top, 12).accessibilityElement(children: .ignore)
+            .accessibilityLabel("You sold calls for \(Fmt.usd(d.sold)). They are worth \(Fmt.usd(d.worth)) now\(d.sold > d.worth ? ", so \(Fmt.usd(d.sold - d.worth)) is yours" : "").\(d.ahead.map { " \(Fmt.usd($0.M[0])) becomes yours in the next month, if the stocks stay here." } ?? "")")
+    }
+}
+/** So far or Ahead, under the chart. The left and right keys do the same (Shortcuts). */
+private struct SoldSwitch: View {
+    let v: Int, set: (Int) -> Void
+    var body: some View {
+        HStack(spacing: 0) { One(t: "So far", on: v == 0) { set(0) }; One(t: "Ahead", on: v == 1) { set(1) } }
+            .background(alignment: .leading) { Capsule().fill(C.ink).frame(width: 80).offset(x: v == 0 ? 0 : 80) }.padding(4).background(Color(0x2A2B2E), in: Capsule()).animation(Move.go(Move.glide), value: v)
+    }
+    private struct One: View {
+        let t: String, on: Bool, go: () -> Void
+        @State private var over = false
+        var body: some View { Button(action: go) { Text(t).f(.note, on ? C.page : over ? C.ink : C.ink2, .m).oneLine().frame(width: 80, height: 28).contentShape(Capsule()) }.buttonStyle(Press(to: 1)).onHover { over = $0 }.accessibilityAddTraits(on ? .isSelected : []) }
     }
 }
 /** A word with an amount at the right that opens, with what is inside it. */

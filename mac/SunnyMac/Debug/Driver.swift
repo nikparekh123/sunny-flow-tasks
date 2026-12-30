@@ -149,6 +149,8 @@ enum Extra {
             go(up, 0); return o.joined(separator: "\n")
         case "home": let h = HomeModel.shared; return "more \(h.more) shown \(h.shown) rest \(h.rest) cur \(h.cur) t \(h.t) lines \(h.tale.L.map(\.n)) also [\(h.also)]"
         case "big": HomeModel.shared.big(); return "ok"
+        case "calls": AppState.shared.calls(); return "ok"
+        case "sold": let v = SoldView.shared; if a.count > 1 { if a[1] == "end" { v.open(Int(a[2]) ?? 0) } else { v.turn(Int(a[1]) ?? 0) } }; return "view \(v.view) end \(v.end ?? -1)"
         case "tall": return "\(Webs.shared.tall)"
         default: return "unknown"
         }

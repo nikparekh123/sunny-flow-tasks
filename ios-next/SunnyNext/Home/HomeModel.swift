@@ -121,17 +121,26 @@ nonisolated struct Avg: Sendable {
 }
 nonisolated struct TimeModel: PageModel {
     struct Row: Sendable, Identifiable { let id: Int; let n: String, k: String, v: Double }
-    struct End: Sendable, Identifiable { let id: Int; let l: String, s: String, m: Double, v: Double, tv: Double, r: [Row] }
+    struct End: Sendable, Identifiable { let id: Int; let l: String, s: String, m: Double, v: Double, tv: Double, r: [Row], look: [String], why: [String]
+        /** Two names fit the row, more are counted. */
+        var under: String { look.isEmpty ? s : "\(s.split(separator: ",").first.map(String.init) ?? ""), \(look.count > 2 ? "\(look.count) need" : look.joined(separator: " and ") + (look.count == 1 ? " needs" : " need")) a look" }
+    }
     /** One company he sold calls on, and each of those calls. */
     struct One: Sendable, Identifiable { let k: Double, e: String, n: Double, sold: Double, now: Double; var gain: Double { sold - now }; var id: String { "\(k)\(e)" } }
     struct Co: Sendable, Identifiable { let nm: String, day: Double, L: [One]; var id: String { nm }; var n: Double { L.reduce(0) { $0 + $1.n } }; var sold: Double { L.reduce(0) { $0 + $1.sold } }; var gain: Double { L.reduce(0) { $0 + $1.gain } } }
+    /** What comes if the stocks stay where they are, worked out on the server call by call: months until the last one ends, the end dates in
+        months, the line at even steps, what becomes his each month, the month under the first bar, and how many calls had no price. */
+    struct Ahead: Sendable { let last: Double, ends: [Double], g: [Double], M: [Double], m0: Int, miss: Int
+        func at(_ m: Double) -> Double { let x = Ease.cl(m / last) * Double(g.count - 1), j = min(g.count - 2, whole(x.rounded(.down))); return Ease.mix(g[j], g[j + 1], x - Double(j)) }
+    }
     /** The row on Home: what is left in the calls he sold, and what of it is his already. */
     func line(_ hide: Bool) -> String { hide || worth <= 0 ? "Time value" : "Time value \(Fmt.short(worth))" + (sold - worth > 0.5 ? ", \(Fmt.short(sold - worth)) is yours" : "") }
-    let sold: Double, worth: Double, since: String, x: [Double], ls: [Double], lw: [Double], ends: [End], dayL: String, dayV: Double, dayR: [Row], back: Double, puts: (paid: Double, worth: Double)?, none: Bool, co: [Co]
+    let sold: Double, worth: Double, since: String, x: [Double], ls: [Double], lw: [Double], ends: [End], dayL: String, dayV: Double, dayR: [Row], back: Double, puts: (paid: Double, worth: Double)?, none: Bool, co: [Co], ahead: Ahead?
     init(_ j: J) {
+        let h = j["ahead"], g = h["g"].nums, M = h["M"].nums; ahead = g.count > 1 && !M.isEmpty && h["last"].d > 0 ? Ahead(last: h["last"].d, ends: h["ends"].nums, g: g, M: M, m0: whole(h["m0"].d), miss: whole(h["miss"].d)) : nil
         co = j["co"].a.map { c in Co(nm: c["nm"].s, day: c["day"].d, L: c["L"].a.map { One(k: $0[0].d, e: $0[1].s, n: $0[2].d, sold: $0[3].d, now: $0[4].d) }) }
         none = j["none"].yes; sold = j["sold"].d; worth = j["worth"].d; since = j["since"].s; x = j["x"].nums; ls = j["ls"].nums; lw = j["lw"].nums; back = j["back"].d
-        ends = j["ends"].a.enumerated().map { End(id: $0, l: $1["l"].s, s: $1["s"].s, m: $1["m"].d, v: $1["v"].d, tv: $1["tv"].d, r: $1["r"].a.enumerated().map { Row(id: $0, n: $1["n"].s, k: $1["k"].s, v: $1["v"].d) }) }
+        ends = j["ends"].a.enumerated().map { End(id: $0, l: $1["l"].s, s: $1["s"].s, m: $1["m"].d, v: $1["v"].d, tv: $1["tv"].d, r: $1["r"].a.enumerated().map { Row(id: $0, n: $1["n"].s, k: $1["k"].s, v: $1["v"].d) }, look: $1["look"]["t"].a.map(\.s), why: $1["look"]["w"].a.map(\.s)) }
         dayL = j["day"]["l"].s; dayV = j["day"]["v"].d; dayR = j["day"]["r"].a.enumerated().map { Row(id: $0, n: $1["n"].s, k: $1["s"].s, v: $1["v"].d) }
         puts = j["puts"]["paid"].n.map { ($0, j["puts"]["worth"].d) }
     }
