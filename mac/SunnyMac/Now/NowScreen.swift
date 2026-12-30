@@ -6,6 +6,14 @@ import SwiftUI
 /** The words in the picture: 13, the size of all quiet words here. */
 extension Size { static let now = Size.note }
 
+/** The finished days on this Mac, sealed like the pages. */
+nonisolated enum NowKeep {
+    static func write(_ a: String, _ d: String, _ t: Data) { Kept.write("\(a)/day-\(d)", t) }
+    static func read(_ a: String, _ d: String) -> Data? { Kept.read("\(a)/day-\(d)") }
+}
+/** The tests here ask a pretend server, so there is nothing to put in between. */
+nonisolated enum NowTest { static func days(_ a: String) -> J? { nil } }
+
 enum NowStore {
     /** Always everything he has, whatever account is picked elsewhere. */
     static var acct: Acct { AppState.shared.every }
@@ -28,13 +36,15 @@ enum NowStore {
         m.rest = v.rounded() - m.rows.reduce(0) { $0 + $1.v } - (m.hedge?.v ?? 0); if m.count == 0, !m.rows.isEmpty { m.rows[0].v += m.rest; if m.rows[0].op != 0 { m.rows[0].op += m.rest } else { m.rows[0].sh += m.rest }; m.rest = 0 }
         m.fv = m.rest - m.L.reduce(0) { $0 + $1.v }; if m.few == 0, !m.L.isEmpty { m.L[0].v += m.fv; m.fv = 0 }; d.made = m
     }
+    /** The day he looks at: today, or a finished one. */
+    static var shown: NowModel? { DaysRun.shared.sel == nil ? it : DaysRun.shared.day }
     /** At the end of the line. */
     static func tag(_ d: NowModel) -> String { let v = (d.L.last?.v ?? 0).rounded(), p = d.pct ?? 0; return AppState.shared.hidden ? (Fmt.pct1(p).isEmpty ? "0.0%" : Fmt.pct1(p)) : v == 0 ? "$0" : Fmt.usd(v, plus: true) }
     /** The hedge check leads to Sundial, everything else to the company's own page. */
     static func open(_ k: String) { if k == "hedge" { AppState.shared.go(.sundial, .today) } else { AppState.shared.company(k) } }
     /** What "Copy the numbers" takes. */
     static func lines() -> [[String]] {
-        guard let d = it else { return [] }; var L = [[Fmt.full(d.value), d.usd.map { Fmt.usd($0, plus: true) } ?? "", d.pct.map { Fmt.pct1($0) } ?? ""]]
+        guard let d = shown else { return [] }; var L = [[Fmt.full(d.value), d.usd.map { Fmt.usd($0, plus: true) } ?? "", d.pct.map { Fmt.pct1($0) } ?? ""]]
         if let m = d.list { L += m.rows.map { [$0.n, Fmt.usd($0.v, plus: true), $0.p.map { Fmt.pct1($0) } ?? ""] }; if let h = m.hedge { L.append(["The hedge", Fmt.usd(h.v, plus: true), ""]) }; if m.count > 0 { L.append([others(m.count), Fmt.usd(m.rest, plus: true), ""]) } }
         else { L += d.E.reversed().map { [$0.at, $0.t, Fmt.words($0.s), $0.v.map { Fmt.usd($0, plus: true) } ?? "", $0.p.map { Fmt.pct1($0) } ?? ""] } }
         return L
@@ -45,16 +55,18 @@ enum NowStore {
 struct NowScreen: View {
     @State private var app = AppState.shared
     @State private var r = NowRun(phone: false)
+    @State private var q = DaysRun.shared
     @State private var W: CGFloat = 1470
     @Environment(\.showing) private var showing
-    private struct Sig: Equatable { let at: Date?, day: String, beat: Int, hide: Bool }
+    private struct Sig: Equatable { let at: Date?, day: String, beat: Int, hide: Bool, sel: Days.D? }
     var body: some View {
-        let d = NowStore.it, side = Dist.side(W), small = W < Dist.turn
+        let d = NowStore.shown, side = Dist.side(W), small = W < Dist.turn
         GeometryReader { g in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    NowHead(r: r)
-                    if let d {
+                    DayRow().padding(.top, -10).padding(.bottom, 36)
+                    if let d { VStack(alignment: .leading, spacing: 0) {
+                        NowHead(r: r)
                         ZStack(alignment: .topLeading) { NowPicture(r: r); NowHands(r: r, stir: r.stir, on: showing) }
                             .frame(height: d.mine || d.night ? min(340, max(250, g.size.height * 0.37)) : 150).padding(.top, 28)
                             .accessibilityElement().accessibilityLabel("The day as one line, with a dot for each moment. " + d.E.map { "\($0.at), \($0.t)" }.joined(separator: ". "))
@@ -62,26 +74,35 @@ struct NowScreen: View {
                         HStack(alignment: .top, spacing: small ? 36 : 56) {
                             NowFeed(d: d, r: r).frame(maxWidth: .infinity, alignment: .leading); NowCards(d: d).frame(width: small ? 290 : 340)
                         }.padding(.top, 44)
-                    } else if NowStore.slot.missing { Text("This page could not be loaded. It tries again by itself.").f(.text, C.ink2).padding(.top, 16) }
+                    }.id(q.sel).transition(.asymmetric(insertion: .opacity, removal: .identity)) } else if q.sel != nil || NowStore.slot.missing { Late(what: q.sel == nil ? "This page" : "This day", wait: q.sel != nil).padding(.top, 16) }
                 }.padding(.top, Dist.first).padding(.bottom, 96).padding(.horizontal, side)
             }.tells("now").contentMargins(.top, Dist.bar, for: .scrollIndicators)
         }
         .background { GeometryReader { q in Color.clear.onChange(of: q.size.width, initial: true) { _, w in W = w } } }
         .keeps(NowStore.acct, "now", on: showing)
-        .onChange(of: Sig(at: NowStore.slot.at, day: d?.day ?? "", beat: app.moment == .open ? Live.shared.beat : 0, hide: app.hidden), initial: true) { if let d { r.take(d, tag: NowStore.tag(d), still: Move.less) } }
+        .onChange(of: Sig(at: NowStore.slot.at, day: d?.day ?? "", beat: q.sel == nil && app.moment == .open ? Live.shared.beat : 0, hide: app.hidden, sel: d == nil ? nil : q.sel), initial: true) { was, new in if let d { if was.sel != new.sel || was.day != new.day, !was.day.isEmpty { r.other(d, tag: NowStore.tag(d), still: Move.less) } else { r.take(d, tag: NowStore.tag(d), still: Move.less) } } }
+        .animation(Move.go(.easeOut(duration: 0.3)), value: q.sel)
+        .task(id: showing) { if showing { await q.keep() } }
+        .task(id: app.at.tab == .now) { if app.at.tab != .now { try? await Task.sleep(for: .seconds(0.5)); if !Task.isCancelled, q.sel != nil { q.back(slide: false) } } }
+        .task(id: q.sel) { while !Task.isCancelled, let s = q.sel, q.day == nil { await q.bring([s.iso]); try? await Task.sleep(for: .seconds(5)) } }
         .onChange(of: showing, initial: true) { _, s in if s { r.begin(still: Move.less) } else { r.leave(); r.hot = -1 } }
     }
 }
-/** The sentence and the line under it. They go back in time with the mouse, at once. */
+/** Only when it takes long: a day is almost always here before he presses it. */
+private struct Late: View {
+    let what: String, wait: Bool
+    @State private var on = false
+    var body: some View { Text("\(what) could not be loaded. It tries again by itself.").f(.text, C.ink2).opacity(on || !wait ? 1 : 0).task { try? await Task.sleep(for: .seconds(4)); on = true } }
+}
+/** His account, and the sentence under it (Nik, 30 Dec: the account on top, as on Home). They go back in time with the mouse, at once. */
 private struct NowHead: View {
     let r: NowRun
     @State private var app = AppState.shared
     var body: some View {
         TimelineView(.periodic(from: .now, by: 5)) { _ in
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Right now").f(.note, C.mute).oneLine()
-                Text(r.title(Days.since(Days.now()))).f(.big).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 0) { under }.oneLine().frame(minHeight: 21, alignment: .leading)
+                Text(r.title(Days.since(Days.now()))).f(.big).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
             }
         }
     }
@@ -126,7 +147,7 @@ private struct NowFeed: View {
         VStack(alignment: .leading, spacing: 0) {
             if let m = d.list {
                 if !d.step.isEmpty { steps.padding(.bottom, 36) }
-                head(d.when == .post ? "What made the day" : "Today so far"); NowList(m: m, day: d.dl, r: r).padding(.top, 8)
+                head(d.when == .post || d.when == .past ? "What made the day" : "Today so far"); NowList(m: m, day: d.when == .past ? "" : d.dl, r: r).padding(.top, 8)
             } else {
                 head(d.h); if !d.step.isEmpty { steps.padding(.top, 20).padding(.bottom, 8) }
                 if d.E.isEmpty { Text(d.none).f(.text, C.ink2).wraps().padding(.top, 16) } else { VStack(spacing: 0) { ForEach(Array(d.E.enumerated().reversed()), id: \.element.id) { i, e in NowRow(e: e, new: i == d.E.count - 1, lit: r.look.on == i) { r.hot = $0 ? i : -1 } } }.padding(.top, 12) }
@@ -166,10 +187,10 @@ private struct NowList: View {
                         }.padding(.bottom, 12).fixedSize(horizontal: false, vertical: true).frame(height: open ? nil : 0, alignment: .top).clipped().opacity(open ? 1 : 0).allowsHitTesting(open).accessibilityHidden(!open)
                     }
                 }
-                Hair(color: .white.opacity(0.2)); HStack { Text("\(app.accts.count > 1 ? NowStore.acct.name : "All of it"), \(day)"); Spacer(minLength: 16); Text(Fmt.usd(m.total, plus: true)).rolls(Fmt.usd(m.total, plus: true), by: m.total) }.f(.text, nil, .s).oneRow().padding(.vertical, 12).accessibilityElement(children: .combine)
+                Hair(color: .white.opacity(0.2)); HStack { Text((app.accts.count > 1 ? NowStore.acct.name : "All of it") + (day.isEmpty ? "" : ", \(day)")); Spacer(minLength: 16); Text(Fmt.usd(m.total, plus: true)).rolls(Fmt.usd(m.total, plus: true), by: m.total) }.f(.text, nil, .s).oneRow().padding(.vertical, 12).accessibilityElement(children: .combine)
             }
             if !m.also.isEmpty {
-                Text("Also today").f(.note, C.mute).oneLine().padding(.top, 28).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                Text(day.isEmpty ? "Also that day" : "Also today").f(.note, C.mute).oneLine().padding(.top, 28).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
                 ForEach(m.also, id: \.k) { x in Row(k: x.k, first: true, pad: 7, hot: hot) { over in name(x.n, over) } mid: { What(e: x.ev, on: lit == x.k) } end: { if let p = x.p { note(Fmt.pct1(p)) } } }
             }
         }

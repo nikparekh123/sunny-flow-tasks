@@ -27,7 +27,7 @@ nonisolated struct NowModel: PageModel {
             L = r["L"].a.map { Small1(k: $0["k"].s, n: $0["n"].s, v: $0["v"].d) }; also = j["also"].a.map { Also1(k: $0["k"].s, n: $0["n"].s, ev: Ev(t: NowModel.oneWord($0["t"].s), good: $0["g"].d > 0), p: $0["p"].n) }
         }
     }
-    enum When: String, Sendable { case open, quiet, pre, post, weekend }
+    enum When: String, Sendable { case open, quiet, pre, post, weekend; /** A saved day, finished. */ case past }
     let when: When, day: String, dl: String, om: Double, len: Double, say: String, h: String, none: String
     /** Now in minutes after 9:30, the account, and what it made. The Mac moves these with its live prices. */
     var now: Double, value: Double, usd: Double?, pct: Double?, own: Double?, L: [P]
@@ -47,8 +47,8 @@ nonisolated struct NowModel: PageModel {
     /** "50-day" and "52-week" stay on one line. */
     static func oneWord(_ s: String) -> String { s.replacingOccurrences(of: "-day", with: "\u{2011}day").replacingOccurrences(of: "-week", with: "\u{2011}week").replacingOccurrences(of: "-year", with: "\u{2011}year") }
     private static func hex(_ s: String) -> Color { Color(UInt32(s.dropFirst(), radix: 16) ?? 0x8B8E95) }
-    /** The list stands on a day with something to tell, while the market is open and after it. */
-    var list: Made? { when == .open || when == .post ? made : nil }
+    /** The list stands on a day with something to tell, while the market is open, after it, and on every day before. */
+    var list: Made? { when == .open || when == .post || when == .past ? made : nil }
     var mine: Bool { L.count > 1 }
     var night: Bool { !M.isEmpty }
     /** A value on a measured line, between its two readings. Outside of them: its first or its last one. */
@@ -105,10 +105,13 @@ nonisolated struct NowModel: PageModel {
     func wake() { stir += 1 }
     /** New numbers. They change the picture, never the place he is looking at. */
     func take(_ n: NowModel, tag t: String, still q: Bool) {
-        let k = "\(n.day)\(n.when == .pre ? "p" : n.when == .weekend ? "w" : "")", f = n.E.last?.id ?? "", atEnd = to >= hi - 0.0001; d = n; tag = t; still = q
+        let k = "\(n.day)\(n.when == .pre ? "p" : n.when == .weekend ? "w" : n.when == .past ? "x" : "")", f = n.E.last?.id ?? "", atEnd = to >= hi - 0.0001; d = n; tag = t; still = q
         if key != k { key = k; s = hi; to = hi; pick = -1; fresh = f; if q { g = 1; nw = 1 } } else { if fresh != f { fresh = f; nw = q ? 1 : 0 }; if atEnd { s = hi; to = hi } }
         laid = ""; say(); wake()
     }
+    /** Another day: its line is drawn from the left, a little faster than the first one. */
+    func other(_ n: NowModel, tag t: String, still q: Bool) { came = true; if !q { g = 0; nw = 0 }; hot = -1; ol = -1; take(n, tag: t, still: q) }
+    @ObservationIgnored private var came = false
     /** Drawn anew from the left, the first time he sees it. */
     func begin(still q: Bool) { if q { g = 1; nw = 1; if !look.ready { say() } }; wake() }
 
@@ -118,7 +121,7 @@ nonisolated struct NowModel: PageModel {
     /** 3:00 to 9:30 takes a fifth of the width (a little more on the phone), a sixth after the close, half before the open. */
     private func geo(_ W: CGFloat) -> (x0: CGFloat, x1: CGFloat, xO: CGFloat, xe: CGFloat, xN: CGFloat) {
         guard let d else { return (7, W - 7, 7, 7, 7) }; let x0: CGFloat = 7, x1 = W - 7, w = x1 - x0
-        let xO = d.night ? x0 + w * (d.when == .pre ? 0.5 : phone ? 0.24 : d.when == .post ? 0.16 : 0.2) : x0, xe = d.mine ? x0 + w * (d.when == .post ? 1 : phone ? 0.74 : 0.66) : d.night ? x0 + (xO - x0) * d.om / 390 : x0
+        let xO = d.night ? x0 + w * (d.when == .pre ? 0.5 : phone ? 0.24 : d.when == .post ? 0.16 : 0.2) : x0, xe = d.mine ? x0 + w * (d.when == .post ? 1 : d.when == .past ? (phone ? 0.96 : 0.93) : phone ? 0.74 : 0.66) : d.night ? x0 + (xO - x0) * d.om / 390 : x0
         return (x0, x1, xO, xe, d.mine ? xO : xe)
     }
     func hand(_ x: CGFloat) {
@@ -137,7 +140,7 @@ nonisolated struct NowModel: PageModel {
     /** One step. False when nothing moves any more. */
     func tick(_ dt: Double) -> Bool {
         guard d != nil else { return false }; var mv = false; if s > hi { s = hi }; if to > hi { to = hi }
-        if g < 1 { g = still ? 1 : min(1, g + dt / 1.3); mv = true } else if nw < 1 { nw = still ? 1 : min(1, nw + dt / 0.5); mv = true }
+        if g < 1 { g = still ? 1 : min(1, g + dt / (came ? 0.8 : 1.3)); mv = true } else if nw < 1 { nw = still ? 1 : min(1, nw + dt / 0.5); mv = true }
         if s != to { s += (to - s) * (still ? 1 : 1 - exp(-dt * 20)); if abs(to - s) < 0.0012 { s = to }; mv = true }
         say(); pic += 1; return mv
     }
@@ -197,6 +200,7 @@ nonisolated struct NowModel: PageModel {
         let k = 1 - pow(1 - g, 3), ga = d.night ? d.mine ? min(1, k / 0.35) : k : 1, ge = d.night ? min(1, max(0, (k - 0.35) / 0.65)) : k
         // one scale for all: one percent of a market is as high as one percent of his account. Never less than half a percent, so a quiet day looks quiet
         var lo = 0.0, hi = 0.0; for p in d.L { lo = min(lo, p.v); hi = max(hi, p.v) }; for l in d.M { for p in l.p { lo = min(lo, p.v * pc); hi = max(hi, p.v * pc) } }
+        if d.when == .past { lo = min(lo, -0.25 * pc); hi = max(hi, 0.25 * pc) }   // a small day looks small
         let need = 0.5 * pc - (hi - lo); if need > 0 { lo -= need / 2; hi += need / 2 }; let sp = hi - lo > 0 ? hi - lo : 1; lo -= sp * 0.06; hi += sp * 0.08
         let Y = { (v: Double) -> CGFloat in B - CGFloat((v - lo) / (hi - lo)) * (B - T) }, X = { (m: Double) -> CGFloat in m < 0 || !d.mine ? x0 + (xN - x0) * CGFloat((m + 390) / d.om) : xO + (xe - xO) * CGFloat(m / d.now) }, here = minute(s), px = X(here); var yl = H * 0.42
         func clip(_ a: CGFloat, _ b: CGFloat, _ al: Double, _ f: (GraphicsContext) -> Void) { guard b > a else { return }; var c = g0; c.clip(to: Path(CGRect(x: a, y: -10, width: b - a, height: H + 20))); c.opacity = al; f(c) }
@@ -246,7 +250,7 @@ nonisolated struct NowModel: PageModel {
             if me, p.name == nil || !live { front = { g0.fill(Path(roundedRect: CGRect(x: at.x - 7, y: at.y - 16, width: w + 14, height: 23), cornerRadius: 8), with: .color(C.page)); self.put(g0, e.n, self.F, .m, C.ink, at.x, at.y) } } else { put(c, e.n, F, e.small && !me ? .r : .m, me || (live && !e.small) ? C.ink : C.ink2, at.x, at.y) }
         }
         if d.mine || d.night {
-            let now = NowModel.clock(d.mine ? d.now : -390 + d.om), lb = live ? d.when == .post ? NowModel.clock(d.len) : phone ? now : "Now " + now : NowModel.clock(here), t = phone ? short(lb) : lb, w = F.width(t, .m) / 2, lx = min(W - w, max(w, px))
+            let now = NowModel.clock(d.mine ? d.now : -390 + d.om), lb = live ? d.when == .post || d.when == .past ? NowModel.clock(d.len) : phone ? now : "Now " + now : NowModel.clock(here), t = phone ? short(lb) : lb, w = F.width(t, .m) / 2, lx = min(W - w, max(w, px))
             for (t, x) in [(d.night ? "3:00 AM" : "", CGFloat(0)), (d.mine ? "9:30 AM" : "", xO)] where !t.isEmpty { let q = phone ? short(t) : t, v = F.width(q), a = x < 20 ? 0 : x - v / 2; let gap: CGFloat = phone ? 24 : 14; if g > 0.9, a + v > lx - w - gap, a < lx + w + gap { continue }; put(g0, q, F, .r, C.mute, a, foot) }
             if !live { g0.stroke(Self.path([CGPoint(x: px.rounded() + 0.5, y: 6), CGPoint(x: px.rounded() + 0.5, y: H - 36)]), with: .color(C.ink.opacity(0.3)), lineWidth: 1) }
             if g > 0.9 { if !live { g0.fill(Path(CGRect(x: lx - w - 8, y: H - 30, width: w * 2 + 16, height: 24)), with: .color(C.page.opacity(0.001))) }; put(g0, t, F, .m, C.ink, lx - w, foot) }

@@ -12,7 +12,7 @@ if (FX) sessionStorage.setItem('fx', '1');
 export interface Page<T = any> { data: T; stamp: string; at: string }
 interface Slot { v: Page | null; err: boolean; subs: Set<() => void>; busy: Promise<void> | null; users: number; timer: ReturnType<typeof setTimeout> | null }
 const slots = new Map<string, Slot>();
-const KEEP = 'sunny.pg.';
+export const KEEP = 'sunny.pg.';
 const slot = (k: string): Slot => {
   let s = slots.get(k);
   if (!s) {

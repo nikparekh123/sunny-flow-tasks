@@ -11,7 +11,7 @@ export interface Made {
   rest: { c: number; v: number; L: { k: string; n: string; v: number }[]; few: number; fv: number }; also: { k: string; n: string; t: string; g: 0 | 1; p: number | null }[];
 }
 export interface Now {
-  when: 'open' | 'quiet' | 'pre' | 'post' | 'weekend'; day: string; dl: string; /** minutes from 3:00 AM that are drawn before the open */ om: number; /** now, in minutes after 9:30 */ now: number; len: number;
+  /** `past` is a saved day, finished */ when: 'open' | 'quiet' | 'pre' | 'post' | 'weekend' | 'past'; day: string; dl: string; /** minutes from 3:00 AM that are drawn before the open */ om: number; /** now, in minutes after 9:30 */ now: number; len: number;
   value: number; usd: number | null; pct: number | null; own: number | null; say: string; h: string; none: string;
   L: [number, number][]; M: { n: string; c: string; p: [number, number][]; e: 0 | 1 }[]; E: Moment1[];
   soon: { m: number; t: string; n: string; s: string; c: 'y' | 'd' | 'i' }[]; step: { k: string; n: string; q: number }[]; next: { w: string; t: string; s: string; y?: 1; m?: number }[]; near: { k: string; n: string; s: string; p: number }[];
@@ -19,7 +19,7 @@ export interface Now {
 }
 /** What the page has to know: `m` minutes after 9:30, `live` = at now, `on` = the moment that is lit. */
 export interface Look { m: number; live: boolean; on: number; ready: boolean }
-export interface Feed { d: Now; /** the amount beside the end of the line: in dollars, or in percent while amounts are hidden */ tag: string; hot: number; ol: number }
+export interface Feed { d: Now; /** the amount beside the end of the line: in dollars, or in percent while amounts are hidden */ tag: string; hot: number; ol: number; /** he came here from another day: the line is drawn faster */ came?: boolean }
 
 export const INK = '#E4E5E8', I2 = '#AEB1B8', MU = '#8B8E95', DIM = '#5E6168', G = '#00ECA0', R = '#FF3D52', Y = '#FFF000', PAGE = '#101113';
 const NIGHT = 390, F = 'Inter, system-ui, sans-serif', RING = { y: Y, d: DIM, i: INK }, cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -56,7 +56,7 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
   const top = (d: Now) => (parts(d).mine ? 1 : 0), low = (d: Now) => (parts(d).night ? -1 : 0);
   const toM = (d: Now, s: number) => (s < 0 || !parts(d).mine ? -NIGHT + (s + 1) * d.om : s * d.now), ofM = (d: Now, m: number) => (m < 0 ? (m + NIGHT) / d.om - 1 : m / d.now);
   /** 3:00 to 9:30 takes a fifth of the width, a sixth after the close, half before the open. */
-  const geo = (d: Now, W: number) => { const p = parts(d), x0 = 7, x1 = W - 7, xO = p.night ? x0 + (x1 - x0) * (d.when === 'pre' ? 0.5 : d.when === 'post' ? 0.16 : 0.2) : x0, xe = p.mine ? x0 + (x1 - x0) * (d.when === 'post' ? 1 : 0.66) : p.night ? x0 + ((xO - x0) * d.om) / NIGHT : x0; return { x0, x1, xO, xe, xN: p.mine ? xO : xe }; };
+  const geo = (d: Now, W: number) => { const p = parts(d), x0 = 7, x1 = W - 7, xO = p.night ? x0 + (x1 - x0) * (d.when === 'pre' ? 0.5 : d.when === 'post' ? 0.16 : 0.2) : x0, xe = p.mine ? x0 + (x1 - x0) * (d.when === 'post' ? 1 : d.when === 'past' ? (W < 600 ? 0.82 : 0.93) : 0.66) : p.night ? x0 + ((xO - x0) * d.om) / NIGHT : x0; return { x0, x1, xO, xe, xN: p.mine ? xO : xe }; };
   function wake() { if (!raf && !dead) raf = requestAnimationFrame(frame); }
   function say() {
     const { d, hot } = get(), live = S.s > top(d) - 0.005, m = toM(d, cl(S.s, low(d), top(d))), i = live ? hot : hot >= 0 ? hot : S.pick, k = `${live ? 'n' : Math.round(m)}|${i}|${S.ready}`;
@@ -93,7 +93,7 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
     const p = parts(d), hi0 = top(d), lo0 = low(d), key = `${d.day}${d.when === 'pre' ? 'p' : d.when === 'weekend' ? 'w' : ''}`, newest = d.E.length ? `${d.E[d.E.length - 1].k}|${d.E[d.E.length - 1].t}` : '';
     if (S.key !== key) { S.key = key; S.s = S.to = hi0; S.pick = -1; S.fresh = newest; } else if (S.fresh !== newest) { S.fresh = newest; S.nw = still ? 1 : 0; }
     if (S.to > hi0) S.s = S.to = hi0;
-    if (S.g < 1) { S.g = Math.min(1, S.g + dt / 1.3); mv = true; } else if (!S.ready) { S.ready = true; mv = true; }
+    if (S.g < 1) { S.g = Math.min(1, S.g + dt / (get().came ? 0.8 : 1.3)); mv = true; } else if (!S.ready) { S.ready = true; mv = true; }
     if (S.ready && S.nw < 1) { S.nw = Math.min(1, S.nw + dt / 0.5); mv = true; }
     if (S.s !== S.to) { S.s += (S.to - S.s) * (still ? 1 : 1 - Math.exp(-dt * 20)); if (Math.abs(S.to - S.s) < 0.0012) S.s = S.to; mv = true; }
     const lit = say(), live = S.s > hi0 - 0.005, { x0, x1, xO, xe, xN } = geo(d, W), T = 40, B = H - 66, PC = (d.own ?? 100) / 100, end = d.L.length ? d.L[d.L.length - 1][1] : 0;
@@ -101,6 +101,7 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
     c.setTransform(z, 0, 0, z, PAD * z, 0); c.clearRect(-PAD, 0, W + 2 * PAD, H); c.lineCap = c.lineJoin = 'round'; c.textBaseline = 'alphabetic'; c.globalAlpha = 1;
     // one scale for all: one percent of a market is as high as one percent of his account. Never less than half a percent, so a quiet day looks quiet
     let lo = 0, hi = 0; d.L.forEach((q) => { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); }); d.M.forEach((l) => l.p.forEach((q) => { lo = Math.min(lo, q[1] * PC); hi = Math.max(hi, q[1] * PC); }));
+    if (d.when === 'past') { lo = Math.min(lo, -0.25 * PC); hi = Math.max(hi, 0.25 * PC); }   // a small day looks small
     { const need = 0.5 * PC - (hi - lo); if (need > 0) { lo -= need / 2; hi += need / 2; } const sp = hi - lo || 1; lo -= sp * 0.06; hi += sp * 0.08; }
     const YY = (v: number) => B - ((v - lo) / (hi - lo)) * (B - T), X = (m: number) => (m < 0 || !p.mine ? x0 + ((xN - x0) * (m + NIGHT)) / d.om : xO + ((xe - xO) * m) / d.now), here = toM(d, S.s), px = X(here); let yl = H * 0.42;
     if (p.night || p.mine) { c.strokeStyle = 'rgba(139,142,149,.18)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, Math.round(YY(0)) + 0.5); c.lineTo(x1, Math.round(YY(0)) + 0.5); c.stroke(); }
@@ -152,7 +153,7 @@ export function mountNow(cv: HTMLCanvasElement, get: () => Feed, tell: (l: Look)
       c.globalAlpha = 1;
     });
     if (p.mine || p.night) {
-      const lb = live ? (d.when === 'post' ? clock(d.len) : `Now ${clock(p.mine ? d.now : -NIGHT + d.om)}`) : clock(here); c.font = bold; const lw = c.measureText(lb).width / 2, lx = cl(px, lw, W - lw); c.font = thin; c.fillStyle = MU; c.textAlign = 'left';
+      const lb = live ? (d.when === 'post' || d.when === 'past' ? clock(d.len) : `Now ${clock(p.mine ? d.now : -NIGHT + d.om)}`) : clock(here); c.font = bold; const lw = c.measureText(lb).width / 2, lx = cl(px, lw, W - lw); c.font = thin; c.fillStyle = MU; c.textAlign = 'left';
       const K: [string, number][] = [...(p.night ? [['3:00 AM', 0] as [string, number]] : []), ...(p.mine ? [['9:30 AM', xO] as [string, number]] : [])]; let right = -20;
       for (const [t, x] of K) { const w = c.measureText(t).width, a = x < 20 ? 0 : x - w / 2; if (a < right + 14 || (S.g > 0.9 && a + w > lx - lw - 14 && a < lx + lw + 14)) continue; c.fillText(t, a, H - 14); right = a + w; }
       if (!live) { c.strokeStyle = 'rgba(228,229,232,.3)'; c.lineWidth = 1; c.beginPath(); c.moveTo(Math.round(px) + 0.5, 6); c.lineTo(Math.round(px) + 0.5, H - 36); c.stroke(); }

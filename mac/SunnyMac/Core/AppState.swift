@@ -60,7 +60,7 @@ nonisolated struct Spot: Equatable, Sendable { var tab: Tab, view: SundialTab = 
     // ---- going somewhere: how a page comes in is Place's (UI/Enter.swift) ----
     func go(_ t: Tab, _ v: SundialTab? = nil) {
         let n = Spot(tab: t, view: v ?? (t == .sundial ? .today : at.view)); shut()
-        if at.top, at.tab == t, v == nil || at.view == v { return }
+        if at.top, at.tab == t, v == nil || at.view == v { if t == .now { DaysRun.shared.back(slide: true) }; return }   // pressed again: back to today
         at = n; past = []
     }
     func company(_ t: String) {

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { FX, dropKept } from './data';
+import { dropSaved } from './saved';
 import { set, setBooks } from './state';
 
 export type Who = 'loading' | 'out' | 'in' | 'denied';
@@ -48,7 +49,7 @@ export function useSession(): Who {
   }, []);
   return who;
 }
-export async function signOut() { dropKept(); await supabase.auth.signOut({ scope: 'local' }); }   // this browser only: without it the phone is signed out too
+export async function signOut() { dropKept(); dropSaved(); await supabase.auth.signOut({ scope: 'local' }); }   // this browser only: without it the phone is signed out too
 export async function saveSettings(uid: string | null, p: Record<string, unknown>) {
   if (!uid) return;
   await supabase.from('user_settings' as never).upsert({ user_id: uid, ...p, updated_at: new Date().toISOString() } as never, { onConflict: 'user_id' });

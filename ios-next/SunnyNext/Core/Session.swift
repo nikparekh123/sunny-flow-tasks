@@ -21,5 +21,5 @@ import SwiftUI
     }
     func leave() { Task { await API.shared.signOut(); Session.clean(); UserDefaults.standard.removeObject(forKey: "books"); Nav.shared.pile = []; AppState.shared.tab = .home; withAnimation(Move.go(Move.page)) { step = .out } } }
     /** Nothing of one sign-in stays for the next. */
-    private static func clean() { Pages.shared.drop(); MineStore.shared.drop(); PlanStore.shared.clear(); Lock.shared.drop(); Sheets.shared.close(); Picks.shared.reset(); Asks.shared.drop() }
+    private static func clean() { Pages.shared.drop(); DaysRun.shared.drop(); MineStore.shared.drop(); PlanStore.shared.clear(); Lock.shared.drop(); Sheets.shared.close(); Picks.shared.reset(); Asks.shared.drop() }
 }

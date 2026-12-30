@@ -10,6 +10,14 @@ nonisolated extension Days {
     static func since(_ t: Date) -> Double { let c = cal.dateComponents([.hour, .minute, .second], from: t); return Double(c.hour! * 60 + c.minute! - 570) + Double(c.second!) / 60 }
 }
 
+/** The finished days on this phone, beside the pages. */
+nonisolated enum NowKeep {
+    static func write(_ a: String, _ d: String, _ t: Data) { try? t.write(to: Kept.url(a, "day-\(d)"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+    static func read(_ a: String, _ d: String) -> Data? { try? Data(contentsOf: Kept.url(a, "day-\(d)")) }
+}
+/** Only for checking: the days of the test pages (-fx). */
+nonisolated enum NowTest { static func days(_ a: String) -> J? { Debug.fx.map { p in (try? Data(contentsOf: URL(fileURLWithPath: p).appending(path: "saved_days.json"))).flatMap { J(data: $0) }?[a] ?? J([Any]()) } } }
+
 enum NowStore {
     /** Always everything he has: this page has no account to pick. */
     static var acct: Acct { AppState.shared.every }
@@ -25,24 +33,26 @@ struct NowScreen: View, Equatable {
     @State private var nav = Nav.shared
     @State private var r = NowRun(phone: true)
     @State private var clock = NowClock()
+    @State private var q = DaysRun.shared
     @State private var pos = ScrollPosition(y: Debug.y)
     @State private var line = false
     @Environment(\.scenePhase) private var phase
-    private struct Sig: Equatable { let at: Date?, day: String, hide: Bool }
+    private struct Sig: Equatable { let at: Date?, day: String, hide: Bool, sel: Days.D? }
     var body: some View {
-        let d = NowStore.slot.m, here = on && nav.pile.isEmpty && phase != .background
+        let d = q.sel == nil ? NowStore.slot.m : q.day, here = on && nav.pile.isEmpty && phase != .background
         ZStack(alignment: .top) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    NowHead(r: r)
-                    if let d {
+                    DayRow().padding(.top, 4).padding(.bottom, 28)
+                    if let d { VStack(alignment: .leading, spacing: 0) {
+                        NowHead(r: r)
                         NowPicture(r: r).frame(height: d.mine || d.night ? 250 : 150).contentShape(Rectangle()).gesture(Hold(move: hand)).gesture(Scrub { p, down in hand(p.x, down) }).padding(.top, 20)
                             .accessibilityElement().accessibilityLabel("The day as one line, with a dot for each moment. " + d.E.map { "\($0.at), \($0.t)" }.joined(separator: ". "))
                         if d.list != nil, !d.step.isEmpty { Steps(d: d).padding(.top, 20) }
                         if d.night { Others(d: d, r: r).padding(.top, 24) }
                         NowFeed(d: d, r: r).padding(.top, 40)
                         NowCards(d: d).padding(.top, 36)
-                    } else if NowStore.slot.missing { Text("This page could not be loaded. It tries again by itself.").f(.name, C.ink2, .r).wraps().padding(.top, 16) }
+                    }.id(q.sel).transition(.asymmetric(insertion: .opacity, removal: .identity)) } else if q.sel != nil || NowStore.slot.missing { Late(what: q.sel == nil ? "This page" : "This day", wait: q.sel != nil).padding(.top, 16) }
                 }.padding(.horizontal, 20).padding(.top, TopBack.START).padding(.bottom, 128).containerRelativeFrame(.horizontal, alignment: .leading)
             }
             .scrollIndicators(.hidden).scrollPosition($pos)
@@ -51,12 +61,21 @@ struct NowScreen: View, Equatable {
         }
         .ignoresSafeArea()
         .keeps(NowStore.acct, "now", NowModel.self, on: on)
-        .onChange(of: app.topNow) { withAnimation(Move.go(Move.page)) { pos.scrollTo(edge: .top) } }
-        .onChange(of: Sig(at: NowStore.slot.at, day: d?.day ?? "", hide: app.hide), initial: true) { if let d { r.take(d, tag: "", still: Move.less) } }
+        .onChange(of: app.topNow) { q.back(slide: true); withAnimation(Move.go(Move.page)) { pos.scrollTo(edge: .top) } }
+        .onChange(of: Sig(at: NowStore.slot.at, day: d?.day ?? "", hide: app.hide, sel: d == nil ? nil : q.sel), initial: true) { was, new in if let d { if was.sel != new.sel || was.day != new.day, !was.day.isEmpty { r.other(d, tag: "", still: Move.less) } else { r.take(d, tag: "", still: Move.less) } } }
+        .animation(Move.go(.easeOut(duration: 0.3)), value: q.sel)
+        .task(id: on) { if on { await q.keep() } else { try? await Task.sleep(for: .seconds(0.5)); if !Task.isCancelled, q.sel != nil { q.back(slide: false) } } }
+        .task(id: q.sel) { while !Task.isCancelled, let s = q.sel, q.day == nil { await q.bring([s.iso]); try? await Task.sleep(for: .seconds(5)) } }
         .onChange(of: here, initial: true) { clock.on = here; if here { r.begin(still: Move.less) } else { r.leave() } }
         .onChange(of: r.stir, initial: true) { clock.run(r) }
     }
     private func hand(_ x: CGFloat, _ down: Bool) { if down { r.hand(x) } else { r.leave() } }
+}
+/** Only when it takes long: a day is almost always here before he presses it. */
+private struct Late: View {
+    let what: String, wait: Bool
+    @State private var on = false
+    var body: some View { Text("\(what) could not be loaded. It tries again by itself.").f(.name, C.ink2, .r).wraps().opacity(on || !wait ? 1 : 0).task { try? await Task.sleep(for: .seconds(4)); on = true } }
 }
 /** The clock of the picture. It sleeps when nothing moves, and behind another page. */
 private final class NowClock {
@@ -80,16 +99,15 @@ private struct NowTop: View {
     var body: some View { ZStack(alignment: .top) { TopBack(line: line); HStack(spacing: 10) { Logo(size: 26); Text(app.every.name).f(.part).oneLine(); Spacer(); Bell() }.frame(height: 44).padding(.leading, 20).padding(.trailing, 10).padding(.top, 60) } }
 }
 
-/** The sentence and the line under it. They go back in time with the finger, at once. Two lines have room, so the picture never moves. */
+/** His account, and the sentence under it (Nik, 30 Dec: the account on top, as on Home). They go back in time with the finger, at once. Two lines have room, so the picture never moves. */
 private struct NowHead: View {
     let r: NowRun
     @State private var app = AppState.shared
     var body: some View {
         TimelineView(.periodic(from: .now, by: 5)) { _ in
             VStack(alignment: .leading, spacing: 0) {
-                Text("Right now").f(.text, C.mute)
-                Text(r.title(Days.since(Days.now()))).f(.title).wraps().frame(minHeight: 58, alignment: .topLeading).padding(.top, 4).accessibilityAddTraits(.isHeader)
-                ViewThatFits(in: .horizontal) { under(true); under(false) }.padding(.top, 8)
+                ViewThatFits(in: .horizontal) { under(true); under(false) }
+                Text(r.title(Days.since(Days.now()))).f(.title).wraps().frame(minHeight: 58, alignment: .topLeading).padding(.top, 8).accessibilityAddTraits(.isHeader)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -155,8 +173,8 @@ private struct NowFeed: View {
     let d: NowModel, r: NowRun
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(d.list == nil ? d.h : d.when == .post ? "What made the day" : "Today so far").f(.say, nil, .s).wraps().accessibilityAddTraits(.isHeader)
-            if let m = d.list { NowList(m: m, day: d.dl, r: r).padding(.top, 8) } else {
+            Text(d.list == nil ? d.h : d.when == .post || d.when == .past ? "What made the day" : "Today so far").f(.say, nil, .s).wraps().accessibilityAddTraits(.isHeader)
+            if let m = d.list { NowList(m: m, day: d.when == .past ? "" : d.dl, r: r).padding(.top, 8) } else {
                 if !d.step.isEmpty { Steps(d: d).padding(.top, 20).padding(.bottom, 8) }
                 if d.E.isEmpty { Text(d.none).f(.name, C.ink2, .r).wraps().padding(.top, 16) } else { VStack(spacing: 0) { ForEach(Array(d.E.enumerated().reversed()), id: \.element.id) { i, e in NowRow(e: e, new: i == d.E.count - 1) } }.padding(.top, 2) }
             }
@@ -188,10 +206,10 @@ private struct NowList: View {
                     }
                 }
                 Hair(color: .white.opacity(0.2))
-                HStack(alignment: .firstTextBaseline, spacing: 14) { Text("\(app.accts.count > 1 ? NowStore.acct.name : "All of it"), \(day)").wraps(); Spacer(minLength: 0); Text(Fmt.usd(m.total, plus: true)).oneLine() }.f(.name, nil, .s).padding(.vertical, 18).accessibilityElement(children: .combine)
+                HStack(alignment: .firstTextBaseline, spacing: 14) { Text((app.accts.count > 1 ? NowStore.acct.name : "All of it") + (day.isEmpty ? "" : ", \(day)")).wraps(); Spacer(minLength: 0); Text(Fmt.usd(m.total, plus: true)).oneLine() }.f(.name, nil, .s).padding(.vertical, 18).accessibilityElement(children: .combine)
             }
             if !m.also.isEmpty {
-                Text("Also today").f(.text, C.mute).oneLine().padding(.top, 28).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                Text(day.isEmpty ? "Also that day" : "Also today").f(.text, C.mute).oneLine().padding(.top, 28).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
                 ForEach(m.also, id: \.k) { x in
                     Button { NowStore.open(x.k) } label: { HStack(alignment: .top, spacing: 14) { VStack(alignment: .leading, spacing: 5) { Text(x.n).f(.name).wraps(); What(e: x.ev) }.frame(maxWidth: .infinity, alignment: .leading); if let p = x.p { Text(Fmt.pct1(p)).f(.text, C.mute).oneLine() } }.multilineTextAlignment(.leading).padding(.vertical, 12).accessibilityElement(children: .combine) }.buttonStyle(RowPress(radius: 0)).accessibilityHint("Opens \(x.n)")
                 }
