@@ -56,7 +56,7 @@ final class Heart {
     func on() {
         guard !going else { return }; going = true; let a = AppState.shared.every.rawValue
         for p in ["now", "home", "sundial", "activity"] { Pages.shared.use(a, p) }
-        DayStore.shared.start(); Live.shared.start(); Pages.shared.ahead(); Task { await MineStore.shared.pull(); await Notices.shared.pull() }
+        DayStore.shared.start(); Live.shared.start(); Pages.shared.ahead(); Task { while going { await Widgets.give(); try? await Task.sleep(for: .seconds(6 * 3600)) } }; Task { await MineStore.shared.pull(); await Notices.shared.pull() }
     }
     func off() { guard going else { return }; going = false; let a = AppState.shared.every.rawValue; for p in ["now", "home", "sundial", "activity"] { Pages.shared.done(a, p) } }
 }
@@ -68,6 +68,8 @@ enum Door {
         if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") ?? false }) { if w.isMiniaturized { w.deminiaturize(nil) }; w.makeKeyAndOrderFront(nil) }
     }
     static func open(_ u: URL) {
+        // a widget: sunny://open?to=/sundial/coverage or /research/LULU
+        if u.host() == "open" { guard Session.shared.step == .on else { front(); return }; Banners.page(URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "to" }?.value ?? "/now"); return }
         front(); let p = [u.host() ?? ""] + u.pathComponents.filter { $0 != "/" }
         if p[0] == "company", p.count > 1 { AppState.shared.company(p[1].uppercased()) } else if let t = Tab.allCases.first(where: { $0.word == p[0] }) { AppState.shared.go(t, p.count > 1 ? SundialTab.allCases.first { $0.word == p[1] } : nil) }
     }

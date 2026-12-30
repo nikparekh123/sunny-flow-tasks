@@ -14,6 +14,8 @@ nonisolated enum Debug {
     static let hide: Bool = ProcessInfo.processInfo.arguments.contains("-hideAmounts")
     static let login: String? = arg("-login")
     static let drive: String? = arg("-drive")
+    /** -notes asks the pretend server for messages and writes them down, no banner of macOS */
+    static let notes = ProcessInfo.processInfo.arguments.contains("-notes")
     static let lock: Bool = ProcessInfo.processInfo.arguments.contains("-lock")
     static let less: Bool = ProcessInfo.processInfo.arguments.contains("-less")
     /** The test camera cannot draw glass, so tests get a plain color in its place. */
@@ -24,6 +26,7 @@ nonisolated enum Debug {
     static let hide = false
     static let login: String? = nil
     static let drive: String? = nil
+    static let notes = false
     static let lock = false
     static let less = false
     static let flat = false

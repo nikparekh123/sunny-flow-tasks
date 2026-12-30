@@ -1,0 +1,64 @@
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { type Hands, type Line, live, type Look, type Memory, modeOf, type Said, type State } from './live.ts';
+import type { NowPage } from './widget.ts';
+
+/** A pretend phone and a pretend day. Apple's side is played by `push`. */
+type Card = { s: State; stale?: number }; type Push = { min: number; event: string; prio: number; aps: Record<string, unknown>; bytes: number };
+function day(mode: 0 | 1 | 2, o: { closes?: number; page?: (min: number) => Partial<NowPage>; keep?: boolean } = {}) {
+  const T0 = Date.parse('2026-12-31T05:00:00Z'), closes = o.closes ?? 960, W = { mode, min: 567, card: null as Card | null, begin: true, said: [] as Said[], ready: {} as Record<string, { t: string; n: string }>, bought: new Set<string>(), hedge: false as boolean | null, mem: null as Memory | null, log: [] as Push[], leaves: null as number | null, wakes: true, apple: 'ok' as 'ok' | 'no' };
+  const page = (min: number): NowPage => { const m = Math.floor((min - 570) / 5) * 5, post = min >= closes + 1, now = post ? closes - 570 : Math.max(0, m), L = Array.from({ length: Math.floor(now / 5) + 1 }, (_, i) => [i * 5, -i * 40.123] as [number, number]); return { when: post ? 'post' : min < 570 ? 'pre' : 'open', day: '2026-12-31', len: closes - 570, now, pct: -0.1, own: 190000, say: '', L, E: [], soon: post ? [] : [{ m: 210, t: '1:00 PM', n: '2-year note auction', c: 'y' }, { m: closes - 570, t: '', n: 'The close', c: 'd' }].filter((x) => x.m > now), step: Object.values(W.ready ?? {}).map((s) => ({ k: s.t, n: s.n, q: 267 })), next: [], made: { by: 'Nvidia' }, ...(o.page?.(min) ?? {}) }; };
+  const hands: Hands = {
+    push: (d, k, body, x) => { const a = (body as { aps: Record<string, unknown> }).aps, ev = String(a.event); assertEquals(k, 'liveactivity'); W.log.push({ min: W.min, event: ev, prio: x?.prio ?? 0, aps: a, bytes: new TextEncoder().encode(JSON.stringify(body)).length });
+      if (W.apple === 'no') return Promise.resolve('no'); if (ev === 'start') { assert(!W.card, `two at once at ${W.min}`); W.card = { s: a['content-state'] as State }; W.leaves = null; return Promise.resolve('ok'); }
+      if (!W.card) return Promise.resolve('gone'); W.card.s = a['content-state'] as State; if (ev === 'end') { const off = (Number(a['dismissal-date']) * 1000 - T0) / 6e4; if (off <= W.min) W.card = null; else W.leaves = off; } return Promise.resolve('ok'); },
+    drop: () => { tok = false; return Promise.resolve(); }, keep: (m) => { W.mem = JSON.parse(JSON.stringify(m)); return Promise.resolve(); },
+  }; let tok = false;
+  const at = async (min: number, f?: (w: typeof W) => void) => { while (W.min < min) await tick(W.min + 1); f?.(W); };
+  async function tick(min: number) {
+    W.min = min; if (W.leaves && min >= W.leaves) { W.card = null; W.leaves = null; }
+    if (min < 570 || min >= closes + 30) return; const lines: Line[] = [...(W.begin ? [{ token: 'a', environment: 'production', bundle_id: 'com.sunnyfi.next.live-start', device_label: '1' }] : []), ...(tok ? [{ token: 'b', environment: 'production', bundle_id: 'com.sunnyfi.next.live', device_label: '1' }] : [])];
+    if (!lines.length || (min >= closes && W.mem?.day !== '2026-12-31')) return;
+    const x: Look = { t: T0 + min * 6e4, day: '2026-12-31', min, opens: 570, closes, mode: W.mode, page: page(min), built: new Date(T0 + Math.floor(min / 5) * 5 * 6e4).toISOString(), said: W.said, ready: min >= closes ? null : W.ready, was: (id) => W.bought.has(id), hedge: W.hedge, total: -0.12 };
+    await live(x, W.mem, lines, hands); if (W.card && !W.leaves && W.wakes) tok = true;   // the phone wakes for a moment and tells its new address
+  }
+  return { W, at, swipe: () => { W.card = null; }, says: () => W.card?.s.d.say ?? null, tell: (kind: string, ticker: string | null, title: string) => W.said.push({ kind, ticker, title, at: T0 + W.min * 6e4 }), T0 };
+}
+const SPCX = 'S|SPCX|420|402';
+Deno.test('the setting: when something happens is how it starts', () => { assertEquals([modeOf(null), modeOf({}), modeOf({ live: 1 }), modeOf({ live: 2 }), modeOf({ live: 0 }), modeOf({ step: 0 })], [1, 1, 1, 2, 0, 1]); });
+Deno.test('a quiet day: nothing at all', async () => { const d = day(1); await d.at(1000); assertEquals(d.W.log.length, 0); });
+Deno.test('off: nothing, also with messages', async () => { const d = day(0); await d.at(600); d.tell('move', 'LULU', 'Lululemon is down 10.2%'); await d.at(1000); assertEquals(d.W.log.length, 0); });
+Deno.test('a big move: it comes with the message, says it as Right now does, and leaves after an hour', async () => {
+  const d = day(1, { page: (m) => (m >= 635 ? { E: [{ k: 'LULU', n: 'Lululemon', m: 61, t: 'Lululemon fell more than 10%', p: -10.2, g: 0 }] } : {}) }); await d.at(631); d.tell('move', 'LULU', 'Lululemon is down 10.2%'); await d.at(632);
+  assertEquals(d.says(), 'Lululemon is down 10.2%.'); assertEquals([d.W.log[0].event, d.W.log[0].prio], ['start', 10]); await d.at(636); assertEquals(d.says(), 'Lululemon fell more than 10%.'); await d.at(690); assert(d.W.card); await d.at(691); assertEquals(d.W.card, null); await d.at(1000); assertEquals(d.W.log.filter((l) => l.event === 'start').length, 1);
+});
+Deno.test('a step: it stays until IBKR shows the trade, says so, and leaves after five minutes', async () => {
+  const d = day(1); await d.at(570); d.W.ready = { [SPCX]: { t: 'SPCX', n: 'SpaceX' } }; d.tell('step', 'SPCX', 'SpaceX reached a step'); await d.at(571); assertEquals(d.W.card!.s.d.step, { n: 'SpaceX', q: 267 }); assertEquals(d.says(), 'You are down 0.1%, mostly Nvidia.');
+  await d.at(767); assert(d.W.card, 'still there after three hours'); d.W.ready = {}; d.W.bought.add(SPCX); await d.at(768); assertEquals([d.says(), d.W.card!.s.d.step, d.W.log.at(-1)!.prio], ['The SpaceX step is done.', null, 10]); await d.at(772); assert(d.W.card); await d.at(773); assertEquals(d.W.card, null);
+});
+Deno.test('a step that is no longer true leaves at once and says nothing', async () => { const d = day(1); await d.at(570); d.W.ready = { [SPCX]: { t: 'SPCX', n: 'SpaceX' } }; d.tell('step', 'SPCX', 'SpaceX reached a step'); await d.at(600); d.W.ready = {}; await d.at(601); assertEquals(d.W.card, null); assert(!d.W.log.some((l) => JSON.stringify(l.aps).includes('is done'))); });
+Deno.test('the page with the steps does not come for a minute: the line stays', async () => { const d = day(1); await d.at(570); const R = { [SPCX]: { t: 'SPCX', n: 'SpaceX' } }; d.W.ready = R; d.tell('step', 'SPCX', 'SpaceX reached a step'); await d.at(600); (d.W as { ready: unknown }).ready = null; await d.at(603); assert(d.W.card); d.W.ready = R; await d.at(620); assert(d.W.card); assertEquals(d.W.log.filter((l) => l.event !== 'update').length, 1); });
+Deno.test('the hedge: until it is in order again', async () => { const d = day(1); await d.at(600); d.W.hedge = true; d.tell('hedge', 'hedge', 'Look at your hedge'); await d.at(740); assertEquals(d.says(), 'Look at your hedge.'); d.W.hedge = false; await d.at(741); assertEquals(d.W.card, null); });
+Deno.test('two messages: one line, the second changes it at once and the hour starts again', async () => {
+  const d = day(1); await d.at(600); d.tell('near', 'AVGO', 'Broadcom is close to a call you sold'); await d.at(630); d.tell('above', 'NVDA', 'Nvidia went above a call you sold'); await d.at(631); assertEquals([d.says(), d.W.log.at(-1)!.prio], ['Nvidia went above a call you sold.', 10]); assert(!('alert' in d.W.log.at(-1)!.aps), 'no second sound'); await d.at(689); assert(d.W.card); await d.at(690); assertEquals(d.W.card, null); assertEquals(d.W.log.filter((l) => l.event === 'start').length, 1);
+});
+Deno.test('swiped away: it comes back only with the next message', async () => { const d = day(1); await d.at(600); d.tell('near', 'AVGO', 'Broadcom is close to a call you sold'); await d.at(610); d.swipe(); await d.at(640); assertEquals(d.W.card, null); d.tell('move', 'LULU', 'Lululemon is down 5.4%'); await d.at(641); assert(d.W.card); assertEquals(d.W.log.filter((l) => l.event === 'start').length, 2); });
+Deno.test('when something happens: always gone at the close', async () => { const d = day(1); await d.at(570); d.W.ready = { [SPCX]: { t: 'SPCX', n: 'SpaceX' } }; d.tell('step', 'SPCX', 'SpaceX reached a step'); await d.at(959); assert(d.W.card); await d.at(960); assertEquals(d.W.card, null); await d.at(1000); });
+Deno.test('all day: from the open to half an hour after the close', async () => {
+  const d = day(2, { page: (m) => (m >= 680 && m < 961 ? { E: [{ k: 'SPCX', n: 'SpaceX', m: 109, t: 'SpaceX fell more than 5%', p: -5.1, g: 0 }] } : {}) }); await d.at(569); assertEquals(d.W.card, null); await d.at(570); assertEquals([d.says(), d.W.log[0].event], ['The market is open.', 'start']);
+  await d.at(584); assertEquals(d.says(), 'The market is open.'); await d.at(585); assertEquals(d.says(), 'You are down 0.1%, mostly Nvidia.'); await d.at(680); assertEquals(d.says(), 'SpaceX fell more than 5%.'); await d.at(710); assertEquals(d.says(), 'You are down 0.1%, mostly Nvidia.');
+  await d.at(764); assertEquals(d.W.card!.s.what, undefined); await d.at(765); assertEquals([d.says(), d.W.card!.s.what, d.W.card!.s.to, d.W.log.at(-1)!.prio], ['2-year note auction in 15 min.', '2-year note auction', (d.T0 + 780 * 6e4) / 1000, 5]);
+  await d.at(780); assertEquals([d.says(), d.W.card!.s.what], ['You are down 0.1%, mostly Nvidia.', undefined]); await d.at(960); assertEquals([d.says(), d.W.card!.s.d.mode, d.W.card!.s.d.when], ['The market is closed.', 'open', '4:00 PM']); await d.at(962); assertEquals([d.says(), d.W.card!.s.d.mode, d.W.card!.s.d.when, d.W.log.at(-1)!.event], ['The market is closed.', 'done', '4:00 PM', 'end']); await d.at(989); assert(d.W.card); await d.at(990); assertEquals(d.W.card, null);
+});
+Deno.test('all day, swiped away: not again that day, also not with a message', async () => { const d = day(2); await d.at(600); d.swipe(); await d.at(610); d.tell('move', 'LULU', 'Lululemon is down 5.4%'); await d.at(1000); assertEquals(d.W.log.filter((l) => l.event === 'start').length, 1); });
+Deno.test('new numbers every five minutes with low priority', async () => { const d = day(2); await d.at(900); const L = d.W.log.filter((l) => l.min > 590 && l.min < 760); assert(L.length >= 33 && L.length <= 35, String(L.length)); assert(L.every((l) => l.prio === 5 && l.event === 'update' && !('alert' in l.aps))); });
+Deno.test('he changes the setting during the day: it follows with the next minute', async () => {
+  const d = day(1); await d.at(600); d.W.mode = 2; await d.at(601); assert(d.W.card); d.W.mode = 0; await d.at(602); assertEquals(d.W.card, null); d.W.mode = 2; await d.at(603); assert(d.W.card); d.W.mode = 1; await d.at(604); assertEquals(d.W.card, null); d.tell('move', 'LULU', 'Lululemon is down 5.4%'); await d.at(605); assert(d.W.card); d.W.mode = 2; await d.at(700); assert(d.W.card); assertEquals(d.W.log.filter((l) => l.event === 'start').length, 3);
+});
+Deno.test('an early close', async () => { const d = day(2, { closes: 780 }); await d.at(779); assert(d.W.card); await d.at(782); assertEquals([d.says(), d.W.card!.s.d.when, d.W.card!.s.d.len], ['The market is closed.', '1:00 PM', 210]); await d.at(810); assertEquals(d.W.card, null); });
+Deno.test('Apple is away for a while: it is tried again, and there is still only one', async () => { const d = day(2); d.W.apple = 'no'; await d.at(573); assertEquals(d.W.card, null); d.W.apple = 'ok'; await d.at(574); assert(d.W.card); await d.at(700); assertEquals(d.W.log.filter((l) => l.event === 'start' && l.min >= 574).length, 1); });
+Deno.test('the phone could not tell its address: never a second line', async () => { const d = day(2); d.W.wakes = false; await d.at(1000); assertEquals(d.W.log.length, 1); });
+Deno.test('what Apple needs to start one, under 4 KB, and no money in it', async () => {
+  const d = day(2, { page: (m) => ({ E: Array.from({ length: 14 }, (_, i) => ({ k: `T${i}`, n: 'Constellation Energy', m: i * 20, t: 'Constellation Energy fell more than 10%', p: -10.4, g: 0 })).filter((e) => e.m <= m - 570), L: Array.from({ length: Math.max(2, m - 570) }, (_, i) => [i, -12345.678 * Math.sin(i)] as [number, number]) }) }); await d.at(985);
+  const s = d.W.log[0].aps; assertEquals([s['attributes-type'], (s.attributes as { day: string }).day, s['input-push-token']], ['LiveDay', '2026-12-31', 1]); assert((s.alert as { title: string }).title.length > 5); assert(!('sound' in (s.alert as object))); assert(Math.max(...d.W.log.map((l) => l.bytes)) < 4096, String(Math.max(...d.W.log.map((l) => l.bytes)))); assert(d.W.log.every((l) => !JSON.stringify(l.aps).includes('$')));
+  const t = d.W.log.map((l) => Number(l.aps.timestamp)); assert(t.every((v, i) => !i || v > t[i - 1]), 'each one newer than the last');
+});

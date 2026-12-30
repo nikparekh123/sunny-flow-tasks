@@ -48,6 +48,14 @@ function label(ua: string): string {
   return o ? `${b} on ${o}` : b;
 }
 
+/** His phone is told at once, also when Sunny is closed there (sunny-notify, silent until its switch is on). In the background: the web's answer
+ *  must not take longer for an email that has an account. The number is not in it. */
+function tell(user: string, id: string) {
+  const p = fetch(`${URL_}/functions/v1/sunny-notify`, { method: 'POST', headers: head, body: JSON.stringify({ do: 'web', user, id }), signal: AbortSignal.timeout(10_000) }).then((r) => r.body?.cancel()).catch((e) => console.error('tell', String(e)));
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil?.(p);
+}
+
 async function ask(q: Row, req: Request): Promise<[number, Row]> {
   const email = String(q.email ?? '').trim().toLowerCase(); if (!/^\S+@\S+\.\S{2,}$/.test(email) || email.length > 200 || !isKey(q.key)) return [400, { error: 'bad' }];
   const from = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'none', [e, place] = await Promise.all([hash('email', email), hash('place', from)]), since = encodeURIComponent(iso(-WINDOW));
@@ -61,6 +69,7 @@ async function ask(q: Row, req: Request): Promise<[number, Row]> {
   const bad = await db(`login_log?user_id=eq.${who.id}&what=in.(web_no,web_wrong)&at=gt.${since}&select=what&limit=20`); if (bad.some((x) => x.what === 'web_no') || bad.length >= 2) return [200, made];
   await db(`login_requests?user_id=eq.${who.id}&answered_at=is.null&ends_at=gt.${encodeURIComponent(iso())}`, 'PATCH', { ends_at: iso() }, 'return=minimal');
   const [r] = await db('login_requests', 'POST', { user_id: who.id, device_id: dev.id, number: no, ends_at: iso(LASTS) });
+  tell(who.id, r.id);
   return [200, { id: r.id, no, secs: LASTS }];
 }
 

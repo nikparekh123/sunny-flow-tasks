@@ -19,7 +19,7 @@ import SwiftUI
             AppState.shared.setBooks(b, uid: uid); step = b.isEmpty ? .out : .on
         } catch let e as API.Oops where e.status == 401 { step = .out } catch { if step == .looking { step = .out } }
     }
-    func leave() { Task { await API.shared.signOut(); Session.clean(); UserDefaults.standard.removeObject(forKey: "books"); withAnimation(Move.go(Move.lock)) { step = .out }; AppState.shared.go(.home) } }
+    func leave() { Task { await Banners.shared.drop(); await Widgets.drop(); await API.shared.signOut(); Session.clean(); UserDefaults.standard.removeObject(forKey: "books"); withAnimation(Move.go(Move.lock)) { step = .out }; AppState.shared.go(.home) } }
     /** Nothing of one sign-in stays for the next. */
     private static func clean() { Pages.shared.drop(); DaysRun.shared.drop(); MineStore.shared.drop(); DayStore.shared.drop(); Live.shared.drop(); Facts.shared.drop(); HedgeClock.shared.drop(); Webs.shared.drop(); Found.drop() }
 }

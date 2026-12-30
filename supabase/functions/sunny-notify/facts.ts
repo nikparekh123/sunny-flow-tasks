@@ -4,7 +4,16 @@ import type { Call, Co, Hedge, Now, Step } from './rules.ts';
 export type Row = { book_id: string; ticker: string; leg: string; strike: number | null; expiry: string | null; qty: number; value: number | null; made: number | null };
 export type Quote = { ticker: string; spot: number; day_change_pct: number | null; captured_at: string };
 export type Trade = { symbol: string; regular_price: number | null; regular_change_pct: number | null; regular_time: string | null };
-export type Plan = { b: string; steps?: { p: number; q: number; u?: number; st: string; k: number; n: number }[] };
+type PStep = { p: number; q: number; u?: number; st: string; k: number; n: number };
+export type Plan = { b: string; steps?: PStep[]; done?: { p: number; k: number }[] };
+/** A step's name, the same one while it is partly bought: the account, the company, the strike it aims at and its price. */
+const idOf = (b: string, t: string, x: { k: number; p: number }) => `${b}|${t}|${x.k}|${x.p}`;
+/** Every step that is ready, by its name. Nothing when the page with the steps did not come. */
+export function readyOf(S: Record<string, Plan[]> | null, names: Record<string, string>): Record<string, { t: string; n: string }> | null {
+  if (!S) return null; const o: Record<string, { t: string; n: string }> = {}; for (const [t, L] of Object.entries(S)) for (const w of L) for (const x of w.steps ?? []) if (x.st === 'reached') o[idOf(w.b, t, x)] = { t, n: names[t] ?? t }; return o;
+}
+/** Did IBKR show the trade of this step? Its price then stands with the done ones of that account. */
+export const boughtOf = (S: Record<string, Plan[]> | null) => (id: string) => { const [b, t, , p] = id.split('|'); return !!S?.[t]?.some((w) => w.b === b && (w.done ?? []).some((d) => d.p === +p)); };
 export type In = {
   at: Date; opens: number; closes: number; market: Now['market'];
   holdings: Row[]; quotes: Quote[]; trades: Trade[]; own: Record<string, number>; synced: Record<string, string | null>;
@@ -40,7 +49,7 @@ export function facts(s: In, move = 5): { now: Now; held: In['held'] } {
     const calls: Call[] = c.calls.map((h) => ({ id: `${h.book_id}|${t}|${n(h.strike)}|${h.expiry}`, px: p.px, strike: n(h.strike), ends: h.expiry === day }));
     // one message for a company and a day, however many strikes went
     const G = (s.gone ?? []).filter((g) => g.ticker === t), gone = [...new Set(G.map((g) => g.day))].map((d) => { const L = G.filter((g) => g.day === d), K = new Set(L.map((g) => n(g.strike))); return { id: `${t}|${d}`, shares: L.reduce((x, g) => x + Math.abs(n(g.qty)) * 100, 0), strike: K.size === 1 ? n(L[0].strike) : null }; });
-    let step: Step | null = null; for (const w of s.steps?.[t] ?? []) { const x = w.steps?.find((q) => q.st === 'reached'); if (x && !step) step = { id: `${w.b}|${t}|${x.k}|${x.n}|${x.p}`, shares: x.q, price: x.p, puts: x.u ?? 0 }; }
+    let step: Step | null = null; for (const w of s.steps?.[t] ?? []) { const x = w.steps?.find((q) => q.st === 'reached'); if (x && !step) step = { id: idOf(w.b, t, x), shares: x.q, price: x.p, puts: x.u ?? 0 }; }
     companies.push({ k: t, n: s.names[t] ?? t, chg: p.chg, share: known ? (Math.abs(c.v) / money) * 100 : 0, held5: held[t] ? min - held[t][0] : 0, rivals: held[t] ? s.rivals?.(t) ?? null : null, step, calls, ...(gone.length ? { gone } : {}) });
   }
   // the night does not count: IBKR is late from the bell on, and so is the price

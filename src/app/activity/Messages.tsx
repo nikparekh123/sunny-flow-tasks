@@ -7,9 +7,9 @@ import { full, pct1, usd } from '../lib/fmt';
 import { ACCT_NAME, every, useApp } from '../lib/state';
 import { useCss } from '../ui/style';
 import { Logo, Tile, shine, useDark } from '../ui/Logo';
-import { allowed, flip, useRead } from './read';
+import { allowed, flip, liveOf, pickLive, useRead } from './read';
 
-const CSS = `.nt *{box-sizing:border-box}.app .nt-t{all:unset;box-sizing:border-box;cursor:pointer;flex:none;position:relative;width:46px;height:28px;border-radius:14px;transition:background .2s}.app .nt-t:focus-visible{border-radius:14px}.nt-t span{position:absolute;top:4px;width:20px;height:20px;border-radius:50%;transition:left .2s}.nt-f{position:relative;width:402px;height:874px;border-radius:52px;overflow:hidden;background:#101113;box-shadow:0 0 0 1px rgba(255,255,255,.12)}.nt-r{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;border-bottom:1px solid rgba(255,255,255,.07);font-size:16px;line-height:22px}.nt-r:last-child{border-bottom:0}.nt-r small{display:block;font-size:13px;line-height:18px;color:#8B8E95}.nt-l{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px;line-height:21px;color:#C6C8CD}.nt-h{margin-bottom:24px;font-size:20px;line-height:26px;font-weight:600;letter-spacing:-.015em}`;
+const CSS = `.nt *{box-sizing:border-box}.app .nt-t{all:unset;box-sizing:border-box;cursor:pointer;flex:none;position:relative;width:46px;height:28px;border-radius:14px;transition:background .2s}.app .nt-t:focus-visible{border-radius:14px}.nt-t span{position:absolute;top:4px;width:20px;height:20px;border-radius:50%;transition:left .2s}.nt-f{position:relative;width:402px;height:874px;border-radius:52px;overflow:hidden;background:#101113;box-shadow:0 0 0 1px rgba(255,255,255,.12)}.nt-r{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;border-bottom:1px solid rgba(255,255,255,.07);font-size:16px;line-height:22px}.nt-r:last-child{border-bottom:0}.nt-r small{display:block;font-size:13px;line-height:18px;color:#8B8E95}.app .nt-p{all:unset;box-sizing:border-box;position:absolute;inset:0 -18px;display:flex;align-items:center;justify-content:flex-end;padding:0 18px;cursor:pointer}.nt-p:focus-visible{outline:2px solid #AEB1B8;outline-offset:-4px;border-radius:18px}.nt-l{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px;line-height:21px;color:#C6C8CD}.nt-h{margin-bottom:24px;font-size:20px;line-height:26px;font-weight:600;letter-spacing:-.015em}`;
 interface Msg { t: string; b: string; d: string }
 interface Seen { move: Msg | null; hedge: Msg | null; book: string | null }
 
@@ -76,12 +76,17 @@ function Row({ k, l, s, n }: { k: string; l: string; s?: string; n: Record<strin
   const on = allowed(n, k);
   return <div className="nt-r"><span>{l}{s && <small>{s}</small>}</span><button type="button" role="switch" className="nt-t" aria-checked={on} aria-label={l} onClick={() => flip(k)} style={{ background: on ? '#8CB29B' : '#3A3C42' }}><span style={{ left: on ? 22 : 4, background: on ? '#101113' : '#AEB1B8' }} /></button></div>;
 }
+/** One of three, with a check. The whole row is the button. */
+function Pick({ v, l, s, n }: { v: number; l: string; s?: string; n: Record<string, unknown> }) {
+  const on = liveOf(n) === v;
+  return <div className="nt-r"><span>{l}{s && <small>{s}</small>}</span><button type="button" role="radio" className="nt-p" aria-checked={on} aria-label={s ? `${l}. ${s}` : l} onClick={() => pickLive(v)}><svg aria-hidden width="20" height="20" viewBox="0 0 20 20" style={{ display: 'block', opacity: on ? 1 : 0, transition: 'opacity .2s' }}><path d="M4 10.5l4 4 8-9" fill="none" stroke="#E4E5E8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button></div>;
+}
 const SENT: [string, string[]][] = [
-  ['Sent right away', ['Someone is logging in on the web', 'A company moves 5% or more', 'The hedge needs a look', 'A price is within 10% of a call you sold', 'IBKR has stopped updating for 30 minutes']],
-  ['Waits for The Morning', ['Who reports and what comes out', 'Trades picked up from IBKR', 'Calls that expire this week', 'Holidays and early closes']],
-  ['Limits', ['3 a day at most, logins not counted', 'Once a day for the same company', 'Nothing from 9 PM to 7 AM, except logins', 'No dollar amounts on the lock screen', 'Every one opens the page it is about']],
+  ['With a sound', ['Someone is logging in on the web', 'A step is ready', 'A company moves 5%, or everything is down 3%', 'A price is within 10% of a call you sold, or above it', 'A call ends today above its strike, or your shares were called away', 'The hedge needs a look', 'IBKR has stopped updating for 30 minutes']],
+  ['Without a sound', ['Before the open, 8:00 AM', 'After the close, 4:05 PM', 'The Weekend is ready, Saturday 9:00 AM']],
+  ['Limits', ['3 a day at most, 5 when a price goes above a call', 'Once a day for the same company', 'Nothing from 9 PM to 7 AM, except logins', 'No dollar amounts of yours', 'On one device only, the one you use', 'Every one opens the page it is about']],
 ];
-const LIST = { marginTop: 10, padding: '0 18px', borderRadius: 20, background: '#1A1B1E' }, HEAD = { marginTop: 28, fontSize: 14, lineHeight: '18px', fontWeight: 500, color: '#8B8E95' };
+const LIST = { marginTop: 10, padding: '0 18px', borderRadius: 20, background: '#1A1B1E' }, HEAD = { marginTop: 20, fontSize: 14, lineHeight: '18px', fontWeight: 500, color: '#8B8E95' };
 
 export default function Messages() {
   useCss('messages', CSS);
@@ -94,20 +99,20 @@ export default function Messages() {
       <main style={{ minHeight: '100%', width: 'max-content', padding: '40px 48px 96px', background: '#0C0D0E' }}>
         <h1 style={{ margin: 0, fontSize: 24, lineHeight: '30px', fontWeight: 600, letterSpacing: '-.02em' }}>Notifications</h1>
         <div style={{ display: 'flex', gap: 40, marginTop: 32 }}>
-          <Frame foot="On the lock screen" say={`A phone's lock screen. Log in on the web? Check the number is 47. ${L.map(say).join(' ')}`}>
+          <Frame foot="On the lock screen" say={`A phone's lock screen. Log in on the web? Open Sunny and tap the number the web shows. ${L.map(say).join(' ')}`}>
             <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(90% 60% at 50% 78%,#33353B 0,#1A1B1E 55%,#101113 100%)' }} />
             <div style={{ position: 'relative', padding: '84px 14px 0', textAlign: 'center' }}><div style={{ fontSize: 20, lineHeight: '26px', fontWeight: 500, color: '#C6C8CD' }}>{q.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div><div style={{ fontSize: 92, lineHeight: '100px', fontWeight: 600, letterSpacing: '-.04em', fontVariantNumeric: 'tabular-nums' }}>{clock(q).slice(0, -3)}</div></div>
-            <div style={{ position: 'absolute', left: 14, right: 14, bottom: 96, display: 'flex', flexDirection: 'column', gap: 8 }}><Bubble t="Log in on the web?" b="Check the number is 47." w="now" />{L.map((x) => <Bubble key={x.t} t={x.t} b={x.b} w={when(x.d)} />)}</div>
+            <div style={{ position: 'absolute', left: 14, right: 14, bottom: 96, display: 'flex', flexDirection: 'column', gap: 8 }}><Bubble t="Log in on the web?" b="Open Sunny and tap the number the web shows." w="now" />{L.map((x) => <Bubble key={x.t} t={x.t} b={x.b} w={when(x.d)} />)}</div>
           </Frame>
-          <Frame foot="A web login, waiting when Sunny opens" say="A web login request on the phone. Approve only if the web shows this number. Two buttons: Approve, and No, this isn’t me.">
+          <Frame foot="A web login, waiting when Sunny opens" say="A web login request on the phone. Tap the number the web shows. Three numbers, and a button: No, this isn’t me.">
             <PhoneHome m={m} seen={seen} />
             <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.62)' }} />
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '12px 24px 40px', borderRadius: '28px 28px 0 0', background: '#1A1B1E', textAlign: 'center' }}>
               <span style={{ display: 'block', width: 36, height: 5, margin: '0 auto 28px', borderRadius: 3, background: 'rgba(255,255,255,.18)' }} />
-              <div style={{ fontSize: 22, lineHeight: '28px', fontWeight: 600, letterSpacing: '-.02em' }}>Logging in on the web?</div><div style={{ marginTop: 8, fontSize: 15, lineHeight: '21px', color: '#AEB1B8' }}>Approve only if the web shows this number.</div>
-              <div style={{ marginTop: 24, height: 120, borderRadius: 18, background: '#25262A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 56, lineHeight: '64px', fontWeight: 600, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums' }}><span style={{ background: glow, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>47</span></div>
+              <div style={{ fontSize: 22, lineHeight: '28px', fontWeight: 600, letterSpacing: '-.02em' }}>Logging in on the web?</div><div style={{ marginTop: 8, fontSize: 15, lineHeight: '21px', color: '#AEB1B8' }}>Tap the number the web shows.</div>
+              <div style={{ marginTop: 24, display: 'flex', gap: 10 }}>{[18, 47, 63].map((k) => <div key={k} style={{ flex: 1, height: 120, borderRadius: 18, background: '#25262A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, lineHeight: '38px', fontWeight: 600, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums' }}><span style={{ background: glow, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>{k}</span></div>)}</div>
               <div style={{ marginTop: 16, fontSize: 14, lineHeight: '20px', color: '#8B8E95' }}>{browser()} · just now</div>
-              {([['Approve', 24, glow, '#101113'], ['No, this isn’t me', 6, 'transparent', '#D0868A']] as const).map(([t, y, bg, c]) => <div key={t} style={{ marginTop: y, height: 54, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 600, background: bg, color: c }}>{t}</div>)}
+              <div style={{ marginTop: 20, height: 54, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 600, color: '#D0868A' }}>No, this isn’t me</div>
             </div>
           </Frame>
           <Frame foot="While Sunny is open" say={`Home on the phone${top ? ` with a message over it. ${say(top)}` : ''}`}>
@@ -115,10 +120,14 @@ export default function Messages() {
             {top && <div style={{ position: 'absolute', left: 12, right: 12, top: 52, boxShadow: '0 16px 40px rgba(0,0,0,.5)', borderRadius: 22 }}><Bubble t={top.t} b={top.b} w={when(top.d)} /></div>}
           </Frame>
           <Frame foot="Settings">
-            <div style={{ padding: '76px 20px 0' }}>
+            <div style={{ height: '100%', overflowY: 'auto', scrollbarWidth: 'none', padding: '52px 20px 28px' }}>
               <div style={{ fontSize: 28, lineHeight: '34px', fontWeight: 600, letterSpacing: '-.025em' }}>Notifications</div>
               <div style={HEAD}>On this phone</div>
-              <div style={LIST}><div className="nt-r"><span>Web login requests</span><span style={{ fontSize: 15, color: '#8B8E95' }}>Always on</span></div><Row k="move" l="Big moves" s="A move of 5% or more" n={n} /><Row k="hedge" l="The hedge" s="When it needs a look" n={n} /><Row k="calls" l="Calls sold" s="A price gets close to one" n={n} /><Row k="ibkr" l="IBKR stops updating" n={n} /></div>
+              <div style={LIST}><div className="nt-r"><span>Web login requests</span><span style={{ fontSize: 15, color: '#8B8E95' }}>Always on</span></div><Row k="step" l="A step is ready" n={n} /><Row k="move" l="Big moves" s="One company 5%, or everything down 3%" n={n} /><Row k="hedge" l="The hedge" s="When it needs a look" n={n} /><Row k="calls" l="Calls sold" s="Close to a strike, or above it" n={n} /><Row k="ibkr" l="IBKR stops updating" s="For 30 minutes" n={n} /></div>
+              <div style={HEAD}>Without a sound</div>
+              <div style={LIST}><Row k="am" l="Before the open" s="8:00 AM" n={n} /><Row k="pm" l="After the close" s="4:05 PM" n={n} /><Row k="wk" l="The Weekend is ready" s="Saturday, 9:00 AM" n={n} /></div>
+              <div style={HEAD}>The day, live</div>
+              <div role="radiogroup" aria-label="The day, live" style={LIST}><Pick v={1} l="When something happens" n={n} /><Pick v={2} l="All day" s="9:30 AM to the close" n={n} /><Pick v={0} l="Off" n={n} /></div>
               <div style={HEAD}>By email</div>
               <div style={LIST}><Row k="morning" l="The Morning" s="8:00 AM, days the market is open" n={n} /><Row k="weekend" l="The Weekend" s="Saturday, 9:00 AM" n={n} /></div>
             </div>

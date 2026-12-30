@@ -6,7 +6,7 @@ import SwiftUI
     enum Step { case looking, out, on }
     private(set) var step = Step.looking
     func look() async {
-        if Debug.fx != nil { AppState.shared.setBooks(Debug.books, uid: nil); step = Debug.login == nil ? .on : .out; return }
+        if Debug.fx != nil { AppState.shared.setBooks(Debug.books, uid: Debug.url == nil ? nil : "test"); step = Debug.login == nil ? .on : .out; return }
         guard let s = await API.shared.current() else { step = .out; return }
         if let b = UserDefaults.standard.stringArray(forKey: "books"), !b.isEmpty { AppState.shared.setBooks(b, uid: s.uid); step = .on }   // at once, from last time
         await books(s.uid)
@@ -19,7 +19,7 @@ import SwiftUI
             AppState.shared.setBooks(b, uid: uid); step = b.isEmpty ? .out : .on
         } catch let e as API.Oops where e.status == 401 { step = .out } catch { if step == .looking { step = .out } }
     }
-    func leave() { Task { await API.shared.signOut(); Session.clean(); UserDefaults.standard.removeObject(forKey: "books"); Nav.shared.pile = []; AppState.shared.tab = .home; withAnimation(Move.go(Move.page)) { step = .out } } }
+    func leave() { Task { await Push.shared.forget(); await LivePhone.shared.forget(); await Widgets.drop(); await API.shared.signOut(); Session.clean(); UserDefaults.standard.removeObject(forKey: "books"); Nav.shared.pile = []; AppState.shared.tab = .home; withAnimation(Move.go(Move.page)) { step = .out } } }
     /** Nothing of one sign-in stays for the next. */
-    private static func clean() { Pages.shared.drop(); DaysRun.shared.drop(); MineStore.shared.drop(); PlanStore.shared.clear(); Lock.shared.drop(); Sheets.shared.close(); Picks.shared.reset(); Asks.shared.drop() }
+    private static func clean() { Pages.shared.drop(); DaysRun.shared.drop(); MineStore.shared.drop(); PlanStore.shared.clear(); Lock.shared.drop(); Sheets.shared.close(); Picks.shared.reset(); Asks.shared.drop(); Push.shared.clear() }
 }

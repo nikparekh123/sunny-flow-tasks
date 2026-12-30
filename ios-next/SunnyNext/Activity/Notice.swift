@@ -1,57 +1,33 @@
-// The message while Sunny is open: it drops in from the top, stays 7 seconds (not while the finger is on it) and leaves. A swipe
-// up puts it away, a tap opens what it is about. Three a day at most, once a day for each company, only in market hours, and
-// never a kind he switched off. Shown only: nothing is sent from here. It also keeps the bell's red dot.
+// The message while Sunny is open: it drops in from the top, stays 7 seconds (not while the finger is on it) and leaves. A swipe up puts it away, a
+// tap opens what it is about. What comes, and when, the server decides (Push.swift); nothing is chosen here. It also keeps the bell's red dot.
 import SwiftUI
 
 struct NoticeHost: View {
     @State private var app = AppState.shared
     @State private var seen = Seen.shared
-    @State private var n: ActivityModel.Note?
+    @State private var cards = Push.shared.card
+    @State private var n: Told?
     @State private var on = false
     /** How far the finger on it has moved, nothing when there is none. It lets go by itself, also when the phone takes the touch away. */
     @GestureState(resetTransaction: Transaction(animation: Move.fold)) private var pull: CGFloat?
-    @State private var left = Date.distantPast
     @Environment(\.scenePhase) private var phase
-    private static let FIRST = 1.5, APART = 60.0, STAY = 7.0
+    private static let STAY = 7.0
     var body: some View {
-        let a = app.every, m = Pages.shared.slot(a, "activity", ActivityModel.self), notes = m.m?.notes ?? []
+        let a = app.every, m = Pages.shared.slot(a, "activity", ActivityModel.self)
         VStack { if let n { card(n).offset(y: on ? min(0, pull ?? 0) : -200).opacity(on ? 1 : 0).allowsHitTesting(on).accessibilityHidden(!on) }; Spacer(minLength: 0) }
             .padding(.horizontal, 12).padding(.top, 54).ignoresSafeArea()
             .keeps(a, "activity", ActivityModel.self)
             .task(id: "\(app.uid ?? "")\(phase == .active)") { if phase == .active { await seen.pull() } }
             .onChange(of: "\(m.at?.timeIntervalSince1970 ?? 0)|\(seen.at?.timeIntervalSince1970 ?? 0)", initial: true) { let k = m.m?.days.flatMap(\.g).filter { seen.new($0.t) }.reduce(0) { $0 + $1.n } ?? 0; if News.shared.unread != k { News.shared.unread = k } }
-            .task(id: "\(app.moment.rawValue)|\(on)|\(notes.map(\.about).joined())|\(seen.off.count)|\(Asks.shared.on)|\(phase == .active)") {
-                guard app.moment == .open, phase == .active, !on, !Asks.shared.on, next(notes) != nil else { return }
-                try? await Task.sleep(for: .seconds(max(Self.FIRST, Self.APART - Date().timeIntervalSince(left)))); guard !Task.isCancelled, !Asks.shared.on, let x = next(notes) else { return }
-                Self.keep(x.about); n = x; try? await Task.sleep(for: .milliseconds(30)); withAnimation(Move.less ? .easeOut(duration: 0.2) : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.5)) { on = true }
-                AccessibilityNotification.Announcement("\(x.t). \(x.b)").post()
+            .onChange(of: cards.next, initial: true) {
+                guard let x = cards.next else { return }; let was = on; if was { shut() }
+                Task { if was { try? await Task.sleep(for: .milliseconds(450)) }; n = x; cards.done(x); try? await Task.sleep(for: .milliseconds(30)); withAnimation(Move.less ? .easeOut(duration: 0.2) : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.5)) { on = true }; AccessibilityNotification.Announcement(x.b.isEmpty ? x.t : "\(x.t). \(x.b)").post() }
             }
             .task(id: "\(on)|\(pull == nil)") { guard on, pull == nil else { return }; try? await Task.sleep(for: .seconds(Debug.stay ?? Self.STAY)); if !Task.isCancelled { shut() } }
     }
-    private func next(_ L: [ActivityModel.Note]) -> ActivityModel.Note? { let was = Self.shown(), h = Days.mins(Days.now()) / 60; return was.count < 3 && h >= 7 && h < 21 ? L.first { seen.on($0.k) && !was.contains($0.about) } : nil }
-    private func shut() { left = Date(); withAnimation(Move.less ? .easeOut(duration: 0.2) : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.5)) { on = false } }
-    /** What was shown today on this phone. */
-    private static func shown() -> [String] { guard let k = UserDefaults.standard.dictionary(forKey: "notes"), k["d"] as? String == Days.D(Days.now()).iso else { return [] }; return k["ids"] as? [String] ?? [] }
-    private static func keep(_ id: String) { UserDefaults.standard.set(["d": Days.D(Days.now()).iso, "ids": shown() + [id]], forKey: "notes") }
-    private func go(_ n: ActivityModel.Note) {
-        shut(); if Sheets.shared.top != nil { Sheets.shared.close() }
-        switch n.k {
-        case "ibkr": Nav.shared.open(.activity)
-        case "hedge": Nav.shared.home(); app.tab = .sundial; app.sundial = .forecast
-        case "calls": if let t = n.tk { calls(t) }
-        default: if let t = n.tk { Nav.shared.open(.company(t)) }
-        }
-    }
-    /** The position the notice is about. If the account on screen does not hold it, all his accounts do; if it was sold since, its company page. */
-    private func calls(_ t: String) {
-        let app = AppState.shared, holds = { (a: Acct) in Pages.shared.slot(a, "sundial", SundialModel.self).m?.names.contains { $0.t == t } }
-        Nav.shared.home(); app.tab = .sundial; app.sundial = .today
-        Task {
-            try? await Task.sleep(for: .milliseconds(450)); if holds(app.acct) == false, app.acct != app.every { app.acct = app.every; try? await Task.sleep(for: .milliseconds(250)) }
-            let a = app.acct; if holds(a) == false { Nav.shared.open(.company(t)) } else { Sheets.shared.show(.part(0.75)) { PopUp(t: t, a: a) } }
-        }
-    }
-    private func card(_ n: ActivityModel.Note) -> some View {
+    private func shut() { withAnimation(Move.less ? .easeOut(duration: 0.2) : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.5)) { on = false } }
+    private func go(_ n: Told) { shut(); Push.shared.press(n) }
+    private func card(_ n: Told) -> some View {
         let shape = RoundedRectangle(cornerRadius: 22)
         return HStack(spacing: 12) {
             LogoTile(size: 40)

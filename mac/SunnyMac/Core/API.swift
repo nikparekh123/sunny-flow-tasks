@@ -84,6 +84,7 @@ actor API {
     func upsert(_ table: String, on: String, _ row: [String: any Sendable]) async -> Bool { await wrote("\(table)?on_conflict=\(on)", "POST", row, "resolution=merge-duplicates,return=representation") }
     func insert(_ table: String, _ row: [String: any Sendable]) async -> Bool { await wrote(table, "POST", row, "return=representation") }
     func update(_ table: String, _ filter: String, _ row: [String: any Sendable]) async -> Bool { await wrote("\(table)?\(filter)", "PATCH", row, "return=representation") }
+    func remove(_ table: String, _ filter: String) async -> Bool { (try? await send("\(table)?\(filter)", "DELETE", nil, prefer: "return=minimal")) != nil }
     private func wrote(_ path: String, _ m: String, _ row: [String: any Sendable], _ p: String) async -> Bool {
         guard let d = try? await send(path, m, row, prefer: p), let j = J(data: d) else { return false }
         return !j.a.isEmpty

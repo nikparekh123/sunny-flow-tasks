@@ -25,6 +25,10 @@ nonisolated enum Debug {
     static let plan: [String] = (arg("-plan") ?? "").split(separator: ",").map(String.init)
     /** -stay 60 keeps a notice on screen for a minute, long enough to test a tap on it */
     static let stay: Double? = arg("-stay").flatMap { Double($0) }
+    /** -push asks iOS for messages in a test too, so one can be given to the simulator */
+    /** A test day for the live line, from a file. */
+    static let live: String? = arg("-live")
+    static let push = ProcessInfo.processInfo.arguments.contains("-push")
     /** -open now, row:book, sundial:steps, perf:calls, company:AVGO, activity, alerts */
     @MainActor static func go() {
         guard let o = open else { return }; let p = o.split(separator: ":").map(String.init), a = AppState.shared, x = p.count > 1 ? p[1] : ""
@@ -69,6 +73,7 @@ nonisolated enum Debug {
     static let drv = ""
     static let plan: [String] = []
     static let stay: Double? = nil
+    static let push = false, live: String? = nil
     @MainActor static func go() {}
     @MainActor static func tour() async {}
     #endif

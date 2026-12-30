@@ -31,10 +31,19 @@ struct SettingsForm: View {
                 Toggle("Open when the Mac starts", isOn: $p.login)
             }
             Section {
-                ForEach(Notices.kinds, id: \.0) { k, n in Toggle(n, isOn: Binding { seen.on(k) } set: { _ in seen.flip(k) }) }
+                rows(Notices.loud)
                 LabeledContent("Notifications") { Button("Open macOS Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(Bundle.main.bundleIdentifier ?? "")")!) } }
-            } header: { Text("Messages") }
-        }.formStyle(.grouped).frame(width: 480).fixedSize(horizontal: false, vertical: true).preferredColorScheme(.dark)
+            } header: { Text("Messages") } footer: { Text("They come while Sunny is open. When you are away from this Mac they go to your phone.") }
+            Section { rows(Notices.quiet) } header: { Text("Without a sound") }
+            Section {
+                Picker(selection: Binding { seen.live } set: { seen.pick($0) }) { Text("When something happens").tag(1); Text("All day, 9:30 AM to the close").tag(2); Text("Off").tag(0) } label: { Text("The day, live"); Text("On the lock screen of your iPhone.") }
+            }
+        }.formStyle(.grouped).frame(width: 480).frame(height: room).fixedSize(horizontal: false, vertical: room == nil).preferredColorScheme(.dark)
             .onAppear { p.login = SMAppService.mainApp.status == .enabled }
+    }
+    /** As high as it needs, or as this screen allows: then it scrolls. */
+    private var room: CGFloat? { let h = (NSScreen.main?.visibleFrame.height ?? 900) - 60; return h < 1000 ? h : nil }
+    private func rows(_ L: [(String, String, String)]) -> some View {
+        ForEach(L, id: \.0) { k, n, s in Toggle(isOn: Binding { seen.on(k) } set: { _ in seen.flip(k) }) { Text(n); if !s.isEmpty { Text(s) } } }
     }
 }

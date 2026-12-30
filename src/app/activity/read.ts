@@ -52,5 +52,8 @@ export function isNew(t: string | null | undefined, read: string | null) {
 export const useUnread = (last: string | null | undefined) => { const { at } = useRead(); return isNew(last, at); };
 /** A kind of message is on unless its switch is off. */
 export const allowed = (n: S['notify'], k: string) => n[k] !== false && n[k] !== 0;
+/** The day, live on his iPhone: 1 when something happens (how it starts), 2 all day, 0 off. */
+export const liveOf = (n: S['notify']) => (n.live === 0 || n.live === false ? 0 : n.live === 2 ? 2 : 1);
+export function pickLive(v: number) { const notify = { ...s.notify, live: v }; put({ ...s, notify }); keep(); void saveSettings(get().uid, { notify }); }
 /** Turns one kind on or off, here and on the account. */
 export function flip(k: string) { const notify = { ...s.notify, [k]: allowed(s.notify, k) ? 0 : 1 }; put({ ...s, notify }); keep(); void saveSettings(get().uid, { notify }); }

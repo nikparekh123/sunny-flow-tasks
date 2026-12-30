@@ -21,6 +21,7 @@ struct Shell: View {
         }
         .ignoresSafeArea()
         .onChange(of: app.tab) { _, t in seen.insert(t) }
+        .onAppear { Push.shared.ready() }
         .task { if Debug.open != nil { try? await Task.sleep(for: .seconds(0.4)); Debug.go() } }
         .task { await Debug.tour() }
         .task { try? await Task.sleep(for: .seconds(1.6)); seen.formUnion(Tab.allCases) }   // the others are made while he reads the first
