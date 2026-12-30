@@ -77,8 +77,9 @@ function names(s: Src, acct: Acct, today: string) {
     const part = (f: (l: (typeof L)[0]) => boolean) => { const a = L.filter(f); if (!a.length || a.some((l) => l.now == null)) return null; const paid = a.reduce((x, l) => x + Math.abs(l.q) * 100 * l.paid, 0), now = a.reduce((x, l) => x + Math.abs(l.q) * 100 * l.now!, 0); return { paid, now }; };
     const cs = part((l) => l.q < 0), pb = part((l) => l.put && l.q > 0), cb = part((l) => !l.put && l.q > 0);
     const fall = Number(n.shares) * -0.2 * S + L.reduce((x, l) => x + optMove([l.K, Math.max(l.d, 0.5), l.q, l.iv, l.put ? 1 : 0] as Opt, S, S * 0.8), 0);
+    // calls protect = the calls open now, at what they would cost to buy back, against the value of the shares (Nik, 18 Dec 2026: "use only current open calls"); closed ones never count.
     // calls sold protect the shares of their own account: in Together, Sunny's Netflix calls say nothing about Nicolay's shares
-    const sh = Number(n.shares) || 0, kept = books.length > 1 ? books.reduce((x, b) => { const o = (s.sd[b as Acct].collar.names as Row[]).find((y) => y.t === n.t); return x + (o && o.shares > 0 ? o.kept : 0); }, 0) : n.kept, prot = sh && n.value > 0 ? (kept / n.value) * 100 : null, eD = n.earnDays, back = lost.get(n.t);
+    const sh = Number(n.shares) || 0, open = books.length > 1 ? books.reduce((x, b) => { const o = (s.sd[b as Acct].collar.names as Row[]).find((y) => y.t === n.t); return x + (o && o.shares > 0 ? Number(o.soldWorth) || 0 : 0); }, 0) : Number(n.soldWorth) || 0, prot = sh && n.value > 0 ? Math.min(100, (open / n.value) * 100) : null, eD = n.earnDays, back = lost.get(n.t);
     return {
       t: n.t as string, nm: called(s, n.t), px: r2(S), mv: Number(n.move ?? 0), sh, avg: sh ? r2(n.avgCost) : null,
       up: sh ? Number(n.since) : cb ? r4((cb.now / cb.paid - 1) * 100) : null, upD: sh ? Math.round(n.sinceUsd) : cb ? Math.round(cb.now - cb.paid) : null,
@@ -158,7 +159,7 @@ export const sundial: Build = (s, acct) => {
     ['Puts paid for', 'How much of what the puts cost the calls sold have paid for', m.putCost > 0 ? `${Math.round((own / m.putCost) * 100)}%` : 'No puts'],
     ['10% drop', 'The book if every price fell 10% at once', money(m.drop10)],
     ['Floor ends', 'Puts ending within 90 days', floors.length ? some(floors.map((f) => `${called(s, f.ticker)}, ${md(f.expiry!).replace(' ', '\u00a0')}`)) : 'None'],
-    ['Calls protect', 'Premium kept on calls, open and closed, against the value of the shares. Ignores the puts.', shares > 0 ? `a ${((own / shares) * 100).toFixed(1)}% drop` : 'No shares'],
+    ['Calls protect', 'Calls still open, at what they would cost to buy back now, against the value of the shares. Ignores the puts.', shares > 0 ? `a ${Math.min(100, (c.kpi.callsKept.worth / shares) * 100).toFixed(1)}% drop` : 'No shares'],
     ['Delta', 'What the book moves like after its puts and calls, counted in shares', shares > 0 ? `${money(m.delta.usd)} of ${money(shares)} of shares (${Math.round((m.delta.usd / shares) * 100)}%)` : money(m.delta.usd)],
   ];
   // the board's groups, each company's part of the money in shares worked out here, so nothing is rounded twice
