@@ -14,7 +14,7 @@
  * Reads only, but for `notices`, a dead phone in `push_devices` and its own memory (a page `notify:kept` no screen asks for). It never trades.
  * No dollar amount of his is ever put in a message.
  */
-import { boughtOf, type Day, evening, facts, type In, morning, ny, type Plan, type Quote, readyOf, type Row, type Trade } from './facts.ts';
+import { before, boughtOf, type Day, evening, facts, futures, type In, morning, nextDay, ny, type Plan, type Quote, readyOf, type Row, shutOn, type Trade } from './facts.ts';
 import { push, tryKey } from './apns.ts';
 import { carry, type Dev, type Note, payload, PHONES, SWITCH, switches, type Tools, where } from './deliver.ts';
 import { type Mem, next } from './rules.ts';
@@ -51,14 +51,15 @@ async function whom(): Promise<string[]> {
 async function dayOf(day: string, early: string | null, names: Record<string, string>, rows: Row[]): Promise<Day> {
   const mine = [...new Set(rows.filter((h) => h.leg !== 'hedge' && Number(h.qty)).map((h) => h.ticker))];
   const left = (e: string) => Math.round((Date.parse(e) - Date.parse(day)) / 864e5);
-  const [rep, ev, au] = await Promise.all([
+  const after = nextDay(day), [rep, ev, au, nx] = await Promise.all([
     get<{ ticker: string; report_time: string | null }[]>(`earnings_events?select=ticker,report_time&report_date=eq.${day}&ticker=in.(${mine.join(',')})`),
     get<{ event_time: string | null; name: string; category: string }[]>(`macro_events?select=event_time,name,category&event_date=eq.${day}&importance=gte.3&order=event_time`),
     get<{ data: { d: string; t: string; n: string }[] }[]>('pages_kept?select=data&id=eq.auctions'),
+    get<{ kind: string }[]>(`market_calendar?select=kind&date=eq.${after}`),
   ]);
   // what he bought and is about to end: two weeks, one week and a day before. The calls that go with the hedge are among them
   const soon = [...new Map(rows.filter((h) => Number(h.qty) > 0 && h.expiry && [14, 7, 1].includes(left(h.expiry))).map((h) => [`${h.ticker}|${h.strike === null ? '' : h.leg}`, h])).values()].map((h) => ({ n: h.leg === 'hedge' ? h.ticker : names[h.ticker] ?? h.ticker, what: h.leg === 'puts_bought' ? 'puts' : h.leg === 'hedge' ? 'options' : 'calls', left: left(h.expiry!), on: new Date(`${h.expiry}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }) })).sort((a, b) => a.left - b.left);
-  return { early, soon, ends: [...new Set(rows.filter((h) => h.expiry === day && Number(h.qty)).map((h) => names[h.ticker] ?? h.ticker))], reports: rep.map((r) => ({ n: names[r.ticker] ?? r.ticker, t: r.report_time })), events: ev.filter((e) => e.event_time).map((e) => ({ t: e.event_time!, name: e.name, cat: e.category })), auctions: (au[0]?.data ?? []).filter((a) => a.d === day) };
+  return { early, shut: nx[0]?.kind === 'closed' ? shutOn(day, after) : null, soon, ends: [...new Set(rows.filter((h) => h.expiry === day && Number(h.qty)).map((h) => names[h.ticker] ?? h.ticker))], reports: rep.map((r) => ({ n: names[r.ticker] ?? r.ticker, t: r.report_time })), events: ev.filter((e) => e.event_time).map((e) => ({ t: e.event_time!, name: e.name, cat: e.category })), auctions: (au[0]?.data ?? []).filter((a) => a.d === day) };
 }
 
 const HERE = /^https:\/\/((www|next)\.)?sunnyfi\.co$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/, isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v);
@@ -138,7 +139,7 @@ Deno.serve(async (req) => {
     const [holdings, quotes, trades, days, sync, companies, sun, page2, gone, users, set] = await Promise.all([
       get<Row[]>('holdings_now?select=book_id,ticker,leg,strike,expiry,qty,value,made&order=book_id,ticker,leg,strike,expiry&limit=1000'),
       get<Quote[]>('ticker_quotes_live?select=ticker,spot,day_change_pct,captured_at&limit=1000'),
-      get<Trade[]>('market_live?select=symbol,regular_price,regular_change_pct,regular_time&limit=1000'),
+      get<Trade[]>('market_live?select=symbol,regular_price,regular_change_pct,regular_time,pre_change_pct,ext_time&limit=1000'),
       get<{ book_id: string; value: number }[]>(`account_days?select=book_id,value&day=lt.${day}&order=day.desc&limit=12`),
       Promise.all(['S', 'N'].map((b) => get<{ finished_at: string }[]>(`ibkr_sync_runs?select=finished_at&book_id=eq.${b}&status=eq.success&order=finished_at.desc.nullslast&limit=1`).then((r) => [b, r[0]?.finished_at ?? null] as const))),
       get<{ ticker: string; name: string; rivals: string[] | null }[]>('companies?select=ticker,name,rivals&in_planner=is.false&limit=1000'),
@@ -174,8 +175,8 @@ Deno.serve(async (req) => {
     for (const m of r.send) L.push({ kind: m.kind, ticker: co.has(m.key) ? m.key : null, title: m.t, body: m.b || null, opens: opensAt(m.kind, m.key), once_key: `${day}|came|${m.kind}|${m.kind === 'near' || m.kind === 'above' ? m.key : m.id ?? m.key}|${m.kind === 'all' ? r.mem.all : m.kind === 'hedge' || m.kind === 'ibkr' || m.kind === 'feed' ? now.min : ''}`, why: null, nums: nums(m.key, m.id) });
     for (const m of r.skip) L.push({ kind: m.kind, ticker: co.has(m.key) ? m.key : null, title: m.t, body: m.b || null, opens: opensAt(m.kind, m.key), once_key: `${day}|held|${m.kind}|${m.key}|${m.why}`, why: m.why, nums: nums(m.key) });
     const quiet = (kind: string, x: { t: string; b: string } | null) => { if (x) L.push({ kind, ticker: null, title: x.t, body: x.b || null, opens: opensAt(kind, ''), once_key: `${day}|came|${kind}`, why: sw[SWITCH[kind]] ? null : 'switched off', nums: { min: now.min, total: kind === 'evening' ? round(now.total) : null, qqq: kind === 'evening' ? round(now.qqq) : null } }); return !!x; };
-    const nq = trades.find((x) => x.symbol === 'NQ=F'), fresh = nq?.regular_time && at.getTime() - Date.parse(nq.regular_time) < 20 * 6e4 ? Number(nq.regular_change_pct) : null;
-    const said = { am: am || look ? quiet('morning', morning(fresh, await dayOf(day, c?.kind === 'early_close' ? c.closes : null, names, holdings))) : false, pm: pm || look ? quiet('evening', evening(now.total, now.qqq)) : false };
+    const fresh = futures(trades.find((x) => x.symbol === 'NQ=F'), at.getTime()), early = before(trades.find((x) => x.symbol === 'QQQ'), at.getTime());
+    const said = { am: am || look ? quiet('morning', morning(fresh, await dayOf(day, c?.kind === 'early_close' ? c.closes : null, names, holdings), early)) : false, pm: pm || look ? quiet('evening', evening(now.total, now.qqq)) : false };
     if (look) return out({ ok: true, look: true, open, now, rows: L, users: users.length, ms: Date.now() - t0 });
 
     const live = LIVE(), t = at.getTime(), D = live ? await devices(users) : [];

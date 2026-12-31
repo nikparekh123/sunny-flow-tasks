@@ -3,7 +3,7 @@ import type { Call, Co, Hedge, Now, Step } from './rules.ts';
 
 export type Row = { book_id: string; ticker: string; leg: string; strike: number | null; expiry: string | null; qty: number; value: number | null; made: number | null };
 export type Quote = { ticker: string; spot: number; day_change_pct: number | null; captured_at: string };
-export type Trade = { symbol: string; regular_price: number | null; regular_change_pct: number | null; regular_time: string | null };
+export type Trade = { symbol: string; regular_price: number | null; regular_change_pct: number | null; regular_time: string | null; pre_change_pct?: number | null; ext_time?: string | null };
 type PStep = { p: number; q: number; u?: number; st: string; k: number; n: number };
 export type Plan = { b: string; steps?: PStep[]; done?: { p: number; k: number }[] };
 /** A step's name, the same one while it is partly bought: the account, the company, the strike it aims at and its price. */
@@ -59,19 +59,29 @@ export function facts(s: In, move = 5): { now: Now; held: In['held'] } {
 }
 
 /** 8:00 AM, without a sound: the futures first, then the most important thing of the day. */
-export type Day = { ends: string[]; soon: { n: string; what: string; left: number; on: string }[]; reports: { n: string; t: string | null }[]; events: { t: string; name: string; cat?: string }[]; auctions: { t: string; n: string }[]; early: string | null };
+export type Day = { ends: string[]; soon: { n: string; what: string; left: number; on: string }[]; reports: { n: string; t: string | null }[]; events: { t: string; name: string; cat?: string }[]; auctions: { t: string; n: string }[]; early: string | null; shut?: string | null };
 export const clock = (t: string) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const pct = (v: number) => `${Math.abs(v).toFixed(1)}%`, way = (v: number) => (v < 0 ? 'down' : 'up'), list = (a: string[]) => (a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} and ${a[1]}` : `${a[0]} and ${a.length - 1} more`);
 const NAMED: Record<string, string> = { jobs: 'The jobs report', inflation: 'The inflation number', rates: 'The Fed’s decision' };
-export function morning(fut: number | null, d: Day): { t: string; b: string } | null {
+/** The futures, only while they are fresh. The feed can send a price without its percent (31 Dec 2026): that is no number, never a flat one. */
+export const futures = (q: Trade | undefined, now: number): number | null => (q?.regular_time && q.regular_change_pct != null && now - Date.parse(q.regular_time) < 20 * 6e4 ? n(q.regular_change_pct) : null);
+/** QQQ's own early trades stand in when the futures stand still (Nik, 31 Dec 2026). */
+export const before = (q: Trade | undefined, now: number): number | null => (q?.ext_time && q.pre_change_pct != null && now - Date.parse(q.ext_time) < 20 * 6e4 ? n(q.pre_change_pct) : null);
+/** The next day the market would be open: a weekday. */
+export const nextDay = (day: string): string => { const d = new Date(`${day}T12:00:00Z`); do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() % 6 === 0); return d.toISOString().slice(0, 10); };
+export const shutOn = (day: string, next: string): string => (Date.parse(next) - Date.parse(day) === 864e5 ? 'tomorrow' : `on ${new Date(`${next}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' })}`);
+export function morning(fut: number | null, d: Day, qqq: number | null = null): { t: string; b: string } | null {
   const b = d.ends.length ? `Options on ${list(d.ends)} end today.`
     : d.reports.length ? (d.reports.length > 1 ? `${list(d.reports.map((r) => r.n))} report today.` : `${d.reports[0].n} reports ${d.reports[0].t === 'bmo' ? 'before the open' : d.reports[0].t === 'amc' ? 'after the close' : 'today'}.`)
     : d.events.length ? `${NAMED[d.events[0].cat ?? ''] ?? d.events[0].name} is at ${clock(d.events[0].t)}.`
     : d.soon.length ? `Your ${d.soon[0].n} ${d.soon[0].what} end ${d.soon[0].left === 1 ? 'tomorrow' : `on ${d.soon[0].on}`}.`
     : d.auctions.length ? `The ${d.auctions[0].n} auction is at ${clock(d.auctions[0].t)}.`
-    : d.early ? `The market closes early, at ${clock(d.early)}.` : 'Nothing on the calendar today.';
-  // without a real number for the futures there is no first line, and so no message
-  return fut == null ? null : { t: Math.abs(fut) < 0.05 ? 'Nasdaq futures are flat' : `Nasdaq futures are ${way(fut)} ${pct(fut)}`, b };
+    : d.early ? `The market closes early, at ${clock(d.early)}.` : d.shut ? '' : 'Nothing on the calendar today.';
+  // the day before a holiday always says so, after whatever else the day has
+  const body = [b, d.shut ? `${b.startsWith('The market closes early') ? 'It' : 'The market'} is closed ${d.shut}.` : ''].filter(Boolean).join(' ');
+  // without a real number there is no first line, and so no message
+  if (fut == null) return qqq == null ? null : { t: `QQQ is ${Math.abs(qqq) < 0.05 ? 'flat' : `${way(qqq)} ${pct(qqq)}`} before the open`, b: body };
+  return { t: Math.abs(fut) < 0.05 ? 'Nasdaq futures are flat' : `Nasdaq futures are ${way(fut)} ${pct(fut)}`, b: body };
 }
 /** 4:05 PM, without a sound: how he ended, then QQQ. */
 export function evening(total: number | null, qqq: number | null): { t: string; b: string } | null {

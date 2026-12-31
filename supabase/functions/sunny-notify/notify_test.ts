@@ -1,6 +1,6 @@
 /** The 18 days of the design's notify-rules.test.js, with the changes he said yes to, and the days of the guide's check list. Made-up companies. */
 import { assertEquals as is } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { evening, facts, type In, morning, type Row } from './facts.ts';
+import { before, type Day, evening, facts, futures, type In, morning, nextDay, type Row, shutOn } from './facts.ts';
 import { type Co, type Mem, next, type Now } from './rules.ts';
 
 const co = (o: Partial<Co>): Co => ({ k: 'A', n: 'Alpha', chg: 0, share: 5, held5: 9, rivals: 0, step: null, calls: [], ...o });
@@ -83,4 +83,21 @@ Deno.test('8:00 AM and after the close', () => {
   is(morning(1, { ...d, events: [{ t: '08:30:00', name: 'x', cat: 'jobs' }] })!.b, 'The jobs report is at 8:30 AM.'); is(morning(1, { ...d, early: '13:00:00' })!.b, 'The market closes early, at 1:00 PM.'); is(morning(1, { ...d, auctions: [{ t: '13:00:00', n: '2-year note' }] })!.b, 'The 2-year note auction is at 1:00 PM.');
   is(morning(1, { ...d, soon: [{ n: 'QQQ', what: 'options', left: 14, on: 'Mar 19' }] })!.b, 'Your QQQ options end on Mar 19.');
   is(evening(-2.4, -0.8), { t: 'You ended down 2.4%', b: 'QQQ fell 0.8%.' }); is(evening(null, 1), null);
+});
+
+Deno.test('the futures: fresh and with a percent, or nothing', () => {
+  const t = Date.parse('2026-12-31T13:00:00Z'), q = (pct: number | null, at: string | null) => ({ symbol: 'NQ=F', regular_price: 27662.5, regular_change_pct: pct, regular_time: at });
+  is([futures(q(-1.28, '2026-12-31T12:50:00Z'), t), futures(q(0, '2026-12-31T12:50:00Z'), t)], [-1.28, 0]);
+  is([futures(q(null, '2026-12-31T12:59:00Z'), t), futures(q(-1.28, '2026-12-31T12:04:56Z'), t), futures(q(-1.28, null), t), futures(undefined, t)], [null, null, null, null]);
+});
+
+Deno.test('before a holiday, and QQQ when the futures stand still', () => {
+  const d = (o: Partial<Day> = {}): Day => ({ ends: [], soon: [], reports: [], events: [], auctions: [], early: null, ...o }), t = Date.parse('2026-12-31T13:00:00Z');
+  is([nextDay('2026-12-31'), nextDay('2027-01-15'), nextDay('2026-12-29')], ['2027-01-01', '2027-01-18', '2026-12-30']); is([shutOn('2026-12-31', '2027-01-01'), shutOn('2027-01-15', '2027-01-18')], ['tomorrow', 'on Monday']);
+  is(morning(-1.28, d({ shut: 'tomorrow' })), { t: 'Nasdaq futures are down 1.3%', b: 'The market is closed tomorrow.' }); is(morning(0.4, d()), { t: 'Nasdaq futures are up 0.4%', b: 'Nothing on the calendar today.' });
+  is(morning(0, d({ shut: 'on Monday', ends: ['Alpha'] }), -0.7), { t: 'Nasdaq futures are flat', b: 'Options on Alpha end today. The market is closed on Monday.' });
+  is(morning(0, d({ shut: 'tomorrow', early: '13:00' }))!.b, 'The market closes early, at 1:00 PM. It is closed tomorrow.');
+  is([morning(null, d(), -0.66)!.t, morning(null, d(), 0.02)!.t, morning(null, d(), null)], ['QQQ is down 0.7% before the open', 'QQQ is flat before the open', null]);
+  const q = (p: number | null, at: string | null) => ({ symbol: 'QQQ', regular_price: 669.63, regular_change_pct: -0.75, regular_time: '2026-12-30T21:00:00Z', pre_change_pct: p, ext_time: at });
+  is([before(q(-0.66, '2026-12-31T12:59:00Z'), t), before(q(-0.66, '2026-12-31T12:30:00Z'), t), before(q(null, '2026-12-31T12:59:00Z'), t), before(q(-0.66, '2026-12-30T21:30:00Z'), t), before(undefined, t)], [-0.66, null, null, null, null]);
 });
