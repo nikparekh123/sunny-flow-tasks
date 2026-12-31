@@ -1,6 +1,6 @@
 /**
  * sunny-pages: builds the small ready package each page of the new Sunny opens with (table `pages`).
- * {"job":"build"} every minute in market hours · {"job":"outside"} the outside world, a few times a day.
+ * {"job":"build"} every five minutes in market hours, the one of 9:30 at 9:31:10 · {"job":"outside"} the outside world, a few times a day.
  * {"job":"look"} why to look at each company of Planner, once a day after the close. The job "outside" starts it.
  * Reads only. It never trades, never sends anything, and writes to nothing but `pages`, `pages_kept` and, once a day, `saved_days`.
  */
@@ -9,6 +9,7 @@ import { ACCTS, hedgeEnds, nyParts, SD, type Acct, type Src } from './src.ts';
 import { PAGES } from './pages.ts';
 import { targetNow } from './forecast-sums.ts';
 import { early, trading } from './blend-cal.ts';
+import { untilFirst } from './bell.ts';
 import { evening, morning, type Saved } from './days.ts';
 import { look } from './look.ts';
 import { moves, score, type Scores } from './score.ts';
@@ -94,8 +95,13 @@ Deno.serve(async (req) => {
   const t0 = Date.now(), body = await req.json().catch(() => ({}));
   const job = body.job ?? 'build';
   // the first minute after the bell: the options have no real prices yet, so the account would show a loss or a gain that is not there
-  // (28 Dec: -22%, two readings later -2%). The pages stay as they were until 9:31
-  if (job === 'build' && !body.force) { const [d, t] = new Date().toLocaleString('en-CA', { timeZone: 'America/New_York', hour12: false }).split(', '); if (t.startsWith('09:30') && trading(d)) return out({ ok: true, job, waits: 'the first minute' }); }
+  // (28 Dec: -22%, two readings later -2%). This round comes at 9:31:10 instead. It used to give up, and with a round every five minutes
+  // the pages then stood still from 9:25 to 9:35 (30 and 31 Dec)
+  if (job === 'build' && !body.force) {
+    const [d, t] = new Date().toLocaleString('en-CA', { timeZone: 'America/New_York', hour12: false }).split(', '), ms = trading(d) ? untilFirst(t) : 0;
+    // deno-lint-ignore no-explicit-any
+    if (ms) { (globalThis as any).EdgeRuntime?.waitUntil(new Promise((r) => setTimeout(r, ms)).then(() => fetch(`${URL_}/functions/v1/sunny-pages`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-key': CRON }, body: '{"job":"build"}' })).then((r) => r.body?.cancel()).catch(() => null)); return out({ ok: true, job, waits: 'the first minute', ms }); }
+  }
   if (job === 'look') return out(await why(!!body.force, t0));
   const s = await (await rest('rpc/pages_src', { method: 'POST', body: '{}' })).json();
   const { held, all } = symbols(s);
